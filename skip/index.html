@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skip — your coin skips the $69K climb</title>
+<meta name="description" content="Skip is a Solana launchpad where coins with real holders, real volume and fair distribution migrate early, at $25K or $40K instead of $69K.">
+<meta property="og:title" content="Skip — skip the $69K climb">
+<meta property="og:description" content="Coins that earn it migrate at $25K or $40K.">
+<meta property="og:image" content="pfp.png">
+<link rel="icon" href="pfp.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6efe4; --surface:#fffaf3; --sunk:#efe5d6; --line:#e3d6c3; --line2:#d3c2a9;
+  --ink:#1d140c; --muted:#6f604f; --soft:#9a8a76;
+  --or:#ff6a2b; --or-hi:#ff8a55; --or-soft:#ffe3d3; --or-deep:#c9461a;
+  --ok:#1f8f63; --ok-soft:#d8f1e4; --no:#c23a2b; --no-soft:#fbe0dc;
+  --r:20px; --r-sm:12px;
+  --sh:0 1px 2px rgba(29,20,12,.05),0 6px 20px rgba(29,20,12,.05);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.55 "DM Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.disp{font-family:Syne,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.05}
+h1{font-size:clamp(40px,6vw,76px)} h2{font-size:clamp(26px,3vw,34px)} h3{font-size:19px;letter-spacing:-.01em;line-height:1.25}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px;border-radius:8px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+.muted{color:var(--muted)} .small{font-size:14px} .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* header */
+header.top{position:sticky;top:0;z-index:20;background:rgba(246,239,228,.94);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:22px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;font:600 24px Syne,sans-serif;letter-spacing:-.02em}
+.brand svg{width:38px;height:38px;border-radius:11px;display:block}
+nav.main{display:flex;gap:4px;margin-left:6px}
+nav.main a{padding:9px 14px;border-radius:999px;font-weight:500;color:var(--muted);transition:background .15s,color .15s}
+nav.main a:hover{color:var(--ink);background:var(--sunk)}
+nav.main a.on{color:var(--ink);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.hright{margin-left:auto;display:flex;align-items:center;gap:8px}
+.wallet{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;background:var(--ink);color:var(--bg);border:0;cursor:pointer;font-weight:500}
+.wallet i{width:8px;height:8px;border-radius:50%;background:var(--or)}
+.iconbtn{width:44px;height:44px;display:grid;place-items:center;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+.iconbtn svg{width:17px;height:17px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 22px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-weight:500;cursor:pointer;transition:transform .15s var(--ease),background .15s}
+.btn:hover{background:#fff}
+.btn:active{transform:scale(.98)}
+.btn.pri{background:var(--or);border-color:var(--or);color:#fff}
+.btn.pri:hover{background:var(--or-deep);border-color:var(--or-deep)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.sm{height:40px;padding:0 16px;font-size:14px}
+
+/* bento */
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:24px;position:relative;overflow:hidden}
+.bento{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:22px 0 14px}
+.b-hero{grid-column:span 3;grid-row:span 2;padding:34px;display:grid;grid-template-columns:1.05fr 1fr;gap:20px;align-items:center;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.b-hero .lead{color:#cdbfae;font-size:18px;max-width:440px;margin-top:16px}
+.b-hero h1 em{font-style:normal;color:var(--or)}
+.b-hero .ctas{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap}
+.b-hero .btn:not(.pri){background:transparent;border-color:#4b3b2c;color:var(--bg)}
+.b-hero .btn:not(.pri):hover{background:#2b2017}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--or)}
+.kicker::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--or)}
+.b-ca{grid-column:span 1}
+.b-ca code{display:block;font:500 13px/1.45 ui-monospace,Menlo,monospace;word-break:break-all;background:var(--sunk);border-radius:10px;padding:10px 12px;margin:12px 0}
+.b-ca.pending code{font-family:Syne,sans-serif;font-size:20px;font-weight:600;background:none;padding:0;color:var(--or)}
+.b-ca .row{display:flex;gap:8px;flex-wrap:wrap}
+.lbl{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.b-stat .n{font:600 40px/1 Syne,sans-serif;letter-spacing:-.03em;margin-top:14px}
+.b-stat .l{color:var(--muted);font-size:14px;margin-top:6px}
+.b-tier{grid-column:span 1;display:flex;flex-direction:column;gap:12px}
+.b-tier .cap{font:600 52px/1 Syne,sans-serif;letter-spacing:-.04em}
+.b-tier.t1{background:var(--or);border-color:var(--or);color:#fff}
+.b-tier.t1 .lbl,.b-tier.t1 li{color:#ffe6d9}
+.b-tier ul{list-style:none;padding:0;display:grid;gap:6px;font-size:15px;color:var(--muted)}
+.b-tier li{display:flex;gap:8px;align-items:center}
+.b-tier li::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.7}
+.b-tier.std .cap{color:var(--soft);text-decoration:line-through;text-decoration-thickness:4px}
+.b-feed{grid-column:span 2}
+.b-x{background:var(--sunk)}
+.sec{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:46px 0 16px;flex-wrap:wrap}
+.sec p{margin-top:6px}
+
+/* hero track */
+.track{position:relative;height:330px}
+.track svg{width:100%;height:100%;display:block;overflow:visible}
+.goalpills{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.gp{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:500;background:#2b2017;color:#cdbfae;transition:background .3s,color .3s}
+.gp i{width:16px;height:16px;border-radius:50%;border:2px solid #5b4836;display:grid;place-items:center;transition:all .3s}
+.gp.ok{background:#3a2414;color:#fff}
+.gp.ok i{background:var(--or);border-color:var(--or)}
+.gp.ok i::after{content:"";width:6px;height:3px;border:solid #fff;border-width:0 0 2px 2px;transform:rotate(-45deg) translate(1px,-1px)}
+.skipped{position:absolute;right:6px;top:8px;padding:8px 14px;border-radius:999px;background:var(--or);color:#fff;font-weight:600;font-size:14px;opacity:0;transform:translateY(6px);transition:all .35s var(--ease)}
+.skipped.show{opacity:1;transform:none}
+
+/* coin cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.ccard{display:flex;flex-direction:column;gap:14px;transition:transform .2s var(--ease),border-color .2s}
+.ccard:hover{transform:translateY(-3px);border-color:var(--line2)}
+.ccard .top{display:flex;gap:12px;align-items:center}
+.ccard .nm{font-weight:600;font-size:17px;line-height:1.2}
+.ccard .tk{color:var(--muted);font-size:14px}
+.ccard .desc{color:var(--muted);font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:42px}
+.ccard .row{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}
+.ccard .row b{color:var(--ink);font-weight:600}
+.av{display:grid;place-items:center;border-radius:14px;overflow:hidden;flex:none;font:600 18px Syne,sans-serif;color:var(--ink)}
+.av img{width:100%;height:100%;object-fit:cover}
+.pill{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.pill.new{background:#e6efff;color:#2f55b8}
+.pill.close{background:var(--or-soft);color:var(--or-deep)}
+.pill.mig{background:var(--ok-soft);color:var(--ok)}
+.ccard .st{margin-left:auto}
+.mini{position:relative;height:8px;border-radius:99px;background:var(--sunk)}
+.mini .f{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--ink)}
+.mini .f.m{background:var(--ok)}
+.mini .tk2{position:absolute;top:-3px;width:3px;height:14px;border-radius:2px;background:var(--line2)}
+.mini .tk2.open{background:var(--or)}
+.empty{text-align:center;padding:44px 24px;grid-column:1/-1}
+.empty p{color:var(--muted);margin:8px 0 18px}
+
+/* explore */
+.page{padding:36px 0 70px}
+.ptitle{font-size:clamp(36px,5vw,56px)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:22px 0 18px}
+.search{flex:1;min-width:220px;display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.search input{border:0;background:none;outline:none;flex:1;height:100%}
+.seg{display:flex;padding:4px;border-radius:999px;background:var(--sunk);gap:2px;flex-wrap:wrap}
+.seg button{height:40px;padding:0 14px;border-radius:999px;border:0;background:none;cursor:pointer;font-weight:500;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:var(--sh)}
+.sel{height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+
+/* coin page */
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:500;margin-bottom:16px;min-height:44px}
+.chead{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+.chead h1{font-size:clamp(30px,4vw,44px)}
+.chead .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:14px;margin-top:8px}
+.chead .mc{margin-left:auto;text-align:right}
+.chead .mc .n{font:600 34px/1 Syne,sans-serif;margin-top:4px}
+.chead .acts{display:flex;gap:8px;width:100%}
+.cgrid{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-top:14px;align-items:start}
+.col{display:grid;gap:14px}
+.chart svg{width:100%;height:auto;display:block}
+.ladder{position:relative;margin:26px 8px 8px;height:84px}
+.ladder .rail{position:absolute;left:0;right:0;top:20px;height:10px;border-radius:99px;background:var(--sunk)}
+.ladder .fill{position:absolute;left:0;top:20px;height:10px;border-radius:99px;background:var(--ink);transition:width .5s var(--ease)}
+.ladder .fill.m{background:var(--ok)}
+.gate{position:absolute;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;text-align:center;font-size:13px;color:var(--muted)}
+.gate .g{width:24px;height:50px;border-radius:8px;background:var(--surface);border:2px solid var(--line2);margin-bottom:6px}
+.gate.open .g{border-color:var(--or);background:var(--or-soft)}
+.gate.hit .g{background:var(--ok);border-color:var(--ok)}
+.gate b{color:var(--ink)}
+.goalgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.tierbox{border:1px solid var(--line);border-radius:var(--r-sm);padding:16px;display:grid;gap:12px}
+.tierbox.met{border-color:var(--or);background:#fff5ee}
+.tierbox .th{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.gl{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
+.bar{height:6px;border-radius:99px;background:var(--sunk);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:99px;transition:width .4s var(--ease)}
+.bar i.ok{background:var(--or)}
+.list .li{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.list .li:last-child{border-bottom:0}
+.list .li > span:nth-child(3){margin-left:auto}
+.addr{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.you{font-weight:600;color:var(--or-deep)}
+.side-b{color:var(--ok);font-weight:600} .side-s{color:var(--no);font-weight:600}
+.tabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:999px;background:var(--sunk);margin-bottom:18px}
+.tabs button{height:42px;border:0;border-radius:999px;background:none;font-weight:600;cursor:pointer;color:var(--muted)}
+.tabs button.on{background:var(--ok);color:#fff}
+.tabs button.sell.on{background:var(--no)}
+.field{display:grid;gap:7px;font-weight:500;font-size:14px}
+.inp{display:flex;align-items:center;height:52px;border-radius:var(--r-sm);border:1px solid var(--line2);background:#fff;padding:0 14px}
+.inp input{flex:1;border:0;outline:none;background:none;font-size:17px;height:100%;min-width:0}
+.inp .unit{color:var(--muted);font-weight:500}
+.field > input,.field textarea{height:50px;border-radius:var(--r-sm);border:1px solid var(--line2);background:#fff;padding:0 14px;font-size:16px;font-weight:400}
+.field textarea{height:96px;padding:12px 14px;resize:vertical}
+.field input:focus,.field textarea:focus,.inp:focus-within{outline:none;border-color:var(--or);box-shadow:0 0 0 3px var(--or-soft)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
+.chips button{height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:13px;font-weight:500}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;font-size:14px;border-bottom:1px dashed var(--line)}
+.kv:last-of-type{border-bottom:0}
+.kv span{color:var(--muted)}
+.err{display:none;color:var(--no);font-size:13.5px;font-weight:500}
+.field.bad .err{display:block}
+.field.bad input,.field.bad .inp{border-color:var(--no)}
+.hint{color:var(--soft);font-size:13px;font-weight:400}
+.go{width:100%;margin-top:10px}
+.go.sell{background:var(--no);border-color:var(--no)}
+.landed{text-align:center;padding:10px 0}
+.landed .big{width:64px;height:64px;border-radius:20px;background:var(--ok-soft);display:grid;place-items:center;margin:0 auto 14px}
+.landed .big svg{width:30px;height:30px}
+
+/* launch */
+.lgrid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}
+.lform{display:grid;gap:18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.upload{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.swatches button{width:34px;height:34px;border-radius:10px;border:2px solid transparent;cursor:pointer}
+.swatches button.on{border-color:var(--ink)}
+.rulebox{background:var(--sunk);border-radius:var(--r-sm);padding:14px 16px;font-size:14px;color:var(--muted)}
+.rulebox b{color:var(--ink)}
+.preview{position:sticky;top:90px}
+.preview .lbl{margin-bottom:10px}
+
+/* rules + skipped */
+.tiers{width:100%;border-collapse:collapse;margin-top:12px}
+.tiers th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:10px 8px;border-bottom:1px solid var(--line)}
+.tiers td{padding:16px 8px;border-bottom:1px solid var(--line)}
+.tiers .cap{font:600 22px Syne,sans-serif}
+.qa details{border-bottom:1px solid var(--line);padding:16px 0}
+.qa summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px;min-height:28px}
+.qa summary::after{content:"+";font-size:22px;line-height:1;color:var(--or)}
+.qa details[open] summary::after{content:"–"}
+.qa p{color:var(--muted);margin-top:8px;max-width:720px}
+.mrow{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+.mrow.h{font-size:13px;font-weight:600;color:var(--soft);padding-top:16px}
+a.mrow:hover{background:#fff}
+.mrow .c{display:flex;gap:12px;align-items:center}
+.mrow .c div{display:grid}
+.saved{color:var(--or-deep);font-weight:600}
+.band{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;background:var(--or);border-color:var(--or);color:#fff;padding:34px;margin-top:46px}
+.band p{color:#ffe6d9;margin-top:6px}
+.notice{background:var(--ink);color:#d9ccbb;font-size:13.5px;text-align:center;padding:9px 16px}
+.notice b{color:#fff}
+footer{border-top:1px solid var(--line);padding:30px 0 40px;margin-top:20px;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+footer .brand{font-size:20px} footer .brand svg{width:30px;height:30px;border-radius:9px}
+footer nav{display:flex;gap:16px;flex-wrap:wrap}
+footer nav a{min-height:44px;display:inline-flex;align-items:center}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:13px 20px;border-radius:999px;font-weight:500;opacity:0;pointer-events:none;transition:all .3s var(--ease);z-index:50;max-width:calc(100% - 32px)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.mnav{display:none}
+
+@media (max-width:1020px){
+  .bento{grid-template-columns:repeat(2,1fr)}
+  .b-hero{grid-column:1/-1;grid-template-columns:1fr}
+  .b-feed{grid-column:1/-1}
+  .cgrid,.lgrid{grid-template-columns:1fr}
+  .preview{position:static}
+}
+@media (max-width:720px){
+  nav.main{display:none}
+  .mnav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);justify-content:space-around;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  .mnav a{flex:1;text-align:center;padding:10px 0;font-size:13px;font-weight:500;color:var(--muted);border-radius:12px;min-height:44px}
+  .mnav a.on{color:var(--ink);background:var(--sunk)}
+  body{padding-bottom:70px}
+  .bento{grid-template-columns:1fr}
+  .b-hero{padding:24px}
+  .track{height:260px}
+  .goalgrid,.two{grid-template-columns:1fr}
+  .mrow{grid-template-columns:2fr 1fr 1fr}
+  .hide-s{display:none}
+  .chead .mc{margin-left:0;text-align:left;width:100%}
+  .iconbtn.x{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="notice" id="notice"><b>$SKIP is dropping soon.</b> Launches here are previews until the launchpad goes live.</div>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#home" aria-label="Skip home"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"></svg>Skip</a>
+  <nav class="main" aria-label="Main">
+    <a href="#home" data-r="home">Home</a><a href="#coins" data-r="coins">Coins</a><a href="#skipped" data-r="skipped">Skipped</a><a href="#rules" data-r="rules">Rules</a><a href="#launch" data-r="launch">Launch</a>
+  </nav>
+  <div class="hright">
+    <a class="iconbtn x" href="https://x.com/Leap_soll" target="_blank" rel="noopener" aria-label="Skip on X" title="Skip on X"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 3h3.1l-6.8 7.7 8 10.3h-6.2l-4.9-6.3L5.4 21H2.3l7.3-8.2L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg></a>
+    <button class="wallet" type="button" id="wallet" title="Demo wallet. Tap to add 10 demo SOL."><i></i><span id="wbal">25.00 SOL</span></button>
+  </div>
+</div></header>
+<main id="view"></main>
+<footer><div class="wrap">
+  <a class="brand" href="#home"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"></svg>Skip</a>
+  <nav aria-label="Footer"><a href="#coins">Coins</a><a href="#skipped">Skipped</a><a href="#rules">Rules</a><a href="#launch">Launch</a><a href="https://x.com/Leap_soll" target="_blank" rel="noopener">X</a></nav>
+  <span>Demo mode. Example data until launch.</span>
+</div></footer>
+<nav class="mnav" aria-label="Mobile"><a href="#home" data-r="home">Home</a><a href="#coins" data-r="coins">Coins</a><a href="#launch" data-r="launch">Launch</a><a href="#skipped" data-r="skipped">Skipped</a><a href="#rules" data-r="rules">Rules</a></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===== Engine: bonding curve, tiers, migration ===== */
+const SOL_USD = 150, SUPPLY = 1e9, V0 = 30, K = 30 * 1.073e9, STD_CAP = 69000;
+const TIERS = [
+  {key:'t1', name:'Tier 1', cap:25000, holders:300, vol:150, top:25},
+  {key:'t2', name:'Tier 2', cap:40000, holders:150, vol:80,  top:35},
+];
+const COLORS = ['#ffd9c4','#f9e7b8','#d9ecd9','#dbe4f7','#f3d7e6','#e8dccb','#cfe9ea','#ffffff'];
+const CA = 'SKIP_CA_PLACEHOLDER';
+
+const mcap = c => ((V0 + c.r) ** 2 / K) * SUPPLY * SOL_USD;
+const holders = c => { let n=0; for (const k in c.bal) if (c.bal[k] > 1) n++; return n; };
+const top10 = c => { const v = Object.values(c.bal).filter(x=>x>1).sort((a,b)=>b-a); const tot = v.reduce((s,x)=>s+x,0); if (!tot) return 100; return v.slice(0,10).reduce((s,x)=>s+x,0)/tot*100; };
+const meets = (c,t) => holders(c) >= t.holders && c.vol >= t.vol && top10(c) < t.top;
+function addHist(c, now){ c.hist.push([now, Math.round(mcap(c))]); if (c.hist.length > 180) c.hist = c.hist.filter((_,i)=> i%2===0 || i===c.hist.length-1); }
+function checkMigrate(c, now){
+  if (c.migrated) return; const m = mcap(c);
+  for (const t of TIERS) if (m >= t.cap && meets(c,t)) { c.migrated = {tier:t.name, cap:Math.round(m), at:now}; return; }
+  if (m >= STD_CAP) c.migrated = {tier:'Standard', cap:Math.round(m), at:now};
+}
+function buy(c, w, sol, now=Date.now()){
+  if (c.migrated || sol <= 0) return 0;
+  const vs0 = V0 + c.r, tok = K/vs0 - K/(vs0+sol);
+  c.r += sol; c.vol += sol; c.bal[w] = (c.bal[w]||0) + tok;
+  c.trades.unshift({w, s:'b', sol, tok, t:now}); if (c.trades.length > 40) c.trades.length = 40;
+  addHist(c, now); checkMigrate(c, now); return tok;
+}
+function sell(c, w, tok, now=Date.now()){
+  if (c.migrated || tok <= 0 || !(c.bal[w] >= tok - 1e-6)) return 0;
+  tok = Math.min(tok, c.bal[w]);
+  const vs0 = V0 + c.r, sol = Math.max(0, vs0 - K/(K/vs0 + tok));
+  c.r = Math.max(0, c.r - sol); c.vol += sol; c.bal[w] -= tok; if (c.bal[w] < 1) delete c.bal[w];
+  c.trades.unshift({w, s:'s', sol, tok, t:now}); if (c.trades.length > 40) c.trades.length = 40;
+  addHist(c, now); checkMigrate(c, now); return sol;
+}
+const quoteBuy  = (c, sol) => K/(V0+c.r) - K/(V0+c.r+sol);
+const quoteSell = (c, tok) => { const vs0=V0+c.r; return Math.max(0, vs0 - K/(K/vs0 + tok)); };
+function closeness(c){
+  if (c.migrated) return 1; const m = mcap(c); let best = 0;
+  for (const t of TIERS){ const p = Math.min(1, holders(c)/t.holders)*.3 + Math.min(1, c.vol/t.vol)*.3 + Math.min(1, Math.max(0,(100-top10(c))/(100-t.top)))*.15 + Math.min(1, m/t.cap)*.25; best = Math.max(best, p); }
+  return best;
+}
+function status(c){
+  if (c.migrated) return c.migrated.tier==='Standard' ? {k:'mig', t:'Migrated at '+usd(c.migrated.cap)} : {k:'mig', t:'Skipped at '+usd(c.migrated.cap)};
+  if (closeness(c) > .8) return {k:'close', t:'Close to skipping'};
+  if (Date.now() - c.createdAt < 1000*60*60*3) return {k:'new', t:'New'};
+  return {k:'', t:'On the curve'};
+}
+
+/* ===== State ===== */
+const KEY = 'skip-site-v1'; let S;
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const rw = () => { let a=''; for (let i=0;i<8;i++) a += B58[Math.random()*58|0]; return a.slice(0,4)+'…'+a.slice(4); };
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function load(){ try { const raw = localStorage.getItem(KEY); if (raw) { S = JSON.parse(raw); return; } } catch(e){} S = {user:{sol:25}, coins:[]}; }
+function newCoin({name,ticker,desc,color,img,creator,createdAt}){
+  let base = ticker.toLowerCase().replace(/[^a-z0-9]/g,'') || 'coin', id = base, n = 2;
+  while (S && S.coins.some(c=>c.id===id)) id = base + '-' + n++;
+  return {id,name,ticker,desc:desc||'',color,img:img||'',creator,createdAt,r:0,vol:0,bal:{},trades:[],hist:[[createdAt,Math.round(mcap({r:0}))]],migrated:null};
+}
+
+/* ===== Helpers ===== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function usd(n){ if (n>=1e6) return '$'+(n/1e6).toFixed(2)+'M'; if (n>=1e3) return '$'+(n/1e3).toFixed(1).replace(/\.0$/,'')+'K'; return '$'+Math.round(n); }
+const sol = n => n.toFixed(n<1?3:2)+' SOL';
+function tokf(n){ if(n>=1e6) return (n/1e6).toFixed(2)+'M'; if(n>=1e3) return (n/1e3).toFixed(1)+'K'; return n.toFixed(0); }
+function ago(t){ const s=(Date.now()-t)/1000; if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+'m ago'; if(s<86400) return Math.floor(s/3600)+'h ago'; return Math.floor(s/86400)+'d ago'; }
+const coinById = id => S.coins.find(c=>c.id===id);
+const who = w => w==='you' ? '<span class="you">You</span>' : '<span class="addr">'+esc(w)+'</span>';
+function avatar(c, size=46){
+  const inner = c.img ? `<img src="${c.img}" alt="">` : `<span style="font-size:${Math.round(size*.42)}px">${esc((c.ticker||'?')[0])}</span>`;
+  return `<span class="av" style="width:${size}px;height:${size}px;background:${c.color};border-radius:${Math.round(size*.3)}px" aria-hidden="true">${inner}</span>`;
+}
+let toastT;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2600); }
+const check = (col='#1f8f63') => `<svg viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4 10-10"/></svg>`;
+function updateWallet(){ $('#wbal').textContent = S.user.sol.toFixed(2)+' SOL'; }
+
+/* logo: a coin hops over the wall */
+function hopMark(fg, wall){
+  let d=''; const n=9;
+  for (let i=0;i<n-1;i++){ const t=i/(n-1), x=104+288*t, y=352-808*t*(1-t), r=10+8*t; d+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${fg}"/>`; }
+  return `<g transform="translate(256 242) scale(1.18) translate(-256 -256)"><rect x="212" y="262" width="88" height="128" rx="16" fill="${wall}"/>${d}<circle cx="398" cy="346" r="44" fill="${fg}"/></g>`;
+}
+document.querySelectorAll('svg.logo').forEach(el=>{ el.innerHTML = `<rect width="512" height="512" fill="#ff6a2b"/>${hopMark('#f6efe4','#1d140c')}`; });
+
+function miniBar(c){
+  const m = c.migrated ? c.migrated.cap : mcap(c), w = Math.min(100, m/STD_CAP*100);
+  const ticks = TIERS.map(t=>`<span class="tk2 ${meets(c,t)?'open':''}" style="left:${t.cap/STD_CAP*100}%"></span>`).join('');
+  return `<div class="mini" role="img" aria-label="Progress to migration: ${usd(m)} of ${usd(STD_CAP)}"><span class="f ${c.migrated?'m':''}" style="width:${w}%"></span>${ticks}</div>`;
+}
+function coinCard(c){
+  const st = status(c);
+  return `<a class="tile ccard" href="#coin-${c.id}">
+    <div class="top">${avatar(c)}<div><div class="nm">${esc(c.name)}</div><div class="tk">$${esc(c.ticker)}</div></div><span class="st pill ${st.k}">${st.t}</span></div>
+    <div class="desc">${esc(c.desc||'No description yet.')}</div>
+    ${miniBar(c)}
+    <div class="row"><span>Market cap <b>${usd(c.migrated?c.migrated.cap:mcap(c))}</b></span><span>${holders(c)} holders</span></div>
+  </a>`;
+}
+const emptyTile = (t, p='Be the first.') => `<div class="tile empty"><h3>${t}</h3><p>${p}</p><a class="btn pri" href="#launch">Launch a coin</a></div>`;
+
+/* ===== Pages ===== */
+const pages = {};
+
+pages.home = () => `
+<div class="wrap">
+  <section class="bento">
+    <div class="tile b-hero">
+      <div>
+        <span class="kicker">Solana launchpad</span>
+        <h1 style="margin-top:16px">Skip the <em>$69K</em> climb.</h1>
+        <p class="lead">Coins with real holders, real volume and fair wallets migrate early, at $25K or $40K. Everything else migrates at $69K like usual.</p>
+        <div class="ctas"><a class="btn pri" href="#launch">Launch a coin</a><a class="btn" href="#rules">See the rules</a></div>
+      </div>
+      <div>
+        <div class="track" aria-label="Animation: a coin meets its goals and skips to migration at $25K">
+          <span class="skipped" id="skippedTag">Skipped $44K of curve</span>
+          <svg viewBox="0 0 400 300" aria-hidden="true">
+            ${gateCol(150,'$25K','Tier 1')}${gateCol(240,'$40K','Tier 2')}${gateCol(330,'$69K','Standard')}
+            <line x1="20" x2="380" y1="250" y2="250" stroke="#4b3b2c" stroke-width="3" stroke-linecap="round"/>
+            <path id="hopTrail" d="" fill="none" stroke="#ff6a2b" stroke-width="4" stroke-dasharray="1 12" stroke-linecap="round"/>
+            <g id="hopCoin" transform="translate(30 232)"><circle r="18" fill="#ff6a2b"/><text y="6" text-anchor="middle" font-family="Syne, sans-serif" font-weight="600" font-size="17" fill="#1d140c">S</text></g>
+          </svg>
+        </div>
+        <div class="goalpills"><span class="gp" data-g="0"><i></i>300 holders</span><span class="gp" data-g="1"><i></i>150 SOL volume</span><span class="gp" data-g="2"><i></i>Top 10 under 25%</span></div>
+      </div>
+    </div>
+
+    <div class="tile b-ca" id="caBox">
+      <div class="lbl">$SKIP CA</div>
+      <code id="caText">${esc(CA)}</code>
+      <div class="row"><button class="btn sm dark" type="button" id="caCopy">Copy CA</button><a class="btn sm" id="caPump" target="_blank" rel="noopener" href="https://pump.fun/coin/${esc(CA)}">pump.fun</a></div>
+    </div>
+    <div class="tile b-stat"><div class="lbl">Skipped early</div><div class="n" id="stEarly">${S.coins.filter(c=>c.migrated&&c.migrated.tier!=='Standard').length}</div><div class="l">coins migrated before $69K</div></div>
+
+    <div class="tile b-tier t1"><div class="lbl">Tier 1</div><div class="cap">$25K</div><ul><li>300+ holders</li><li>150 SOL volume</li><li>Top 10 under 25%</li></ul></div>
+    <div class="tile b-tier"><div class="lbl">Tier 2</div><div class="cap">$40K</div><ul><li>150+ holders</li><li>80 SOL volume</li><li>Top 10 under 35%</li></ul></div>
+    <div class="tile b-tier std"><div class="lbl">Everyone else</div><div class="cap">$69K</div><ul><li>No goals</li><li>The usual climb</li></ul></div>
+    <div class="tile b-stat b-x"><div class="lbl">Coins launched</div><div class="n">${S.coins.length}</div><div class="l">${Math.round(S.coins.reduce((s,c)=>s+c.vol,0)).toLocaleString()} SOL traded</div></div>
+  </section>
+
+  <div class="sec"><div><h2>Close to skipping</h2><p class="muted">Coins nearest to an early migration.</p></div><a class="btn sm" href="#coins">All coins</a></div>
+  <div class="grid">${closeList()}</div>
+
+  <div class="sec"><div><h2>How a coin skips</h2><p class="muted">Three steps. Nothing to configure.</p></div></div>
+  <div class="bento" style="grid-template-columns:repeat(3,1fr);padding:0">
+    <div class="tile"><div class="lbl">01</div><h3 style="margin-top:10px">Launch</h3><p class="muted" style="margin-top:6px">Name, ticker, picture. Your coin starts on a bonding curve with its own page.</p></div>
+    <div class="tile"><div class="lbl">02</div><h3 style="margin-top:10px">Hit the goals</h3><p class="muted" style="margin-top:6px">Skip checks every trade: holders, volume, and how much the top 10 wallets hold.</p></div>
+    <div class="tile"><div class="lbl">03</div><h3 style="margin-top:10px">Skip ahead</h3><p class="muted" style="margin-top:6px">Goals met plus the tier's market cap, and it migrates right then. No waiting for $69K.</p></div>
+  </div>
+
+  <div class="tile band"><div><h2>Earn the shortcut.</h2><p>Launching takes about a minute.</p></div><a class="btn dark" href="#launch">Launch a coin</a></div>
+</div>`;
+function gateCol(x,cap,lbl){
+  return `<g class="gatecol" data-cap="${cap}"><rect x="${x-14}" y="150" width="28" height="100" rx="8" fill="#2b2017" stroke="#4b3b2c" stroke-width="2"/>
+  <text x="${x}" y="128" text-anchor="middle" font-family="Syne, sans-serif" font-weight="600" font-size="20" fill="#f6efe4">${cap}</text>
+  <text x="${x}" y="276" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="13" fill="#9a8a76">${lbl}</text></g>`;
+}
+const closeList = () => S.coins.filter(c=>!c.migrated).sort((a,b)=>closeness(b)-closeness(a)).slice(0,3).map(coinCard).join('') || emptyTile('No coins on the curve yet.');
+
+let heroRAF;
+function startHero(){
+  cancelAnimationFrame(heroRAF);
+  const coin = $('#hopCoin'); if (!coin) return;
+  const pills=[...document.querySelectorAll('.gp')], tag=$('#skippedTag'), trail=$('#hopTrail'), g25=document.querySelector('.gatecol rect');
+  const place=(x,y)=>coin.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+  const lit = on => { g25.setAttribute('fill', on?'#ff6a2b':'#2b2017'); g25.setAttribute('stroke', on?'#ff6a2b':'#4b3b2c'); };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches){ pills.forEach(p=>p.classList.add('ok')); lit(true); place(150,60); tag.classList.add('show'); return; }
+  const CYCLE=7200;
+  function f(ts){
+    if (!document.body.contains(coin)) return;
+    const e = ts % CYCLE;
+    pills.forEach((p,i)=>p.classList.toggle('ok', e > 500 + i*650));
+    let x,y;
+    if (e < 2600){ const u=e/2600; x = 30 + 90*u; y = 232 - Math.abs(Math.sin(u*Math.PI*3))*18; trail.setAttribute('d',''); }
+    else if (e < 4600){ const u=(e-2600)/2000, k=1-(1-u)*(1-u); x = 120 + 260*k; y = 232 - 4*190*k*(1-k) - (k>.5? (k-.5)*2*150 : 0);
+      trail.setAttribute('d',`M120 232 Q 200 ${(232-210).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)}`); }
+    else { x = 440; y = -40; }
+    lit(e >= 2600 && e < 6800); tag.classList.toggle('show', e >= 3400 && e < 6800);
+    place(x,y); heroRAF = requestAnimationFrame(f);
+  }
+  heroRAF = requestAnimationFrame(f);
+}
+
+/* ---- Coins ---- */
+const ex = {q:'', f:'all', s:'new'};
+pages.coins = () => `
+<div class="wrap page">
+  <div class="sec" style="margin-top:0"><div><h1 class="ptitle">Coins</h1><p class="muted">Every coin on Skip and how close it is to skipping.</p></div><a class="btn pri" href="#launch">Launch a coin</a></div>
+  <div class="toolbar">
+    <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search name or ticker" aria-label="Search coins" value="${esc(ex.q)}"></label>
+    <div class="seg" role="group" aria-label="Filter">${[['all','All'],['curve','On the curve'],['close','Close'],['mig','Skipped'],['mine','Mine']].map(([k,l])=>`<button type="button" data-f="${k}" class="${ex.f===k?'on':''}" aria-pressed="${ex.f===k}">${l}</button>`).join('')}</div>
+    <select class="sel" id="sort" aria-label="Sort"><option value="new" ${ex.s==='new'?'selected':''}>Newest</option><option value="mc" ${ex.s==='mc'?'selected':''}>Market cap</option><option value="close" ${ex.s==='close'?'selected':''}>Closest to skipping</option></select>
+  </div>
+  <div class="grid" id="coinGrid">${coinGrid()}</div>
+</div>`;
+function coinGrid(){
+  let list = S.coins.slice(); const q = ex.q.trim().toLowerCase();
+  if (q) list = list.filter(c=>c.name.toLowerCase().includes(q)||c.ticker.toLowerCase().includes(q));
+  if (ex.f==='curve') list = list.filter(c=>!c.migrated);
+  if (ex.f==='close') list = list.filter(c=>!c.migrated && closeness(c)>.8);
+  if (ex.f==='mig') list = list.filter(c=>c.migrated);
+  if (ex.f==='mine') list = list.filter(c=>c.creator==='you');
+  if (ex.s==='new') list.sort((a,b)=>b.createdAt-a.createdAt);
+  if (ex.s==='mc') list.sort((a,b)=>(b.migrated?b.migrated.cap:mcap(b))-(a.migrated?a.migrated.cap:mcap(a)));
+  if (ex.s==='close') list.sort((a,b)=>closeness(b)-closeness(a));
+  if (!list.length){
+    if (!S.coins.length || ex.f==='mine') return emptyTile(ex.f==='mine' ? "You haven't launched a coin yet." : 'No coins yet.');
+    return `<div class="tile empty"><h3>No coins match that.</h3><p>Try another name or filter.</p><button class="btn" type="button" id="clearF">Clear filters</button></div>`;
+  }
+  return list.map(coinCard).join('');
+}
+function bindCoins(){
+  const re = () => { $('#coinGrid').innerHTML = coinGrid(); const cf=$('#clearF'); if (cf) cf.addEventListener('click',()=>{ ex.q=''; ex.f='all'; render(); }); };
+  $('#q').addEventListener('input', e=>{ ex.q = e.target.value; re(); });
+  document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{ ex.f=b.dataset.f; document.querySelectorAll('.seg button').forEach(x=>{x.classList.toggle('on',x===b); x.setAttribute('aria-pressed',x===b);}); re(); }));
+  $('#sort').addEventListener('change', e=>{ ex.s = e.target.value; re(); });
+  re();
+}
+
+/* ---- Coin page ---- */
+let cur = null, tradeSide = 'b';
+pages.coin = id => {
+  const c = coinById(id);
+  if (!c) return `<div class="wrap page"><div class="tile empty"><h3>We couldn't find that coin.</h3><p>It may have been cleared with your browser data.</p><a class="btn pri" href="#coins">See all coins</a></div></div>`;
+  cur = c.id; const st = status(c);
+  return `
+<div class="wrap page">
+  <a class="back" href="#coins">← All coins</a>
+  <div class="tile chead">
+    ${avatar(c,76)}
+    <div><h1>${esc(c.name)}</h1>
+      <div class="meta"><b style="color:var(--ink)">$${esc(c.ticker)}</b><span>·</span><span>by ${c.creator==='you'?'<span class="you">you</span>':esc(c.creator)}</span><span>·</span><span>${ago(c.createdAt)}</span><span class="pill ${st.k}" id="cStatus">${st.t}</span></div></div>
+    <div class="mc"><div class="lbl">Market cap</div><div class="n" id="cMc">${usd(c.migrated?c.migrated.cap:mcap(c))}</div></div>
+    <div class="acts"><button class="btn sm" type="button" id="copyLink">Copy link</button>
+      <a class="btn sm" target="_blank" rel="noopener" href="https://x.com/intent/tweet?text=${encodeURIComponent('$'+c.ticker+' is on Skip, the launchpad where coins skip the $69K climb.')}">Share on X</a></div>
+  </div>
+  <div class="cgrid">
+    <div class="col">
+      <div class="tile chart"><div class="sec" style="margin:0 0 8px"><h3>Market cap</h3><span class="small muted">Dashed lines are migration points</span></div><div id="cChart">${chart(c)}</div></div>
+      <div class="tile"><h3>The gates</h3><p class="small muted" style="margin-top:4px">An orange gate means the coin has met that tier's goals and will skip when it reaches that market cap.</p><div id="cLadder">${ladder(c)}</div></div>
+      <div class="tile"><h3>Goals</h3><div class="goalgrid" id="cGoals">${goals(c)}</div></div>
+      <div class="tile"><div class="sec" style="margin:0 0 4px"><h3>Recent trades</h3><span class="small muted">Live</span></div><div class="list" id="cTrades">${trades(c)}</div></div>
+    </div>
+    <div class="col">
+      <div class="tile" id="cTrade">${tradePanel(c)}</div>
+      <div class="tile"><h3>Top holders</h3><div class="list" id="cHolders" style="margin-top:6px">${holderList(c)}</div></div>
+      <div class="tile"><h3>About</h3><p class="muted" style="margin-top:6px">${esc(c.desc||'No description yet.')}</p>
+        <div class="kv" style="margin-top:10px"><span>Launched</span><b>${new Date(c.createdAt).toLocaleDateString()}</b></div>
+        <div class="kv"><span>Volume</span><b id="cVol">${sol(c.vol)}</b></div>
+        <div class="kv"><span>Holders</span><b id="cHold">${holders(c)}</b></div></div>
+    </div>
+  </div>
+</div>`;
+};
+function chart(c){
+  const W=640,H=240,P=10;
+  const pts = c.hist.length>1 ? c.hist : [[c.createdAt,c.hist[0][1]],[Date.now(),c.hist[0][1]]];
+  const t0=pts[0][0], t1=pts[pts.length-1][0]||t0+1, maxV = Math.max(STD_CAP*1.08, ...pts.map(p=>p[1]));
+  const X = t => P + (t-t0)/Math.max(1,t1-t0)*(W-2*P), Y = v => H-P - v/maxV*(H-2*P);
+  const d = pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+  const lines = [...TIERS.map(t=>[t.cap,t.name+' · '+usd(t.cap),meets(c,t)]),[STD_CAP,'Standard · $69K',false]].map(([v,l,ok])=>
+    `<line x1="${P}" x2="${W-P}" y1="${Y(v)}" y2="${Y(v)}" stroke="${ok?'#ff6a2b':'#d3c2a9'}" stroke-dasharray="4 5"/><text x="${W-P}" y="${Y(v)-6}" text-anchor="end" font-size="12" font-family="DM Sans, sans-serif" fill="#6f604f">${l}</text>`).join('');
+  const col = c.migrated ? '#1f8f63' : '#1d140c', last = pts[pts.length-1];
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Market cap chart, now ${usd(last[1])}">
+    <defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff6a2b" stop-opacity=".18"/><stop offset="1" stop-color="#ff6a2b" stop-opacity="0"/></linearGradient></defs>
+    ${lines}<path d="${d} L ${X(last[0])} ${H-P} L ${P} ${H-P} Z" fill="url(#cg)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="${X(last[0])}" cy="${Y(last[1])}" r="5" fill="#ff6a2b" stroke="#fffaf3" stroke-width="2"/></svg>`;
+}
+function ladder(c){
+  const m = c.migrated ? c.migrated.cap : mcap(c), hitName = c.migrated ? c.migrated.tier : null;
+  const pos = c.migrated ? (TIERS.find(t=>t.name===hitName)?.cap ?? STD_CAP)/STD_CAP*100 : Math.min(100, m/STD_CAP*100);
+  const gates = [...TIERS.map(t=>({cap:t.cap,name:t.name,open:meets(c,t)})),{cap:STD_CAP,name:'Standard',open:false}].map(g=>{
+    const cls = hitName===g.name ? 'hit' : (g.open && !c.migrated ? 'open' : '');
+    return `<div class="gate ${cls}" style="left:${Math.min(96,g.cap/STD_CAP*100)}%"><div class="g"></div><b>${usd(g.cap)}</b><span>${g.name}</span></div>`;
+  }).join('');
+  return `<div class="ladder"><div class="rail"></div><div class="fill ${c.migrated?'m':''}" style="width:${pos}%"></div>${gates}</div>`;
+}
+function goals(c){
+  const h = holders(c), tp = top10(c);
+  return TIERS.map(t=>{
+    const ok = meets(c,t);
+    const row = (lbl,val,need,p,good) => `<div><div class="gl"><span>${lbl}</span><b>${val} <span class="muted" style="font-weight:400">/ ${need}</span></b></div><div class="bar"><i class="${good?'ok':''}" style="width:${Math.min(100,p*100)}%"></i></div></div>`;
+    return `<div class="tierbox ${ok?'met':''}"><div class="th"><b>${t.name} · ${usd(t.cap)}</b><span class="pill ${ok?'close':''}">${ok?'Goals met':'In progress'}</span></div>
+      ${row('Holders',h,t.holders,h/t.holders,h>=t.holders)}${row('Volume',Math.round(c.vol)+' SOL',t.vol+' SOL',c.vol/t.vol,c.vol>=t.vol)}${row('Top 10 hold',tp.toFixed(1)+'%','under '+t.top+'%',Math.max(0,(100-tp)/(100-t.top)),tp<t.top)}</div>`;
+  }).join('');
+}
+const trades = c => c.trades.slice(0,10).map(t=>`<div class="li"><span>${who(t.w)}</span><span class="${t.s==='b'?'side-b':'side-s'}">${t.s==='b'?'Buy':'Sell'}</span><span>${sol(t.sol)}</span><span class="muted small">${ago(t.t)}</span></div>`).join('') || '<p class="muted small" style="padding:10px 0">No trades yet. Be the first buyer.</p>';
+function holderList(c){
+  const arr = Object.entries(c.bal).filter(([,v])=>v>1).sort((a,b)=>b[1]-a[1]), tot = arr.reduce((s,[,v])=>s+v,0) || 1;
+  return arr.slice(0,10).map(([w,v],i)=>`<div class="li"><span class="muted small" style="width:20px">${i+1}</span><span style="flex:1">${who(w)}</span><b>${(v/tot*100).toFixed(1)}%</b></div>`).join('') || '<p class="muted small" style="padding:10px 0">No holders yet.</p>';
+}
+function tradePanel(c){
+  if (c.migrated){ const early = c.migrated.tier!=='Standard';
+    return `<div class="landed"><div class="big">${check()}</div><h3>${early?'This coin skipped ahead':'This coin migrated'}</h3>
+      <p class="muted" style="margin-top:6px">$${esc(c.ticker)} migrated at ${usd(c.migrated.cap)}${early?' ('+c.migrated.tier+')':''}. Trading has moved off the curve.</p>
+      ${c.bal.you?`<div class="kv"><span>You hold</span><b>${tokf(c.bal.you)} ${esc(c.ticker)}</b></div>`:''}</div>`; }
+  const mine = c.bal.you || 0;
+  return `<div class="tabs" role="group" aria-label="Buy or sell"><button type="button" data-s="b" class="${tradeSide==='b'?'on':''}">Buy</button><button type="button" data-s="s" class="sell ${tradeSide==='s'?'on':''}">Sell</button></div>
+  <form id="tradeForm" novalidate>
+    <label class="field">${tradeSide==='b'?'Amount':'Amount to sell'}<div class="inp"><input id="amt" inputmode="decimal" autocomplete="off" placeholder="${tradeSide==='b'?'0.5':'0'}"><span class="unit">${tradeSide==='b'?'SOL':esc(c.ticker)}</span></div></label>
+    <div class="chips">${tradeSide==='b' ? ['0.1','0.5','1','2'].map(v=>`<button type="button" data-v="${v}">${v} SOL</button>`).join('') : ['25','50','100'].map(v=>`<button type="button" data-p="${v}">${v}%</button>`).join('')}</div>
+    <div class="kv"><span>You get</span><b id="est">—</b></div><div class="kv"><span>Your SOL</span><b id="mySol">${sol(S.user.sol)}</b></div><div class="kv"><span>You hold</span><b id="myTok">${tokf(mine)} ${esc(c.ticker)}</b></div>
+    <p class="err" id="tErr" style="margin-top:10px"></p>
+    <button class="btn pri go ${tradeSide==='s'?'sell':''}" type="submit">${tradeSide==='b'?'Buy':'Sell'} $${esc(c.ticker)}</button>
+  </form>`;
+}
+function bindTrade(){
+  const c = coinById(cur); if (!c || c.migrated) return;
+  document.querySelectorAll('#cTrade .tabs button').forEach(b=>b.addEventListener('click',()=>{ tradeSide=b.dataset.s; $('#cTrade').innerHTML=tradePanel(c); bindTrade(); }));
+  const amt=$('#amt'), est=$('#est'), err=$('#tErr');
+  const upd = () => { const v=parseFloat(amt.value); err.style.display='none'; if (!(v>0)) { est.textContent='—'; return; } est.textContent = tradeSide==='b' ? tokf(quoteBuy(c,v))+' '+c.ticker : sol(quoteSell(c,v)); };
+  amt.addEventListener('input', upd);
+  document.querySelectorAll('#cTrade .chips button').forEach(b=>b.addEventListener('click',()=>{ amt.value = b.dataset.v ? b.dataset.v : Math.floor((c.bal.you||0)*b.dataset.p/100); upd(); amt.focus(); }));
+  $('#tradeForm').addEventListener('submit', e=>{
+    e.preventDefault(); const v=parseFloat(amt.value); const fail = m => { err.textContent=m; err.style.display='block'; };
+    if (!(v>0)) return fail(tradeSide==='b'?'Enter how much SOL to spend.':'Enter how many tokens to sell.');
+    if (tradeSide==='b'){
+      if (v > S.user.sol) return fail(`You have ${sol(S.user.sol)}. Tap the wallet at the top to add demo SOL.`);
+      const got = buy(c,'you',v); S.user.sol -= v; toast(`Bought ${tokf(got)} $${c.ticker}`);
+    } else {
+      if (!c.bal.you) return fail(`You don't hold any $${c.ticker} yet.`);
+      if (v > c.bal.you + 1e-6) return fail(`You hold ${tokf(c.bal.you)} $${c.ticker}.`);
+      const got = sell(c,'you',v); S.user.sol += got; toast(`Sold for ${sol(got)}`);
+    }
+    save(); refreshCoin(true); updateWallet();
+  });
+}
+function refreshCoin(full){
+  const c = coinById(cur); if (!c || !$('#cChart')) return;
+  $('#cChart').innerHTML = chart(c); $('#cLadder').innerHTML = ladder(c); $('#cGoals').innerHTML = goals(c);
+  $('#cTrades').innerHTML = trades(c); $('#cHolders').innerHTML = holderList(c);
+  $('#cMc').textContent = usd(c.migrated?c.migrated.cap:mcap(c)); $('#cVol').textContent = sol(c.vol); $('#cHold').textContent = holders(c);
+  const st = status(c), sEl=$('#cStatus'); sEl.className='pill '+st.k; sEl.textContent=st.t;
+  if (full) { $('#cTrade').innerHTML = tradePanel(c); bindTrade(); }
+}
+
+/* ---- Launch ---- */
+const draft = {name:'',ticker:'',desc:'',color:COLORS[0],img:'',dev:''};
+pages.launch = () => `
+<div class="wrap page">
+  <div style="max-width:640px;margin-bottom:24px"><h1 class="ptitle">Launch a coin</h1><p class="muted" style="margin-top:8px">Your coin gets its own page right away. Hit a tier's goals and it skips ahead.</p></div>
+  <div class="lgrid">
+    <form class="tile lform" id="lf" novalidate>
+      <div class="two">
+        <label class="field" id="fName">Name<input name="name" maxlength="32" placeholder="Paper Plane" value="${esc(draft.name)}" autocomplete="off"><span class="err">Add a name for your coin.</span></label>
+        <label class="field" id="fTicker">Ticker<input name="ticker" maxlength="10" placeholder="PLANE" value="${esc(draft.ticker)}" autocomplete="off"><span class="hint">Letters and numbers, up to 10.</span><span class="err">Add a ticker using letters and numbers.</span></label>
+      </div>
+      <label class="field">Description<textarea name="desc" maxlength="280" placeholder="What's your coin about?">${esc(draft.desc)}</textarea><span class="hint">Optional. Up to 280 characters.</span></label>
+      <div class="field"><span>Picture</span>
+        <div class="upload"><span id="upPrev">${avatar({ticker:draft.ticker||'?',color:draft.color,img:draft.img},56)}</span>
+          <label class="btn sm" for="img">Upload image</label><input id="img" type="file" accept="image/*" hidden>${draft.img?'<button class="btn sm" type="button" id="rmImg">Remove</button>':''}</div>
+        <span class="hint">No image? We'll make one from your ticker and this color.</span>
+        <div class="swatches" role="radiogroup" aria-label="Avatar color">${COLORS.map(c=>`<button type="button" role="radio" aria-checked="${c===draft.color}" aria-label="Color ${c}" data-c="${c}" class="${c===draft.color?'on':''}" style="background:${c};box-shadow:inset 0 0 0 1px #0001"></button>`).join('')}</div>
+      </div>
+      <label class="field" id="fDev">First buy (optional)<div class="inp"><input name="dev" inputmode="decimal" placeholder="0" value="${esc(draft.dev)}" autocomplete="off"><span class="unit">SOL</span></div>
+        <span class="hint">Buy your own coin at launch. Max 5 SOL so nobody starts with a whale bag.</span><span class="err" id="devErr"></span></label>
+      <div class="rulebox">Skips at <b>$25K</b> with 300 holders, 150 SOL volume and top 10 under 25%. Skips at <b>$40K</b> with 150 holders, 80 SOL and top 10 under 35%. Otherwise migrates at <b>$69K</b>.</div>
+      <button class="btn pri" type="submit" style="justify-self:start">Launch coin</button>
+    </form>
+    <div class="preview"><div class="lbl">Preview</div><div id="lPrev">${previewCard()}</div></div>
+  </div>
+</div>`;
+function previewCard(){
+  const c = newCoin({name:draft.name||'Your coin',ticker:(draft.ticker||'TICKER').toUpperCase(),desc:draft.desc||'Your description shows here.',color:draft.color,img:draft.img,creator:'you',createdAt:Date.now()});
+  const dev = Math.min(5, parseFloat(draft.dev)||0); if (dev>0) buy(c,'you',dev);
+  return coinCard(c).replace('<a ','<div ').replace(/<\/a>\s*$/,'</div>').replace(/href="[^"]*"/,'');
+}
+function bindLaunch(){
+  const f = $('#lf');
+  const rePrev = () => { $('#lPrev').innerHTML = previewCard(); $('#upPrev').innerHTML = avatar({ticker:(draft.ticker||'?').toUpperCase(),color:draft.color,img:draft.img},56); };
+  const validName = () => draft.name.trim().length>0, validTick = () => /^[A-Za-z0-9]{1,10}$/.test(draft.ticker.trim());
+  const devMsg = () => { const v=draft.dev.trim(); if (!v) return ''; const n=parseFloat(v); if (isNaN(n)||n<0) return 'Enter a number, like 0.5.'; if (n>5) return 'First buys are capped at 5 SOL.'; if (n>S.user.sol) return `You have ${sol(S.user.sol)}. Tap the wallet at the top to add demo SOL.`; return ''; };
+  const mark = (id,bad,msg) => { const el=$(id); el.classList.toggle('bad',bad); if (msg!==undefined) el.querySelector('.err').textContent=msg; };
+  f.name.addEventListener('input', e=>{ draft.name=e.target.value; if (validName()) mark('#fName',false); rePrev(); });
+  f.ticker.addEventListener('input', e=>{ e.target.value=e.target.value.replace(/[^A-Za-z0-9]/g,'').toUpperCase(); draft.ticker=e.target.value; if (validTick()) mark('#fTicker',false); rePrev(); });
+  f.desc.addEventListener('input', e=>{ draft.desc=e.target.value; rePrev(); });
+  f.dev.addEventListener('input', e=>{ draft.dev=e.target.value; if (!devMsg()) mark('#fDev',false); rePrev(); });
+  f.name.addEventListener('blur', ()=>mark('#fName',!validName()));
+  f.ticker.addEventListener('blur', ()=>mark('#fTicker',!validTick()));
+  f.dev.addEventListener('blur', ()=>{ const m=devMsg(); mark('#fDev',!!m,m); });
+  document.querySelectorAll('.swatches button').forEach(b=>b.addEventListener('click',()=>{ draft.color=b.dataset.c; document.querySelectorAll('.swatches button').forEach(x=>{x.classList.toggle('on',x===b); x.setAttribute('aria-checked',x===b);}); rePrev(); }));
+  $('#img').addEventListener('change', e=>{
+    const file=e.target.files[0]; if (!file) return; const rd=new FileReader();
+    rd.onload = () => { const im=new Image(); im.onload = () => { const cv=document.createElement('canvas'); cv.width=cv.height=160; const s=Math.min(im.width,im.height);
+      cv.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,160,160); draft.img=cv.toDataURL('image/jpeg',.82); $('#view').innerHTML=pages.launch(); bindLaunch(); };
+      im.onerror = () => toast("That file couldn't be read as an image. Try a PNG or JPG."); im.src=rd.result; };
+    rd.readAsDataURL(file);
+  });
+  const rm=$('#rmImg'); if (rm) rm.addEventListener('click', ()=>{ draft.img=''; $('#view').innerHTML=pages.launch(); bindLaunch(); });
+  f.addEventListener('submit', e=>{
+    e.preventDefault(); const dm=devMsg();
+    mark('#fName',!validName()); mark('#fTicker',!validTick()); mark('#fDev',!!dm,dm);
+    if (!validName()||!validTick()||dm){ const first=f.querySelector('.bad input'); if (first) first.focus(); return; }
+    const c = newCoin({name:draft.name.trim(),ticker:draft.ticker.trim().toUpperCase(),desc:draft.desc.trim(),color:draft.color,img:draft.img,creator:'you',createdAt:Date.now()});
+    const dev=parseFloat(draft.dev)||0; if (dev>0){ buy(c,'you',dev); S.user.sol-=dev; }
+    S.coins.unshift(c); save(); updateWallet(); Object.assign(draft,{name:'',ticker:'',desc:'',img:'',dev:''});
+    toast(`$${c.ticker} is live. This is its page.`); location.hash='coin-'+c.id;
+  });
+}
+
+/* ---- Rules ---- */
+pages.rules = () => `
+<div class="wrap page">
+  <div style="max-width:780px"><span class="kicker">The rules</span><h1 class="ptitle" style="margin-top:14px">Coins that earn it skip the climb.</h1>
+  <p class="muted" style="font-size:18px;margin-top:14px">Every coin starts on a bonding curve. Usually that means climbing to about $69K before migrating, and most coins never get there. Skip checks every trade for a real community. When a coin has one, it migrates early.</p></div>
+  <div class="tile" style="margin-top:28px">
+    <div class="sec" style="margin:0"><h2>The tiers</h2><span class="small muted">A coin migrates at the first tier whose goals and market cap it reaches.</span></div>
+    <table class="tiers"><thead><tr><th>Tier</th><th>Migrates at</th><th>Holders</th><th>Volume</th><th class="hide-s">Top 10 hold</th></tr></thead><tbody>
+      <tr><td>Tier 1</td><td class="cap" style="color:var(--or-deep)">$25K</td><td>300+</td><td>150 SOL</td><td class="hide-s">under 25%</td></tr>
+      <tr><td>Tier 2</td><td class="cap" style="color:var(--or-deep)">$40K</td><td>150+</td><td>80 SOL</td><td class="hide-s">under 35%</td></tr>
+      <tr><td>Standard</td><td class="cap muted">$69K</td><td class="muted">no goals</td><td class="muted">no goals</td><td class="hide-s muted">no goals</td></tr></tbody></table>
+  </div>
+  <div class="bento" style="grid-template-columns:1fr 1fr;padding:14px 0 0">
+    <div class="tile"><h3>What the goals check</h3>
+      <div class="kv" style="margin-top:12px"><span><b style="color:var(--ink)">Holders</b>: wallets holding the coin right now.</span></div>
+      <div class="kv"><span><b style="color:var(--ink)">Volume</b>: all SOL traded on the curve, buys and sells.</span></div>
+      <div class="kv"><span><b style="color:var(--ink)">Top 10 hold</b>: share held by the 10 biggest wallets. Lower is fairer.</span></div></div>
+    <div class="tile"><h3>What happens when a coin skips</h3><p class="muted" style="margin-top:12px">The curve closes and liquidity moves to the AMM, the same as a standard migration, just sooner. The coin's page keeps its history and shows which gate it went through.</p></div>
+  </div>
+  <div class="tile qa" style="margin-top:14px"><h2 style="margin-bottom:6px">Questions</h2>
+    <details open><summary>Why migrate early?</summary><p>Most coins stall on the curve long before $69K, even with a real community behind them. Skip lets those coins move on once they've proven it.</p></details>
+    <details><summary>Can someone fake the goals?</summary><p>The top 10 check stops one wallet from forcing a coin through, and first buys are capped at 5 SOL. Once Skip is live, wallets bundled with the creator won't count as holders.</p></details>
+    <details><summary>What if my coin misses every tier?</summary><p>Nothing is lost. It stays on the curve and migrates at the standard $69K.</p></details>
+    <details><summary>Can I pick my own migration cap?</summary><p>No. Nobody picks it. The coin earns it, so an early skip tells buyers something real.</p></details>
+    <details><summary>What is $SKIP?</summary><p>The official Skip token and the first coin on Skip.</p></details>
+    <details><summary>Is this live?</summary><p>Not yet. Skip runs in demo mode: launches, trades and migrations work in your browser with demo SOL. Nothing touches the blockchain.</p></details>
+  </div>
+  <div class="tile band"><div><h2>Try it now.</h2><p>Launch a demo coin and push it through a gate.</p></div><a class="btn dark" href="#launch">Launch a coin</a></div>
+</div>`;
+
+/* ---- Skipped ---- */
+pages.skipped = () => {
+  const m = S.coins.filter(c=>c.migrated).sort((a,b)=>b.migrated.at-a.migrated.at), e = m.filter(c=>c.migrated.tier!=='Standard');
+  const stat = (n,l) => `<div class="tile b-stat"><div class="n" style="margin-top:0">${n}</div><div class="l">${l}</div></div>`;
+  return `
+<div class="wrap page">
+  <h1 class="ptitle">Skipped</h1><p class="muted" style="margin-top:6px">Every coin that migrated, and how much of the curve it skipped.</p>
+  <div class="bento" style="padding:22px 0 14px">${stat(m.length,'Migrated')}${stat(e.length,'Skipped early')}${stat(m.filter(c=>c.migrated.tier==='Tier 1').length,'Through the $25K gate')}${stat(m.filter(c=>c.migrated.tier==='Tier 2').length,'Through the $40K gate')}</div>
+  <div class="tile" style="padding:0">${ !m.length ? `<div class="empty"><h3>No coins have skipped yet.</h3><p>Launch one and work toward the $25K gate.</p><a class="btn pri" href="#launch">Launch a coin</a></div>` :
+    `<div class="mrow h"><span>Coin</span><span>Migrated at</span><span>Gate</span><span class="hide-s">Curve skipped</span></div>` + m.map(c=>{ const saved=Math.max(0,STD_CAP-c.migrated.cap);
+      return `<a class="mrow" href="#coin-${c.id}"><span class="c">${avatar(c,40)}<div><b>${esc(c.name)}</b><span class="small muted">$${esc(c.ticker)} · ${ago(c.migrated.at)}</span></div></span>
+      <span style="font-weight:600">${usd(c.migrated.cap)}</span><span><span class="pill ${c.migrated.tier!=='Standard'?'close':''}">${c.migrated.tier}</span></span>
+      <span class="hide-s ${saved>2000?'saved':'muted'}">${saved>2000?usd(saved):'—'}</span></a>`; }).join('') }</div>
+</div>`;
+};
+
+/* ===== Router ===== */
+function render(){
+  const h = location.hash.slice(1) || 'home', [r, ...rest] = h.split('-');
+  const name = r==='coin' ? 'coin' : (pages[r] ? r : 'home');
+  $('#view').innerHTML = name==='coin' ? pages.coin(rest.join('-')) : pages[name]();
+  if (name!=='coin') cur = null;
+  document.querySelectorAll('[data-r]').forEach(a=>{ const on = a.dataset.r===name || (name==='coin' && a.dataset.r==='coins'); a.classList.toggle('on',on); on ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'); });
+  document.title = name==='coin' && cur ? `$${coinById(cur).ticker} · Skip` : ({home:'Skip — skip the $69K climb',coins:'Coins · Skip',launch:'Launch · Skip',rules:'Rules · Skip',skipped:'Skipped · Skip'}[name]);
+  window.scrollTo(0,0);
+  if (name==='home'){
+    startHero(); const box=$('#caBox');
+    if (CA.startsWith('SKIP_CA')){ $('#caText').textContent='Dropping soon'; box.classList.add('pending'); $('#caPump').style.display='none'; $('#caCopy').style.display='none'; }
+    else $('#caCopy').addEventListener('click',()=>{ navigator.clipboard?.writeText(CA).then(()=>toast('CA copied'),()=>toast("Couldn't copy. Select the CA and copy it by hand.")); });
+  }
+  if (name==='coins') bindCoins();
+  if (name==='launch') bindLaunch();
+  if (name==='coin' && cur){ bindTrade(); $('#copyLink').addEventListener('click',()=>{ navigator.clipboard?.writeText(location.href).then(()=>toast('Link copied'),()=>toast("Couldn't copy the link.")); }); }
+}
+load(); updateWallet();
+if (!CA.startsWith('SKIP_CA')) $('#notice').innerHTML = '<b>$SKIP is live on pump.fun.</b> Launches here are previews until the launchpad goes live.';
+$('#wallet').addEventListener('click', ()=>{ S.user.sol += 10; save(); updateWallet(); toast('Added 10 demo SOL'); const ms=$('#mySol'); if (ms) ms.textContent=sol(S.user.sol); });
+addEventListener('hashchange', render);
+render();
+</script>
+</body></html>

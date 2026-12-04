@@ -145,6 +145,7 @@ async function state() {
     settings: await settings(),
     connected: (await local.get('connectedOrigins')) || [],
     taught: teachInfo(await local.get('pumpTpl')),
+    launchSplit: (await local.get('launchSplit')) || null,
     jobs: { tp: await tpView(), thesis: await session.get('job_thesis'), buy: await session.get('job_buy'), follow: await session.get('job_follow'), like: await session.get('job_like'), likes: await likeRunList() },
     teachLog: (await session.get('teachLog')) || [],
   };
@@ -1007,6 +1008,64 @@ async function runBuy({ mint, addresses, mode, amount }) {
     job.done = true; await save(); await logTrade(job);
   })());
   return job;
+}
+
+
+// ---------------- launch split: fund fresh sniper wallets from the dev wallet ----------------
+// Makes N new wallets, saves their keys, and funds them from the dev wallet in one transaction with uneven
+// amounts (the split dev buy) plus fees. The launch screen then ticks them as snipers so they buy in the
+// launch bundle. The split is kept so the holdings disclosure for X can list every wallet.
+async function launchSplit({ dev, ticker, count, totalSol, spreadPct, password }) {
+  ticker = String(ticker || '').replace(/^\$/, '').replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10) || 'LAUNCH';
+  const n = Math.floor(Number(count));
+  if (!(n >= 1 && n <= 20)) throw new Error('Use 1 to 20 wallets');
+  if (!b58.isAddress(dev)) throw new Error('Pick the dev wallet first');
+  const total = S.toRaw(String(totalSol), 9);
+  if (total / BigInt(n) < 1_000_000n) throw new Error('That is less than 0.001 SOL per wallet');
+  const BUFFER = RESERVE_LAMPORTS + 3_000_000n; // fees + token account, on top of each buy
+  const s = await settings();
+  const have = BigInt((await balances(s.rpc, [dev]))[dev] || 0);
+  const need = total + BUFFER * BigInt(n) + 10_000_000n;
+  if (have < need) throw new Error(`Dev wallet has ${S.fromRaw(have, 9)} SOL, needs ${S.fromRaw(need, 9)} SOL to fund these`);
+
+  // Keys are saved before any SOL moves, so no funds land in a wallet Truth can't sign for.
+  const keys = await unlock(password);
+  const g = await groupsInfo();
+  const made = [];
+  for (let i = 0; i < n; i++) {
+    const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+    const seed = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey)).slice(16);
+    const address = b58.encode(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
+    let k = i + 1, name = `$${ticker} ${k}`;
+    while (keys.some(x => x.name === name)) name = `$${ticker} ${++k}`;
+    keys.push({ name, address, seed: b58.encode(seed) });
+    made.push({ name, address });
+  }
+  await saveVault(password, keys);
+  const map = (await local.get('walletGroups')) || {};
+  for (const w of made) map[w.address] = g.map[dev] || g.active;
+  await local.set('walletGroups', map);
+
+  const j = Math.max(0, Math.min(90, Number(spreadPct) || 0)) / 100;
+  const wts = made.map(() => 1 + (Math.random() * 2 - 1) * j), sum = wts.reduce((a, b) => a + b, 0);
+  const amts = wts.map(x => BigInt(Math.floor(Number(total) * x / sum)));
+  amts[0] += total - amts.reduce((a, b) => a + b, 0n);
+
+  const seed = await seedFor(dev);
+  const ixs = [S.ix.setCuLimit(1000 + 450 * n)];
+  if (s.priorityMicroLamports > 0) ixs.push(S.ix.setCuPrice(BigInt(s.priorityMicroLamports)));
+  made.forEach((w, i) => ixs.push(S.ix.solTransfer(dev, w.address, amts[i] + BUFFER)));
+  const { value } = await S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }]);
+  const { message } = S.compileMessage(dev, ixs, value.blockhash);
+  const tx = S.serializeTx(message, [await K.sign(seed, message)]);
+  if (tx.length > 1232) throw new Error('Too many wallets for one transaction. Use fewer.');
+  const signature = await S.sendRawTx(s.rpc, tx);
+  await S.waitForConfirm(s.rpc, signature);
+
+  const split = { dev, ticker, at: Date.now(), signature, wallets: made.map((w, i) => ({ ...w, lamports: amts[i].toString() })) };
+  await local.set('launchSplit', split);
+  await logActivity({ kind: 'send', at: Date.now(), from: dev, asset: { kind: 'SOL', mint: null }, label: `$${ticker} launch split`, per: '0', decimals: 9, recipients: made.map(w => w.address), notSent: [], signatures: [signature], error: null });
+  return { ...(await state()), split };
 }
 
 // ---------------- launch + snipe: create a coin and buy it first ----------------
@@ -2161,6 +2220,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'buyRun': return runBuy(msg);
       case 'sellRun': return runSell(msg);
       case 'launchRun': return runLaunch(msg);
+      case 'launchSplit': return launchSplit(msg);
+      case 'launchSplitClear': await local.set('launchSplit', null); return state();
       case 'tpStop': case 'tpClear': case 'tpTarget': case 'tpSellNow': return tpCall(msg);
       case 'tokenBalances': return tokenBalances((await settings()).rpc, msg.mint, msg.addresses);
       case 'clearJob': await session.del('job_' + msg.kind); return state();

@@ -489,6 +489,7 @@ function launchJobHtml(job, p) {
       <div class="sub num">${fromRaw(BigInt(r.lamports), 9)} SOL · ${role(r)}</div>
       ${r.error && (landed || r.role !== 'after') && !(job.done && !landed && r.error === job.error) ? `<div class="sub" style="color:var(--loss)">${esc(r.error)}</div>` : ''}</div>
       ${r.signature && r.state === 'bought' ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${r.signature}">${I.ext}</a>` : ''}</div>`).join('')}</div>
+    ${job.done && landed && st.launchSplit?.dev === job.rows[0]?.address ? `<div class="actions"><button class="btn" data-disc="${esc(job.mint)}">Copy disclosure for X</button></div><p class="hint">Dev wallet, CA and every split wallet with its buy.</p>` : ''}
     ${job.done ? `<div class="actions"><button class="btn primary" id="${p}done">Done</button></div>` : '<p class="hint">You can close this popup. It keeps running.</p>'}`;
 }
 function jobHtml(job, p = '') {
@@ -1484,6 +1485,19 @@ function wireTp() {
 // The dev wallet creates the coin; the first 4 sniper wallets are in the same Jito bundle (same block, before
 // anyone else). Sniper wallets past 4 buy right after it lands.
 const LAUNCH_BLOCK0 = 4;
+const lsplit = { n: '4', total: '', spread: '25', pw: '', busy: false, err: '' };
+// Public holdings disclosure for the coin's X: dev wallet, CA (once launched) and every split wallet's buy.
+function splitDisclosure(sp, mint) {
+  const tot = sp.wallets.reduce((a, w) => a + BigInt(w.lamports), 0n);
+  return [`$${sp.ticker} dev holdings disclosure`, '',
+    `The dev buy (${fromRaw(tot, 9)} SOL) was split across ${sp.wallets.length} wallets that bought in the launch bundle. All of them are the dev's.`, '',
+    `Dev wallet: ${sp.dev}`, ...(mint ? [`CA: ${mint}`] : []), '',
+    ...sp.wallets.map((w, i) => `${i + 1}. ${w.address} (${fromRaw(BigInt(w.lamports), 9)} SOL)`)].join('\n');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-disc]'); if (!b || !st?.launchSplit) return;
+  e.preventDefault(); copy(splitDisclosure(st.launchSplit, b.dataset.disc || ''), 'Disclosure copied');
+});
 const launch = { dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '0.5', tip: '0.003', tp: '', snipe: {}, order: [], same: '', stage: 'form', busy: false };
 const launchSnipers = () => launch.order.filter(a => a !== launch.dev && st.wallets.some(w => w.address === a) && launch.snipe[a] != null);
 const solOk = (x) => /^\d*\.?\d+$/.test(String(x || '').trim()) && Number(x) > 0;
@@ -1562,6 +1576,21 @@ function viewBundleLaunch(v) {
       <select id="lDev">${st.wallets.map(w => `<option value="${w.address}" ${w.address === launch.dev ? 'selected' : ''}>${esc(w.name)}${p.ready ? ' · ' + fmtNum(fromRaw(BigInt(trade.bal[w.address] || 0), 9), 3) + ' SOL' : ''}</option>`).join('')}</select></label>
     <label class="field"><span class="lbl">Dev buy</span><div class="with"><input id="lDevBuy" inputmode="decimal" value="${esc(launch.devBuy)}" placeholder="e.g. 0.5" autocomplete="off"><span class="unit">SOL</span></div></label>
 
+    <h3 class="sec" style="margin-top:20px">Split dev buy into fresh wallets</h3>
+    <p class="hint" style="margin-top:0">Makes new wallets, funds them from <b>${esc(nameOf(launch.dev))}</b> with uneven amounts, and ticks them below as snipers. The first ${LAUNCH_BLOCK0} buy in block 0 with the create.</p>
+    ${st.launchSplit && st.launchSplit.dev === launch.dev ? `<div class="note ok">Last split: $${esc(st.launchSplit.ticker)} · ${plural(st.launchSplit.wallets.length, 'wallet')} · ${fromRaw(st.launchSplit.wallets.reduce((a, w) => a + BigInt(w.lamports), 0n), 9)} SOL <button class="link" data-disc="">Copy disclosure</button> · <button class="link muted" id="lsClear">Forget</button></div>` : ''}
+    <div class="grid2">
+      <label class="field"><span class="lbl">Wallets</span><input id="lsN" inputmode="numeric" maxlength="2" value="${esc(lsplit.n)}" autocomplete="off"></label>
+      <label class="field"><span class="lbl">Total buy</span><div class="with"><input id="lsTotal" inputmode="decimal" placeholder="e.g. 2" value="${esc(lsplit.total)}" autocomplete="off"><span class="unit">SOL</span></div></label>
+    </div>
+    <div class="grid2">
+      <label class="field"><span class="lbl">Spread</span><div class="with"><input id="lsSpread" inputmode="decimal" value="${esc(lsplit.spread)}" autocomplete="off"><span class="unit">±%</span></div></label>
+      <label class="field"><span class="lbl">Truth password</span><input id="lsPw" type="password" autocomplete="current-password" value="${esc(lsplit.pw)}"></label>
+    </div>
+    <p class="hint">Each wallet also gets ~0.015 SOL for fees. Up to ${LAUNCH_BLOCK0} land in block 0, any more buy right after.</p>
+    ${lsplit.err ? `<p class="err">${esc(lsplit.err)}</p>` : ''}
+    <div class="actions"><button class="btn" id="lsGo" ${lsplit.busy || !launch.dev ? 'disabled' : ''}>${lsplit.busy ? 'Funding…' : 'Make & fund wallets'}</button></div>
+
     <div class="row sec-row" style="margin-top:20px"><h3 class="sec">Sniper wallets · ${p.sn.length}</h3><span class="inline"><button class="btn icon ghost" id="rl" title="Refresh balances" aria-label="Refresh balances">${I.refresh}</button></span></div>
     <p class="hint" style="margin-top:0">The first ${LAUNCH_BLOCK0} you tick buy in block 0 with the create (${n0}/${LAUNCH_BLOCK0} used). Any more buy right after it lands.</p>
     <label class="field"><span class="lbl">Same amount for every ticked wallet</span><div class="with"><input id="lSame" inputmode="decimal" value="${esc(launch.same)}" placeholder="e.g. 0.25" autocomplete="off"><button class="btn sm" id="lApply">Apply</button></div></label>
@@ -1606,6 +1635,26 @@ function viewBundleLaunch(v) {
   on('#lApply', 'click', (e) => { e.preventDefault(); for (const a of launchSnipers()) launch.snipe[a] = launch.same.trim(); render(); });
   $$('[data-tip]').forEach(b => b.onclick = (e) => { e.preventDefault(); launch.tip = b.dataset.tip; render(); });
   on('#review', 'click', () => { launch.stage = 'review'; render(); });
+  on('#lsN', 'input', (e) => { lsplit.n = e.target.value.trim(); });
+  on('#lsTotal', 'input', (e) => { lsplit.total = e.target.value.trim(); });
+  on('#lsSpread', 'input', (e) => { lsplit.spread = e.target.value.trim(); });
+  on('#lsPw', 'input', (e) => { lsplit.pw = e.target.value; });
+  on('#lsClear', 'click', async (e) => { e.preventDefault(); st = await send({ type: 'launchSplitClear' }); render(); });
+  on('#lsGo', 'click', async () => {
+    if (lsplit.busy) return;
+    if (!lsplit.pw) { lsplit.err = 'Enter your Truth password'; return render(); }
+    if (!solOk(lsplit.total)) { lsplit.err = 'Enter the total buy in SOL'; return render(); }
+    lsplit.busy = true; lsplit.err = ''; render();
+    try {
+      const r = await send({ type: 'launchSplit', dev: launch.dev, ticker: launch.symbol || 'LAUNCH', count: lsplit.n, totalSol: lsplit.total, spreadPct: lsplit.spread, password: lsplit.pw });
+      st = r;
+      for (const w of r.split.wallets) { launch.snipe[w.address] = fromRaw(BigInt(w.lamports), 9); launch.order = [...launch.order.filter(x => x !== w.address), w.address]; }
+      lsplit.pw = ''; lsplit.total = '';
+      trade.bal = null; trade.balErr = '';
+      toast(`Funded ${plural(r.split.wallets.length, 'wallet')} and ticked them as snipers`);
+    } catch (e) { lsplit.err = e.message; }
+    lsplit.busy = false; render();
+  });
 }
 
 // ---------------- Callout templates ----------------

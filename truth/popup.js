@@ -1816,7 +1816,8 @@ function drawCoinChart() {
   if (avg) { lo = Math.min(lo, avg); hi = Math.max(hi, avg); }
   const pad = (hi - lo) * 0.1 || hi * 0.02; lo -= pad; hi += pad;
   const X = (i) => (i - firstI + 0.5) * cw, Y = (v) => PT + (H - PT - PB) * (1 - (v - lo) / (hi - lo));
-  const ax = usd ? fmtCompact : (x) => x.toFixed(1);
+  const span = hi - lo;
+  const ax = usd ? (v) => v >= 1e6 ? '$' + (v / 1e6).toFixed(span < 2e5 ? 3 : 2) + 'M' : v >= 1e3 ? '$' + (v / 1e3).toFixed(span < 800 ? 3 : span < 8000 ? 2 : 1) + 'K' : '$' + v.toFixed(span < 20 ? 2 : 0) : (x) => x.toFixed(span < 1 ? 3 : 1);
   const grid = [0, 1, 2, 3, 4].map(i => { const v = lo + (hi - lo) * (i + 0.5) / 5; return `<line x1="0" x2="${W - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W - PR + 8}" y="${Y(v) + 4}" class="cd-tx">${ax(v)}</text>`; }).join('');
   const bw = Math.max(1, Math.min(cw * 0.7, 18));
   const bars = view.map(c => { const col = c.c >= c.o ? 'var(--gain)' : 'var(--loss)', y1 = Y(Math.max(c.o, c.c)), y2 = Y(Math.min(c.o, c.c)); return `<line x1="${X(c.i)}" x2="${X(c.i)}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}"/><rect x="${X(c.i) - bw / 2}" y="${y1}" width="${bw}" height="${Math.max(1, y2 - y1)}" fill="${col}"/>`; }).join('');
@@ -1827,7 +1828,8 @@ function drawCoinChart() {
     return `<g><circle cx="${X(c.i)}" cy="${y}" r="9" fill="${buy ? 'var(--gain)' : 'var(--loss)'}"/><text x="${X(c.i)}" y="${y + 4}" text-anchor="middle" class="cd-mk">${buy ? 'B' : 'S'}</text><title>${buy ? 'Bought' : `Sold ${e.pct}%`}${e.sol != null ? ' · ' + e.sol.toFixed(3) + ' SOL' : ''}</title></g>`;
   }).join('');
   const tl = (k) => new Date(k * step).toLocaleTimeString([], step < 60000 ? { hour: 'numeric', minute: '2-digit', second: '2-digit' } : { hour: 'numeric', minute: '2-digit' });
-  const times = [0.08, 0.36, 0.64, 0.92].map(f => { const c = view[Math.min(view.length - 1, Math.round((view.length - 1) * f))]; return c ? `<text x="${X(c.i)}" y="${H - 7}" text-anchor="middle" class="cd-tx">${tl(c.k)}</text>` : ''; }).join('');
+  let lastX = -999;
+  const times = [...new Set([0.08, 0.36, 0.64, 0.92].map(f => Math.min(view.length - 1, Math.round((view.length - 1) * f))))].map(ix => { const c = view[ix], px = c ? Math.min(W - PR - 46, Math.max(46, X(c.i))) : 0; if (!c || px - lastX < 110) return ''; lastX = px; return `<text x="${px}" y="${H - 7}" text-anchor="middle" class="cd-tx">${tl(c.k)}</text>`; }).join('');
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Market cap candles. Drag to move, scroll to zoom.">
     ${grid}${bars}
     ${avg ? `<line x1="0" x2="${W - PR}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--warn)" stroke-dasharray="6 4"/><text x="8" y="${Y(avg) - 5}" class="cd-tx" fill="var(--warn)">Average buy</text>` : ''}
@@ -1910,7 +1912,7 @@ function viewCoin() {
       ${busy ? `<div class="note">${job.side === 'sell' ? 'Selling' : 'Buying'} from ${plural(job.rows.length, 'wallet')}…</div>` : ''}
       <div class="cdx-bar" style="margin-top:14px"><div class="seg"><button data-ct="wallets" class="${coin.tabs === 'wallets' ? 'active' : ''}">My wallets · ${cd.wallets.length}</button><button data-ct="trades" class="${coin.tabs === 'trades' ? 'active' : ''}">My trades · ${(cd.events || []).length}</button></div>
         <span class="inline"><button class="link muted" id="cdAll">${picked.length ? 'Untick all' : 'Tick all'}</button><button class="link muted" id="cdHide">${coin.hideEmpty ? 'Show empty' : 'Hide empty'}</button></span></div>
-      ${coin.tabs === 'trades' ? `<div class="cdx-table">${(cd.events || []).slice().reverse().map(e => `<div class="cdx-tr"><span class="${e.kind === 'buy' ? 'pos' : 'neg'}">${e.kind === 'buy' ? 'Buy' : `Sell ${e.pct}%`}</span><span>${plural(e.wallets, 'wallet')} · ${e.by === 'rule' ? 'auto-sell' : e.by === 'you' ? 'you' : 'Bundle'}</span><span class="num">${e.sol != null ? e.sol.toFixed(3) + ' SOL' : '…'}</span><span class="sub">${ago(e.at)}</span></div>`).join('') || '<div class="cdx-tr"><span class="sub">No trades from here yet.</span></div>'}</div>`
+      ${coin.tabs === 'trades' ? `<div class="cdx-table">${(cd.events || []).slice().reverse().map(e => `<div class="cdx-tr cdx-trd"><span class="${e.kind === 'buy' ? 'pos' : 'neg'}">${e.kind === 'buy' ? 'Buy' : `Sell ${Number(e.pct).toFixed(Number(e.pct) % 1 ? 1 : 0)}%`}</span><span>${plural(e.wallets, 'wallet')} · ${e.by === 'rule' ? 'auto-sell' : e.by === 'you' ? 'you' : 'Bundle'}</span><span class="num">${e.sol != null ? e.sol.toFixed(3) + ' SOL' : '…'}</span><span class="sub">${ago(e.at)}</span></div>`).join('') || '<div class="cdx-tr cdx-trd"><span class="sub">No trades from here yet.</span></div>'}</div>`
       : `<div class="cdx-table"><div class="cdx-tr cdx-th"><span></span><span>Wallet</span><span>Supply</span><span>Balance</span><span>Buy · % of SOL</span><span>Sell · % of bag</span></div>
         ${rows.map(a => { const r = rawOf(a); return `<div class="cdx-tr${coin.sel.has(a) ? ' sel' : ''}"><span><input type="checkbox" data-sel="${a}" ${coin.sel.has(a) ? 'checked' : ''} aria-label="Select ${esc(nameOf(a))}"></span>
           <span class="trunc"><b>${esc(nameOf(a))}</b>${a === cd.dev ? ' <span class="badge on">Dev</span>' : ''}</span>

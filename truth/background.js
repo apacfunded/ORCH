@@ -1606,6 +1606,9 @@ async function claimCreatorFees(address, send) {
   if (!b58.isAddress(address)) throw new Error('Pick the creator (dev) wallet');
   const s = await settings();
   const seed = await seedFor(address);
+  const who = ((await local.get('wallets')) || []).find(w => w.address === address)?.name || address.slice(0, 4) + '…';
+  const have = BigInt((await balances(s.rpc, [address]))[address] || 0);
+  if (have < 2_000_000n) throw new Error(`${who} has ${S.fromRaw(have, 9)} SOL, so it can't pay the network fee for the claim. Send it about 0.005 SOL, then try again. If ${who} isn't the wallet that created the coin, tick the creator wallet in the table first.`);
   let res;
   try { res = await fetch('https://pumpportal.fun/api/trade-local', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publicKey: address, action: 'collectCreatorFee', priorityFee: 0.00001, pool: 'pump' }), signal: AbortSignal.timeout(12000) }); }
   catch (e) { throw new Error('Couldn\'t reach PumpPortal to build the claim (' + e.message + ')'); }
@@ -1614,7 +1617,7 @@ async function claimCreatorFees(address, send) {
   const { signerKeys, numSigs, message } = S.splitTx(tx);
   if (signerKeys[0] !== address || numSigs !== 1) throw new Error('PumpPortal returned a claim for the wrong wallet');
   const sim = await simulate(s.rpc, tx, address);
-  if (sim.error) throw new Error(/custom program error|insufficient|0x/i.test(sim.error) ? 'Nothing to claim right now for this wallet.' : sim.error);
+  if (sim.error) throw new Error(/AccountNotFound/i.test(sim.error) ? `${who} has no creator rewards account yet, so there is nothing to claim. Rewards show up after the coin it created has traded.` : /custom program error|insufficient|0x/i.test(sim.error) ? `Nothing to claim right now for ${who}.` : sim.error);
   const sol = sim.solChange ?? 0;
   if (!send) return { sol, address };
   if (!(sol > 0)) throw new Error('Nothing to claim right now for this wallet.');
@@ -1632,6 +1635,7 @@ async function cdCall(msg) {
   if (msg.type === 'cdSwitch') { await cdSwitch(msg.mint); return state(); }
   if (msg.type === 'cdClaim') {
     const r = await claimCreatorFees(msg.address || cd?.dev, !!msg.send);
+    r.name = ((await local.get('wallets')) || []).find(w => w.address === r.address)?.name || '';
     if (msg.send && cd) { const cur = await cdGet(); if (cur && cur.mint === cd.mint) { cur.claimedLamports = (BigInt(cur.claimedLamports || 0) + BigInt(Math.round(r.sol * 1e9))).toString(); await local.set('coinDash', cur); } }
     return r;
   }

@@ -1937,7 +1937,7 @@ function viewCoin() {
       <p class="hint" style="margin:6px 0 0">Dollar values use the live SOL price. Holding = what the whole bag sells for in one go. SOL in: <input id="cdCost" class="cd-inline" inputmode="decimal" value="${esc(coin.cost || cost.toFixed(4))}" aria-label="SOL in"></p>
       <div class="cdx-box"><div class="cdx-h"><b>Creator rewards</b><span>${cd.claimedLamports && cd.claimedLamports !== '0' ? 'claimed ' + (Number(cd.claimedLamports) / 1e9).toFixed(3) + ' SOL' : ''}</span></div>
         ${cd.dev || picked.length === 1 ? `<button class="btn cdx-claim" id="cdClaim" ${coin.claimBusy ? 'disabled' : ''}>${coin.claimBusy ? 'Working…' : coin.claim && coin.claim.at > Date.now() - 20000 && coin.claim.sol > 0 ? `Claim ${coin.claim.sol.toFixed(4)} SOL now` : 'Check & claim rewards'}</button>
-        <p class="hint">${coin.claim && coin.claim.at > Date.now() - 20000 ? (coin.claim.sol > 0 ? 'Click again to claim it.' : esc(coin.claim.msg || 'Nothing to claim right now.')) : `Paid to ${esc(nameOf(cd.dev || picked[0]))}. pump.fun pays out every coin that wallet created in one claim.`}</p>` : '<p class="hint">Tick the one wallet that created the coin, then claim.</p>'}</div>
+        <p class="hint">${coin.claim && coin.claim.at > Date.now() - 20000 ? (coin.claim.sol > 0 ? 'Click again to claim it.' : esc(coin.claim.msg || 'Nothing to claim right now.')) : `Claims for <b>${esc(nameOf(picked.length === 1 ? picked[0] : cd.dev))}</b>. Tick one wallet in the table to claim for a different creator wallet. pump.fun pays out every coin that wallet created in one claim.`}</p>` : '<p class="hint">Tick the one wallet that created the coin, then claim.</p>'}</div>
       <button class="btn cdx-nuke" id="cdNuke" ${holders.length && !busy ? '' : 'disabled'}>${coin.nuke > Date.now() ? `Click again: sell 100% from ${plural(holders.length, 'wallet')}` : 'Sell everything'}</button>
       <div class="cdx-box"><div class="cdx-h"><b>AutoSell</b><span>${rules.filter(r => !r.fired).length} waiting</span></div>
         ${rules.map(r => `<div class="cdx-rule"><span class="status ${r.fired ? 'ok' : ''}">${r.fired ? '✓' : '·'}</span><span class="grow">${esc(ruleTxt(r))}</span>${r.fired ? `<button class="link" data-rre="${r.id}">Re-arm</button>` : ''}<button class="btn icon ghost" data-rdel="${r.id}" aria-label="Delete rule">${I.x}</button></div>`).join('')}
@@ -1978,7 +1978,7 @@ function viewCoin() {
   on('#cdNuke', 'click', () => { if (coin.nuke > Date.now()) { coin.nuke = 0; sell({ pct: 100, addresses: holders }, `Selling everything from ${plural(holders.length, 'wallet')}`); } else { coin.nuke = Date.now() + 4000; render(); setTimeout(() => { if (tab === 'bcoin') render(); }, 4100); } });
   on('#cdClaim', 'click', async () => {
     if (coin.claimBusy) return;
-    const address = cd.dev || picked[0], ready = coin.claim && coin.claim.at > Date.now() - 20000 && coin.claim.sol > 0;
+    const address = picked.length === 1 ? picked[0] : cd.dev, ready = coin.claim && coin.claim.at > Date.now() - 20000 && coin.claim.sol > 0;
     coin.claimBusy = true; render();
     try {
       const r = await send({ type: 'cdClaim', address, send: ready });

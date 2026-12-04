@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onyx — custom CAs, carved in stone</title>
+<meta name="description" content="Pick your letters. Onyx cuts keys until one matches, then launches your coin with a contract address that carries your name.">
+<link rel="icon" id="fav">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0b06;--sf:#18140b;--tx:#f5efdf;--mu:#a89d84;--ln:#2a2416;--au:#e6b84a;--au2:#f3d98f;
+--pbg:#f5efdf;--ptx:#18140b;--pmu:#6b6048;--pln:#d9cfb6;
+--d:'Fraunces',Georgia,serif;--s:'Figtree',system-ui,sans-serif;--m:'IBM Plex Mono',ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{background:var(--bg);color:var(--tx);font:16px/1.55 var(--s);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+button{font:inherit}
+:focus-visible{outline:2px solid var(--au);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 26px;border-radius:6px;border:1px solid var(--au);background:var(--au);color:#18140b;font:600 15px var(--s);cursor:pointer;transition:transform .2s,background .2s,color .2s}
+.btn:hover{transform:translateY(-1px);background:var(--au2)}
+.btn.o{background:transparent;color:var(--tx);border-color:#5b5136}
+.btn.o:hover{border-color:var(--au);background:transparent}
+.cap{font:500 14px var(--s);color:var(--mu)}
+h2{font:400 clamp(36px,5vw,68px)/1.02 var(--d);letter-spacing:-.02em;text-wrap:balance}
+.lead{font-size:18px;color:var(--mu);max-width:44ch;margin-top:18px}
+
+/* header */
+.top{position:fixed;inset:0 0 auto;z-index:30;border-bottom:1px solid transparent;transition:background .3s,border-color .3s}
+.top.s{background:rgba(13,11,6,.96);border-color:var(--ln)}
+.top .wrap{display:flex;align-items:center;gap:30px;height:68px}
+.logo{display:flex;align-items:center;gap:12px;font:600 22px var(--d);letter-spacing:-.01em}
+.logo svg{width:38px;height:38px}
+.nav{display:flex;gap:26px;font-size:15px;color:var(--mu);margin-left:8px}
+.nav a{min-height:44px;display:flex;align-items:center}
+.nav a:hover{color:var(--tx)}
+.top .btn{margin-left:auto;min-height:44px}
+
+/* hero: the whole thing is a polished slab */
+.hero{position:relative;min-height:min(100svh,960px);display:flex;flex-direction:column;justify-content:flex-end;padding:120px 0 48px;overflow:hidden;isolation:isolate;background:#080705;--mx:72%;--my:24%}
+#veins,#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#gemc{position:absolute;z-index:-1;pointer-events:none;top:84px;right:max(4vw,16px);width:clamp(190px,27vw,380px);aspect-ratio:1}
+#veins{z-index:-3}
+.sheen{position:absolute;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(620px circle at var(--mx) var(--my),rgba(255,236,186,.13),rgba(255,236,186,.04) 38%,transparent 62%)}
+#fx{z-index:3}
+.hero::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:linear-gradient(90deg,transparent,#6d5a26 30%,#6d5a26 70%,transparent)}
+.kick{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--mu)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--au);animation:pulse 1.8s infinite}
+@keyframes pulse{50%{opacity:.25}}
+h1{font:400 clamp(40px,7.2vw,108px)/.98 var(--d);letter-spacing:-.03em;margin:20px 0 22px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .22em}
+.sfx{font:inherit;font-style:italic;letter-spacing:-.02em;color:var(--au);background:transparent;border:0;border-bottom:.05em solid #6d5a26;padding:0 .04em;width:3.2ch;caret-color:var(--tx)}
+.sfx:focus{outline:none;border-bottom-color:var(--au)}
+.sub{font-size:clamp(17px,1.5vw,20px);color:#cfc5ab;max-width:58ch;margin-bottom:30px}
+.slab{background:#0b0906;border:1px solid #3a321d;box-shadow:inset 0 0 0 5px #0b0906,inset 0 0 0 6px #4a3f20,0 24px 60px -30px #000;padding:22px clamp(18px,2.4vw,30px) 20px}
+.slab .cap{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:10px}
+.slab .cap i{font-style:normal;display:inline-flex;align-items:center;gap:7px}
+.slab .cap i::before{content:"";width:10px;height:10px;background:#756a50}
+.slab .cap i.y::before{background:var(--au)}
+.ca{font:500 clamp(16px,2.6vw,36px)/1.25 var(--m);word-break:break-all;min-height:1.25em;letter-spacing:.01em}
+.ca span{color:#756a50;text-shadow:0 1px 0 rgba(255,238,196,.13),0 -1px 1px #000;transition:color .35s,text-shadow .35s}
+.ca .r{color:#3d3626}
+.ca .g{color:var(--au);text-shadow:0 0 22px rgba(230,184,74,.5),0 -1px 1px #000}
+.ca.done .g{animation:gild .9s ease-out}
+@keyframes gild{0%{color:#fff8df;text-shadow:0 0 40px #ffe7a3,0 0 8px #fff}100%{color:var(--au)}}
+.hint{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;font-size:14px;color:var(--mu);margin-top:16px;min-height:46px}
+.chips{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.chips button{min-height:44px;padding:0 14px;border:1px solid #3a321d;border-radius:6px;background:none;color:var(--tx);font:500 14px var(--m);cursor:pointer}
+.chips button:hover{border-color:var(--au);color:var(--au)}
+.hint.e #hintT{color:#ff9c8a}
+.seg{display:inline-flex;border:1px solid #5b5136;border-radius:6px;padding:3px}
+.seg button{border:0;background:none;color:var(--tx);border-radius:4px;min-height:44px;padding:0 14px;font-weight:500;font-size:14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--tx);color:#18140b}
+.meters{display:grid;grid-template-columns:auto auto auto 1fr;gap:clamp(20px,4vw,64px);align-items:end;margin-top:30px;padding-top:24px;border-top:1px solid #3a321d}
+.meters b{display:block;font:500 clamp(22px,2.3vw,31px) var(--m);white-space:nowrap}
+.acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.acts .btn{min-height:56px;padding:0 32px;font-size:16px}
+
+/* how it works */
+.how{padding:clamp(72px,9vw,120px) 0 0}
+.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:40px}
+.steps li{counter-increment:s;position:relative;background:var(--sf);border:1px solid var(--ln);overflow:hidden;transition:border-color .4s}
+.steps li.on{border-color:#6d5a26}
+.steps li::before{content:counter(s);position:absolute;top:14px;left:20px;z-index:1;font:400 24px/1 var(--d);color:var(--au)}
+.demo{height:184px;background:#0b0906;border-bottom:1px solid var(--ln);padding:54px 20px 18px;display:flex;flex-direction:column;justify-content:center;gap:8px;transition:opacity .4s}
+.steps li:not(.on) .demo{opacity:.5}
+.steps .txt{padding:clamp(18px,2.2vw,26px)}
+.type{display:flex;align-items:baseline;min-height:52px;font:400 46px/1 var(--d);font-style:italic;color:var(--au)}
+.caret{width:2px;height:40px;margin-left:4px;background:var(--tx);align-self:center;animation:pulse 1s steps(1) infinite}
+.demo code{font:500 15px/1.4 var(--m);color:#756a50;word-break:break-all}
+.demo code em,.qg b{font-style:normal;color:var(--au)}
+.demo .n{font:400 13px var(--m);color:var(--mu);min-height:18px}
+.mini{display:flex;align-items:center;gap:12px}
+.mi{width:46px;height:46px;flex:none;display:grid;place-items:center;border:1px solid #6d5a26;background:var(--sf);font:400 24px var(--d);color:var(--au)}
+.mini strong{display:block;font:500 16px var(--m)}
+.lv{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mu)}
+.rv{opacity:0;transform:translateY(22px);transition:opacity .7s,transform .7s cubic-bezier(.2,.8,.2,1),border-color .4s}
+.rv.in{opacity:1;transform:none}
+.rv:nth-child(2){transition-delay:.1s}.rv:nth-child(3){transition-delay:.2s}
+.steps b{display:block;font:400 clamp(22px,2vw,28px)/1.15 var(--d)}
+.steps p{color:var(--mu);margin-top:8px}
+.ba{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:stretch;margin-top:16px}
+.ba div{border:1px solid var(--ln);padding:20px clamp(18px,2.4vw,28px)}
+.ba .yes{border-color:#6d5a26;background:#0b0906}
+.ba code{display:block;font:500 clamp(15px,1.7vw,22px) var(--m);color:#756a50;margin-top:8px;word-break:break-all}
+.ba code em{font-style:normal;color:var(--au)}
+.ba svg{align-self:center;color:var(--au)}
+
+/* quarry */
+.quarry{padding:clamp(72px,9vw,120px) 0 clamp(80px,10vw,136px)}
+.qg{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(32px,6vw,90px);align-items:center}
+.count{font:400 clamp(40px,5.4vw,78px)/1 var(--m);letter-spacing:-.04em;margin-top:44px;white-space:nowrap}
+.count small{display:block;font:400 14px var(--s);letter-spacing:0;color:var(--mu);margin-top:12px}
+.qs{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:clamp(20px,3.4vw,48px);margin-top:30px;padding-top:22px;border-top:1px solid var(--ln)}
+.qs dt{font:500 14px var(--s);color:var(--mu)}
+.qs dd{font:500 clamp(18px,1.9vw,24px) var(--m);white-space:nowrap}
+.qg b{font-family:var(--m);font-weight:500}
+.wall{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.wall div{aspect-ratio:1.5;display:grid;place-items:center;background:var(--sf);border:1px solid var(--ln);font:400 clamp(12px,1.15vw,15px) var(--m);color:#5d543e;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px);transition:background .3s,color .3s}
+.wall .m{background:var(--au);color:#18140b;font-weight:500}
+
+/* light sections */
+.pale{background:var(--pbg);color:var(--ptx)}
+.pale .cap,.pale .lead{color:var(--pmu)}
+.sec{padding:clamp(80px,10vw,136px) 0}
+.head{display:grid;grid-template-columns:1.2fr 1fr;gap:32px;align-items:end;margin-bottom:52px}
+.head .lead{justify-self:end;margin-top:0}
+.strata{list-style:none;border-top:1px solid var(--pln)}
+.strata li{display:grid;grid-template-columns:250px 1fr 110px 120px 92px;gap:20px;align-items:center;min-height:68px;padding:0 16px;border-bottom:1px solid var(--pln);transition:background .3s,box-shadow .3s}
+.strata li.you{background:#ebe0c4;box-shadow:inset 4px 0 0 #c9982f}
+.strata .n code{margin-left:10px;font:500 14px var(--m);color:#8a6a1c}
+.strata .n small{display:none;margin-left:10px;font:600 12px var(--s);color:#8a6a1c}
+.strata li.you .n small{display:inline}
+.strata li.hd{min-height:44px;font:500 14px var(--s);color:var(--pmu)}
+.strata li.hd span:last-child{justify-self:end}
+.strata .n{font:500 16px var(--s);white-space:nowrap}
+.strata .bar{height:22px;background:#e9dfc8;position:relative;overflow:hidden}
+.strata .bar i{position:absolute;inset:0 auto 0 0;width:0;background:#18140b;transition:width 1.3s cubic-bezier(.2,.8,.2,1)}
+.strata li.p .bar i{background:linear-gradient(90deg,#18140b 0,#18140b calc(100% - 46px),#c9982f calc(100% - 46px))}
+.strata b{font:500 17px var(--m);white-space:nowrap}
+.strata .o{font-size:14px;color:var(--pmu);white-space:nowrap}
+.tag{justify-self:end;font:500 13px var(--m);padding:5px 10px;border:1px solid var(--pln);white-space:nowrap}
+.tag.p{background:#18140b;color:var(--au);border-color:#18140b}
+.fine{font-size:13px;color:var(--pmu);margin-top:24px}
+
+/* token */
+.tok{display:grid;grid-template-columns:5fr 7fr;gap:16px}
+.tile{border:1px solid var(--ln);background:var(--sf);padding:clamp(22px,3vw,38px)}
+.t1{display:flex;flex-direction:column;gap:32px}
+.tk1{display:flex;align-items:center;gap:18px}
+.tk1 svg{width:76px;height:76px;flex:none}
+.sup{font:400 clamp(44px,5vw,72px)/.95 var(--d);letter-spacing:-.03em}
+.facts div{display:flex;justify-content:space-between;gap:16px;align-items:baseline;min-height:52px;padding:12px 0;border-top:1px solid var(--ln)}
+.facts dt{color:var(--mu)}
+.facts dd{font:500 17px var(--m);text-align:right}
+.eg{margin-top:26px;padding:16px 18px;border:1px solid var(--ln);background:#0b0906;color:#cfc5ab;font-size:15px}
+.eg b{font:500 15px var(--m);color:var(--au)}
+.split{display:grid;grid-template-columns:auto 1fr;gap:clamp(24px,4vw,56px);align-items:center;margin-top:22px}
+.gem{width:clamp(150px,17vw,220px);aspect-ratio:1;position:relative;clip-path:polygon(29% 0,71% 0,100% 29%,100% 71%,71% 100%,29% 100%,0 71%,0 29%);background:conic-gradient(from -90deg,var(--au) 0 50%,#f5efdf 50% 80%,#6f6652 80% 100%);opacity:0;transform:rotate(-70deg) scale(.82);transition:opacity .8s,transform 1.3s cubic-bezier(.2,.8,.2,1)}
+.gem.on{opacity:1;transform:none}
+.gem::after{content:"";position:absolute;inset:24%;background:var(--sf);clip-path:inherit}
+.leg{display:grid;gap:16px}
+.leg b{display:flex;align-items:center;gap:10px;font:500 17px var(--s)}
+.leg b span{font:500 17px var(--m);margin-left:auto}
+.leg i{width:12px;height:12px;flex:none}
+.leg p{color:var(--mu);font-size:14px;margin-top:2px}
+.tile .fine{color:var(--mu)}
+
+/* launch */
+.desk{display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:18px 16px;border:1px solid var(--pln);background:#fffaf0;padding:clamp(22px,3vw,36px)}
+.f{display:flex;flex-direction:column;gap:8px}
+.f.x{grid-column:1/-1}
+.f label{font:500 14px var(--s)}
+.f input,.f textarea{width:100%;min-height:52px;border:1px solid #c8bd9f;border-radius:4px;padding:13px 16px;font:400 16px var(--s);background:#fff;color:var(--ptx);transition:border-color .2s}
+.f textarea{min-height:96px;resize:vertical}
+.f input:focus,.f textarea:focus{outline:none;border-color:#18140b}
+.f .mono{font-family:var(--m)}
+.drop{display:flex;align-items:center;gap:14px;min-height:76px;border:1px dashed #b3a785;border-radius:4px;padding:12px 16px;cursor:pointer;color:var(--pmu);font-size:15px;font-weight:400}
+.drop:hover{border-color:#18140b;color:var(--ptx)}
+.drop .th{width:52px;height:52px;background:#e9dfc8;display:grid;place-items:center;overflow:hidden;flex:none}
+.drop img{width:100%;height:100%;object-fit:cover}
+.err{font-size:14px;color:#a3261a}
+form .btn{min-height:56px;font-size:16px;background:#18140b;color:var(--au);border-color:#18140b}
+form .btn:hover{background:#2a2416}
+.plaque{background:radial-gradient(520px circle at 85% -10%,rgba(230,184,74,.13),transparent 60%),#0b0906;color:var(--tx);padding:clamp(22px,3vw,36px);display:flex;flex-direction:column;gap:20px;border:1px solid #18140b;box-shadow:inset 0 0 0 6px #0b0906,inset 0 0 0 7px #6d5a26}
+.plaque .cap{color:var(--mu)}
+.coin{display:flex;align-items:center;gap:16px}
+.coin .im{width:84px;height:84px;background:var(--sf);border:1px solid #6d5a26;flex:none;overflow:hidden;display:grid;place-items:center;font:400 38px var(--d);color:var(--au)}
+.coin .im img{width:100%;height:100%;object-fit:cover}
+.coin h4{font:400 32px/1.05 var(--d);overflow-wrap:anywhere}
+.coin .tk{font:400 15px var(--m);color:var(--mu)}
+.pvd{color:var(--mu);font-size:15px;min-height:24px;overflow-wrap:anywhere}
+.pvca{border-top:1px solid #3a321d;border-bottom:1px solid #3a321d;padding:18px 0;font:400 16px/1.5 var(--m);word-break:break-all;color:#8d8266}
+.pvca em{font-style:normal;color:var(--au)}
+.pvs{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pvs span{display:block;font-size:13px;color:var(--mu)}
+.pvs b{font:500 17px var(--m)}
+
+/* faq + footer */
+.faq{display:grid;grid-template-columns:1fr 1.5fr;gap:48px}
+details{border-top:1px solid #3a321d}
+details:last-child{border-bottom:1px solid #3a321d}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:76px;font:400 clamp(20px,1.9vw,26px) var(--d)}
+summary::-webkit-details-marker{display:none}
+summary i{width:28px;height:28px;flex:none;position:relative}
+summary i::before,summary i::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:2px;background:var(--au);transform:translate(-50%,-50%);transition:transform .25s}
+summary i::after{transform:translate(-50%,-50%) rotate(90deg)}
+details[open] summary i::after{transform:translate(-50%,-50%) rotate(0)}
+details p{color:var(--mu);font-size:17px;max-width:58ch;padding:0 0 26px}
+.cta{position:relative;padding:clamp(80px,11vw,150px) 0;text-align:center;background:radial-gradient(700px circle at 50% 120%,rgba(230,184,74,.16),transparent 65%),#080705;border-top:1px solid var(--ln)}
+.cta h2{max-width:16ch;margin:0 auto 34px}
+.cta .btn{min-height:56px;padding:0 34px;font-size:16px}
+footer{border-top:1px solid var(--ln);padding:64px 0 28px;overflow:hidden}
+.fw{font:400 clamp(120px,30vw,460px)/.8 var(--d);letter-spacing:-.04em;margin:8px 0 40px;white-space:nowrap;user-select:none;color:transparent;background:linear-gradient(180deg,#3a321d,#0d0b06 85%);-webkit-background-clip:text;background-clip:text}
+.fb{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:var(--mu);font-size:14px}
+.fb .links{display:flex;gap:22px}
+.fb a:hover{color:var(--tx)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--tx);color:#18140b;padding:14px 22px;border-radius:6px;font-size:15px;font-weight:500;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:calc(100% - 32px);text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media(min-width:961px){h1,.sub{margin-right:clamp(220px,30vw,420px)}}
+@media(max-width:960px){
+  .nav{display:none}
+  .qg,.desk,.faq,.head,.tok,.steps,.ba{grid-template-columns:minmax(0,1fr)}
+  .ba svg{transform:rotate(90deg);justify-self:center}
+  .chips{margin-left:0}
+  .head .lead{justify-self:start}
+  .meters{grid-template-columns:repeat(3,auto)}
+  .acts{grid-column:1/-1;justify-content:stretch}
+  .acts .btn{flex:1}
+}
+@media(max-width:640px){
+  .hero{padding-top:210px}
+  #gemc{top:60px;right:-18px;width:150px}
+  .strata li.hd{display:none}
+  .meters{gap:16px}
+  .wall{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .wall div:nth-child(n+25){display:none}
+  .strata li{grid-template-columns:1fr auto;gap:6px 16px;padding:14px 12px}
+  .qs{grid-template-columns:1fr 1fr}
+  .tk1 svg{width:60px;height:60px}
+  .strata .bar{grid-column:1/-1;order:5;height:14px}
+  .strata .o{order:3}
+  .strata .tag{order:4}
+  .split{grid-template-columns:1fr}
+  .gem{margin:0 auto}
+  form{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.gem,.rv{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#0d0b06"/><polygon points="34,14 66,14 86,34 86,66 66,86 34,86 14,66 14,34" fill="#080705" stroke="#e6b84a" stroke-width="3.5"/><polygon points="41,32 59,32 68,41 68,59 59,68 41,68 32,59 32,41" fill="none" stroke="#e6b84a" stroke-width="2"/><path d="M34 14 41 32M66 14 59 32M86 34 68 41M86 66 68 59M66 86 59 68M34 86 41 68M14 66 32 59M14 34 32 41" stroke="#e6b84a" stroke-width="1.5"/></symbol></svg>
+
+<header class="top" id="top">
+  <div class="wrap">
+    <a href="#" class="logo" aria-label="Onyx home"><svg><use href="#lg"/></svg>Onyx</a>
+    <nav class="nav"><a href="#how">How it works</a><a href="#odds">Odds</a><a href="#token">$ONYX</a><a href="#launch">Launch</a><a href="#faq">FAQ</a></nav>
+    <a class="btn" href="#launch">Launch a coin</a>
+  </div>
+</header>
+
+<section class="hero" id="hero">
+  <canvas id="veins" aria-hidden="true"></canvas>
+  <div class="sheen" aria-hidden="true"></div>
+  <canvas id="gemc" aria-hidden="true"></canvas>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div class="kick"><i class="dot"></i>$ONYX launches on pump.fun. CA coming soon.</div>
+    <h1><span id="lead">Make your CA end in</span><input class="sfx" id="sfx" value="onyx" maxlength="6" spellcheck="false" autocomplete="off" aria-label="Your letters" aria-describedby="hintT"></h1>
+    <p class="sub">Every coin has a contract address, or CA. Normally it is random letters. Pick up to 6 letters and Onyx finds an address that spells them, then launches your coin with it.</p>
+    <div class="slab"><div class="cap">Your coin’s address would look like this<i>Random part</i><i class="y">Your letters</i></div><div class="ca" id="ca" aria-live="polite"></div></div>
+    <div class="hint" id="hint"><span id="hintT">Type up to 6 letters. Capitals count.</span><span class="seg" role="group" aria-label="Where your letters go"><button type="button" data-p="end" aria-pressed="true">At the end</button><button type="button" data-p="start" aria-pressed="false">At the start</button></span><span class="chips">Try<button type="button" data-w="cat">cat</button><button type="button" data-w="moon">moon</button><button type="button" data-w="pepe">pepe</button></span></div>
+    <div class="meters">
+      <div><span class="cap">How rare</span><b id="mO">—</b></div>
+      <div><span class="cap">Wait</span><b id="mT">—</b></div>
+      <div><span class="cap">Price</span><b id="mC">—</b></div>
+      <div class="acts"><button class="btn" id="go" type="button">Carve it</button><a class="btn o" href="#launch">Launch a coin</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <ol class="steps" id="steps">
+      <li class="rv on"><div class="demo" aria-hidden="true"><span class="cap">Your letters</span><div class="type"><span id="d1t">cat</span><i class="caret"></i></div></div><div class="txt"><b>Pick your letters</b><p>Up to 6. Your ticker or your coin’s name works well.</p></div></li>
+      <li class="rv"><div class="demo" aria-hidden="true"><span class="cap" id="d2l">Waiting for letters</span><code id="d2t">9y6xKbCLncvYWTZwayYRN5K1yT</code><span class="n" id="d2n"></span></div><div class="txt"><b>Onyx finds the address</b><p>We make millions of random addresses a second and keep the first one with your letters.</p></div></li>
+      <li class="rv"><div class="demo" aria-hidden="true"><div class="mini"><div class="mi" id="d3i">C</div><div><strong id="d3n">$CAT</strong><span class="lv"><i class="dot"></i>Live on pump.fun</span></div></div><code id="d3t">7xKp…w9fQ<em>cat</em></code></div><div class="txt"><b>Launch on pump.fun</b><p>Your coin goes live with that address. Everything else works like a normal launch.</p></div></li>
+    </ol>
+    <div class="ba rv">
+      <div><span class="cap">A normal coin’s address</span><code>7xKpQ2mVhRt…w9fQa3Zt</code></div>
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+      <div class="yes"><span class="cap">With Onyx</span><code>7xKpQ2mVhRt…w9fQ<em>moon</em></code></div>
+    </div>
+  </div>
+</section>
+
+<section class="quarry" id="quarry">
+  <div class="wrap qg">
+    <div>
+      <h2>Millions of addresses tried every second.</h2>
+      <p class="lead">Every Solana address comes out random, so the only way to get your letters is to keep trying. The gold tiles are the ones with <b id="qw">onyx</b>.</p>
+      <div class="count"><span id="cnt">0</span><small>addresses tried since you opened this page</small></div>
+      <dl class="qs"><div><dt>Tries a second</dt><dd>2.1M</dd></div><div><dt>Chance per try</dt><dd id="qO">—</dd></div><div><dt>Wait for yours</dt><dd id="qT">—</dd></div></dl>
+    </div>
+    <div class="wall" id="wall" aria-hidden="true"></div>
+  </div>
+</section>
+
+<section class="sec pale" id="odds">
+  <div class="wrap">
+    <div class="head"><h2>More letters, longer wait.</h2><p class="lead">Each extra letter is 58 times harder to find. Up to 4 letters is free and takes seconds.</p></div>
+    <ul class="strata" id="strata"></ul>
+    <p class="fine">Example figures until launch, at about 2.1M keys a second.</p>
+  </div>
+</section>
+
+<section class="sec" id="token">
+  <div class="wrap">
+    <div class="head"><h2>What $ONYX is for.</h2><p class="lead">$ONYX is the launchpad’s own coin. Part of the fees from every coin launched here buys $ONYX and burns it.</p></div>
+    <div class="tok">
+      <div class="tile t1 rv">
+        <div class="tk1"><svg aria-hidden="true"><use href="#lg"/></svg><div><div class="sup">$ONYX</div><span class="cap">The launchpad’s own coin</span></div></div>
+        <dl class="facts">
+          <div><dt>Total supply</dt><dd>1B</dd></div>
+          <div><dt>Chain</dt><dd>Solana</dd></div>
+          <div><dt>Launches on</dt><dd>pump.fun</dd></div>
+          <div><dt>CA</dt><dd>Coming soon</dd></div>
+        </dl>
+      </div>
+      <div class="tile rv">
+        <span class="cap">Creator fee split</span>
+        <div class="split">
+          <div class="gem" id="gem" role="img" aria-label="50% creator, 30% buyback and burn, 20% cutters"></div>
+          <div class="leg">
+            <div><b><i style="background:var(--au)"></i>Creator<span>50%</span></b><p>Paid to the wallet that launched the coin.</p></div>
+            <div><b><i style="background:#f5efdf"></i>Buyback and burn<span>30%</span></b><p>Buys $ONYX on the market and burns it.</p></div>
+            <div><b><i style="background:#6f6652"></i>Cutters<span>20%</span></b><p>Runs the machines that find your address.</p></div>
+          </div>
+        </div>
+        <p class="eg">From every <b>1 SOL</b> in creator fees: <b>0.5</b> goes to the creator, <b>0.3</b> buys and burns $ONYX, <b>0.2</b> pays for the cutters.</p>
+        <p class="fine">Example split until launch</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec pale" id="launch">
+  <div class="wrap">
+    <div class="head"><h2>Set your coin in stone.</h2><p class="lead">Fill it in and watch the plaque build. Your letters carry over from the top of the page.</p></div>
+    <div class="desk">
+      <form id="lf" class="rv" novalidate>
+        <div class="f"><label for="fN">Coin name</label><input id="fN" placeholder="Black Cat" maxlength="32"></div>
+        <div class="f"><label for="fT">Ticker</label><input id="fT" class="mono" placeholder="BCAT" maxlength="10"></div>
+        <div class="f x"><label for="fI">Image</label><label class="drop" for="fI"><span class="th" id="th">+</span><span id="dt">Add an image (PNG, JPG or GIF)</span></label><input id="fI" type="file" accept="image/*" hidden></div>
+        <div class="f"><label for="fS">CA letters</label><input id="fS" class="mono" value="onyx" maxlength="6" spellcheck="false"></div>
+        <div class="f"><label for="fB">Dev buy (SOL)</label><input id="fB" class="mono" inputmode="decimal" placeholder="0.5"></div>
+        <div class="f x"><label for="fD">Description</label><textarea id="fD" maxlength="280" placeholder="What's the coin about?"></textarea></div>
+        <div class="f"><label for="fX">X link</label><input id="fX" placeholder="https://x.com/…"></div>
+        <div class="f"><label for="fG">Telegram link</label><input id="fG" placeholder="https://t.me/…"></div>
+        <div class="f x"><div class="err" id="err" role="alert"></div><button class="btn" type="submit">Launch with custom CA</button></div>
+      </form>
+      <div class="plaque rv">
+        <span class="cap">Live preview</span>
+        <div class="coin"><div class="im" id="pI">O</div><div><h4 id="pN">Your coin</h4><div class="tk" id="pT">$TICKER</div></div></div>
+        <div class="pvd" id="pD">Your description shows here.</div>
+        <div class="pvca" id="pC"></div>
+        <div class="pvs"><div><span>Wait</span><b id="pG">—</b></div><div><span>Price</span><b id="pK">—</b></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="faq">
+  <div class="wrap faq">
+    <h2>Before you carve.</h2>
+    <div>
+      <details open><summary>What is a custom CA?<i></i></summary><p>A contract address with letters you picked, like one that ends in your ticker. It works like any other address. It just reads as yours.</p></details>
+      <details><summary>Which letters can I use?<i></i></summary><p>Solana addresses use base58: every letter and number except 0, capital O, capital I and lowercase l. Capitals count, so “Cat” and “cat” are different cuts.</p></details>
+      <details><summary>How long does it take?<i></i></summary><p>Up to 4 letters takes seconds. 5 letters takes a few minutes. 6 letters can take hours, so cutting starts as soon as you submit.</p></details>
+      <details><summary>Can the letters go at the start?<i></i></summary><p>Yes. Pick “At the start” at the top of the page and your CA begins with your letters instead of ending with them.</p></details>
+      <details><summary>Does a custom CA change how my coin trades?<i></i></summary><p>No. Buying, selling and fees work the same as any pump.fun coin. Only the address looks different.</p></details>
+      <details><summary>Is the key safe?<i></i></summary><p>The mint key only signs token creation. Your wallet keeps full control of the coin and its creator fees.</p></details>
+      <details><summary>Where do fees go?<i></i></summary><p>50% to the creator, 30% to buy and burn $ONYX, 20% to run the cutters.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2>Your name belongs in your CA.</h2>
+    <a class="btn" href="#hero" id="ctaB">Pick your letters</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="fw" aria-hidden="true">Onyx</div>
+    <div class="fb"><span>Custom CAs for Solana coins. Example data shown until launch.</span><div class="links"><a href="#odds">Odds</a><a href="#launch">Launch</a><a href="#faq">FAQ</a></div></div>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const B='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz',RATE=2.1e6;
+const $=s=>document.querySelector(s),R=n=>Array.from({length:n},()=>B[Math.random()*58|0]).join('');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fN=n=>n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?Math.round(n/1e3)+'K':''+n;
+const fT=s=>s<1?'<1s':s<60?'~'+Math.round(s)+'s':s<3600?'~'+Math.round(s/60)+' min':'~'+(s/3600).toFixed(1)+' hr';
+const cost=n=>n<=4?'Free':n==5?'0.1 SOL':'0.5 SOL';
+const clean=v=>[...v].filter(c=>B.includes(c)).join('').slice(0,6);
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2800)};
+$('#fav').href='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'+document.getElementById('lg').innerHTML+'</svg>');
+
+/* ---------- stone: veins + sparks ---------- */
+const hero=$('#hero'),vc=$('#veins'),fc=$('#fx'),gc=$('#gemc'),vx=vc.getContext('2d'),fx=fc.getContext('2d'),gx=gc.getContext('2d');
+let W=0,H=0,P=[],M=[];
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function vein(r,x,y,a,len,w,col,depth){
+  vx.beginPath();vx.moveTo(x,y);
+  for(let i=0;i<len;i++){a+=(r()-.5)*.55;x+=Math.cos(a)*14;y+=Math.sin(a)*14;vx.lineTo(x,y);
+    if(depth<2&&r()<.035)vein(r,x,y,a+(r()<.5?.7:-.7),len*.4|0,w*.55,col,depth+1)}
+  vx.lineWidth=w;vx.strokeStyle=col;vx.stroke();
+}
+function drawVeins(){
+  const r=rng(11);vx.clearRect(0,0,W,H);
+  for(let pass=0;pass<2;pass++){
+    vx.filter=pass?'none':'blur(7px)';const r2=rng(11);
+    for(let i=0;i<9;i++){const gold=i%4===3,al=(pass?.24:.3)*(.4+r2());
+      vein(r2,r2()*W,r2()<.5?-10:H*r2()*.6,.5+r2()*1.3,70+r2()*60|0,(pass?.5:2)+r2()*1.1,gold?`rgba(230,184,74,${al})`:`rgba(245,239,223,${al*.7})`,0)}
+  }
+  vx.filter='none';
+}
+function size(){const d=Math.min(devicePixelRatio||1,1.5);W=hero.clientWidth;H=hero.clientHeight;
+  for(const c of[vc,fc]){c.width=W*d;c.height=H*d;c.getContext('2d').setTransform(d,0,0,d,0,0)}
+  GS=gc.clientWidth;gc.width=GS*d;gc.height=GS*d;gx.setTransform(d,0,0,d,0,0);
+  drawVeins();drawGem();
+  M=Array.from({length:RM?0:34},()=>({x:Math.random()*W,y:Math.random()*H,r:.5+Math.random()*1.3,s:.1+Math.random()*.25,p:Math.random()*6.28}));
+}
+new ResizeObserver(size).observe(hero);
+function sparks(x,y,n,pow=1){for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-.5)*2.6,sp=(1+Math.random()*5)*pow;
+  P.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,l:0,max:26+Math.random()*34,w:.6+Math.random()*1.4})}}
+let vis=true,tt=0,GS=0,flash=0,ptr=null,ptrT=0;
+/* the stone: an octagon step cut, shaded per facet from a moving light */
+function drawGem(){
+  if(!GS)return;const c=GS/2,rot=RM?.39:tt*.12+.39,now=performance.now();
+  let lx,ly;
+  if(ptr&&now-ptrT<2500){const r=gc.getBoundingClientRect(),h=hero.getBoundingClientRect();lx=(ptr.x-(r.left-h.left+c))/GS;ly=(ptr.y-(r.top-h.top+c))/GS}
+  else{lx=Math.cos(tt*.6)*.7;ly=Math.sin(tt*.6)*.7}
+  const ll=Math.hypot(lx,ly,.55);lx/=ll;ly/=ll;const lz=.55/ll;
+  const ring=[.47,.36,.2].map(k=>Array.from({length:8},(_,i)=>{const a=rot+i*Math.PI/4;return[c+Math.cos(a)*GS*k,c+Math.sin(a)*GS*k]}));
+  const shade=(az,nz)=>{const h=Math.sqrt(1-nz*nz),b=Math.max(0,Math.cos(az)*h*lx+Math.sin(az)*h*ly+nz*lz),sp=Math.pow(b,7)+flash*.5;
+    return`rgb(${12+b*58+sp*215|0},${10+b*47+sp*180|0},${7+b*24+sp*95|0})`};
+  gx.clearRect(0,0,GS,GS);gx.lineJoin='round';
+  for(let k=0;k<2;k++)for(let i=0;i<8;i++){const j=(i+1)%8,A=ring[k],Bq=ring[k+1],az=rot+(i+.5)*Math.PI/4;
+    gx.beginPath();gx.moveTo(...A[i]);gx.lineTo(...A[j]);gx.lineTo(...Bq[j]);gx.lineTo(...Bq[i]);gx.closePath();
+    gx.fillStyle=shade(az,k?.86:.6);gx.fill();gx.strokeStyle='rgba(230,184,74,.42)';gx.lineWidth=1;gx.stroke()}
+  gx.beginPath();ring[2].forEach((p,i)=>i?gx.lineTo(...p):gx.moveTo(...p));gx.closePath();
+  const g=gx.createLinearGradient(c-lx*GS*.2,c-ly*GS*.2,c+lx*GS*.2,c+ly*GS*.2);
+  g.addColorStop(0,'#0b0906');g.addColorStop(1,`rgb(${40+lz*50+flash*200|0},${33+lz*40+flash*170|0},${18+lz*20+flash*90|0})`);
+  gx.fillStyle=g;gx.fill();gx.strokeStyle='rgba(230,184,74,.6)';gx.stroke();
+  gx.beginPath();ring[0].forEach((p,i)=>i?gx.lineTo(...p):gx.moveTo(...p));gx.closePath();gx.strokeStyle='#e6b84a';gx.lineWidth=1.5;gx.stroke();
+  flash*=.94;
+}
+function step(){
+  fx.clearRect(0,0,W,H);tt+=.01;drawGem();
+  for(const m of M){m.y-=m.s;m.x+=Math.sin(tt+m.p)*.15;if(m.y<-4){m.y=H+4;m.x=Math.random()*W}
+    fx.globalAlpha=.14+.14*Math.sin(tt*2+m.p);fx.fillStyle='#e6b84a';fx.beginPath();fx.arc(m.x,m.y,m.r,0,6.283);fx.fill()}
+  fx.lineCap='round';
+  for(let i=P.length-1;i>=0;i--){const p=P[i];p.vy+=.16;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.l++;
+    const k=1-p.l/p.max;if(k<=0){P.splice(i,1);continue}
+    fx.globalAlpha=k;fx.strokeStyle=k>.6?'#fff3cf':'#e6b84a';fx.lineWidth=p.w;
+    fx.beginPath();fx.moveTo(p.x,p.y);fx.lineTo(p.x-p.vx*2.2,p.y-p.vy*2.2);fx.stroke()}
+  fx.globalAlpha=1;
+  if(vis&&(!RM||P.length))requestAnimationFrame(step);
+}
+new IntersectionObserver(e=>{const was=vis;vis=e[0].isIntersecting;if(vis&&!was)requestAnimationFrame(step)}).observe(hero);
+requestAnimationFrame(()=>{size();step()});
+let lm=0;
+hero.addEventListener('pointermove',e=>{const n=performance.now();if(n-lm<24)return;lm=n;const r=hero.getBoundingClientRect();
+  ptr={x:e.clientX-r.left,y:e.clientY-r.top};ptrT=n;
+  hero.style.setProperty('--mx',ptr.x+'px');hero.style.setProperty('--my',ptr.y+'px')});
+hero.addEventListener('pointerdown',e=>{if(e.target.closest('input,button,a')||RM)return;const r=hero.getBoundingClientRect();sparks(e.clientX-r.left,e.clientY-r.top,26,.8)});
+
+/* ---------- the address ---------- */
+let pos='end',cur={t:'',h:0,n:0};
+const make=s=>{const b=R(44-s.length);return pos==='end'?{t:b+s,h:b.length,n:s.length}:{t:s+b,h:0,n:s.length}};
+const paint=(c,el)=>{el.innerHTML=[...c.t].map((ch,i)=>`<span${i>=c.h&&i<c.h+c.n?' class="g"':''}>${ch}</span>`).join('')};
+function meters(){const n=$('#sfx').value.length,o=58**Math.max(n,1);
+  $('#mO').textContent=n?'1 in '+fN(o):'—';$('#mT').textContent=n?fT(o/RATE):'—';$('#mC').textContent=n?cost(n):'—';
+  $('#pG').textContent=$('#mT').textContent;$('#pK').textContent=$('#mC').textContent;
+  $('#qO').textContent=$('#mO').textContent;$('#qT').textContent=$('#mT').textContent;
+  document.querySelectorAll('#strata li:not(.hd)').forEach((l,i)=>l.classList.toggle('you',i===n-1))}
+const mz=document.createElement('span');mz.style.cssText='position:absolute;visibility:hidden;white-space:pre';document.body.appendChild(mz);
+function fit(){const i=$('#sfx'),cs=getComputedStyle(i);mz.style.font=cs.font;mz.style.letterSpacing=cs.letterSpacing;mz.textContent=i.value||'x';i.style.width=(mz.offsetWidth+14)+'px'}
+addEventListener('resize',fit);document.fonts&&document.fonts.ready.then(fit);
+function setS(v){
+  const c=clean(v),h=$('#hint');
+  if(c!==v.slice(0,6)){$('#hintT').textContent='0, capital O, capital I and lowercase l aren’t in Solana addresses, so they were skipped.';h.classList.add('e')}
+  else{$('#hintT').textContent='Type up to 6 letters. Capitals count.';h.classList.remove('e')}
+  $('#sfx').value=c;$('#fS').value=c;$('#qw').textContent=c||'your letters';fit();meters();
+  cur=make(c);$('#ca').classList.remove('done');paint(cur,$('#ca'));preview();
+}
+$('#sfx').addEventListener('input',e=>setS(e.target.value));
+$('#fS').addEventListener('input',e=>setS(e.target.value));
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  pos=b.dataset.p;$('#lead').textContent=pos==='end'?'Make your CA end in':'Make your CA start with';setS($('#sfx').value)}));
+document.querySelectorAll('.chips button').forEach(b=>b.addEventListener('click',()=>{setS(b.dataset.w);carve()}));
+let busy=false;
+async function carve(){
+  if(busy)return;const s=$('#sfx').value,el=$('#ca'),g=$('#go');
+  if(!s){toast('Add at least one letter to carve.');$('#sfx').focus();return}
+  busy=true;g.textContent='Cutting…';el.classList.remove('done');
+  const tg=make(s),frames=RM?1:44,hr=()=>hero.getBoundingClientRect();
+  for(let f=0;f<frames;f++){
+    const lock=Math.floor(f/frames*44);
+    el.innerHTML=[...tg.t].map((ch,i)=>{const hl=i>=tg.h&&i<tg.h+tg.n;
+      return i<lock?`<span${hl?' class="g"':''}>${ch}</span>`:`<span class="r">${B[Math.random()*58|0]}</span>`}).join('');
+    const sp=el.children[lock];
+    if(sp&&!RM){const r=sp.getBoundingClientRect(),h=hr();sparks(r.left-h.left+r.width/2,r.top-h.top+r.height/2,5,.7)}
+    await new Promise(r=>setTimeout(r,34));
+  }
+  cur=tg;paint(cur,el);el.classList.add('done');preview();flash=1;
+  if(!RM){const h=hr();[...el.querySelectorAll('.g')].forEach(sp=>{const r=sp.getBoundingClientRect();sparks(r.left-h.left+r.width/2,r.top-h.top+r.height/2,22,1.15)});requestAnimationFrame(step)}
+  g.textContent='Carve another';busy=false;
+}
+$('#go').addEventListener('click',carve);
+
+/* ---------- quarry wall ---------- */
+const wall=$('#wall');let cut=0,last=performance.now(),since=0;
+for(let i=0;i<36;i++){const d=document.createElement('div');d.textContent=R(4);wall.appendChild(d)}
+function tick(){
+  const now=performance.now();cut+=RATE*(now-last)/1000*(.9+Math.random()*.2);last=now;
+  $('#cnt').textContent=Math.floor(cut).toLocaleString();
+  const tiles=wall.children;since++;
+  for(let k=0;k<7;k++){const d=tiles[Math.random()*tiles.length|0];if(d.hold>now)continue;d.className='';d.textContent=R(4)}
+  if(since>14&&Math.random()<.2){since=0;const d=tiles[Math.random()*tiles.length|0];const w=$('#sfx').value||'onyx',k=Math.max(0,4-w.length);d.className='m';d.textContent=pos==='end'?R(k)+w:w+R(k);d.hold=now+1700}
+}
+let wt;new IntersectionObserver(e=>{clearInterval(wt);last=performance.now();if(e[0].isIntersecting)wt=setInterval(tick,RM?1200:90)}).observe(wall);
+tick();
+
+/* ---------- odds ---------- */
+const EX=['a','go','cat','moon','stonk','goated'];
+$('#strata').innerHTML='<li class="hd"><span>Letters</span><span></span><span>Wait</span><span>Chance</span><span>Price</span></li>'+[1,2,3,4,5,6].map(n=>{const o=58**n,c=cost(n),p=c!=='Free';
+  return `<li${p?' class="p"':''}><span class="n">${n} letter${n>1?'s':''}<code>…${EX[n-1]}</code><small>Your pick</small></span><div class="bar"><i data-w="${(10+n/6*90).toFixed(0)}"></i></div><b>${fT(o/RATE)}</b><span class="o">1 in ${fN(o)}</span><span class="tag${p?' p':''}">${c}</span></li>`}).join('');
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const el=e.target;
+  if(el.id==='gem')el.classList.add('on');else el.querySelectorAll('.bar i').forEach((b,i)=>setTimeout(()=>b.style.width=b.dataset.w+'%',i*90));
+  io.unobserve(el)}),{threshold:.25});
+io.observe($('#strata'));io.observe($('#gem'));
+const rio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');rio.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll('.rv').forEach(el=>rio.observe(el));
+$('#ctaB').addEventListener('click',()=>setTimeout(()=>$('#sfx').focus({preventScroll:true}),600));
+
+/* ---------- how it works: one word runs through all three steps ---------- */
+const D=[['cat','CAT'],['moon','MOON'],['pepe','PEPE']],sl=document.querySelectorAll('#steps li'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+let demoOn=false,demoRun=false;
+const act=i=>sl.forEach((l,k)=>l.classList.toggle('on',k===i));
+async function demo(){
+  if(demoRun)return;demoRun=true;let i=0;
+  while(demoOn){const[w,t]=D[i++%3];
+    act(0);$('#d1t').textContent='';$('#d2l').textContent='Waiting for letters';$('#d2t').textContent=R(26);$('#d2n').textContent='';
+    for(const ch of w){$('#d1t').textContent+=ch;await wait(180)}
+    await wait(500);act(1);$('#d2l').textContent='Searching…';
+    for(let f=0;f<26&&demoOn;f++){$('#d2t').textContent=R(26);$('#d2n').textContent=((f+1)*87431).toLocaleString()+' tried';await wait(55)}
+    $('#d2t').innerHTML=R(26-w.length)+'<em>'+w+'</em>';$('#d2l').textContent='Found one';
+    await wait(800);act(2);$('#d3i').textContent=t[0];$('#d3n').textContent='$'+t;$('#d3t').innerHTML='7xKp…'+R(4)+'<em>'+w+'</em>';
+    await wait(2400);
+  }
+  demoRun=false;
+}
+if(RM){sl.forEach(l=>l.classList.add('on'));$('#d2l').textContent='Found one';$('#d2t').innerHTML=R(23)+'<em>cat</em>'}
+else new IntersectionObserver(e=>{demoOn=e[0].isIntersecting;if(demoOn)demo()},{threshold:.3}).observe($('#steps'));
+addEventListener('scroll',()=>$('#top').classList.toggle('s',scrollY>40),{passive:true});
+
+/* ---------- launch form ---------- */
+function preview(){
+  const n=$('#fN').value.trim();
+  $('#pN').textContent=n||'Your coin';
+  $('#pT').textContent='$'+(($('#fT').value.trim()||'TICKER').toUpperCase());
+  $('#pD').textContent=$('#fD').value.trim()||'Your description shows here.';
+  const c=cur;$('#pC').innerHTML=esc(c.t.slice(0,c.h))+'<em>'+esc(c.t.slice(c.h,c.h+c.n))+'</em>'+esc(c.t.slice(c.h+c.n));
+  if(!$('#pI').querySelector('img'))$('#pI').textContent=(n[0]||'O').toUpperCase();
+}
+['#fN','#fT','#fD'].forEach(s=>$(s).addEventListener('input',preview));
+$('#fN').addEventListener('input',()=>{$('#err').textContent=''});$('#fT').addEventListener('input',()=>{$('#err').textContent=''});
+$('#fI').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);
+  $('#th').innerHTML=`<img src="${u}" alt="">`;$('#dt').textContent=f.name;$('#pI').innerHTML=`<img src="${u}" alt="">`});
+$('#lf').addEventListener('submit',e=>{e.preventDefault();
+  if(!$('#fN').value.trim()||!$('#fT').value.trim()){$('#err').textContent='Add a coin name and a ticker to launch.';return}
+  $('#err').textContent='';toast('Launching opens soon. Your letters are saved for launch day.')});
+setS('onyx');
+}
+</script>
+</body>
+</html>

@@ -1231,11 +1231,14 @@ async function runLaunch(msg) {
       job.error = e.message;
       for (const r of job.rows) if (!['bought', 'failed', 'skipped'].includes(r.state)) { const afterLaunch = job.stage === 'after'; r.state = r.role === 'after' && !afterLaunch ? 'skipped' : 'failed'; r.error ||= r.role === 'after' && !afterLaunch ? 'Launch didn\'t go through' : e.message; }
     }
-    job.stage = 'done'; job.done = true; await save(); await logTrade(job);
+    // Start the coin dashboard before the job is marked done, so the screen (which stops refreshing once the
+    // job is done) sees it and opens it.
     if (job.rows[0]?.state === 'bought') {
       const got = job.rows.filter(r => r.state === 'bought');
-      try { await cdStart({ mint, symbol, wallets: got.map(r => r.address), costLamports: got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports }); job.dash = true; await save(); } catch {}
+      try { await cdStart({ mint, symbol, wallets: got.map(r => r.address), costLamports: got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports }); job.dash = true; }
+      catch (e) { job.dashError = e.message; }
     }
+    job.stage = 'done'; job.done = true; await save(); await logTrade(job);
     if (tpPct > 0 && job.rows[0]?.state === 'bought') {
       const got = job.rows.filter(r => r.state === 'bought');
       const cost = got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports;

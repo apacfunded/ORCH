@@ -320,7 +320,7 @@ function wireShell() {
 }
 function go({ tab: t, page: p }) {
   const n = p !== undefined ? (p || 'home') : t;
-  if (n !== undefined) { tab = n; page = null; navOpen = false; store.set('tab', n); if (n === 'activity' || n === 'pnl') act.loaded = false; if (DOCK_INIT[n]) dockInit[n] = false; }
+  if (n !== undefined) { tab = n; page = null; navOpen = false; store.set('tab', n); if (n === 'activity' || n === 'pnl') act.loaded = false; if (n === 'bcoin') { coin.data = null; coin.err = ''; } if (DOCK_INIT[n]) dockInit[n] = false; }
   closeSheet();
   renderMain();
 }
@@ -440,7 +440,11 @@ async function pollRefresh() {
   let next;
   try { next = await send({ type: 'getState' }); } catch { pollWhileRunning(); return; }
   const same = JSON.stringify(next) === JSON.stringify(st);
+  // A launch just finished and its coin dashboard started: open it.
+  const was = st?.jobs?.buy, now = next?.jobs?.buy;
+  const openDash = now?.side === 'launch' && now.done && now.dash && was && !was.done && was.startedAt === now.startedAt;
   st = next;
+  if (openDash) { coin.data = null; go({ tab: 'bcoin' }); toast('Launched. Opening the coin dashboard'); return; }
   if (same) { pollWhileRunning(); return; }
   if (userScrolling()) { renderWhenIdle(); pollWhileRunning(); return; }
   render();
@@ -489,7 +493,7 @@ function launchJobHtml(job, p) {
       <div class="sub num">${fromRaw(BigInt(r.lamports), 9)} SOL · ${role(r)}</div>
       ${r.error && (landed || r.role !== 'after') && !(job.done && !landed && r.error === job.error) ? `<div class="sub" style="color:var(--loss)">${esc(r.error)}</div>` : ''}</div>
       ${r.signature && r.state === 'bought' ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${r.signature}">${I.ext}</a>` : ''}</div>`).join('')}</div>
-    ${job.done && landed && job.dash ? `<div class="actions"><button class="btn primary" data-go="bcoin">Open coin dashboard</button></div>` : ''}
+    ${job.done && landed ? `<div class="actions"><button class="btn primary" data-go="bcoin">Open coin dashboard</button></div>${job.dashError ? `<p class="hint">Dashboard didn't start by itself (${esc(job.dashError)}). Open it and paste the CA.</p>` : ''}` : ''}
     ${job.done && landed && st.launchSplit?.dev === job.rows[0]?.address ? `<div class="actions"><button class="btn" data-disc="${esc(job.mint)}">Copy disclosure for X</button></div><p class="hint">Dev wallet, CA and every split wallet with its buy.</p>` : ''}
     ${job.done ? `<div class="actions"><button class="btn primary" id="${p}done">Done</button></div>` : '<p class="hint">You can close this popup. It keeps running.</p>'}`;
 }

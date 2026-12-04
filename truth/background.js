@@ -24,6 +24,7 @@ const PUMP_URLS = ['https://pump.fun/*', 'https://*.pump.fun/*'];
 const local = {
   get: async (k) => (await chrome.storage.local.get(k))[k],
   set: (k, v) => chrome.storage.local.set({ [k]: v }),
+  remove: (k) => chrome.storage.local.remove(k),
 };
 const session = {
   get: async (k) => (await chrome.storage.session.get(k))[k],
@@ -1406,7 +1407,19 @@ async function tpCall(msg) {
 const CD_EVERY_MS = 3000, CD_TOK_EVERY = 3, CD_MAX_PTS = 4000, CD_SELL_SLIP = 30, PUMP_SUPPLY_RAW = 1_000_000_000_000_000n;
 let cdLoop = null, cdPts = null, cdTickN = 0;
 async function cdGet() { return (await local.get('coinDash')) || null; }
-async function cdSave(cd) { await local.set('coinDash', cd); }
+// Saves only if this is still the coin being watched: a price check that was mid-flight when you cleared or
+// switched coins must not write the old coin back. Things you change while a check runs (rules, SOL in,
+// pause) are kept from the stored copy.
+async function cdSave(cd, fromTick = false) {
+  const cur = await local.get('coinDash');
+  if (!cur || cur.startedAt !== cd.startedAt || cur.mint !== cd.mint) return false;
+  if (fromTick) {
+    cd.state = cur.state; cd.costLamports = cur.costLamports; cd.wallets = cur.wallets;
+    const mine = new Map((cd.rules || []).map(r => [r.id, r]));
+    cd.rules = (cur.rules || []).map(r => { const m = mine.get(r.id); return m?.fired && !r.fired && m.firedAt > (r.rearmedAt || 0) ? { ...r, fired: true, firedAt: m.firedAt } : r; });
+  }
+  await local.set('coinDash', cd); return true;
+}
 async function cdPtsGet(mint) { if (!cdPts || cdPts.mint !== mint) { const p = await local.get('coinDashPts'); cdPts = p && p.mint === mint ? p : { mint, pts: [] }; } return cdPts; }
 
 async function cdCostFromLog(mint, wallets) {
@@ -1455,7 +1468,7 @@ async function cdStart({ mint, symbol, wallets, costLamports }) {
   const cost = costLamports != null ? BigInt(costLamports) : await cdCostFromLog(mint, wallets);
   const cd = { mint, symbol: String(symbol || '').replace(/^\$/, '').slice(0, 12), wallets, costLamports: cost.toString(), realizedLamports: '0', counted: [], rules: [], events: [], state: 'live', startedAt: Date.now(), msg: '', holdings: {}, mcapSol: null, mcapUsd: null, solUsd: null, fillSol: null, pnlSol: null, pnlPct: null, peakPct: null, migrated: false, lastAt: null };
   if (!cd.symbol) { try { const m = await tokenMeta([mint]); cd.symbol = m?.[mint]?.symbol || ''; } catch {} }
-  await cdSave(cd);
+  await local.set('coinDash', cd);
   cdPts = { mint, pts: [] }; await local.set('coinDashPts', cdPts);
   cdRun();
   return cd;
@@ -1468,7 +1481,7 @@ function cdRun() {
       for (;;) {
         const cd = await cdGet();
         if (!cd || cd.state !== 'live') return;
-        try { await cdTick(cd); } catch (e) { cd.msg = e.message; cd.lastAt = Date.now(); await cdSave(cd); }
+        try { await cdTick(cd); } catch (e) { cd.msg = e.message; cd.lastAt = Date.now(); await cdSave(cd, true); }
         await sleep(CD_EVERY_MS);
       }
     } finally { cdLoop = null; }
@@ -1502,7 +1515,7 @@ async function cdTick(cd) {
   const now = Date.now();
   if (p) {
     const P = await cdPtsGet(cd.mint);
-    P.pts.push([now, +p.mcapSol.toFixed(4), p.mcapUsd != null ? Math.round(p.mcapUsd) : null]);
+    if ((await local.get('coinDash'))?.startedAt === cd.startedAt) P.pts.push([now, +p.mcapSol.toFixed(4), p.mcapUsd != null ? Math.round(p.mcapUsd) : null]);
     if (P.pts.length > CD_MAX_PTS) P.pts.splice(0, P.pts.length - CD_MAX_PTS);
     if (cdTickN % 5 === 0) await local.set('coinDashPts', P);
   }
@@ -1551,7 +1564,7 @@ async function cdTick(cd) {
     }
   }
   if (cd.events.length > 100) cd.events.splice(0, cd.events.length - 100);
-  await cdSave(cd);
+  await cdSave(cd, true);
 }
 
 async function cdCall(msg) {
@@ -1572,7 +1585,7 @@ async function cdCall(msg) {
     cd.rules.push({ id: Date.now().toString(36), kind: msg.kind, level, sellPct, wallets: msg.wallets?.length ? msg.wallets : null, fired: false });
     await cdSave(cd); cdRun();
   } else if (msg.type === 'cdRuleDel') { cd.rules = cd.rules.filter(r => r.id !== msg.id); await cdSave(cd); }
-  else if (msg.type === 'cdRuleReset') { const r = cd.rules.find(x => x.id === msg.id); if (r) { r.fired = false; r.firedAt = null; } await cdSave(cd); cdRun(); }
+  else if (msg.type === 'cdRuleReset') { const r = cd.rules.find(x => x.id === msg.id); if (r) { r.fired = false; r.firedAt = null; r.rearmedAt = Date.now(); } await cdSave(cd); cdRun(); }
   else if (msg.type === 'cdSell') {
     const pct = Number(msg.pct);
     if (!(pct > 0 && pct <= 100)) throw new Error('Sell percent must be 1–100');

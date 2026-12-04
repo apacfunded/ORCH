@@ -185,7 +185,10 @@ function rpcDone() { rpcActive--; rpcPump(); }
 
 // When the RPC says 429, everyone backs off together (instead of each request retrying on its own).
 let rpcCoolUntil = 0;
+// Trade-critical calls always jump the queue, so a sell never waits behind a balance or portfolio scan.
+const RPC_URGENT = new Set(['sendTransaction', 'simulateTransaction', 'getSignatureStatuses', 'getLatestBlockhash']);
 export async function rpc(url, method, params = [], tries = 6, first = false) {
+  first = first || RPC_URGENT.has(method);
   const queued = method !== 'sendTransaction';
   for (let attempt = 1; ; attempt++) {
     if (queued) { const cool = rpcCoolUntil - Date.now(); if (cool > 0) await new Promise(r => setTimeout(r, cool)); await rpcSlot(first); }
@@ -253,7 +256,7 @@ export async function sendRawTx(url, tx, opts = {}) {
 // Confirm many transactions at once: one getSignatureStatuses call per tick for all of them (instead of one
 // call per wallet), and keep re-sending each signed tx until it lands so it doesn't sit in a slow queue.
 // entries: [{ signature, signed }]. Calls onDone(entry, error|null) as each one settles.
-export async function confirmMany(url, entries, { timeoutMs = 60000, everyMs = 400, resendMs = 1500, onDone } = {}) {
+export async function confirmMany(url, entries, { timeoutMs = 60000, everyMs = 250, resendMs = 1500, onDone } = {}) {
   const open = new Map(entries.map(e => [e.signature, e]));
   const end = Date.now() + timeoutMs;
   let lastResend = Date.now();

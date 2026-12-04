@@ -959,14 +959,16 @@ async function fireTogether(s, job, save, prepare, doneState) {
   await save();
 }
 
-async function runSell({ mint, addresses, pct, slippagePct }) {
+async function runSell({ mint, addresses, pct, slippagePct, route }) {
   { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   if (!addresses.length) throw new Error('Pick at least one wallet');
   pct = Number(pct);
   if (!(pct > 0 && pct <= 100)) throw new Error('Percent must be 1–100');
-  const s = slippagePct ? { ...(await settings()), slippagePct } : await settings();
-  const [bal, toks] = await Promise.all([balances(s.rpc, addresses), tokenBalances(s.rpc, mint, addresses)]);
+  const s = { ...(await settings()), ...(slippagePct ? { slippagePct } : {}), ...(route ? { buyRoute: route } : {}) };
+  // Every wallet's bag in one or two batched requests (was one request per wallet).
+  const fastToks = async () => { const h = await cdHoldings(s, mint, addresses); return Object.fromEntries(addresses.map(a => [a, { raw: h.holdings[a] || '0', decimals: h.decimals }])); };
+  const [bal, toks] = await Promise.all([balances(s.rpc, addresses), fastToks().catch(() => tokenBalances(s.rpc, mint, addresses))]);
   const job = { side: 'sell', pct, mint, startedAt: Date.now(), done: false, rows: [] };
   for (const a of addresses) {
     const t = toks[a];
@@ -981,16 +983,16 @@ async function runSell({ mint, addresses, pct, slippagePct }) {
   keepAlive((async () => {
     try { await fireTogether(s, job, save, (row) => prepareSell(s, row.address, mint, pct, BigInt(row.tokenRaw)), 'sold'); }
     catch (e) { for (const r of job.rows) if (!['sold', 'failed', 'skipped'].includes(r.state)) { r.state = 'failed'; r.error = e.message; } }
-    job.done = true; await save(); await logTrade(job);
+    job.done = true; await save(); cdKick(); await logTrade(job);
   })());
   return job;
 }
 
-async function runBuy({ mint, addresses, mode, amount }) {
+async function runBuy({ mint, addresses, mode, amount, route }) {
   { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   if (!addresses.length) throw new Error('Pick at least one wallet');
-  const s = await settings();
+  const s = { ...(await settings()), ...(route ? { buyRoute: route } : {}) };
   const bal = await balances(s.rpc, addresses);
   const job = { side: 'buy', mint, startedAt: Date.now(), done: false, rows: [] };
   for (const a of addresses) {
@@ -1011,7 +1013,7 @@ async function runBuy({ mint, addresses, mode, amount }) {
   keepAlive((async () => {
     try { await fireTogether(s, job, save, (row) => prepareBuy(s, row.address, mint, BigInt(row.lamports)), 'bought'); }
     catch (e) { for (const r of job.rows) if (!['bought', 'failed', 'skipped'].includes(r.state)) { r.state = 'failed'; r.error = e.message; } }
-    job.done = true; await save(); await logTrade(job);
+    job.done = true; await save(); cdKick(); await logTrade(job);
   })());
   return job;
 }
@@ -1405,7 +1407,9 @@ async function tpCall(msg) {
 // sells, and profit against the SOL that went in. Auto-sell rules sell a % from the wallets when profit, market
 // cap or a loss hits the level you set. Each rule fires once. The vault must stay unlocked to sell.
 const CD_EVERY_MS = 3000, CD_TOK_EVERY = 3, CD_MAX_PTS = 4000, CD_SELL_SLIP = 30, PUMP_SUPPLY_RAW = 1_000_000_000_000_000n;
-let cdLoop = null, cdPts = null, cdTickN = 0;
+let cdLoop = null, cdPts = null, cdTickN = 0, cdWake = null;
+// Wakes the dashboard loop right now (a trade just finished) instead of waiting for the next 3-second tick.
+function cdKick() { cdGet().then(cd => { if (cd?.state === 'live') { if (cdWake) cdWake(); else cdRun(); } }).catch(() => {}); }
 async function cdGet() { return (await local.get('coinDash')) || null; }
 // Saves only if this is still the coin being watched: a price check that was mid-flight when you cleared or
 // switched coins must not write the old coin back. Things you change while a check runs (rules, SOL in,
@@ -1502,11 +1506,16 @@ function cdRun() {
         const cd = await cdGet();
         if (!cd || cd.state !== 'live') return;
         try { await cdTick(cd); } catch (e) { cd.msg = e.message; cd.lastAt = Date.now(); await cdSave(cd, true); }
-        await sleep(CD_EVERY_MS);
+        await new Promise(res => { const t = setTimeout(res, CD_EVERY_MS); cdWake = () => { clearTimeout(t); cdTickN = 0; res(); }; });
+        cdWake = null;
       }
-    } finally { cdLoop = null; }
+    } finally { cdLoop = null; cdWake = null; }
   })());
 }
+
+// While the coin is on pump.fun's bonding curve, go straight to PumpPortal: 'auto' asks Jupiter first and waits
+// for it to fail on curve coins, which added a second or more to every trade.
+const cdRoute = (cd) => cd && cd.migrated === false ? 'pumpportal' : undefined;
 
 async function cdPrice(s, mint) {
   const [curve] = await S.findProgramAddress([new TextEncoder().encode('bonding-curve'), b58.decode(mint)], PUMP_PROGRAM);
@@ -1560,7 +1569,9 @@ async function cdTick(cd) {
     if (ev) { ev.sol = sol; ev.done = true; } else cd.events.push({ at: job.startedAt, kind: 'buy', wallets: got.length, sol, done: true, by: 'other' });
     cd.holdingsAt = 0;
   }
-  if (cdTickN++ % CD_TOK_EVERY === 0 || !cd.holdingsAt) {
+  const tradeRunning = !!(job && !job.done);
+  if (tradeRunning) cdTickN++;
+  else if (cdTickN++ % CD_TOK_EVERY === 0 || !cd.holdingsAt) {
     const h = await cdHoldings(s, cd.mint, cd.wallets);
     cd.holdings = h.holdings; cd.decimals = h.decimals;
     try { cd.sol = await balances(s.rpc, cd.wallets); } catch {}
@@ -1568,7 +1579,7 @@ async function cdTick(cd) {
   }
   const raw = Object.values(cd.holdings).reduce((t, x) => t + BigInt(x || 0), 0n);
   cd.rawTotal = raw.toString();
-  cd.fillSol = raw > 0n ? ((await exitFills(s.rpc, [{ mint: cd.mint, raw: raw.toString() }], { fresh: true }))[cd.mint] ?? cd.fillSol) : 0;
+  if (!tradeRunning) cd.fillSol = raw > 0n ? ((await exitFills(s.rpc, [{ mint: cd.mint, raw: raw.toString() }], { fresh: true }))[cd.mint] ?? cd.fillSol) : 0;
   const cost = Number(BigInt(cd.costLamports) + add.cost) / 1e9, realized = Number(cd.realizedLamports) / 1e9;
   if (cd.fillSol != null) {
     cd.pnlSol = realized + cd.fillSol - cost;
@@ -1590,7 +1601,7 @@ async function cdTick(cd) {
       hit.fired = true; hit.firedAt = now;
       const holders = (hit.wallets?.length ? hit.wallets : cd.wallets).filter(a => BigInt(cd.holdings[a] || 0) > 0n);
       try {
-        const j2 = await runSell({ mint: cd.mint, addresses: holders, pct: hit.sellPct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)) });
+        const j2 = await runSell({ mint: cd.mint, addresses: holders, pct: hit.sellPct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)), route: cdRoute(cd) });
         cd.events.push({ at: j2.startedAt, kind: 'sell', pct: hit.sellPct, wallets: holders.length, sol: null, by: 'rule', rule: hit.id });
       } catch (e) { hit.fired = false; cd.msg = 'Auto-sell couldn\'t start: ' + e.message; }
     }
@@ -1638,7 +1649,7 @@ async function cdConsolidate(cd, { to, addresses, sellPct }) {
   const cur = await cdGet();
   if (cur && cur.mint === cd.mint) { cur.holdingsAt = 0; cur.wallets = [...new Set([...cur.wallets, to])]; await local.set('coinDash', cur); }
   if (pct > 0) {
-    const j = await runSell({ mint: cd.mint, addresses: [to], pct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)) });
+    const j = await runSell({ mint: cd.mint, addresses: [to], pct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)), route: cdRoute(cd) });
     const c2 = await cdGet();
     if (c2 && c2.mint === cd.mint) { c2.events.push({ at: j.startedAt, kind: 'sell', pct, wallets: 1, sol: null, by: 'you' }); await local.set('coinDash', c2); }
     out.sold = true;
@@ -1715,13 +1726,13 @@ async function cdCall(msg) {
       pct = Math.min(100, Math.round(Number(msg.supplyPct) / 100 * 1e15 / Number(held) * 10000) / 100);
     }
     if (!(pct > 0 && pct <= 100)) throw new Error('Sell percent must be above 0 and at most 100');
-    const j = await runSell({ mint: cd.mint, addresses: addrs, pct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)) });
+    const j = await runSell({ mint: cd.mint, addresses: addrs, pct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)), route: cdRoute(cd) });
     cd.events.push({ at: j.startedAt, kind: 'sell', pct, wallets: addrs.length, sol: null, by: 'you' });
     await cdSave(cd); cdRun();
   } else if (msg.type === 'cdBuy') {
     const addrs = (msg.addresses || []).filter(a => b58.isAddress(a));
     if (!addrs.length) throw new Error('Pick the wallets to buy from');
-    const j = await runBuy({ mint: cd.mint, addresses: addrs, mode: msg.mode === 'pct' ? 'pct' : 'sol', amount: msg.amount });
+    const j = await runBuy({ mint: cd.mint, addresses: addrs, mode: msg.mode === 'pct' ? 'pct' : 'sol', amount: msg.amount, route: cdRoute(cd) });
     cd.events.push({ at: j.startedAt, kind: 'buy', wallets: addrs.length, sol: null, by: 'you' });
     await cdSave(cd); cdRun();
   } else throw new Error('Unknown dashboard action');

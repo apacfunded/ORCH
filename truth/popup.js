@@ -445,13 +445,15 @@ async function pollRefresh() {
   const openDash = now?.side === 'launch' && now.done && now.dash && was && !was.done && was.startedAt === now.startedAt;
   st = next;
   if (openDash) { coin.data = null; go({ tab: 'bcoin' }); toast('Launched. Opening the coin dashboard'); return; }
+  // A trade just finished while the coin dashboard is open: pull fresh bags and balances right away.
+  if (tab === 'bcoin' && was && !was.done && now?.done) { setTimeout(loadCoin, 350); setTimeout(loadCoin, 1300); }
   if (same) { pollWhileRunning(); return; }
   if (userScrolling()) { renderWhenIdle(); pollWhileRunning(); return; }
   render();
 }
 function pollWhileRunning() {
   const running = Object.values(st.jobs || {}).flat().some(j => j && !j.done);
-  if (running && !pollTimer) pollTimer = setTimeout(async () => { pollTimer = null; await pollRefresh(); }, 2000);
+  if (running && !pollTimer) pollTimer = setTimeout(async () => { pollTimer = null; await pollRefresh(); }, st.jobs?.buy && !st.jobs.buy.done ? 400 : 2000);
 }
 function statusDot(state) {
   const map = { waiting: ['', '·'], preparing: ['run', ''], posting: ['run', ''], buying: ['run', ''], selling: ['run', ''], posted: ['ok', '✓'], bought: ['ok', '✓'], sold: ['ok', '✓'], failed: ['bad', '!'], skipped: ['skip', '–'] };

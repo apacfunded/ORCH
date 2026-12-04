@@ -82,14 +82,14 @@ const avatarAll = (size = '') => `<span class="av all ${size}" aria-hidden="true
 let st = null;
 const TABS = [
   ['Wallet', [['home', 'Portfolio', 'home'], ['wallets', 'Wallets', 'wallets'], ['receive', 'Receive', 'receive'], ['send', 'Send', 'send'], ['swap', 'Swap', 'swap'], ['sweep', 'Sweep', 'sweep']]],
-  ['Bundle', [['bbuy', 'Bundle buy', 'receive'], ['bsell', 'Bundle sell', 'send'], ['blaunch', 'Launch + snipe', 'bundle']]],
+  ['Bundle', [['bbuy', 'Bundle buy', 'receive'], ['bsell', 'Bundle sell', 'send'], ['blaunch', 'Launch + snipe', 'bundle'], ['bcoin', 'Coin dashboard', 'activity']]],
   ['pump.fun', [['callouts', 'Callouts', 'callouts'], ['reply', 'Quick reply', 'edit'], ['templates', 'Templates', 'copy'], ['follow', 'Follow', 'stack'], ['like', 'Like', 'like']]],
   ['Insights', [['activity', 'Activity', 'activity'], ['pnl', 'PnL', 'bundle']]],
   ['', [['settings', 'Settings', 'settings']]],
 ];
 const TAB_IDS = TABS.flatMap(([, items]) => items.map(([id]) => id));
 const TAB_TITLE = Object.fromEntries(TABS.flatMap(([, items]) => items.map(([id, l]) => [id, l])));
-const TAB_SUB = { home: 'Balances and coins across your wallets', wallets: 'Add, rename, group and remove wallets', receive: 'Addresses to fund your wallets', send: 'Send SOL or a coin to one wallet or many', swap: 'Buy or sell a coin from the active wallet', sweep: 'Pull SOL or a coin from many wallets into one', bbuy: 'Buy one coin from every wallet at once', bsell: 'Sell a share of the bag from every wallet', blaunch: 'Make a coin and buy it first from your wallets', callouts: 'Post a different callout from each wallet', reply: 'Post one callout from the active wallet', templates: 'Saved callout text', follow: 'Have your wallets follow each other', like: 'Like a callout from every wallet', activity: 'Trades, sends and callouts', pnl: 'Profit and loss across your wallets', settings: 'RPC, trading defaults and look' };
+const TAB_SUB = { home: 'Balances and coins across your wallets', wallets: 'Add, rename, group and remove wallets', receive: 'Addresses to fund your wallets', send: 'Send SOL or a coin to one wallet or many', swap: 'Buy or sell a coin from the active wallet', sweep: 'Pull SOL or a coin from many wallets into one', bbuy: 'Buy one coin from every wallet at once', bsell: 'Sell a share of the bag from every wallet', blaunch: 'Make a coin and buy it first from your wallets', bcoin: 'Live chart, profit and selling for your coin', callouts: 'Post a different callout from each wallet', reply: 'Post one callout from the active wallet', templates: 'Saved callout text', follow: 'Have your wallets follow each other', like: 'Like a callout from every wallet', activity: 'Trades, sends and callouts', pnl: 'Profit and loss across your wallets', settings: 'RPC, trading defaults and look' };
 const DOCKS = ['receive', 'send', 'swap', 'sweep'];
 let navOpen = false;
 let tab = store.get('tab', 'home');
@@ -489,6 +489,7 @@ function launchJobHtml(job, p) {
       <div class="sub num">${fromRaw(BigInt(r.lamports), 9)} SOL · ${role(r)}</div>
       ${r.error && (landed || r.role !== 'after') && !(job.done && !landed && r.error === job.error) ? `<div class="sub" style="color:var(--loss)">${esc(r.error)}</div>` : ''}</div>
       ${r.signature && r.state === 'bought' ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${r.signature}">${I.ext}</a>` : ''}</div>`).join('')}</div>
+    ${job.done && landed && job.dash ? `<div class="actions"><button class="btn primary" data-go="bcoin">Open coin dashboard</button></div>` : ''}
     ${job.done && landed && st.launchSplit?.dev === job.rows[0]?.address ? `<div class="actions"><button class="btn" data-disc="${esc(job.mint)}">Copy disclosure for X</button></div><p class="hint">Dev wallet, CA and every split wallet with its buy.</p>` : ''}
     ${job.done ? `<div class="actions"><button class="btn primary" id="${p}done">Done</button></div>` : '<p class="hint">You can close this popup. It keeps running.</p>'}`;
 }
@@ -1494,6 +1495,7 @@ function splitDisclosure(sp, mint) {
     `Dev wallet: ${sp.dev}`, ...(mint ? [`CA: ${mint}`] : []), '',
     ...sp.wallets.map((w, i) => `${i + 1}. ${w.address} (${fromRaw(BigInt(w.lamports), 9)} SOL)`)].join('\n');
 }
+document.addEventListener('click', (e) => { const g = e.target.closest?.('[data-go="bcoin"]'); if (g) { e.preventDefault(); go({ tab: 'bcoin' }); } });
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-disc]'); if (!b || !st?.launchSplit) return;
   e.preventDefault(); copy(splitDisclosure(st.launchSplit, b.dataset.disc || ''), 'Disclosure copied');
@@ -1655,6 +1657,150 @@ function viewBundleLaunch(v) {
     } catch (e) { lsplit.err = e.message; }
     lsplit.busy = false; render();
   });
+}
+
+// ---------------- Coin dashboard ----------------
+const coin = { data: null, loading: false, err: '', range: '15m', ca: '', allPct: '', walletPct: {}, rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null };
+const fmtCompact = (x) => x == null || !isFinite(x) ? '–' : '$' + (x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : x.toFixed(0));
+const sgnSol = (x) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(3) + ' SOL';
+async function loadCoin() {
+  if (coin.loading) return; coin.loading = true;
+  try { coin.data = await send({ type: 'cdGet' }); coin.err = ''; } catch (e) { coin.err = e.message; }
+  coin.loading = false;
+  if (tab === 'bcoin' && !page) renderWhenIdle();
+}
+function coinPoll() {
+  clearTimeout(coin.timer);
+  coin.timer = setTimeout(async () => { if (tab !== 'bcoin' || page || document.hidden) return; await loadCoin(); coinPoll(); }, 3000);
+}
+function coinChart(pts, events, range) {
+  const span = { '5m': 3e5, '15m': 9e5, '1h': 36e5, all: Infinity }[range] || 9e5;
+  const end = pts.length ? pts[pts.length - 1][0] : Date.now();
+  const use = pts.filter(p => p[0] >= end - span && p[2] != null);
+  if (use.length < 2) return '<div class="cd-chart empty">Collecting price points… the chart fills in every few seconds.</div>';
+  const W = 640, H = 200, P = 6;
+  const t0 = use[0][0], t1 = use[use.length - 1][0] || t0 + 1;
+  let lo = Math.min(...use.map(p => p[2])), hi = Math.max(...use.map(p => p[2]));
+  if (hi === lo) { hi *= 1.01; lo *= 0.99; }
+  const X = (t) => P + (W - 2 * P) * (t - t0) / Math.max(1, t1 - t0);
+  const Y = (v) => H - P - (H - 2 * P) * (v - lo) / (hi - lo);
+  const line = use.map(p => `${X(p[0]).toFixed(1)},${Y(p[2]).toFixed(1)}`).join(' ');
+  const up = use[use.length - 1][2] >= use[0][2];
+  const col = up ? 'var(--gain)' : 'var(--loss)';
+  const marks = (events || []).filter(e => e.at >= t0 && e.at <= t1).map(e => {
+    const near = use.reduce((a, p) => Math.abs(p[0] - e.at) < Math.abs(a[0] - e.at) ? p : a, use[0]);
+    return `<circle cx="${X(e.at).toFixed(1)}" cy="${Y(near[2]).toFixed(1)}" r="5" fill="var(--warn)" stroke="#000" stroke-width="1"><title>Sold ${e.pct}%${e.sol != null ? ' → ' + e.sol.toFixed(3) + ' SOL' : ''}</title></circle>`;
+  }).join('');
+  const tlabel = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return `<div class="cd-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Market cap chart">
+      <polygon points="${P},${H - P} ${line} ${X(t1).toFixed(1)},${H - P}" fill="${col}" opacity=".12"/>
+      <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>${marks}</svg>
+    <div class="cd-axis"><span>${fmtCompact(hi)}</span><span>${fmtCompact(lo)}</span></div>
+    <div class="cd-time"><span>${tlabel(t0)}</span><span>${tlabel(t1)}</span></div></div>`;
+}
+function viewCoin() {
+  const v = $('#view');
+  if (!coin.data && !coin.err) { v.innerHTML = '<div class="sk big"></div><div class="sk row"></div>'; loadCoin(); return; }
+  coinPoll();
+  const cd = coin.data?.cd;
+  const lastLaunch = st.jobs?.buy?.side === 'launch' && st.jobs.buy.rows[0]?.state === 'bought' ? st.jobs.buy.mint : '';
+  if (!cd) {
+    if (!coin.ca && lastLaunch) coin.ca = lastLaunch;
+    v.innerHTML = `
+      <h2 style="margin-bottom:4px">Coin dashboard</h2>
+      <p class="hint" style="margin-top:0">Live chart, profit, and selling any % from one wallet or all of them, with auto-sell rules. Starts by itself after a launch. Or watch any coin your wallets hold:</p>
+      <label class="field"><span class="lbl">Coin address (CA)</span><input id="cdCa" value="${esc(coin.ca)}" placeholder="Paste the CA" autocomplete="off"></label>
+      ${coin.err ? `<p class="err">${esc(coin.err)}</p>` : ''}
+      <div class="actions"><button class="btn primary" id="cdStart" ${isAddress(coin.ca) && !coin.busy ? '' : 'disabled'}>Watch this coin</button></div>
+      <p class="hint">Uses every wallet in this group. SOL in is taken from Truth's trade log (launches and bundle buys). You can edit it after.</p>`;
+    on('#cdCa', 'input', (e) => { coin.ca = e.target.value.trim(); const b = $('#cdStart'); if (b) b.disabled = !isAddress(coin.ca); });
+    on('#cdStart', 'click', async () => { coin.busy = true; try { st = await send({ type: 'cdStart', mint: coin.ca }); await loadCoin(); } catch (e) { coin.err = e.message; } coin.busy = false; render(); });
+    return;
+  }
+  const pts = coin.data.pts || [];
+  const dec = cd.decimals ?? 6;
+  const raw = BigInt(cd.rawTotal || 0);
+  const supplyPct = (r) => Number(BigInt(r) * 1_000_000n / 1_000_000_000_000_000n) / 10000;
+  const cost = Number(cd.costLamports) / 1e9, realized = Number(cd.realizedLamports) / 1e9;
+  const job = st.jobs?.buy, selling = job && !job.done && job.mint === cd.mint;
+  const holders = cd.wallets.filter(a => BigInt(cd.holdings?.[a] || 0) > 0n);
+  const perTokSol = raw > 0n && cd.fillSol ? cd.fillSol / Number(raw) : (cd.mcapSol || 0) / 1e15;
+  const rules = cd.rules || [];
+  const ruleTxt = (r) => `${r.kind === 'pnl' ? `Profit ≥ +${r.level}%` : r.kind === 'mcap' ? `Market cap ≥ ${fmtCompact(r.level)}` : `Loss ≥ −${r.level}%`} → sell ${r.sellPct}% from ${r.wallets?.length ? plural(r.wallets.length, 'wallet') : 'all wallets'}`;
+  v.innerHTML = `
+    <div class="row"><h2 style="margin:0">$${esc(cd.symbol || short(cd.mint))}</h2>
+      <span class="inline">${cd.state === 'live' ? '<span class="badge on live"><span class="dot"></span>live</span>' : '<span class="badge">paused</span>'}
+      <button class="btn icon ghost" id="cdCopy" title="Copy CA" aria-label="Copy CA">${I.copy}</button>
+      <a class="btn icon ghost" target="_blank" rel="noopener" href="https://pump.fun/coin/${esc(cd.mint)}" title="Open on pump.fun" aria-label="Open on pump.fun">${I.ext}</a></span></div>
+    <div class="cd-top"><div><div class="cd-big num">${fmtCompact(cd.mcapUsd)}</div><div class="sub">market cap${cd.migrated ? ' · graduated' : cd.curvePct != null ? ` · curve ${cd.curvePct.toFixed(0)}%` : ''}</div></div>
+      <div style="text-align:right"><div class="cd-big num ${tone(cd.pnlSol)}">${cd.pnlPct != null ? (cd.pnlPct > 0 ? '+' : '') + cd.pnlPct.toFixed(1) + '%' : '–'}</div><div class="sub num ${tone(cd.pnlSol)}">${sgnSol(cd.pnlSol)}</div></div></div>
+    <div class="seg" style="margin:10px 0 6px">${['5m', '15m', '1h', 'all'].map(r => `<button data-cdr="${r}" class="${coin.range === r ? 'active' : ''}">${r === 'all' ? 'All' : r}</button>`).join('')}</div>
+    ${coinChart(pts, cd.events, coin.range)}
+    ${cd.msg ? `<div class="note warn">${esc(cd.msg)}</div>` : ''}
+    <div class="summary">
+      <div class="kv"><span class="k">SOL in</span><span class="v num"><input id="cdCost" class="cd-inline" inputmode="decimal" value="${esc(coin.cost || cost.toFixed(4))}" aria-label="SOL in"> SOL</span></div>
+      <div class="kv"><span class="k">Bag worth now (one combined sell)</span><span class="v num">${cd.fillSol != null ? cd.fillSol.toFixed(3) + ' SOL' : '–'}${cd.solUsd && cd.fillSol != null ? ' · ' + fmtUsd(cd.fillSol * cd.solUsd) : ''}</span></div>
+      <div class="kv"><span class="k">Taken out by sells</span><span class="v num">≈ ${realized.toFixed(3)} SOL</span></div>
+      <div class="kv"><span class="k">Profit</span><span class="v num ${tone(cd.pnlSol)}">${sgnSol(cd.pnlSol)}${cd.solUsd && cd.pnlSol != null ? ' · ' + signed(cd.pnlSol * cd.solUsd) : ''}</span></div>
+      <div class="kv"><span class="k">Holding</span><span class="v num">${fmtNum(fromRaw(raw, dec), 0)} · ${supplyPct(raw).toFixed(2)}% of supply · ${plural(holders.length, 'wallet')}</span></div>
+      <div class="kv"><span class="k">Peak profit</span><span class="v num">${cd.peakPct != null ? (cd.peakPct > 0 ? '+' : '') + cd.peakPct.toFixed(1) + '%' : '–'}</span></div>
+    </div>
+    ${selling ? `<div class="note">Selling… ${plural(job.rows.length, 'wallet')}. Results show in Bundle sell.</div>` : ''}
+
+    <h3 class="sec">Sell from all wallets</h3>
+    <div class="chips">${[10, 25, 50, 75, 100].map(x => `<button data-allp="${x}" ${selling || !holders.length ? 'disabled' : ''}>${x}%</button>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:8px;align-items:center"><input id="cdAllPct" style="flex:1" inputmode="decimal" placeholder="Any % (e.g. 33)" value="${esc(coin.allPct)}" autocomplete="off"><button class="btn primary" id="cdAllGo" ${selling || !holders.length ? 'disabled' : ''}>Sell</button></div>
+
+    <h3 class="sec" style="margin-top:20px">Wallets</h3>
+    <div class="list">${cd.wallets.map(a => {
+      const r = BigInt(cd.holdings?.[a] || 0);
+      return `<div class="item"><div class="grow"><div class="name">${esc(nameOf(a))}</div>
+        <div class="sub num">${r > 0n ? `${fmtNum(fromRaw(r, dec), 0)} · ${supplyPct(r).toFixed(2)}% · ≈ ${(Number(r) * perTokSol).toFixed(3)} SOL` : 'Holds none'}</div>
+        ${r > 0n ? `<div class="chips" style="margin-top:6px">${[25, 50, 100].map(x => `<button data-wp="${x}" data-wa="${a}" ${selling ? 'disabled' : ''}>${x}%</button>`).join('')}<input class="cd-inline" data-wpi="${a}" inputmode="decimal" placeholder="%" value="${esc(coin.walletPct[a] || '')}" aria-label="Custom percent"><button class="btn sm" data-wgo="${a}" ${selling ? 'disabled' : ''}>Sell</button></div>` : ''}</div></div>`;
+    }).join('')}</div>
+
+    <h3 class="sec" style="margin-top:20px">Auto-sell</h3>
+    <p class="hint" style="margin-top:0">Each rule fires once, from all wallets holding the coin. Truth has to stay open and unlocked for it to sell.</p>
+    ${rules.length ? `<div class="list">${rules.map(r => `<div class="item"><span class="status ${r.fired ? 'ok' : ''}">${r.fired ? '✓' : '·'}</span><div class="grow"><div class="name">${esc(ruleTxt(r))}</div><div class="sub">${r.fired ? 'Fired ' + ago(r.firedAt) : 'Waiting'}</div></div>${r.fired ? `<button class="btn sm" data-rre="${r.id}">Re-arm</button>` : ''}<button class="btn icon ghost" data-rdel="${r.id}" aria-label="Delete rule">${I.x}</button></div>`).join('')}</div>` : ''}
+    <div class="grid2" style="margin-top:8px">
+      <label class="field"><span class="lbl">When</span><select id="cdRKind"><option value="pnl" ${coin.rKind === 'pnl' ? 'selected' : ''}>Profit reaches +%</option><option value="mcap" ${coin.rKind === 'mcap' ? 'selected' : ''}>Market cap reaches $</option><option value="loss" ${coin.rKind === 'loss' ? 'selected' : ''}>Loss reaches −% (stop loss)</option></select></label>
+      <label class="field"><span class="lbl">${coin.rKind === 'mcap' ? 'Market cap ($)' : 'Percent'}</span><input id="cdRLevel" inputmode="decimal" placeholder="${coin.rKind === 'mcap' ? 'e.g. 100000' : 'e.g. 100'}" value="${esc(coin.rLevel)}" autocomplete="off"></label>
+    </div>
+    <div class="grid2">
+      <label class="field"><span class="lbl">Sell</span><div class="with"><input id="cdRPct" inputmode="decimal" value="${esc(coin.rPct)}" autocomplete="off"><span class="unit">%</span></div></label>
+      <div class="field" style="display:flex;align-items:flex-end"><button class="btn" id="cdRAdd" style="width:100%">Add rule</button></div>
+    </div>
+
+    ${(cd.events || []).length ? `<h3 class="sec" style="margin-top:20px">Sells</h3><div class="list">${cd.events.slice().reverse().slice(0, 20).map(e => `<div class="item"><div class="grow"><div class="name">Sold ${e.pct}% from ${plural(e.wallets, 'wallet')}</div><div class="sub">${ago(e.at)} · ${e.by === 'rule' ? 'auto-sell' : e.by === 'you' ? 'you' : 'Bundle sell'}</div></div><div class="right"><div class="v num">${e.sol != null ? '+' + e.sol.toFixed(3) + ' SOL' : '…'}</div></div></div>`).join('')}</div>` : ''}
+
+    <p class="err" id="cdErr">${esc(coin.err)}</p>
+    <div class="actions"><button class="btn" id="cdPause">${cd.state === 'live' ? 'Pause' : 'Resume'}</button><button class="btn" id="cdNew">Watch a different coin</button></div>
+    <p class="hint">Updated ${cd.lastAt ? ago(cd.lastAt) : '…'}. Profit = SOL taken out + what the bag sells for now − SOL in.</p>`;
+
+  const act = async (m, ok) => {
+    if (coin.busy) return; coin.busy = true; coin.err = '';
+    try { st = await send(m); if (ok) toast(ok); await loadCoin(); } catch (e) { coin.err = e.message; render(); }
+    coin.busy = false; pollWhileRunning();
+  };
+  const sellAll = (pct) => act({ type: 'cdSell', pct }, `Selling ${pct}% from ${plural(holders.length, 'wallet')}`);
+  on('#cdCopy', 'click', () => copy(cd.mint, 'CA copied'));
+  $$('[data-cdr]').forEach(b => b.onclick = () => { coin.range = b.dataset.cdr; render(); });
+  $$('[data-allp]').forEach(b => b.onclick = () => sellAll(Number(b.dataset.allp)));
+  on('#cdAllPct', 'input', (e) => { coin.allPct = e.target.value.trim(); });
+  on('#cdAllGo', 'click', () => { const p = Number(coin.allPct); if (!(p > 0 && p <= 100)) { coin.err = 'Enter a percent from 1 to 100'; return render(); } coin.allPct = ''; sellAll(p); });
+  $$('[data-wp]').forEach(b => b.onclick = () => act({ type: 'cdSell', pct: Number(b.dataset.wp), addresses: [b.dataset.wa] }, `Selling ${b.dataset.wp}% from ${nameOf(b.dataset.wa)}`));
+  $$('[data-wpi]').forEach(i => i.oninput = () => { coin.walletPct[i.dataset.wpi] = i.value.trim(); });
+  $$('[data-wgo]').forEach(b => b.onclick = () => { const a = b.dataset.wgo, p = Number(coin.walletPct[a]); if (!(p > 0 && p <= 100)) { coin.err = 'Enter a percent from 1 to 100'; return render(); } coin.walletPct[a] = ''; act({ type: 'cdSell', pct: p, addresses: [a] }, `Selling ${p}% from ${nameOf(a)}`); });
+  on('#cdCost', 'input', (e) => { coin.cost = e.target.value.trim(); });
+  on('#cdCost', 'change', () => { if (/^\d*\.?\d+$/.test(coin.cost)) act({ type: 'cdCost', sol: coin.cost }, 'SOL in updated').then(() => { coin.cost = ''; }); });
+  on('#cdRKind', 'change', (e) => { coin.rKind = e.target.value; render(); });
+  on('#cdRLevel', 'input', (e) => { coin.rLevel = e.target.value.trim(); });
+  on('#cdRPct', 'input', (e) => { coin.rPct = e.target.value.trim(); });
+  on('#cdRAdd', 'click', () => act({ type: 'cdRuleAdd', kind: coin.rKind, level: coin.rLevel, sellPct: coin.rPct }, 'Auto-sell rule added').then(() => { if (!coin.err) coin.rLevel = ''; }));
+  $$('[data-rdel]').forEach(b => b.onclick = () => act({ type: 'cdRuleDel', id: b.dataset.rdel }));
+  $$('[data-rre]').forEach(b => b.onclick = () => act({ type: 'cdRuleReset', id: b.dataset.rre }, 'Rule re-armed'));
+  on('#cdPause', 'click', () => act({ type: cd.state === 'live' ? 'cdStop' : 'cdResume' }));
+  on('#cdNew', 'click', () => act({ type: 'cdClear' }).then(() => { coin.ca = ''; }));
 }
 
 // ---------------- Callout templates ----------------
@@ -2737,6 +2883,7 @@ const VIEWS = {
   bbuy: () => { if (bundle.action !== 'buy') { bundle.action = 'buy'; trade.side = 'buy'; trade.stage = 'form'; } viewBundle(); },
   bsell: () => { if (bundle.action !== 'sell') { bundle.action = 'sell'; trade.side = 'sell'; trade.stage = 'form'; } viewBundle(); },
   blaunch: () => { bundle.action = 'launch'; viewBundle(); },
+  bcoin: viewCoin,
   follow: () => { const v = $('#view'); const h = followCard(); v.innerHTML = h || '<div class="empty"><b>Add a second wallet</b>Following needs at least two wallets in this group.</div>'; wireFollow(); },
   activity: () => { act.mode = 'activity'; viewActivity(); },
   pnl: () => { act.mode = 'pnl'; viewActivity(); },

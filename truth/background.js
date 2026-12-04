@@ -1599,11 +1599,42 @@ async function cdTick(cd) {
   await cdSave(cd, true, add);
 }
 
+// Claim pump.fun creator rewards for a wallet. pump.fun pays out everything that wallet has earned as a creator
+// in one go (all of its coins), so no coin address is needed. The transaction is simulated first: Truth shows
+// what it would pay and refuses to send if there is nothing to claim.
+async function claimCreatorFees(address, send) {
+  if (!b58.isAddress(address)) throw new Error('Pick the creator (dev) wallet');
+  const s = await settings();
+  const seed = await seedFor(address);
+  let res;
+  try { res = await fetch('https://pumpportal.fun/api/trade-local', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publicKey: address, action: 'collectCreatorFee', priorityFee: 0.00001, pool: 'pump' }), signal: AbortSignal.timeout(12000) }); }
+  catch (e) { throw new Error('Couldn\'t reach PumpPortal to build the claim (' + e.message + ')'); }
+  if (res.status !== 200) throw new Error('PumpPortal: ' + ((await res.text()).slice(0, 160) || `HTTP ${res.status}`));
+  const tx = new Uint8Array(await res.arrayBuffer());
+  const { signerKeys, numSigs, message } = S.splitTx(tx);
+  if (signerKeys[0] !== address || numSigs !== 1) throw new Error('PumpPortal returned a claim for the wrong wallet');
+  const sim = await simulate(s.rpc, tx, address);
+  if (sim.error) throw new Error(/custom program error|insufficient|0x/i.test(sim.error) ? 'Nothing to claim right now for this wallet.' : sim.error);
+  const sol = sim.solChange ?? 0;
+  if (!send) return { sol, address };
+  if (!(sol > 0)) throw new Error('Nothing to claim right now for this wallet.');
+  const signed = S.applySignature(tx, address, await K.sign(seed, message));
+  const signature = await S.sendRawTx(s.rpc, signed);
+  await S.waitForConfirm(s.rpc, signature);
+  await logActivity({ kind: 'claim', at: Date.now(), from: address, asset: { kind: 'SOL', mint: null }, label: 'Creator rewards', per: String(Math.round(sol * 1e9)), decimals: 9, recipients: [address], notSent: [], signatures: [signature], error: null });
+  return { sol, address, signature };
+}
+
 async function cdCall(msg) {
   const cd = await cdGet();
   if (msg.type === 'cdStart') { if ((await cdList()).some(x => x.mint === msg.mint)) await cdSwitch(msg.mint); else await cdStart(msg); return state(); }
   if (msg.type === 'cdGet') { if (cd?.state === 'live') cdRun(); return { cd, pts: cd ? (await cdPtsGet(cd.mint)).pts : [], list: (await cdList()).map(x => ({ mint: x.mint, symbol: x.symbol, pnlPct: x.pnlPct ?? null })) }; }
   if (msg.type === 'cdSwitch') { await cdSwitch(msg.mint); return state(); }
+  if (msg.type === 'cdClaim') {
+    const r = await claimCreatorFees(msg.address || cd?.dev, !!msg.send);
+    if (msg.send && cd) { const cur = await cdGet(); if (cur && cur.mint === cd.mint) { cur.claimedLamports = (BigInt(cur.claimedLamports || 0) + BigInt(Math.round(r.sol * 1e9))).toString(); await local.set('coinDash', cur); } }
+    return r;
+  }
   if (msg.type === 'cdForget') { await local.set('coinDashList', (await cdList()).filter(x => x.mint !== msg.mint)); return state(); }
   if (!cd) throw new Error('No coin is being watched');
   if (msg.type === 'cdStop') { cd.state = 'stopped'; await cdSave(cd); await local.set('coinDashPts', await cdPtsGet(cd.mint)); }
@@ -2541,6 +2572,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'sellRun': return runSell(msg);
       case 'launchRun': return runLaunch(msg);
       case 'cdStart': case 'cdGet': case 'cdStop': case 'cdResume': case 'cdClear': case 'cdCost': case 'cdWallets': case 'cdRuleAdd': case 'cdRuleDel': case 'cdRuleReset': case 'cdSell': case 'cdBuy': case 'cdSwitch': case 'cdForget': return cdCall(msg);
+      case 'cdClaim': return keepAlive(cdCall(msg));
       case 'launchSplit': return launchSplit(msg);
       case 'launchSplitClear': await local.set('launchSplit', null); return state();
       case 'tpStop': case 'tpClear': case 'tpTarget': case 'tpSellNow': return tpCall(msg);

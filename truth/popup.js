@@ -1712,6 +1712,66 @@ function viewBundleLaunch(v) {
   on('#review', 'click', () => { launch.stage = 'review'; render(); });
 }
 
+// ---------------- PnL card ----------------
+// A shareable image of your real PnL over a photo you choose. Opened from the coin dashboard or the PnL page.
+const pnlCardData = { coin: null, all: null };
+let pnlCardBg = null;
+function drawPnlCard(cv, d, img) {
+  const W = cv.width = 1200, H = cv.height = 675, x = cv.getContext('2d');
+  x.fillStyle = '#0f0f13'; x.fillRect(0, 0, W, H);
+  if (img) { const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s; x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); }
+  const g = x.createLinearGradient(0, 0, W * 0.75, 0); g.addColorStop(0, 'rgba(8,8,12,.92)'); g.addColorStop(1, 'rgba(8,8,12,.25)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const font = (px, wt = 700) => { x.font = `${wt} ${px}px Inter, system-ui, -apple-system, Segoe UI, sans-serif`; };
+  const up = (d.pnlUsd ?? d.pnlSol ?? 0) >= 0, col = up ? '#3ddc97' : '#ff5c7a';
+  x.textBaseline = 'alphabetic';
+  font(30, 800); x.fillStyle = '#ab9ff2'; x.fillText('Truth', 64, 86);
+  font(22, 500); x.fillStyle = 'rgba(255,255,255,.6)'; x.fillText(d.sub || '', 64 + x.measureText('Truth').width + 62, 86);
+  font(64, 800); x.fillStyle = '#fff'; x.fillText(d.title, 64, 196);
+  const big = d.pnlUsd != null ? (up ? '+' : '−') + '$' + Math.abs(d.pnlUsd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : (up ? '+' : '−') + Math.abs(d.pnlSol || 0).toFixed(3) + ' SOL';
+  font(big.length > 12 ? 104 : 132, 800); x.fillStyle = col; x.fillText(big, 60, 356);
+  font(40, 700);
+  const line = [d.pnlUsd != null && d.pnlSol != null ? `${d.pnlSol >= 0 ? '+' : '−'}${Math.abs(d.pnlSol).toFixed(3)} SOL` : '', d.pct != null ? `${d.pct >= 0 ? '+' : '−'}${Math.abs(d.pct).toFixed(1)}%` : ''].filter(Boolean).join('   ·   ');
+  x.fillText(line, 64, 424);
+  let cx = 64;
+  for (const [k, v] of d.stats || []) {
+    font(20, 500); x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText(k.toUpperCase(), cx, 528);
+    font(32, 700); x.fillStyle = '#fff'; x.fillText(v, cx, 572);
+    cx += Math.max(x.measureText(v).width, 150) + 56;
+  }
+  font(20, 500); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText(new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '  ·  orch.lol/truth', 64, 632);
+}
+function loadImg(src) { return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
+async function openPnlCard(which) {
+  const d = pnlCardData[which]; if (!d) { toast('No PnL to show yet'); return; }
+  document.getElementById('pnlcard')?.remove();
+  const o = document.createElement('div'); o.id = 'pnlcard'; o.className = 'pnlcard';
+  o.innerHTML = `<div class="pnlcard-in" role="dialog" aria-modal="true" aria-label="PnL card"><canvas id="pcCv"></canvas>
+    <div class="actions"><label class="btn">Choose photo<input type="file" id="pcFile" accept="image/*" hidden></label><button class="btn primary" id="pcSave">Save image</button><button class="btn" id="pcCopy">Copy image</button><button class="btn" id="pcClose">Close</button></div></div>`;
+  document.body.appendChild(o);
+  const cv = o.querySelector('#pcCv');
+  const paint = async () => drawPnlCard(cv, d, pnlCardBg || (pnlCardBg = await loadImg(store.get('pnlBg', '') || 'images/bg.jpg')));
+  await paint();
+  const close = () => o.remove();
+  o.addEventListener('click', (e) => { if (e.target === o) close(); });
+  o.querySelector('#pcClose').onclick = close;
+  o.querySelector('#pcFile').onchange = (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = async () => {
+      const img = await loadImg(String(rd.result)); if (!img) { toast('Couldn\'t read that image'); return; }
+      // Keep a small copy so it's there next time.
+      const c = document.createElement('canvas'), s = Math.min(1, 1400 / Math.max(img.width, img.height));
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      store.set('pnlBg', c.toDataURL('image/jpeg', 0.82)); pnlCardBg = img; paint();
+    };
+    rd.readAsDataURL(f);
+  };
+  o.querySelector('#pcSave').onclick = () => cv.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `pnl-${d.title.replace(/[^a-z0-9]+/gi, '') || 'truth'}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/png');
+  o.querySelector('#pcCopy').onclick = () => cv.toBlob(async (b) => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); toast('Image copied'); } catch { toast('Couldn\'t copy. Use Save image.'); } }, 'image/png');
+}
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-pnlcard]'); if (b) { e.preventDefault(); openPnlCard(b.dataset.pnlcard); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.getElementById('pnlcard')?.remove(); });
+
 // ---------------- Coin dashboard (trading desk) ----------------
 // Coin list on the left, candle chart and wallet table in the middle, trade panel on the right.
 const coin = { data: null, loading: false, err: '', cs: 15000, vis: 90, off: 0, cw: 8, ca: '', side: 'sell', buySol: '0.1', anyPct: '', rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null, sel: new Set(), hideEmpty: false, nuke: 0, tabs: 'wallets' };
@@ -1827,7 +1887,11 @@ function viewCoin() {
   const ruleTxt = (r) => `${r.kind === 'pnl' ? `Profit ≥ +${r.level}%` : r.kind === 'mcap' ? `Mcap ≥ ${fmtCompact(r.level)}` : `Loss ≥ −${r.level}%`} → sell ${r.sellPct}%`;
   const dis = busy ? 'disabled' : '';
   const supBtns = (grp, on) => `<div class="cdx-sup">${['0.1', '0.5', '1', '5'].map(x => `<button data-sp="${x}" data-grp="${grp}" ${on && !busy ? '' : 'disabled'}>${x}%</button>`).join('')}<button data-sp="max" data-grp="${grp}" ${on && !busy ? '' : 'disabled'}>MAX</button></div>`;
-  const stat = (k, val, cls = '') => `<div class="cdx-stat"><span>${k}</span><b class="num ${cls}">${val}</b></div>`;
+  const stat = (k, val, cls = '', sub = '') => `<div class="cdx-stat"><span>${k}</span><b class="num ${cls}">${val}</b>${sub ? `<i class="num ${cls}">${sub}</i>` : ''}</div>`;
+  const usdOf = (sol) => cd.solUsd && sol != null ? sol * cd.solUsd : null;
+  const usdTxt = (sol, sgn = false) => { const u = usdOf(sol); return u == null ? '' : sgn ? signed(u) : fmtUsd(u); };
+  pnlCardData.coin = { title: '$' + (cd.symbol || short(cd.mint)), sub: 'Coin PnL', pnlUsd: usdOf(cd.pnlSol), pnlSol: cd.pnlSol, pct: cd.pnlPct,
+    stats: [['Bought', cost.toFixed(2) + ' SOL'], ['Sold', realized.toFixed(2) + ' SOL'], ['Holding', (cd.fillSol ?? 0).toFixed(2) + ' SOL'], ['Mcap', cd.mcapUsd != null ? fmtCompact(cd.mcapUsd) : '–']] };
   v.innerHTML = `<div class="cdx">${coinsHtml}
     <div class="cdx-main">
       <div class="cdx-top">
@@ -1837,7 +1901,8 @@ function viewCoin() {
         ${stat('Price', cd.mcapUsd != null ? fmtPrice(cd.mcapUsd / 1e9) : '–')}
         ${stat(cd.migrated ? 'Curve' : 'Curve', cd.migrated ? 'Graduated' : cd.curvePct != null ? cd.curvePct.toFixed(0) + '%' : '–')}
         ${stat('You hold', sup(raw).toFixed(2) + '%')}
-        ${stat('P&L', cd.pnlPct != null ? (cd.pnlPct > 0 ? '+' : '') + cd.pnlPct.toFixed(1) + '%' : '–', tone(cd.pnlSol))}
+        ${stat('P&L', usdOf(cd.pnlSol) != null ? usdTxt(cd.pnlSol, true) : sgnSol(cd.pnlSol), tone(cd.pnlSol), cd.pnlPct != null ? (cd.pnlPct > 0 ? '+' : '') + cd.pnlPct.toFixed(1) + '%' : '')}
+        <button class="btn sm" data-pnlcard="coin">PnL card</button>
       </div>
       <div class="cdx-bar"><div class="seg">${CD_STEPS.map(([l, ms]) => `<button data-cdr="${ms}" class="${coin.cs === ms ? 'active' : ''}">${l}</button>`).join('')}</div><span class="sub">Drag to move · scroll to zoom · double-click for now</span></div>
       <div class="cd-chart" id="cdChart"></div>
@@ -1868,8 +1933,11 @@ function viewCoin() {
           <div class="cdx-l">Sell % of each bag</div><div class="cdx-sup">${[10, 25, 50, 75, 100].map(x => `<button data-allp="${x}" ${sellSet.length && !busy ? '' : 'disabled'}>${x}%</button>`).join('')}</div>
           <div class="cdx-row"><input id="cdAnyPct" inputmode="decimal" placeholder="Any %" value="${esc(coin.anyPct)}" aria-label="Any percent of each bag"><span class="unit">% of bag</span><button class="btn sm" id="cdAnyGo" ${sellSet.length && !busy ? '' : 'disabled'}>Sell</button></div></div>
         ${cd.dev ? `<div class="cdx-box"><div class="cdx-h"><b>Deployer</b><span>${sup(rawOf(cd.dev)).toFixed(2)}%</span></div><div class="cdx-l">Sell % of supply</div>${supBtns('dev', devHolds)}</div>` : ''}`}
-      <div class="cdx-stats">${stat('Bought', cost.toFixed(3))}${stat('Sold', '≈' + realized.toFixed(3), 'neg')}${stat('Holding', cd.fillSol != null ? cd.fillSol.toFixed(3) : '–')}${stat('P&L', cd.pnlSol != null ? (cd.pnlSol > 0 ? '+' : cd.pnlSol < 0 ? '−' : '') + Math.abs(cd.pnlSol).toFixed(3) : '–', tone(cd.pnlSol))}</div>
-      <p class="hint" style="margin:6px 0 0">All in SOL. Holding = what the whole bag sells for in one go. SOL in: <input id="cdCost" class="cd-inline" inputmode="decimal" value="${esc(coin.cost || cost.toFixed(4))}" aria-label="SOL in"></p>
+      <div class="cdx-stats">${stat('Bought', usdTxt(cost) || cost.toFixed(3), '', usdTxt(cost) ? cost.toFixed(3) + ' SOL' : '')}${stat('Sold', usdTxt(realized) || realized.toFixed(3), '', usdTxt(realized) ? '≈' + realized.toFixed(3) + ' SOL' : '')}${stat('Holding', cd.fillSol != null ? usdTxt(cd.fillSol) || cd.fillSol.toFixed(3) : '–', '', cd.fillSol != null && usdTxt(cd.fillSol) ? cd.fillSol.toFixed(3) + ' SOL' : '')}${stat('P&L', cd.pnlSol != null ? usdTxt(cd.pnlSol, true) || sgnSol(cd.pnlSol) : '–', tone(cd.pnlSol), cd.pnlSol != null && usdTxt(cd.pnlSol) ? sgnSol(cd.pnlSol) : '')}</div>
+      <p class="hint" style="margin:6px 0 0">Dollar values use the live SOL price. Holding = what the whole bag sells for in one go. SOL in: <input id="cdCost" class="cd-inline" inputmode="decimal" value="${esc(coin.cost || cost.toFixed(4))}" aria-label="SOL in"></p>
+      <div class="cdx-box"><div class="cdx-h"><b>Creator rewards</b><span>${cd.claimedLamports && cd.claimedLamports !== '0' ? 'claimed ' + (Number(cd.claimedLamports) / 1e9).toFixed(3) + ' SOL' : ''}</span></div>
+        ${cd.dev || picked.length === 1 ? `<button class="btn cdx-claim" id="cdClaim" ${coin.claimBusy ? 'disabled' : ''}>${coin.claimBusy ? 'Working…' : coin.claim && coin.claim.at > Date.now() - 20000 && coin.claim.sol > 0 ? `Claim ${coin.claim.sol.toFixed(4)} SOL now` : 'Check & claim rewards'}</button>
+        <p class="hint">${coin.claim && coin.claim.at > Date.now() - 20000 ? (coin.claim.sol > 0 ? 'Click again to claim it.' : esc(coin.claim.msg || 'Nothing to claim right now.')) : `Paid to ${esc(nameOf(cd.dev || picked[0]))}. pump.fun pays out every coin that wallet created in one claim.`}</p>` : '<p class="hint">Tick the one wallet that created the coin, then claim.</p>'}</div>
       <button class="btn cdx-nuke" id="cdNuke" ${holders.length && !busy ? '' : 'disabled'}>${coin.nuke > Date.now() ? `Click again: sell 100% from ${plural(holders.length, 'wallet')}` : 'Sell everything'}</button>
       <div class="cdx-box"><div class="cdx-h"><b>AutoSell</b><span>${rules.filter(r => !r.fired).length} waiting</span></div>
         ${rules.map(r => `<div class="cdx-rule"><span class="status ${r.fired ? 'ok' : ''}">${r.fired ? '✓' : '·'}</span><span class="grow">${esc(ruleTxt(r))}</span>${r.fired ? `<button class="link" data-rre="${r.id}">Re-arm</button>` : ''}<button class="btn icon ghost" data-rdel="${r.id}" aria-label="Delete rule">${I.x}</button></div>`).join('')}
@@ -1908,6 +1976,17 @@ function viewCoin() {
   on('#cdBuySol', 'input', (e) => { coin.buySol = e.target.value.trim(); });
   on('#cdBuyGo', 'click', () => buy(coin.buySol));
   on('#cdNuke', 'click', () => { if (coin.nuke > Date.now()) { coin.nuke = 0; sell({ pct: 100, addresses: holders }, `Selling everything from ${plural(holders.length, 'wallet')}`); } else { coin.nuke = Date.now() + 4000; render(); setTimeout(() => { if (tab === 'bcoin') render(); }, 4100); } });
+  on('#cdClaim', 'click', async () => {
+    if (coin.claimBusy) return;
+    const address = cd.dev || picked[0], ready = coin.claim && coin.claim.at > Date.now() - 20000 && coin.claim.sol > 0;
+    coin.claimBusy = true; render();
+    try {
+      const r = await send({ type: 'cdClaim', address, send: ready });
+      if (ready) { coin.claim = null; toast(`Claimed ${r.sol.toFixed(4)} SOL in creator rewards`); await loadCoin(); }
+      else coin.claim = { at: Date.now(), sol: r.sol, msg: r.sol > 0 ? '' : 'Nothing to claim right now.' };
+    } catch (e) { coin.claim = { at: Date.now(), sol: 0, msg: e.message }; }
+    coin.claimBusy = false; render();
+  });
   on('#cdCost', 'input', (e) => { coin.cost = e.target.value.trim(); });
   on('#cdCost', 'change', () => { if (/^\d*\.?\d+$/.test(coin.cost)) act({ type: 'cdCost', sol: coin.cost }, 'SOL in updated').then(() => { coin.cost = ''; }); });
   on('#cdRKind', 'change', (e) => { coin.rKind = e.target.value; render(); });
@@ -2471,11 +2550,13 @@ function viewPnl(v, seg) {
   const imp = portReady() ? port.totals.pnlImpactUsd || 0 : 0;
   const t = imp ? { ...pnl.totals, pnl: pnl.totals.pnl - imp, unrealized: pnl.totals.unrealized - imp, valueUsd: pnl.totals.valueUsd != null ? pnl.totals.valueUsd - imp : null } : pnl.totals;
   if (imp) { t.pct = t.bought > 0 ? t.pnl / t.bought * 100 : null; t.pnlSol = pnl.solPrice ? t.pnl / pnl.solPrice : null; }
+  pnlCardData.all = { title: `All ${plural(st.wallets.length, 'wallet')}`, sub: 'Total PnL', pnlUsd: t.pnl, pnlSol: t.pnlSol ?? null, pct: t.pct ?? null,
+    stats: [['Realized', signed(t.realized)], ['Unrealized', signed(t.unrealized)], ['Bought', fmtUsd(t.bought)], ['Coins', String((t.open || 0) + (t.closed || 0))]] };
   const open = pnl.positions.filter(x => !x.exited);
   const best = pnl.positions[0], worst = pnl.positions[pnl.positions.length - 1];
   v.innerHTML = `${seg}
     <div class="pnlhero glass">
-      <div class="row"><span class="eyebrow" style="color:var(--text-2)">All ${plural(st.wallets.length, 'wallet')} · PnL</span><button class="btn icon ghost" id="rf" title="Refresh" aria-label="Refresh">${I.refresh}</button></div>
+      <div class="row"><span class="eyebrow" style="color:var(--text-2)">All ${plural(st.wallets.length, 'wallet')} · PnL</span><span class="inline"><button class="btn sm" data-pnlcard="all">PnL card</button><button class="btn icon ghost" id="rf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
       <div class="pnl-big ${tone(t.pnl)} num">${signed(t.pnl)}</div>
       <div class="pnl-sub num">${t.pnlSol != null ? `<b class="${tone(t.pnlSol)}">${t.pnlSol > 0 ? '+' : ''}${fmtNum(t.pnlSol, 2)} SOL</b> · ` : ''}${t.pct == null ? '' : `<span class="${tone(t.pct)}">${t.pct > 0 ? '+' : ''}${t.pct.toFixed(1)}%</span> on `}${fmtUsd(t.bought)} bought${pnl.solPrice ? ` · SOL ${fmtUsd(pnl.solPrice)}` : ''}</div>
       <div class="pnl-grid">

@@ -1074,7 +1074,8 @@ async function launchSplit({ dev, ticker, count, totalSol, spreadPct, password }
 // or not at all, so no outside sniper can get in between. A bundle holds at most 5 transactions:
 // the dev's create (+ dev buy) and up to 4 sniper wallets. Any more wallets buy right after it lands.
 const JITO_ENGINES = ['mainnet', 'ny.mainnet', 'amsterdam.mainnet', 'frankfurt.mainnet', 'tokyo.mainnet', 'slc.mainnet'].map(h => `https://${h}.block-engine.jito.wtf/api/v1/bundles`);
-const BLOCK0_MAX = 4;                     // sniper wallets in the bundle (plus the dev = 5 transactions)
+const BLOCK0_MAX = 0;                     // no other wallets in block 0: only the dev buys with the create
+const SHARE_ATA_RENT = 2_200_000n;        // token account rent the dev pays per wallet it sends the bag to
 const DEV_CREATE_RESERVE = 30_000_000n;   // ~0.03 SOL for creating the coin's accounts + fees
 
 // On the website, pump.fun refuses uploads (and Jito refuses bundles) sent straight from the page, so both go
@@ -1132,6 +1133,44 @@ async function sendJitoBundle(txs) {
 const firstSig = (tx) => { const { sigOffset } = S.splitTx(tx); return b58.encode(tx.slice(sigOffset, sigOffset + 64)); };
 const solToLamports = (x, what) => { try { return S.toRaw(String(x ?? '').trim() || '0', 9); } catch { throw new Error(`${what}: enter an amount in SOL`); } };
 
+// Sends shares of the dev wallet's bag to other wallets: creates each wallet's token account (dev pays), moves
+// the tokens, and tops the wallet up with a little SOL so it can sell later. 5 wallets per transaction.
+async function launchShare(s, job, dev, mint, rows, gasLamports, save) {
+  let bag = 0n, info = null;
+  for (let i = 0; i < 12 && bag === 0n; i++) {
+    try { const h = await cdHoldings(s, mint, [dev]); bag = BigInt(h.holdings[dev] || 0); info = cdMintInfo.get(mint); } catch {}
+    if (bag === 0n) await sleep(700);
+  }
+  if (bag === 0n || !info) throw new Error('The dev wallet holds none of the coin, so there is nothing to send');
+  const devAta = await S.getAta(dev, mint, info.prog);
+  const bal = await balances(s.rpc, rows.map(r => r.address));
+  for (const r of rows) { r.tokenRaw = (bag * BigInt(r.bps) / 10000n).toString(); r.decimals = info.decimals; r.topup = (gasLamports > BigInt(bal[r.address] || 0) ? gasLamports - BigInt(bal[r.address] || 0) : 0n).toString(); r.state = 'buying'; }
+  await save();
+  const seed = await seedFor(dev);
+  const { value } = await S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }]);
+  const entries = [];
+  for (const batch of chunk(rows.filter(r => BigInt(r.tokenRaw) > 0n), 5)) {
+    const ixs = [S.ix.setCuLimit(15000 + 45000 * batch.length)];
+    if (s.priorityMicroLamports > 0) ixs.push(S.ix.setCuPrice(BigInt(s.priorityMicroLamports)));
+    for (const r of batch) {
+      const ata = await S.getAta(r.address, mint, info.prog);
+      ixs.push(S.ix.createAtaIdempotent(dev, ata, r.address, mint, info.prog));
+      ixs.push(S.ix.transferChecked(devAta, mint, ata, dev, BigInt(r.tokenRaw), info.decimals, info.prog));
+      if (BigInt(r.topup) > 0n) ixs.push(S.ix.solTransfer(dev, r.address, BigInt(r.topup)));
+    }
+    const { message } = S.compileMessage(dev, ixs, value.blockhash);
+    const signed = S.serializeTx(message, [await K.sign(seed, message)]);
+    if (signed.length > 1232) throw new Error('Share transaction too large');
+    let signature;
+    try { signature = await S.sendRawTx(s.rpc, signed); }
+    catch (e) { for (const r of batch) { r.state = 'failed'; r.error = e.message; } continue; }
+    for (const r of batch) { r.signature = signature; r.route = 'sent from dev'; }
+    entries.push({ signature, signed, batch });
+  }
+  await save();
+  await S.confirmMany(s.rpc, entries, { timeoutMs: 60000, onDone: (e, err) => { for (const r of e.batch) { if (err) { r.state = 'failed'; r.error = err.message; } else r.state = 'bought'; } save(); } });
+}
+
 async function runLaunch(msg) {
   { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
   const name = String(msg.name || '').trim(), symbol = String(msg.symbol || '').trim().replace(/^\$/, '');
@@ -1148,13 +1187,21 @@ async function runLaunch(msg) {
   if (new Set(snipers.map(x => x.address)).size !== snipers.length) throw new Error('A wallet is listed twice');
   for (const x of snipers) if (x.lamports < 1_000_000n) throw new Error('Each sniper wallet needs at least 0.001 SOL to spend');
   const block0 = snipers.slice(0, BLOCK0_MAX), after = snipers.slice(BLOCK0_MAX);
+  // Wallets that get a share of the dev's bag (tokens sent from the dev wallet once the coin exists).
+  const shares = (msg.shares || []).filter(x => x.address !== dev && b58.isAddress(x.address)).map(x => ({ address: x.address, bps: Math.round(Number(x.pct) * 100) })).filter(x => x.bps > 0);
+  if (new Set(shares.map(x => x.address)).size !== shares.length) throw new Error('A wallet is listed twice');
+  if (shares.some(x => snipers.some(y => y.address === x.address))) throw new Error('A wallet can either get a share of the dev bag or buy, not both');
+  if (shares.reduce((t, x) => t + x.bps, 0) > 10000) throw new Error('The shares add up to more than 100% of the dev bag');
+  if (shares.length && devLamports < 1_000_000n) throw new Error('Set a dev buy: the shares are sent out of the dev wallet\'s bag');
+  const gasLamports = solToLamports(msg.gasSol ?? '0.005', 'SOL for fees');
+  if (gasLamports > 100_000_000n) throw new Error('SOL for fees per wallet is capped at 0.1');
   const tpPct = String(msg.takeProfitPct ?? '').trim() === '' ? 0 : Number(msg.takeProfitPct);
   if (!(tpPct >= 0)) throw new Error('Take profit must be a number (percent)');
   if (tpPct > 0) { const cur = await tpGet(); if (tpLive(cur)) throw new Error(`Take profit is still watching $${cur.symbol}. Stop it first.`); }
 
   const s = await settings();
   const bal = await balances(s.rpc, [dev, ...snipers.map(x => x.address)]);
-  const devNeed = devLamports + tipLamports + DEV_CREATE_RESERVE;
+  const devNeed = devLamports + tipLamports + DEV_CREATE_RESERVE + BigInt(shares.length) * (SHARE_ATA_RENT + gasLamports);
   if (BigInt(bal[dev]) < devNeed) throw new Error(`The dev wallet needs about ${S.fromRaw(devNeed, 9)} SOL (has ${S.fromRaw(BigInt(bal[dev]), 9)})`);
   for (const x of block0) if (BigInt(bal[x.address]) < x.lamports + RESERVE_LAMPORTS) throw new Error(`${x.address.slice(0, 4)}… needs ${S.fromRaw(x.lamports + RESERVE_LAMPORTS, 9)} SOL for its snipe (has ${S.fromRaw(BigInt(bal[x.address]), 9)}). Block 0 is all-or-nothing, so fix it or untick it.`);
 
@@ -1171,11 +1218,12 @@ async function runLaunch(msg) {
     if (BigInt(bal[x.address]) < x.lamports + RESERVE_LAMPORTS) { row.state = 'skipped'; row.error = `Not enough SOL (has ${S.fromRaw(BigInt(bal[x.address]), 9)})`; }
     job.rows.push(row);
   }
+  for (const x of shares) job.rows.push({ address: x.address, role: 'share', bps: x.bps, lamports: '0', state: 'queued' });
   const save = () => session.set('job_buy', job);
   await save();
 
   keepAlive((async () => {
-    const bundleRows = job.rows.filter(r => r.role !== 'after');
+    const bundleRows = job.rows.filter(r => r.role === 'dev' || r.role === 'block0');
     try {
       const uri = await uploadMetadata({ ...msg, name, symbol });
       job.stage = 'building'; for (const r of bundleRows) r.state = 'preparing'; await save();
@@ -1229,7 +1277,18 @@ async function runLaunch(msg) {
       }
     } catch (e) {
       job.error = e.message;
-      for (const r of job.rows) if (!['bought', 'failed', 'skipped'].includes(r.state)) { const afterLaunch = job.stage === 'after'; r.state = r.role === 'after' && !afterLaunch ? 'skipped' : 'failed'; r.error ||= r.role === 'after' && !afterLaunch ? 'Launch didn\'t go through' : e.message; }
+      for (const r of job.rows) if (r.role !== 'share' && !['bought', 'failed', 'skipped'].includes(r.state)) { const afterLaunch = job.stage === 'after'; r.state = r.role === 'after' && !afterLaunch ? 'skipped' : 'failed'; r.error ||= r.role === 'after' && !afterLaunch ? 'Launch didn\'t go through' : e.message; }
+    }
+    // Send the dev bag out to the share wallets (only once the coin exists).
+    const shareRows = job.rows.filter(r => r.role === 'share');
+    if (shareRows.length) {
+      if (job.rows[0]?.state !== 'bought') for (const r of shareRows) { r.state = 'skipped'; r.error = 'Launch didn\'t go through'; }
+      else {
+        job.stage = 'sharing'; await save();
+        try { await launchShare(s, job, dev, mint, shareRows, gasLamports, save); }
+        catch (e) { for (const r of shareRows) if (r.state !== 'bought') { r.state = 'failed'; r.error = e.message; } job.shareError = e.message; }
+      }
+      await save();
     }
     // Start the coin dashboard before the job is marked done, so the screen (which stops refreshing once the
     // job is done) sees it and opens it.

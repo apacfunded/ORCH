@@ -82,14 +82,14 @@ const avatarAll = (size = '') => `<span class="av all ${size}" aria-hidden="true
 let st = null;
 const TABS = [
   ['Wallet', [['home', 'Portfolio', 'home'], ['wallets', 'Wallets', 'wallets'], ['receive', 'Receive', 'receive'], ['send', 'Send', 'send'], ['swap', 'Swap', 'swap'], ['sweep', 'Sweep', 'sweep']]],
-  ['Bundle', [['bbuy', 'Bundle buy', 'receive'], ['bsell', 'Bundle sell', 'send'], ['blaunch', 'Launch + snipe', 'bundle'], ['bcoin', 'Coin dashboard', 'activity']]],
+  ['Bundle', [['bbuy', 'Bundle buy', 'receive'], ['bsell', 'Bundle sell', 'send'], ['blaunch', 'Launch plan', 'bundle'], ['bcoin', 'Coin dashboard', 'activity']]],
   ['pump.fun', [['callouts', 'Callouts', 'callouts'], ['reply', 'Quick reply', 'edit'], ['templates', 'Templates', 'copy'], ['follow', 'Follow', 'stack'], ['like', 'Like', 'like']]],
   ['Insights', [['activity', 'Activity', 'activity'], ['pnl', 'PnL', 'bundle']]],
   ['', [['settings', 'Settings', 'settings']]],
 ];
 const TAB_IDS = TABS.flatMap(([, items]) => items.map(([id]) => id));
 const TAB_TITLE = Object.fromEntries(TABS.flatMap(([, items]) => items.map(([id, l]) => [id, l])));
-const TAB_SUB = { home: 'Balances and coins across your wallets', wallets: 'Add, rename, group and remove wallets', receive: 'Addresses to fund your wallets', send: 'Send SOL or a coin to one wallet or many', swap: 'Buy or sell a coin from the active wallet', sweep: 'Pull SOL or a coin from many wallets into one', bbuy: 'Buy one coin from every wallet at once', bsell: 'Sell a share of the bag from every wallet', blaunch: 'Make a coin and buy it first from your wallets', bcoin: 'Live chart, profit and selling for your coin', callouts: 'Post a different callout from each wallet', reply: 'Post one callout from the active wallet', templates: 'Saved callout text', follow: 'Have your wallets follow each other', like: 'Like a callout from every wallet', activity: 'Trades, sends and callouts', pnl: 'Profit and loss across your wallets', settings: 'RPC, trading defaults and look' };
+const TAB_SUB = { home: 'Balances and coins across your wallets', wallets: 'Add, rename, group and remove wallets', receive: 'Addresses to fund your wallets', send: 'Send SOL or a coin to one wallet or many', swap: 'Buy or sell a coin from the active wallet', sweep: 'Pull SOL or a coin from many wallets into one', bbuy: 'Buy one coin from every wallet at once', bsell: 'Sell a share of the bag from every wallet', blaunch: 'Plan a launch: dev buy, wallets and what happens after', bcoin: 'Live chart, profit and selling for your coin', callouts: 'Post a different callout from each wallet', reply: 'Post one callout from the active wallet', templates: 'Saved callout text', follow: 'Have your wallets follow each other', like: 'Like a callout from every wallet', activity: 'Trades, sends and callouts', pnl: 'Profit and loss across your wallets', settings: 'RPC, trading defaults and look' };
 const DOCKS = ['receive', 'send', 'swap', 'sweep'];
 let navOpen = false;
 let tab = store.get('tab', 'home');
@@ -478,23 +478,24 @@ function jobBanner() {
 }
 const wireBanner = () => $$('[data-go]').forEach(b => b.onclick = () => go({ tab: b.dataset.go }));
 
-const LAUNCH_STAGE = { uploading: 'Uploading image', building: 'Building the bundle', sending: 'Waiting for the bundle to land', after: 'Buying from the rest', done: '' };
+const LAUNCH_STAGE = { uploading: 'Uploading image', building: 'Building the bundle', sending: 'Waiting for the bundle to land', after: 'Buying from the rest', sharing: 'Sending the dev bag to your wallets', done: '' };
 function launchJobHtml(job, p) {
   const landed = job.rows[0]?.state === 'bought';
   const okN = job.rows.filter(r => r.state === 'bought').length;
-  const role = (r) => r.role === 'dev' ? 'Dev · creates the coin' : r.role === 'block0' ? 'Block 0' : 'Right after';
+  const role = (r) => r.role === 'dev' ? 'Dev · creates the coin' : r.role === 'block0' ? 'Block 0' : r.role === 'share' ? 'Sent from the dev bag' : 'Buys right after';
+  const amtTxt = (r) => r.role === 'share' ? (r.tokenRaw ? `${fmtNum(fromRaw(BigInt(r.tokenRaw), r.decimals ?? 6), 0)} tokens · ${(r.bps / 100).toFixed(1)}% of bag` : `${(r.bps / 100).toFixed(1)}% of the dev bag`) : fromRaw(BigInt(r.lamports), 9) + ' SOL';
   return `
-    <div class="row"><h2 style="margin:0">${!job.done ? 'Launching' : landed ? `Launched · bought from ${okN} of ${job.rows.length}` : 'Launch didn\'t go through'}</h2>${job.done ? '' : '<span class="badge on live"><span class="dot"></span>' + esc(LAUNCH_STAGE[job.stage] || 'running') + '</span>'}</div>
+    <div class="row"><h2 style="margin:0">${!job.done ? 'Launching' : landed ? `Launched · ${okN} of ${job.rows.length} steps done` : 'Launch didn\'t go through'}</h2>${job.done ? '' : '<span class="badge on live"><span class="dot"></span>' + esc(LAUNCH_STAGE[job.stage] || 'running') + '</span>'}</div>
     <div class="coinline"><b>${esc(job.name)}</b><span class="muted">$${esc(job.symbol)}</span><span class="mono muted trunc">${short(job.mint)}</span>${landed ? `<button class="btn icon ghost" id="copyCa" title="Copy CA" aria-label="Copy CA">${I.copy}</button><a class="btn icon ghost" title="Open on pump.fun" target="_blank" rel="noopener" href="https://pump.fun/coin/${job.mint}">${I.ext}</a>` : ''}</div>
     ${job.done && job.error && !landed ? `<div class="note bad">${esc(job.error)}</div>` : ''}
     ${job.tp && st.jobs?.tp?.mint === job.mint ? tpCardHtml(st.jobs.tp) : ''}${job.tpError ? `<div class="note warn">Take profit didn't start: ${esc(job.tpError)}</div>` : ''}
     <div class="list" style="margin-top:12px">${job.rows.map(r => `<div class="item">${statusDot(r.state)}<div class="grow">
       <div class="name">${esc(nameOf(r.address))}</div>
-      <div class="sub num">${fromRaw(BigInt(r.lamports), 9)} SOL · ${role(r)}</div>
+      <div class="sub num">${amtTxt(r)} · ${role(r)}</div>
       ${r.error && (landed || r.role !== 'after') && !(job.done && !landed && r.error === job.error) ? `<div class="sub" style="color:var(--loss)">${esc(r.error)}</div>` : ''}</div>
       ${r.signature && r.state === 'bought' ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${r.signature}">${I.ext}</a>` : ''}</div>`).join('')}</div>
     ${job.done && landed ? `<div class="actions"><button class="btn primary" data-go="bcoin">Open coin dashboard</button></div>${job.dashError ? `<p class="hint">Dashboard didn't start by itself (${esc(job.dashError)}). Open it and paste the CA.</p>` : ''}` : ''}
-    ${job.done && landed && st.launchSplit?.dev === job.rows[0]?.address ? `<div class="actions"><button class="btn" data-disc="${esc(job.mint)}">Copy disclosure for X</button></div><p class="hint">Dev wallet, CA and every split wallet with its buy.</p>` : ''}
+    ${job.done && landed ? `<div class="actions"><button class="btn" data-disc="1">Copy disclosure for X</button></div><p class="hint">CA, dev wallet and every wallet that got part of the bag or bought.</p>` : ''}${job.shareError ? `<div class="note warn">Sending the dev bag out hit a problem: ${esc(job.shareError)}. Anything not sent is still in the dev wallet. Use Send to move it.</div>` : ''}
     ${job.done ? `<div class="actions"><button class="btn primary" id="${p}done">Done</button></div>` : '<p class="hint">You can close this popup. It keeps running.</p>'}`;
 }
 function jobHtml(job, p = '') {
@@ -1327,7 +1328,7 @@ function viewBundle() {
     <div class="bcards">
       <button class="bcard" data-b="buy"><span class="bico">${I.receive}</span><span class="grow"><span class="bt">Bundle buy</span><span class="bd">Buy this coin from every wallet</span></span><span class="chev">${I.right}</span></button>
       <button class="bcard" data-b="sell"><span class="bico">${I.send}</span><span class="grow"><span class="bt">Bundle sell</span><span class="bd">Sell a % of the bag from every wallet</span></span><span class="chev">${I.right}</span></button>
-      <button class="bcard" data-b="launch"><span class="bico">${I.bundle}</span><span class="grow"><span class="bt">Launch + snipe</span><span class="bd">Make a coin and buy it first from your wallets</span></span><span class="chev">${I.right}</span></button>
+      <button class="bcard" data-b="launch"><span class="bico">${I.bundle}</span><span class="grow"><span class="bt">Launch plan</span><span class="bd">Dev buys in block 0, then the bag goes out to your wallets</span></span><span class="chev">${I.right}</span></button>
       <button class="bcard" data-b="callout"><span class="bico">${I.callouts}</span><span class="grow"><span class="bt">Bundle callout</span><span class="bd">Post a different callout from each wallet</span></span><span class="chev">${I.right}</span></button>
     </div>
     <p class="hint">Route: ${esc(routeLabel())} · slippage ${esc(st.settings.slippagePct)}% · change in Settings</p>`;
@@ -1486,42 +1487,55 @@ function wireTp() {
   pollWhileRunning();
 }
 
-// ---------------- Launch + snipe ----------------
-// The dev wallet creates the coin; the first 4 sniper wallets are in the same Jito bundle (same block, before
-// anyone else). Sniper wallets past 4 buy right after it lands.
-const LAUNCH_BLOCK0 = 4;
-const lsplit = { n: '4', total: '', spread: '25', pw: '', busy: false, err: '' };
-// Public holdings disclosure for the coin's X: dev wallet, CA (once launched) and every split wallet's buy.
-function splitDisclosure(sp, mint) {
-  const tot = sp.wallets.reduce((a, w) => a + BigInt(w.lamports), 0n);
-  return [`$${sp.ticker} dev holdings disclosure`, '',
-    `The dev buy (${fromRaw(tot, 9)} SOL) was split across ${sp.wallets.length} wallets that bought in the launch bundle. All of them are the dev's.`, '',
-    `Dev wallet: ${sp.dev}`, ...(mint ? [`CA: ${mint}`] : []), '',
-    ...sp.wallets.map((w, i) => `${i + 1}. ${w.address} (${fromRaw(BigInt(w.lamports), 9)} SOL)`)].join('\n');
+// ---------------- Launch plan ----------------
+// Only the dev wallet buys in block 0, inside the create. After the coin exists, Truth can (a) send shares of
+// the dev's bag to other wallets and (b) have other wallets buy right after. The plan is saved in this browser.
+const LAUNCH_KEEP = ['dev', 'name', 'symbol', 'desc', 'twitter', 'telegram', 'website', 'devBuy', 'tip', 'tp', 'gas', 'rows', 'order', 'qN', 'qPct', 'qSpread'];
+const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '0.003', tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
+const saveLaunch = () => store.set('launchPlan', Object.fromEntries(LAUNCH_KEEP.map(k => [k, launch[k]])));
+const solOk = (x) => /^\d*\.?\d+$/.test(String(x || '').trim()) && Number(x) > 0;
+// Share of supply a first buy of `sol` gets on a fresh pump.fun curve (30 SOL / 1.073B virtual reserves, ~1% fee).
+const supplyPctFor = (sol) => { const x = Number(sol) * 0.99; return x > 0 ? 1073 * x / (30 + x) / 10 : 0; };
+// Public holdings disclosure for the coin's X, from the finished launch.
+function launchDisclosure(job) {
+  const pct = (raw) => (Number(BigInt(raw) / 10_000_000n) / 1e6).toFixed(2) + '% of supply';
+  const got = job.rows.filter(r => r.state === 'bought' && r.role !== 'dev');
+  return [`$${job.symbol} dev holdings disclosure`, '',
+    `Only the dev wallet bought at launch (${fromRaw(BigInt(job.rows[0].lamports), 9)} SOL). ${got.some(r => r.role === 'share') ? 'Part of that bag was then moved to the wallets below. ' : ''}All of these wallets are the dev's.`, '',
+    `CA: ${job.mint}`, `Dev wallet: ${job.rows[0].address}`, '',
+    ...got.map((r, i) => `${i + 1}. ${r.address} (${r.role === 'share' ? pct(r.tokenRaw || 0) + ', sent from dev' : fromRaw(BigInt(r.lamports), 9) + ' SOL buy after launch'})`)].join('\n');
 }
 document.addEventListener('click', (e) => { const g = e.target.closest?.('[data-go="bcoin"]'); if (g) { e.preventDefault(); go({ tab: 'bcoin' }); } });
 document.addEventListener('click', (e) => {
-  const b = e.target.closest?.('[data-disc]'); if (!b || !st?.launchSplit) return;
-  e.preventDefault(); copy(splitDisclosure(st.launchSplit, b.dataset.disc || ''), 'Disclosure copied');
+  const b = e.target.closest?.('[data-disc]'); const job = st?.jobs?.buy; if (!b || job?.side !== 'launch') return;
+  e.preventDefault(); copy(launchDisclosure(job), 'Disclosure copied');
 });
-const launch = { dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '0.5', tip: '0.003', tp: '', snipe: {}, order: [], same: '', stage: 'form', busy: false };
-const launchSnipers = () => launch.order.filter(a => a !== launch.dev && st.wallets.some(w => w.address === a) && launch.snipe[a] != null);
-const solOk = (x) => /^\d*\.?\d+$/.test(String(x || '').trim()) && Number(x) > 0;
+const launchPicked = () => launch.order.filter(a => a !== launch.dev && launch.rows[a] && st.wallets.some(w => w.address === a));
 function launchPlan() {
   const ready = trade.bal && trade.bal !== 'loading';
   const have = (a) => ready ? BigInt(trade.bal[a] || 0) : null;
-  const sn = launchSnipers().map((a, i) => {
-    const sol = launch.snipe[a];
-    let err = '';
-    if (!solOk(sol)) err = 'Enter SOL';
-    else if (have(a) != null && toRaw(sol, 9) + 12_000_000n > have(a)) err = 'Not enough SOL';
-    return { address: a, sol, block0: i < LAUNCH_BLOCK0, err };
+  const devBuy = solOk(launch.devBuy) ? Number(launch.devBuy) : 0;
+  const bagPct = supplyPctFor(devBuy);
+  const rows = launchPicked().map(a => {
+    const r = launch.rows[a]; let err = '';
+    if (r.mode === 'buy') { if (!solOk(r.amt)) err = 'Enter SOL'; else if (have(a) != null && toRaw(r.amt, 9) + 12_000_000n > have(a)) err = 'Not enough SOL'; }
+    else if (!(Number(r.amt) > 0 && Number(r.amt) <= 100)) err = 'Enter % of bag';
+    return { address: a, mode: r.mode, amt: r.amt, err, supply: r.mode === 'share' && !err ? bagPct * Number(r.amt) / 100 : null };
   });
-  const devErr = !launch.dev ? 'Pick a dev wallet' : !/^\d*\.?\d*$/.test(launch.devBuy || '0') ? 'Dev buy must be a number'
-    : have(launch.dev) != null && toRaw(launch.devBuy || '0', 9) + toRaw(solOk(launch.tip) ? launch.tip : '0', 9) + 30_000_000n > have(launch.dev) ? 'Dev wallet needs more SOL (buy + tip + ~0.03)' : '';
-  const formErr = !launch.image ? 'Add an image' : !launch.name.trim() ? 'Add a name' : !launch.symbol.trim() ? 'Add a ticker' : !(Number(launch.tip) >= 0.001) ? 'Jito tip must be at least 0.001 SOL' : String(launch.tp || '').trim() && !(Number(launch.tp) > 0) ? 'Take profit must be a percent above 0' : devErr || (sn.some(r => r.block0 && r.err) ? 'Fix the block 0 wallets' : '');
-  const total = sn.filter(r => !r.err).reduce((t, r) => t + toRaw(r.sol, 9), 0n) + (solOk(launch.devBuy) ? toRaw(launch.devBuy, 9) : 0n);
-  return { ready, sn, formErr, total };
+  const shares = rows.filter(r => r.mode === 'share' && !r.err), buys = rows.filter(r => r.mode === 'buy' && !r.err);
+  const sharePct = shares.reduce((t, r) => t + Number(r.amt), 0);
+  const gas = solOk(launch.gas) ? Number(launch.gas) : 0;
+  const devNeed = devBuy + (solOk(launch.tip) ? Number(launch.tip) : 0) + 0.03 + shares.length * (0.0022 + gas);
+  const devHas = have(launch.dev) != null ? Number(have(launch.dev)) / 1e9 : null;
+  const formErr = !launch.image ? 'Add an image' : !launch.name.trim() ? 'Add a name' : !launch.symbol.trim() ? 'Add a ticker'
+    : !launch.dev ? 'Pick a dev wallet' : !/^\d*\.?\d*$/.test(launch.devBuy || '0') ? 'Dev buy must be a number'
+    : !(Number(launch.tip) >= 0.001) ? 'Jito tip must be at least 0.001 SOL'
+    : String(launch.tp || '').trim() && !(Number(launch.tp) > 0) ? 'Take profit must be a percent above 0'
+    : rows.some(r => r.mode === 'share' && r.err) ? 'Fix the wallets that get a share (enter % of bag)'
+    : sharePct > 100.0001 ? `Shares add up to ${sharePct.toFixed(1)}% of the dev bag. Keep it at 100% or less.`
+    : shares.length && !devBuy ? 'Set a dev buy: shares are sent out of the dev bag'
+    : devHas != null && devNeed > devHas ? `Dev wallet needs ${devNeed.toFixed(3)} SOL (has ${devHas.toFixed(3)})` : '';
+  return { ready, rows, shares, buys, sharePct, bagPct, devBuy, devNeed, devHas, gas, formErr, buyTotal: buys.reduce((t, r) => t + Number(r.amt), 0) };
 }
 
 function viewBundleLaunch(v) {
@@ -1529,138 +1543,173 @@ function viewBundleLaunch(v) {
   if (!launch.dev || !st.wallets.some(w => w.address === launch.dev)) launch.dev = st.wallets[0]?.address || '';
   const p = launchPlan();
   const balTxt = (a) => p.ready ? fmtNum(fromRaw(BigInt(trade.bal[a] || 0), 9), 3) + ' SOL' : '<span class="sk inline"></span>';
+  const sym = launch.symbol.replace(/^\$/, '') || 'COIN';
+  const pc = (x) => x.toFixed(2) + '%';
 
   if (launch.stage === 'review' && !p.formErr) {
+    const step = (n, t, d) => `<div class="lp-step"><span class="lp-n">${n}</span><div><div class="name">${t}</div><div class="sub">${d}</div></div></div>`;
     v.innerHTML = `
-      ${bundleHead('Review launch')}
-      <div class="coinline" style="margin-top:4px"><img src="${esc(launch.image)}" alt="" style="width:40px;height:40px;border-radius:10px;object-fit:cover"><b>${esc(launch.name)}</b><span class="muted">$${esc(launch.symbol.replace(/^\$/, ''))}</span></div>
+      ${bundleHead('Launch plan')}
+      <div class="coinline" style="margin-top:4px"><img src="${esc(launch.image)}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover"><b>${esc(launch.name)}</b><span class="muted">$${esc(sym)}</span></div>
+      <div class="lp-steps">
+        ${step(1, `Create $${esc(sym)} + dev buy`, `${esc(nameOf(launch.dev))} buys ${p.devBuy} SOL ≈ ${pc(p.bagPct)} of supply. Block 0, only the dev.`)}
+        ${p.buys.length ? step(2, p.buys.length === 1 ? '1 wallet buys right after' : `${p.buys.length} wallets buy right after`, `${p.buyTotal.toFixed(3)} SOL total, sent the moment the create lands.`) : ''}
+        ${p.shares.length ? step(p.buys.length ? 3 : 2, `Send ${p.sharePct.toFixed(1)}% of the dev bag to ${plural(p.shares.length, 'wallet')}`, `≈ ${pc(p.bagPct * p.sharePct / 100)} of supply moves out. Dev keeps ≈ ${pc(p.bagPct * (100 - p.sharePct) / 100)}. Each wallet is topped up to ${p.gas} SOL for fees.`) : ''}
+        ${step(1 + (p.buys.length ? 1 : 0) + (p.shares.length ? 1 : 0) + 1, 'Coin dashboard opens', `Live chart, profit and sell buttons for every wallet.${String(launch.tp || '').trim() ? ` Take profit sells everything at +${esc(launch.tp)}%.` : ''}`)}
+      </div>
+      <div class="lp-table"><div class="lp-tr lp-th"><span>Wallet</span><span>Action</span><span>Amount</span><span>Supply</span></div>
+        <div class="lp-tr"><span class="trunc">${esc(nameOf(launch.dev))}</span><span><span class="badge on">Dev · block 0</span></span><span class="num">${p.devBuy} SOL</span><span class="num">${pc(p.bagPct * (100 - p.sharePct) / 100)}</span></div>
+        ${p.rows.filter(r => !r.err).map(r => `<div class="lp-tr"><span class="trunc">${esc(nameOf(r.address))}</span><span>${r.mode === 'share' ? '<span class="badge">Gets dev bag</span>' : '<span class="badge">Buys after</span>'}</span><span class="num">${r.mode === 'share' ? Number(r.amt).toFixed(1) + '% of bag' : esc(r.amt) + ' SOL'}</span><span class="num">${r.supply != null ? pc(r.supply) : '–'}</span></div>`).join('')}
+      </div>
+      ${p.rows.some(r => r.err) ? `<div class="note warn">${plural(p.rows.filter(r => r.err).length, 'wallet')} will be skipped (${esc(p.rows.find(r => r.err).err.toLowerCase())}).</div>` : ''}
       <div class="summary">
-        <div class="kv"><span class="k">Dev wallet</span><span class="v">${esc(nameOf(launch.dev))} · ${esc(launch.devBuy || '0')} SOL</span></div>
-        <div class="kv"><span class="k">Block 0 snipers</span><span class="v">${p.sn.filter(r => r.block0).length}</span></div>
-        <div class="kv"><span class="k">Right after</span><span class="v">${p.sn.filter(r => !r.block0).length}</span></div>
-        <div class="kv"><span class="k">Total buys</span><span class="v num">${fromRaw(p.total, 9)} SOL</span></div>
-        <div class="kv"><span class="k">Jito tip</span><span class="v">${esc(launch.tip)} SOL</span></div>
-        <div class="kv"><span class="k">Take profit</span><span class="v">${String(launch.tp || '').trim() ? `Sell everything at +${esc(launch.tp)}%` : 'Off'}</span></div>
+        <div class="kv"><span class="k">Dev wallet needs</span><span class="v num">${p.devNeed.toFixed(3)} SOL${p.devHas != null ? ` · has ${p.devHas.toFixed(3)}` : ''}</span></div>
+        <div class="kv"><span class="k">Total buys</span><span class="v num">${(p.devBuy + p.buyTotal).toFixed(3)} SOL</span></div>
+        <div class="kv"><span class="k">Jito tip</span><span class="v num">${esc(launch.tip)} SOL</span></div>
       </div>
-      <div class="list">
-        <div class="item">${avatar(walletOf(launch.dev), 'sm')}<div class="grow"><div class="name">${esc(nameOf(launch.dev))}</div><div class="sub">Creates the coin</div></div><div class="right"><span class="badge on">Block 0</span></div></div>
-        ${p.sn.map(r => `<div class="item">${avatar(walletOf(r.address), 'sm')}<div class="grow"><div class="name">${esc(nameOf(r.address))}</div><div class="sub num">${esc(r.sol)} SOL${r.err ? ` · <span style="color:var(--loss)">${esc(r.err)}, skipped</span>` : ''}</div></div><div class="right">${r.block0 ? '<span class="badge on">Block 0</span>' : '<span class="badge">Right after</span>'}</div></div>`).join('')}
-      </div>
-      <div class="note">Block 0 lands together with the create, or nothing lands and nothing is spent. Wallets marked “Right after” buy as soon as it lands.</div>
+      <p class="hint">Supply figures are estimates for a fresh pump.fun curve. If the create doesn't land, nothing is spent.</p>
       <p class="err" id="err"></p>
-      <div class="actions"><button class="btn" id="back2">Back</button><button class="btn primary" id="go">Launch + snipe</button></div>`;
+      <div class="actions"><button class="btn" id="back2">Edit plan</button><button class="btn primary" id="go">Launch $${esc(sym)}</button></div>`;
     on('#bHub', 'click', () => { launch.stage = 'form'; render(); });
     on('#back2', 'click', () => { launch.stage = 'form'; render(); });
     on('#go', 'click', async () => {
       if (launch.busy) return;
       launch.busy = true; $('#go').disabled = true; $('#go').textContent = 'Uploading…';
       try {
-        await send({ type: 'launchRun', dev: launch.dev, name: launch.name.trim(), symbol: launch.symbol.trim(), description: launch.desc, twitter: launch.twitter.trim(), telegram: launch.telegram.trim(), website: launch.website.trim(), image: launch.image, devBuySol: launch.devBuy || '0', tipSol: launch.tip, takeProfitPct: String(launch.tp || '').trim(), snipers: p.sn.filter(r => !r.err).map(r => ({ address: r.address, sol: r.sol })) });
+        await send({ type: 'launchRun', dev: launch.dev, name: launch.name.trim(), symbol: launch.symbol.trim(), description: launch.desc, twitter: launch.twitter.trim(), telegram: launch.telegram.trim(), website: launch.website.trim(), image: launch.image, devBuySol: launch.devBuy || '0', tipSol: launch.tip, takeProfitPct: String(launch.tp || '').trim(), gasSol: launch.gas || '0',
+          snipers: p.buys.map(r => ({ address: r.address, sol: r.amt })), shares: p.shares.map(r => ({ address: r.address, pct: r.amt })) });
         launch.busy = false; launch.stage = 'form'; await refresh();
       } catch (e) { launch.busy = false; render(); const el = $('#err'); if (el) el.textContent = e.message; }
     });
     return;
   }
   launch.stage = 'form';
-  const n0 = p.sn.filter(r => r.block0).length;
+  const picked = new Set(launchPicked());
+  const listed = st.wallets.filter(w => w.address !== launch.dev && (!launch.onlyPicked || picked.has(w.address)));
   v.innerHTML = `
-    ${bundleHead('Launch + snipe')}
-    <p class="hint" style="margin-top:0">Creates the coin from your dev wallet and buys it from your sniper wallets in the same block, before any other bot.</p>
+    ${bundleHead('Launch plan')}
+    <p class="hint" style="margin-top:0">Only your dev wallet buys in block 0, inside the create. After that, Truth sends parts of the dev bag to your other wallets, and any wallets you choose buy right after. Your plan is saved here until you launch.</p>
     ${st.jobs?.tp ? tpCardHtml(st.jobs.tp) : ''}
-    <h3 class="sec">Coin</h3>
-    <label class="field"><span class="lbl">Image</span>
+    <h3 class="sec">1 · Coin</h3>
+    <label class="field"><span class="lbl">Image${launch.image ? '' : ' (pick again after a page reload)'}</span>
       <div class="with">${launch.image ? `<img src="${esc(launch.image)}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none">` : ''}<input id="lImg" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div></label>
-    <label class="field"><span class="lbl">Name</span><input id="lName" maxlength="32" value="${esc(launch.name)}" placeholder="e.g. Truth" autocomplete="off"></label>
-    <label class="field"><span class="lbl">Ticker</span><input id="lSym" maxlength="10" value="${esc(launch.symbol)}" placeholder="e.g. TRUTH" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="field"><span class="lbl">Name</span><input id="lName" maxlength="32" value="${esc(launch.name)}" placeholder="e.g. Truth" autocomplete="off"></label>
+      <label class="field"><span class="lbl">Ticker</span><input id="lSym" maxlength="10" value="${esc(launch.symbol)}" placeholder="e.g. TRUTH" autocomplete="off"></label>
+    </div>
     <label class="field"><span class="lbl">Description</span><textarea id="lDesc" placeholder="Optional">${esc(launch.desc)}</textarea></label>
-    <label class="field"><span class="lbl">X / Twitter link</span><input id="lTw" value="${esc(launch.twitter)}" placeholder="Optional" autocomplete="off"></label>
-    <label class="field"><span class="lbl">Telegram link</span><input id="lTg" value="${esc(launch.telegram)}" placeholder="Optional" autocomplete="off"></label>
-    <label class="field"><span class="lbl">Website</span><input id="lWeb" value="${esc(launch.website)}" placeholder="Optional" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="field"><span class="lbl">X link</span><input id="lTw" value="${esc(launch.twitter)}" placeholder="Optional" autocomplete="off"></label>
+      <label class="field"><span class="lbl">Website</span><input id="lWeb" value="${esc(launch.website)}" placeholder="Optional" autocomplete="off"></label>
+    </div>
+    <label class="field"><span class="lbl">Telegram</span><input id="lTg" value="${esc(launch.telegram)}" placeholder="Optional" autocomplete="off"></label>
 
-    <h3 class="sec" style="margin-top:20px">Dev wallet</h3>
-    <label class="field"><span class="lbl">Launches the coin</span>
+    <h3 class="sec" style="margin-top:20px">2 · Dev wallet</h3>
+    <label class="field"><span class="lbl">Launches the coin and makes the only block 0 buy</span>
       <select id="lDev">${st.wallets.map(w => `<option value="${w.address}" ${w.address === launch.dev ? 'selected' : ''}>${esc(w.name)}${p.ready ? ' · ' + fmtNum(fromRaw(BigInt(trade.bal[w.address] || 0), 9), 3) + ' SOL' : ''}</option>`).join('')}</select></label>
-    <label class="field"><span class="lbl">Dev buy</span><div class="with"><input id="lDevBuy" inputmode="decimal" value="${esc(launch.devBuy)}" placeholder="e.g. 0.5" autocomplete="off"><span class="unit">SOL</span></div></label>
-
-    <h3 class="sec" style="margin-top:20px">Split dev buy into fresh wallets</h3>
-    <p class="hint" style="margin-top:0">Makes new wallets, funds them from <b>${esc(nameOf(launch.dev))}</b> with uneven amounts, and ticks them below as snipers. The first ${LAUNCH_BLOCK0} buy in block 0 with the create.</p>
-    ${st.launchSplit && st.launchSplit.dev === launch.dev ? `<div class="note ok">Last split: $${esc(st.launchSplit.ticker)} · ${plural(st.launchSplit.wallets.length, 'wallet')} · ${fromRaw(st.launchSplit.wallets.reduce((a, w) => a + BigInt(w.lamports), 0n), 9)} SOL <button class="link" data-disc="">Copy disclosure</button> · <button class="link muted" id="lsClear">Forget</button></div>` : ''}
     <div class="grid2">
-      <label class="field"><span class="lbl">Wallets</span><input id="lsN" inputmode="numeric" maxlength="2" value="${esc(lsplit.n)}" autocomplete="off"></label>
-      <label class="field"><span class="lbl">Total buy</span><div class="with"><input id="lsTotal" inputmode="decimal" placeholder="e.g. 2" value="${esc(lsplit.total)}" autocomplete="off"><span class="unit">SOL</span></div></label>
+      <label class="field"><span class="lbl">Dev buy</span><div class="with"><input id="lDevBuy" inputmode="decimal" value="${esc(launch.devBuy)}" placeholder="e.g. 1" autocomplete="off"><span class="unit">SOL</span></div></label>
+      <label class="field"><span class="lbl">Jito tip</span><div class="with"><input id="lTip" inputmode="decimal" value="${esc(launch.tip)}" placeholder="0.003" autocomplete="off"><span class="unit">SOL</span></div></label>
     </div>
-    <div class="grid2">
-      <label class="field"><span class="lbl">Spread</span><div class="with"><input id="lsSpread" inputmode="decimal" value="${esc(lsplit.spread)}" autocomplete="off"><span class="unit">±%</span></div></label>
-      <label class="field"><span class="lbl">Truth password</span><input id="lsPw" type="password" autocomplete="current-password" value="${esc(lsplit.pw)}"></label>
-    </div>
-    <p class="hint">Each wallet also gets ~0.015 SOL for fees. Up to ${LAUNCH_BLOCK0} land in block 0, any more buy right after.</p>
-    ${lsplit.err ? `<p class="err">${esc(lsplit.err)}</p>` : ''}
-    <div class="actions"><button class="btn" id="lsGo" ${lsplit.busy || !launch.dev ? 'disabled' : ''}>${lsplit.busy ? 'Funding…' : 'Make & fund wallets'}</button></div>
+    <p class="hint" id="lBag">Dev bag ≈ ${pc(p.bagPct)} of supply.</p>
 
-    <div class="row sec-row" style="margin-top:20px"><h3 class="sec">Sniper wallets · ${p.sn.length}</h3><span class="inline"><button class="btn icon ghost" id="rl" title="Refresh balances" aria-label="Refresh balances">${I.refresh}</button></span></div>
-    <p class="hint" style="margin-top:0">The first ${LAUNCH_BLOCK0} you tick buy in block 0 with the create (${n0}/${LAUNCH_BLOCK0} used). Any more buy right after it lands.</p>
-    <label class="field"><span class="lbl">Same amount for every ticked wallet</span><div class="with"><input id="lSame" inputmode="decimal" value="${esc(launch.same)}" placeholder="e.g. 0.25" autocomplete="off"><button class="btn sm" id="lApply">Apply</button></div></label>
+    <div class="row sec-row" style="margin-top:20px"><h3 class="sec">3 · Wallets · ${picked.size} picked</h3><span class="inline"><button class="link muted" id="lOnly">${launch.onlyPicked ? 'Show all' : 'Show picked'}</button><button class="link muted" id="lNone">Clear</button><button class="btn icon ghost" id="rl" title="Refresh balances" aria-label="Refresh balances">${I.refresh}</button></span></div>
+    <p class="hint" style="margin-top:0">Tick a wallet, then choose: it <b>gets a % of the dev bag</b> (tokens sent from the dev wallet, no buy), or it <b>buys with its own SOL</b> right after launch.</p>
+    <div class="lp-quick">
+      <span class="lbl">Quick split of the dev bag</span>
+      <div class="lp-qrow"><label>Wallets<input id="qN" inputmode="numeric" value="${esc(launch.qN)}" autocomplete="off"></label><label>% of bag<input id="qPct" inputmode="decimal" value="${esc(launch.qPct)}" autocomplete="off"></label><label>Spread ±%<input id="qSpread" inputmode="decimal" value="${esc(launch.qSpread)}" autocomplete="off"></label><button class="btn sm" id="qGo">Split</button></div>
+      <div class="lp-qrow"><label>New wallets<input id="newN" inputmode="numeric" placeholder="0" value="${esc(launch.newN)}" autocomplete="off"></label><label style="flex:2">Truth password<input id="newPw" type="password" value="${esc(launch.newPw)}" autocomplete="current-password"></label><button class="btn sm" id="newGo" ${launch.busy ? 'disabled' : ''}>Make</button></div>
+      <p class="hint" style="margin:6px 0 0">Split uses the first wallets in the list (or the ones already ticked). Make creates fresh wallets named $${esc(sym)} and ticks them.</p>
+      ${launch.err ? `<p class="err">${esc(launch.err)}</p>` : ''}
+    </div>
     ${trade.balErr ? `<div class="note bad">Couldn't load balances: ${esc(trade.balErr)}</div>` : ''}
-    <div class="list" style="margin-top:8px">${st.wallets.filter(w => w.address !== launch.dev).map(w => {
-      const r = p.sn.find(x => x.address === w.address), ticked = !!r;
-      return `<div class="item ${ticked ? 'selected' : ''}"><input type="checkbox" data-snipe="${w.address}" ${ticked ? 'checked' : ''} aria-label="Snipe with ${esc(w.name)}">${avatar(w, 'sm')}
-        <div class="grow"><div class="name">${esc(w.name)} ${ticked ? (r.block0 ? '<span class="badge on">Block 0</span>' : '<span class="badge">Right after</span>') : ''}</div><div class="sub num">${balTxt(w.address)}${r?.err && launch.snipe[w.address] ? ` · <span style="color:var(--loss)">${esc(r.err)}</span>` : ''}</div></div>
-        ${ticked ? `<div class="right" style="width:96px"><div class="with"><input id="sn_${w.address}" data-amt="${w.address}" inputmode="decimal" value="${esc(launch.snipe[w.address])}" placeholder="SOL" autocomplete="off"></div></div>` : ''}</div>`;
-    }).join('')}</div>
+    <div class="list" style="margin-top:8px">${listed.map(w => {
+      const r = p.rows.find(x => x.address === w.address), on = !!r;
+      return `<div class="item ${on ? 'selected' : ''}"><input type="checkbox" data-pick="${w.address}" ${on ? 'checked' : ''} aria-label="Use ${esc(w.name)}">
+        <div class="grow"><div class="name">${esc(w.name)}</div><div class="sub num">${balTxt(w.address)}${r?.supply != null ? ` · ≈ ${pc(r.supply)} of supply` : ''}${r?.err && launch.rows[w.address]?.amt ? ` · <span style="color:var(--loss)">${esc(r.err)}</span>` : ''}</div></div>
+        ${on ? `<select class="lp-mode" data-mode="${w.address}" aria-label="What this wallet does"><option value="share" ${r.mode === 'share' ? 'selected' : ''}>Gets % of bag</option><option value="buy" ${r.mode === 'buy' ? 'selected' : ''}>Buys SOL</option></select><input class="lp-amt" id="amt_${w.address}" data-amt="${w.address}" inputmode="decimal" value="${esc(r.amt)}" placeholder="${r.mode === 'share' ? '%' : 'SOL'}" autocomplete="off" aria-label="Amount">` : ''}</div>`;
+    }).join('') || '<div class="empty">No wallets picked yet.</div>'}</div>
+    <div class="summary" id="lSum">
+      <div class="kv"><span class="k">Sent out of the dev bag</span><span class="v num">${p.sharePct.toFixed(1)}% to ${plural(p.shares.length, 'wallet')} · dev keeps ≈ ${pc(p.bagPct * Math.max(0, 100 - p.sharePct) / 100)}</span></div>
+      <div class="kv"><span class="k">Buying right after</span><span class="v num">${plural(p.buys.length, 'wallet')} · ${p.buyTotal.toFixed(3)} SOL</span></div>
+      <div class="kv"><span class="k">Dev wallet needs</span><span class="v num">${p.devNeed.toFixed(3)} SOL${p.devHas != null ? ` · has ${p.devHas.toFixed(3)}` : ''}</span></div>
+    </div>
 
-    <h3 class="sec" style="margin-top:20px">Speed</h3>
-    <label class="field"><span class="lbl">Jito tip (paid by the dev wallet)</span><div class="with"><input id="lTip" inputmode="decimal" value="${esc(launch.tip)}" placeholder="0.003" autocomplete="off"><span class="unit">SOL</span></div>
-      <div class="chips">${['0.001', '0.003', '0.01'].map(x => `<button data-tip="${x}" class="${launch.tip === x ? 'active' : ''}">${x}</button>`).join('')}</div></label>
-    <p class="hint">A higher tip makes the bundle more likely to land in the next block. Slippage for each snipe is raised automatically for the buys ahead of it.</p>
-    <h3 class="sec" style="margin-top:20px">Take profit</h3>
-    <label class="field"><span class="lbl">Sell everything when profit hits</span><div class="with"><input id="lTp" inputmode="decimal" value="${esc(launch.tp)}" placeholder="Off" autocomplete="off"><span class="unit">%</span></div>
-      <div class="chips">${['50', '100', '200', '500'].map(x => `<button data-tpc="${x}" class="${launch.tp === x ? 'active' : ''}">+${x}%</button>`).join('')}<button data-tpc="" class="${!launch.tp ? 'active' : ''}">Off</button></div></label>
-    <p class="hint">Profit is what the dev and every sniper wallet's tokens would sell for together, as one sell with price impact and fees, against the SOL that went in (buys + tip). At the target it sells 100% from all of them at once.</p>
+    <h3 class="sec" style="margin-top:20px">4 · After launch</h3>
+    <div class="grid2">
+      <label class="field"><span class="lbl">SOL for fees per share wallet</span><div class="with"><input id="lGas" inputmode="decimal" value="${esc(launch.gas)}" autocomplete="off"><span class="unit">SOL</span></div></label>
+      <label class="field"><span class="lbl">Take profit (optional)</span><div class="with"><input id="lTp" inputmode="decimal" value="${esc(launch.tp)}" placeholder="Off" autocomplete="off"><span class="unit">%</span></div></label>
+    </div>
+    <p class="hint">Share wallets are topped up to that much SOL so they can sell later. Take profit sells everything from every launch wallet at that profit. You can also set auto-sell rules on the coin dashboard, which opens when the launch lands.</p>
     ${p.formErr ? `<p class="hint" style="color:var(--warn)">${esc(p.formErr)}</p>` : ''}
-    <div class="actions"><button class="btn primary" id="review" ${p.formErr ? 'disabled' : ''}>Review</button></div>`;
+    <div class="actions"><button class="btn primary" id="review" ${p.formErr ? 'disabled' : ''}>Review launch plan</button></div>`;
 
   on('#bHub', 'click', () => { bundle.action = null; render(); });
   on('#rl', 'click', loadBalances);
-  const bind = (sel, key) => on(sel, 'input', (e) => { launch[key] = e.target.value; render(); });
-  bind('#lName', 'name'); bind('#lSym', 'symbol'); bind('#lDesc', 'desc'); bind('#lTw', 'twitter'); bind('#lTg', 'telegram'); bind('#lWeb', 'website'); bind('#lDevBuy', 'devBuy'); bind('#lTip', 'tip'); bind('#lSame', 'same'); bind('#lTp', 'tp');
-  $$('[data-tpc]').forEach(b => b.onclick = (e) => { e.preventDefault(); launch.tp = b.dataset.tpc; render(); });
+  // Typing updates the plan right away; the screen re-draws a moment after you stop, so typing stays smooth with many wallets.
+  const soon = () => { clearTimeout(launch.t); launch.t = setTimeout(() => { if (tab === 'blaunch' && launch.stage === 'form' && !st.jobs?.buy) render(); }, 350); };
+  const bind = (sel, key) => on(sel, 'input', (e) => { launch[key] = e.target.value; saveLaunch(); soon(); });
+  bind('#lName', 'name'); bind('#lSym', 'symbol'); bind('#lDesc', 'desc'); bind('#lTw', 'twitter'); bind('#lTg', 'telegram'); bind('#lWeb', 'website'); bind('#lDevBuy', 'devBuy'); bind('#lTip', 'tip'); bind('#lTp', 'tp'); bind('#lGas', 'gas');
+  for (const k of ['qN', 'qPct', 'qSpread', 'newN', 'newPw']) on('#' + k, 'input', (e) => { launch[k] = e.target.value.trim(); if (k !== 'newPw') saveLaunch(); });
   wireTp();
-  on('#lDev', 'change', (e) => { launch.dev = e.target.value; delete launch.snipe[launch.dev]; render(); });
+  on('#lDev', 'change', (e) => { launch.dev = e.target.value; delete launch.rows[launch.dev]; saveLaunch(); render(); });
   on('#lImg', 'change', (e) => {
     const f = e.target.files?.[0]; if (!f) return;
     if (f.size > 3_000_000) { toast('Image is too big (keep it under 3 MB)'); return; }
     const rd = new FileReader(); rd.onload = () => { launch.image = String(rd.result); render(); }; rd.readAsDataURL(f);
   });
-  $$('[data-snipe]').forEach(cb => cb.onchange = () => {
-    const a = cb.dataset.snipe;
-    if (cb.checked) { launch.snipe[a] = launch.same || ''; launch.order = [...launch.order.filter(x => x !== a), a]; }
-    else { delete launch.snipe[a]; launch.order = launch.order.filter(x => x !== a); }
-    render();
+  on('#lOnly', 'click', () => { launch.onlyPicked = !launch.onlyPicked; render(); });
+  on('#lNone', 'click', () => { launch.rows = {}; launch.order = []; saveLaunch(); render(); });
+  $$('[data-pick]').forEach(cb => cb.onchange = () => {
+    const a = cb.dataset.pick;
+    if (cb.checked) { launch.rows[a] = { mode: 'share', amt: '' }; launch.order = [...launch.order.filter(x => x !== a), a]; }
+    else { delete launch.rows[a]; launch.order = launch.order.filter(x => x !== a); }
+    saveLaunch(); render();
   });
-  $$('[data-amt]').forEach(inp => inp.oninput = () => { launch.snipe[inp.dataset.amt] = inp.value.trim(); render(); });
-  on('#lApply', 'click', (e) => { e.preventDefault(); for (const a of launchSnipers()) launch.snipe[a] = launch.same.trim(); render(); });
-  $$('[data-tip]').forEach(b => b.onclick = (e) => { e.preventDefault(); launch.tip = b.dataset.tip; render(); });
-  on('#review', 'click', () => { launch.stage = 'review'; render(); });
-  on('#lsN', 'input', (e) => { lsplit.n = e.target.value.trim(); });
-  on('#lsTotal', 'input', (e) => { lsplit.total = e.target.value.trim(); });
-  on('#lsSpread', 'input', (e) => { lsplit.spread = e.target.value.trim(); });
-  on('#lsPw', 'input', (e) => { lsplit.pw = e.target.value; });
-  on('#lsClear', 'click', async (e) => { e.preventDefault(); st = await send({ type: 'launchSplitClear' }); render(); });
-  on('#lsGo', 'click', async () => {
-    if (lsplit.busy) return;
-    if (!lsplit.pw) { lsplit.err = 'Enter your Truth password'; return render(); }
-    if (!solOk(lsplit.total)) { lsplit.err = 'Enter the total buy in SOL'; return render(); }
-    lsplit.busy = true; lsplit.err = ''; render();
+  $$('[data-mode]').forEach(sel => sel.onchange = () => { const r = launch.rows[sel.dataset.mode]; if (r) { r.mode = sel.value; r.amt = ''; saveLaunch(); render(); } });
+  $$('[data-amt]').forEach(inp => { inp.oninput = () => { const r = launch.rows[inp.dataset.amt]; if (r) { r.amt = inp.value.trim(); saveLaunch(); soon(); } }; });
+  const splitOver = (addrs) => {
+    const tot = Number(launch.qPct), j = Math.max(0, Math.min(90, Number(launch.qSpread) || 0)) / 100;
+    const w = addrs.map(() => 1 + (Math.random() * 2 - 1) * j), sum = w.reduce((a, b) => a + b, 0);
+    let left = Math.round(tot * 100);
+    addrs.forEach((a, i) => {
+      const bps = i === addrs.length - 1 ? left : Math.floor(tot * 100 * w[i] / sum); left -= bps;
+      launch.rows[a] = { mode: 'share', amt: (bps / 100).toFixed(2) };
+      launch.order = [...launch.order.filter(x => x !== a), a];
+    });
+  };
+  on('#qGo', 'click', (e) => {
+    e.preventDefault(); launch.err = '';
+    const n = Math.floor(Number(launch.qN)), tot = Number(launch.qPct);
+    if (!(n >= 1)) launch.err = 'Enter how many wallets';
+    else if (!(tot > 0 && tot <= 100)) launch.err = '% of bag must be 1 to 100';
+    else {
+      const already = launchPicked().filter(a => launch.rows[a].mode === 'share');
+      const pool2 = [...already, ...st.wallets.map(w => w.address).filter(a => a !== launch.dev && !launch.rows[a])].slice(0, n);
+      if (pool2.length < n) launch.err = `Only ${pool2.length} wallets available. Make new ones below.`;
+      else { for (const a of already) if (!pool2.includes(a)) { delete launch.rows[a]; launch.order = launch.order.filter(x => x !== a); } splitOver(pool2); launch.onlyPicked = true; }
+    }
+    saveLaunch(); render();
+  });
+  on('#newGo', 'click', async (e) => {
+    e.preventDefault(); if (launch.busy) return; launch.err = '';
+    const n = Math.floor(Number(launch.newN));
+    if (!(n >= 1 && n <= 50)) { launch.err = 'Make 1 to 50 new wallets'; return render(); }
+    if (!launch.newPw) { launch.err = 'Enter your Truth password to make wallets'; return render(); }
+    launch.busy = true; render();
     try {
-      const r = await send({ type: 'launchSplit', dev: launch.dev, ticker: launch.symbol || 'LAUNCH', count: lsplit.n, totalSol: lsplit.total, spreadPct: lsplit.spread, password: lsplit.pw });
-      st = r;
-      for (const w of r.split.wallets) { launch.snipe[w.address] = fromRaw(BigInt(w.lamports), 9); launch.order = [...launch.order.filter(x => x !== w.address), w.address]; }
-      lsplit.pw = ''; lsplit.total = '';
+      const r = await send({ type: 'createWallets', count: n, prefix: '$' + sym, password: launch.newPw });
+      st = r; launch.newPw = ''; launch.newN = '';
+      const fresh = r.createdMany.map(x => x.address);
+      const prior = launchPicked().filter(a => launch.rows[a].mode === 'share');
+      launch.qN = String(prior.length + fresh.length);
+      splitOver([...prior, ...fresh]); launch.onlyPicked = true;
       trade.bal = null; trade.balErr = '';
-      toast(`Funded ${plural(r.split.wallets.length, 'wallet')} and ticked them as snipers`);
-    } catch (e) { lsplit.err = e.message; }
-    lsplit.busy = false; render();
+      toast(`Made ${plural(n, 'wallet')} and split the bag across ${prior.length + fresh.length}. Back up their keys in Wallets.`);
+    } catch (err) { launch.err = err.message; }
+    launch.busy = false; saveLaunch(); render();
   });
+  on('#review', 'click', () => { launch.stage = 'review'; render(); });
 }
 
 // ---------------- Coin dashboard ----------------
@@ -1680,7 +1729,9 @@ function coinPoll() {
 function coinChart(pts, events, range) {
   const span = { '5m': 3e5, '15m': 9e5, '1h': 36e5, all: Infinity }[range] || 9e5;
   const end = pts.length ? pts[pts.length - 1][0] : Date.now();
-  const use = pts.filter(p => p[0] >= end - span && p[2] != null);
+  const usd = pts.some(p => p[2] != null);
+  const use = pts.filter(p => p[0] >= end - span && (usd ? p[2] != null : p[1] != null)).map(p => usd ? p : [p[0], p[1], p[1]]);
+  const fmtAx = usd ? fmtCompact : (x) => x.toFixed(1) + ' SOL';
   if (use.length < 2) return '<div class="cd-chart empty">Collecting price points… the chart fills in every few seconds.</div>';
   const W = 640, H = 200, P = 6;
   const t0 = use[0][0], t1 = use[use.length - 1][0] || t0 + 1;
@@ -1699,7 +1750,7 @@ function coinChart(pts, events, range) {
   return `<div class="cd-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Market cap chart">
       <polygon points="${P},${H - P} ${line} ${X(t1).toFixed(1)},${H - P}" fill="${col}" opacity=".12"/>
       <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>${marks}</svg>
-    <div class="cd-axis"><span>${fmtCompact(hi)}</span><span>${fmtCompact(lo)}</span></div>
+    <div class="cd-axis"><span>${fmtAx(hi)}</span><span>${fmtAx(lo)}</span></div>
     <div class="cd-time"><span>${tlabel(t0)}</span><span>${tlabel(t1)}</span></div></div>`;
 }
 function viewCoin() {
@@ -1736,7 +1787,7 @@ function viewCoin() {
       <span class="inline">${cd.state === 'live' ? '<span class="badge on live"><span class="dot"></span>live</span>' : '<span class="badge">paused</span>'}
       <button class="btn icon ghost" id="cdCopy" title="Copy CA" aria-label="Copy CA">${I.copy}</button>
       <a class="btn icon ghost" target="_blank" rel="noopener" href="https://pump.fun/coin/${esc(cd.mint)}" title="Open on pump.fun" aria-label="Open on pump.fun">${I.ext}</a></span></div>
-    <div class="cd-top"><div><div class="cd-big num">${fmtCompact(cd.mcapUsd)}</div><div class="sub">market cap${cd.migrated ? ' · graduated' : cd.curvePct != null ? ` · curve ${cd.curvePct.toFixed(0)}%` : ''}</div></div>
+    <div class="cd-top"><div><div class="cd-big num">${cd.mcapUsd != null ? fmtCompact(cd.mcapUsd) : cd.mcapSol != null ? cd.mcapSol.toFixed(1) + ' SOL' : '–'}</div><div class="sub">market cap${cd.migrated ? ' · graduated' : cd.curvePct != null ? ` · curve ${cd.curvePct.toFixed(0)}%` : ''}</div></div>
       <div style="text-align:right"><div class="cd-big num ${tone(cd.pnlSol)}">${cd.pnlPct != null ? (cd.pnlPct > 0 ? '+' : '') + cd.pnlPct.toFixed(1) + '%' : '–'}</div><div class="sub num ${tone(cd.pnlSol)}">${sgnSol(cd.pnlSol)}</div></div></div>
     <div class="seg" style="margin:10px 0 6px">${['5m', '15m', '1h', 'all'].map(r => `<button data-cdr="${r}" class="${coin.range === r ? 'active' : ''}">${r === 'all' ? 'All' : r}</button>`).join('')}</div>
     ${coinChart(pts, cd.events, coin.range)}

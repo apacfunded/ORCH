@@ -83,13 +83,13 @@ let st = null;
 const TABS = [
   ['Wallet', [['home', 'Portfolio', 'home'], ['wallets', 'Wallets', 'wallets'], ['receive', 'Receive', 'receive'], ['send', 'Send', 'send'], ['swap', 'Swap', 'swap'], ['sweep', 'Sweep', 'sweep']]],
   ['Bundle', [['bbuy', 'Bundle buy', 'receive'], ['bsell', 'Bundle sell', 'send'], ['blaunch', 'Launch plan', 'bundle'], ['bcoin', 'Coin dashboard', 'activity']]],
-  ['pump.fun', [['callouts', 'Callouts', 'callouts'], ['reply', 'Quick reply', 'edit'], ['templates', 'Templates', 'copy'], ['follow', 'Follow', 'stack'], ['like', 'Like', 'like']]],
+  ['pump.fun', [['callouts', 'Callouts', 'callouts'], ['reply', 'Quick reply', 'edit'], ['templates', 'Templates', 'copy'], ['follow', 'Follow', 'stack'], ['like', 'Like', 'like'], ['accounts', 'Accounts', 'wallets']]],
   ['Insights', [['activity', 'Activity', 'activity'], ['pnl', 'PnL', 'bundle']]],
   ['', [['settings', 'Settings', 'settings']]],
 ];
 const TAB_IDS = TABS.flatMap(([, items]) => items.map(([id]) => id));
 const TAB_TITLE = Object.fromEntries(TABS.flatMap(([, items]) => items.map(([id, l]) => [id, l])));
-const TAB_SUB = { home: 'Balances and coins across your wallets', wallets: 'Add, rename, group and remove wallets', receive: 'Addresses to fund your wallets', send: 'Send SOL or a coin to one wallet or many', swap: 'Buy or sell a coin from the active wallet', sweep: 'Pull SOL or a coin from many wallets into one', bbuy: 'Buy one coin from every wallet at once', bsell: 'Sell a share of the bag from every wallet', blaunch: 'Plan a launch: dev buy, wallets and what happens after', bcoin: 'Live chart, profit and selling for your coin', callouts: 'Post a different callout from each wallet', reply: 'Post one callout from the active wallet', templates: 'Saved callout text', follow: 'Have your wallets follow each other', like: 'Like a callout from every wallet', activity: 'Trades, sends and callouts', pnl: 'Profit and loss across your wallets', settings: 'RPC, trading defaults and look' };
+const TAB_SUB = { home: 'Balances and coins across your wallets', wallets: 'Add, rename, group and remove wallets', receive: 'Addresses to fund your wallets', send: 'Send SOL or a coin to one wallet or many', swap: 'Buy or sell a coin from the active wallet', sweep: 'Pull SOL or a coin from many wallets into one', bbuy: 'Buy one coin from every wallet at once', bsell: 'Sell a share of the bag from every wallet', blaunch: 'Plan a launch: dev buy, wallets and what happens after', bcoin: 'Live chart, profit and selling for your coin', callouts: 'Post a different callout from each wallet', reply: 'Post one callout from the active wallet', templates: 'Saved callout text', follow: 'Have your wallets follow each other', like: 'Like a callout from every wallet', accounts: 'Edit the pump.fun username, bio and picture of each wallet', activity: 'Trades, sends and callouts', pnl: 'Profit and loss across your wallets', settings: 'RPC, trading defaults and look' };
 const DOCKS = ['receive', 'send', 'swap', 'sweep'];
 let navOpen = false;
 let tab = store.get('tab', 'home');
@@ -3105,6 +3105,117 @@ function viewReceive() {
     <p class="hint">Send SOL or any Solana token to an address above.${!isAll() && st.wallets.length > 1 ? ' Switch to All wallets in the sidebar to see every address.' : ''}</p>`;
   $$('[data-rcopy]').forEach(b => b.onclick = () => copy(b.dataset.rcopy, `${nameOf(b.dataset.rcopy)}'s address copied`));
 }
+// ---------------- pump.fun accounts ----------------
+// Each wallet's pump.fun profile: username, bio and picture. Saving signs in as that wallet through the relay.
+const prof = { data: {}, loaded: '', loading: false, err: '', edit: null, draft: null, saving: false, saveErr: '', bulk: null };
+async function loadProfiles(force) {
+  const key = st.wallets.map(w => w.address).join(',');
+  if (prof.loading || (!force && prof.loaded === key)) return;
+  prof.loading = true; prof.err = ''; render();
+  try { for (const p of await send({ type: 'profilesGet', addresses: st.wallets.map(w => w.address) })) prof.data[p.address] = p; prof.loaded = key; }
+  catch (e) { prof.err = e.message; }
+  prof.loading = false; render();
+}
+const profPic = (p, w, size = '') => p?.profileImage ? `<img class="av ${size}" src="${esc(p.profileImage)}" alt="" style="object-fit:cover" referrerpolicy="no-referrer">` : avatar(w, size);
+function viewAccounts() {
+  const v = $('#view');
+  if (!prof.loaded && !prof.loading && !prof.err) loadProfiles();
+  if (prof.edit) return viewAccountEdit(v);
+  if (prof.bulk) return viewAccountBulk(v);
+  const rows = st.wallets.map(w => {
+    const p = prof.data[w.address];
+    const sub = !p ? (prof.loading ? '<span class="sk inline"></span>' : '') : p.error ? `<span style="color:var(--warn)">${esc(p.error)}</span>` : !p.exists ? 'No pump.fun account yet' : p.bio ? esc(p.bio.length > 70 ? p.bio.slice(0, 70) + '…' : p.bio) : 'No bio';
+    return `<button class="row-btn" data-pedit="${w.address}">${profPic(p, w)}<span class="grow"><span class="name">${p?.username ? '@' + esc(p.username) : esc(w.name)}</span><span class="sub">${p?.username ? esc(w.name) + ' · ' : ''}${sub}</span></span><span class="chev">${I.edit}</span></button>`;
+  }).join('');
+  v.innerHTML = `
+    ${prof.err ? `<div class="note bad"><b>Couldn't load profiles.</b> ${esc(prof.err)}</div>` : ''}
+    <div class="row sec-row"><h3 class="sec grow">${plural(st.wallets.length, 'account')}</h3>
+      ${st.wallets.length > 1 ? `<button class="btn sm" id="pBulk">${I.stack} Edit many</button>` : ''}
+      <button class="btn icon ghost" id="pRf" title="Reload profiles" aria-label="Reload profiles">${I.refresh}</button></div>
+    <div class="list">${rows}</div>
+    <p class="hint">Tap an account to change its username, bio or picture. Saving signs in as that wallet; the key never leaves Truth.</p>`;
+  on('#pRf', 'click', () => loadProfiles(true));
+  on('#pBulk', 'click', () => { prof.bulk = { picked: new Set(st.wallets.map(w => w.address)), bio: '', image: '', setBio: false, setImage: false, rows: null }; render(); });
+  $$('[data-pedit]').forEach(b => b.onclick = () => { const p = prof.data[b.dataset.pedit] || {}; prof.edit = b.dataset.pedit; prof.draft = { username: p.username || '', bio: p.bio || '', image: p.profileImage || '' }; prof.saveErr = ''; render(); });
+}
+function viewAccountEdit(v) {
+  const w = walletOf(prof.edit), p = prof.data[prof.edit] || {}, d = prof.draft;
+  v.innerHTML = `
+    <button class="link muted" id="pBack">${I.left || '‹'} All accounts</button>
+    <div class="row" style="margin:14px 0">${profPic({ profileImage: d.image }, w, 'lg')}<div class="grow"><b>${esc(w?.name || '')}</b><div class="sub mono">${short(prof.edit)}</div></div>
+      <a class="link muted" href="https://pump.fun/profile/${prof.edit}" target="_blank" rel="noopener">pump.fun ${I.ext}</a></div>
+    ${p.exists === false ? '<div class="note">This wallet has no pump.fun account yet, so pump.fun may refuse the save.</div>' : ''}
+    <label class="field"><span class="lbl">Username</span><input id="pU" maxlength="15" spellcheck="false" placeholder="letters, numbers, _" value="${esc(d.username)}"><span class="hint">${d.username.length}/15</span></label>
+    <label class="field"><span class="lbl">Bio</span><textarea id="pB" rows="3" maxlength="250" placeholder="Say something">${esc(d.bio)}</textarea><span class="hint">${d.bio.length}/250</span></label>
+    <label class="field"><span class="lbl">Picture link</span><input id="pI" spellcheck="false" placeholder="https://… .png / .jpg / .gif" value="${esc(d.image)}"><span class="hint">Paste an https link to an image. Leave empty to reset to pump.fun's default.</span></label>
+    <p class="err">${esc(prof.saveErr)}</p>
+    <div class="actions"><button class="btn" id="pCancel">Cancel</button><button class="btn primary" id="pSave" ${prof.saving ? 'disabled' : ''}>${prof.saving ? 'Saving…' : 'Save to pump.fun'}</button></div>`;
+  const back = () => { prof.edit = null; prof.draft = null; render(); };
+  on('#pBack', 'click', back); on('#pCancel', 'click', back);
+  on('#pU', 'input', e => { d.username = e.target.value; });
+  on('#pB', 'input', e => { d.bio = e.target.value; });
+  on('#pI', 'change', e => { d.image = e.target.value.trim(); render(); });
+  on('#pSave', 'click', async () => {
+    d.username = $('#pU').value.trim(); d.bio = $('#pB').value; d.image = $('#pI').value.trim();
+    const m = { type: 'profileSave', address: prof.edit };
+    if (d.username !== (p.username || '')) { if (!/^[A-Za-z0-9_]{1,15}$/.test(d.username)) { prof.saveErr = 'Username: 1–15 letters, numbers or _'; return render(); } m.username = d.username; }
+    if (d.bio !== (p.bio || '')) m.bio = d.bio;
+    if (d.image !== (p.profileImage || '')) { if (d.image && !/^https:\/\/\S+$/.test(d.image)) { prof.saveErr = 'The picture must be an https:// link'; return render(); } m.profileImage = d.image; }
+    if (Object.keys(m).length === 2) { prof.saveErr = 'Nothing changed'; return render(); }
+    prof.saving = true; prof.saveErr = ''; render();
+    try { const np = await send(m); if (np) prof.data[prof.edit] = np; toast('Saved to pump.fun'); prof.edit = null; prof.draft = null; }
+    catch (e) { prof.saveErr = e.message; }
+    prof.saving = false; render();
+  });
+}
+function viewAccountBulk(v) {
+  const b = prof.bulk;
+  if (b.rows) {
+    const done = b.rows.filter(r => r.state !== 'waiting' && r.state !== 'saving').length;
+    v.innerHTML = `<h3 class="sec">Saving ${done}/${b.rows.length}</h3>
+      <div class="list">${b.rows.map(r => `<div class="item">${avatar(walletOf(r.address), 'sm')}<div class="grow"><div class="name">${esc(nameOf(r.address))}</div>${r.error ? `<div class="sub" style="color:var(--loss)">${esc(r.error)}</div>` : ''}</div><div class="right">${statusDot(r.state === 'ok' ? 'posted' : r.state === 'fail' ? 'failed' : r.state === 'saving' ? 'posting' : 'waiting')}</div></div>`).join('')}</div>
+      ${done === b.rows.length ? '<div class="actions"><button class="btn primary" id="bkDone">Done</button></div>' : ''}`;
+    on('#bkDone', 'click', () => { prof.bulk = null; render(); });
+    return;
+  }
+  v.innerHTML = `
+    <button class="link muted" id="bkBack">${I.left || '‹'} All accounts</button>
+    <p class="hint">Give many accounts the same bio or picture. Usernames have to be different, so change those one at a time.</p>
+    <label class="check"><input type="checkbox" id="bkSB" ${b.setBio ? 'checked' : ''}> Set the bio</label>
+    ${b.setBio ? `<label class="field"><textarea id="bkB" rows="3" maxlength="250" placeholder="Bio for every ticked account">${esc(b.bio)}</textarea></label>` : ''}
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="bkSI" ${b.setImage ? 'checked' : ''}> Set the picture</label>
+    ${b.setImage ? `<label class="field"><input id="bkI" spellcheck="false" placeholder="https://… image link" value="${esc(b.image)}"></label>` : ''}
+    <div class="row sec-row" style="margin-top:12px"><h3 class="sec grow">Accounts</h3><button class="link muted" id="bkAll">${b.picked.size === st.wallets.length ? 'Untick all' : 'Tick all'}</button></div>
+    <div class="list">${st.wallets.map(w => `<label class="item">${profPic(prof.data[w.address], w, 'sm')}<span class="grow">${esc(prof.data[w.address]?.username ? '@' + prof.data[w.address].username : w.name)}</span><input type="checkbox" data-bk="${w.address}" ${b.picked.has(w.address) ? 'checked' : ''}></label>`).join('')}</div>
+    <p class="err" id="bkErr"></p>
+    <div class="actions"><button class="btn" id="bkCancel">Cancel</button><button class="btn primary" id="bkGo">Save to ${plural(b.picked.size, 'account')}</button></div>`;
+  const back = () => { prof.bulk = null; render(); };
+  on('#bkBack', 'click', back); on('#bkCancel', 'click', back);
+  on('#bkSB', 'change', e => { b.setBio = e.target.checked; render(); });
+  on('#bkSI', 'change', e => { b.setImage = e.target.checked; render(); });
+  on('#bkB', 'input', e => { b.bio = e.target.value; });
+  on('#bkI', 'input', e => { b.image = e.target.value.trim(); });
+  on('#bkAll', 'click', () => { b.picked = b.picked.size === st.wallets.length ? new Set() : new Set(st.wallets.map(w => w.address)); render(); });
+  $$('[data-bk]').forEach(x => x.onchange = () => { x.checked ? b.picked.add(x.dataset.bk) : b.picked.delete(x.dataset.bk); render(); });
+  on('#bkGo', 'click', async () => {
+    const err = (t) => { $('#bkErr').textContent = t; };
+    if (!b.setBio && !b.setImage) return err('Tick the bio, the picture or both');
+    if (b.setImage && b.image && !/^https:\/\/\S+$/.test(b.image)) return err('The picture must be an https:// link');
+    if (!b.picked.size) return err('Tick at least one account');
+    b.rows = [...b.picked].map(address => ({ address, state: 'waiting', error: '' })); render();
+    for (const r of b.rows) {
+      r.state = 'saving'; render();
+      const m = { type: 'profileSave', address: r.address };
+      if (b.setBio) m.bio = b.bio;
+      if (b.setImage) m.profileImage = b.image;
+      try { const np = await send(m); if (np) prof.data[r.address] = np; r.state = 'ok'; }
+      catch (e) { r.state = 'fail'; r.error = e.message; }
+      render();
+      await new Promise(res => setTimeout(res, 1200));
+    }
+  });
+}
+
 const VIEWS = {
   home: viewHome, wallets: viewWallets, settings: viewSettings, reply: viewReply, templates: viewTemplates, callouts: viewCallouts, like: viewLike,
   receive: viewReceive, send: viewDock('send'), swap: viewDock('swap'), sweep: viewDock('sweep'),
@@ -3112,6 +3223,7 @@ const VIEWS = {
   bsell: () => { if (bundle.action !== 'sell') { bundle.action = 'sell'; trade.side = 'sell'; trade.stage = 'form'; } viewBundle(); },
   blaunch: () => { bundle.action = 'launch'; viewBundle(); },
   bcoin: viewCoin,
+  accounts: viewAccounts,
   follow: () => { const v = $('#view'); const h = followCard(); v.innerHTML = h || '<div class="empty"><b>Add a second wallet</b>Following needs at least two wallets in this group.</div>'; wireFollow(); },
   activity: () => { act.mode = 'activity'; viewActivity(); },
   pnl: () => { act.mode = 'pnl'; viewActivity(); },

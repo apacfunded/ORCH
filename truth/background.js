@@ -513,6 +513,46 @@ async function runThesisWeb({ mint, items }) {
   return job;
 }
 
+// ---------------- pump.fun accounts: read and edit each wallet's profile through the relay ----------------
+// Reading is public. Saving signs pump.fun's sign-in message in this page (keys never leave it); the relay swaps
+// the signature for a session, changes the username, bio or picture, and forgets the session.
+const PROFILE_URL = 'https://truth-profile.vercel.app/api/profile';
+const PROFILE_CODES = {
+  USERNAME_TAKEN: 'That username is taken. Pick another.',
+  USERNAME_RESERVED: 'pump.fun has that username reserved. Pick another.',
+  COOLDOWN: 'pump.fun says this account changed its profile too recently. Try again later.',
+  USER_BANNED: 'pump.fun has banned this account.',
+  ACCOUNT_NOT_FOUND: 'This wallet has no pump.fun account yet. Sign in to pump.fun with it once first.',
+};
+async function profileFetch(body) {
+  let res;
+  try { res = await fetch(PROFILE_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) }); }
+  catch (e) { throw new Error('Could not reach the Truth relay: ' + e.message); }
+  let r; try { r = await res.json(); } catch { throw new Error(`Truth relay answered HTTP ${res.status}`); }
+  if (r.ok) return r;
+  if (r.code && PROFILE_CODES[r.code]) throw new Error(PROFILE_CODES[r.code]);
+  if (r.error) throw new Error(r.error);
+  const where = { login: 'Sign-in', profile: 'Saving the profile', picture: 'Saving the picture' }[r.step] || 'Request';
+  const detail = typeof r.body === 'string' ? r.body : r.body?.message || r.body?.error || r.code || '';
+  throw new Error(`${where} failed: HTTP ${r.status || '?'}${detail ? ' · ' + String(detail).slice(0, 140) : ''}`);
+}
+async function profilesGet({ addresses }) {
+  const list = (addresses || []).filter(a => b58.isAddress(a));
+  const out = [];
+  for (let i = 0; i < list.length; i += 100) out.push(...(await profileFetch({ action: 'get', addresses: list.slice(i, i + 100) })).profiles);
+  return out;
+}
+async function profileSave({ address, username, bio, profileImage }) {
+  if (!(await session.get('keys'))) throw new Error('Unlock Truth first');
+  const timestamp = Date.now();
+  const sig = await K.sign(await seedFor(address), new TextEncoder().encode(`Sign in to pump.fun: ${timestamp}`));
+  const body = { action: 'save', address, signature: b58.encode(sig), timestamp };
+  if (username != null) body.username = username;
+  if (bio != null) body.bio = bio;
+  if (profileImage != null) body.profileImage = profileImage;
+  return (await profileFetch(body)).profile;
+}
+
 // ---------------- like on the website: many callouts from many wallets through the relay ----------------
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const RELAY_LIKE_URL = RELAY_URL.replace(/\/callout$/, '/like');
@@ -2676,6 +2716,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'balances': return balances((await settings()).rpc, msg.addresses);
       case 'thesisRun': return runThesis(msg);
       case 'thesisRunWeb': return runThesisWeb(msg);
+      case 'profilesGet': return profilesGet(msg);
+      case 'profileSave': return profileSave(msg);
       case 'followRun': return runFollow(msg);
       case 'unfollowRun': return runUnfollow(msg);
       case 'likeRun': return runLike(msg);

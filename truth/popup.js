@@ -1714,7 +1714,7 @@ function viewBundleLaunch(v) {
 
 // ---------------- Coin dashboard (trading desk) ----------------
 // Coin list on the left, candle chart and wallet table in the middle, trade panel on the right.
-const coin = { data: null, loading: false, err: '', range: '15m', ca: '', side: 'sell', buySol: '0.1', anyPct: '', rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null, sel: new Set(), hideEmpty: false, nuke: 0, tabs: 'wallets' };
+const coin = { data: null, loading: false, err: '', cs: 15000, vis: 90, off: 0, cw: 8, ca: '', side: 'sell', buySol: '0.1', anyPct: '', rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null, sel: new Set(), hideEmpty: false, nuke: 0, tabs: 'wallets' };
 const fmtCompact = (x) => x == null || !isFinite(x) ? '–' : '$' + (x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(x >= 1e5 ? 0 : 1) + 'K' : x.toFixed(0));
 const sgnSol = (x) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(3) + ' SOL';
 async function loadCoin() {
@@ -1727,53 +1727,70 @@ function coinPoll() {
   clearTimeout(coin.timer);
   coin.timer = setTimeout(async () => { if (tab !== 'bcoin' || page || document.hidden) return coinPoll(); await loadCoin(); coinPoll(); }, 3000);
 }
-// Candles built from the market cap samples Truth takes every 3 seconds.
-function coinChart(pts, cd, range) {
-  const span = { '5m': 3e5, '15m': 9e5, '1h': 36e5, all: Infinity }[range] || 9e5;
-  const usd = pts.some(p => p[2] != null);
-  const val = (p) => usd ? p[2] : p[1];
-  const end = pts.length ? pts[pts.length - 1][0] : Date.now();
-  const use = pts.filter(p => p[0] >= end - span && val(p) != null);
-  if (use.length < 2) return '<div class="cd-chart empty">Collecting price… candles appear within a few seconds.</div>';
-  const t0 = use[0][0], t1 = use[use.length - 1][0];
-  const step = Math.max(range === '5m' ? 9000 : range === '15m' ? 15000 : range === '1h' ? 60000 : 15000, Math.ceil((t1 - t0) / 90 / 3000) * 3000);
-  const cs = [];
-  for (const p of use) {
-    const k = Math.floor(p[0] / step), v = val(p), c = cs[cs.length - 1];
+// Candles built from the market cap samples Truth takes every 3 seconds. Drag to move through time, scroll to
+// zoom, double-click to jump back to now.
+const CD_STEPS = [['9s', 9000], ['15s', 15000], ['1m', 60000], ['5m', 300000]];
+function drawCoinChart() {
+  const el = document.getElementById('cdChart'), cd = coin.data?.cd;
+  if (!el || !cd) return;
+  const pts = coin.data.pts || [], usd = pts.some(p => p[2] != null), val = (p) => usd ? p[2] : p[1];
+  const step = coin.cs, cs = [];
+  for (const p of pts) {
+    const v = val(p); if (v == null) continue;
+    const k = Math.floor(p[0] / step), c = cs[cs.length - 1];
     if (c && c.k === k) { c.h = Math.max(c.h, v); c.l = Math.min(c.l, v); c.c = v; }
     else cs.push({ k, o: c ? c.c : v, h: Math.max(v, c ? c.c : v), l: Math.min(v, c ? c.c : v), c: v });
   }
-  const W = 900, H = 300, PR = 62, PB = 18, PT = 8;
-  let lo = Math.min(...cs.map(c => c.l)), hi = Math.max(...cs.map(c => c.h));
+  if (cs.length < 2) { el.innerHTML = '<div class="cd-empty">Collecting price… candles appear within a few seconds.</div>'; return; }
+  const W = Math.max(320, el.clientWidth || 900), H = Math.max(220, el.clientHeight || 460), PR = 74, PB = 24, PT = 12;
+  coin.vis = Math.min(400, Math.max(15, coin.vis));
+  coin.off = Math.min(Math.max(0, cs.length - 4), Math.max(0, coin.off));
+  const vis = Math.round(coin.vis), lastI = cs.length - 1 - Math.round(coin.off), firstI = lastI - vis + 1 + Math.min(6, Math.round(vis * 0.08)) * (coin.off < 0.5 ? 1 : 0);
+  const cw = (W - PR) / vis; coin.cw = cw;
+  const view = cs.map((c, i) => ({ ...c, i })).filter(c => c.i >= firstI && c.i <= lastI);
+  let lo = Math.min(...view.map(c => c.l)), hi = Math.max(...view.map(c => c.h));
   // Average buy line: SOL in ÷ share of supply held, while nothing has been sold yet.
   const held = Number(cd.rawTotal || 0) / 1e15, cost = Number(cd.costLamports) / 1e9;
   let avg = held > 0 && cost > 0 && !Number(cd.realizedLamports) ? cost / held * (usd ? (cd.solUsd || 0) : 1) : null;
-  if (avg && (avg > hi * 3 || avg < lo / 3)) avg = null;
+  if (avg && (avg > hi * 2.5 || avg < lo / 2.5)) avg = null;
   if (avg) { lo = Math.min(lo, avg); hi = Math.max(hi, avg); }
-  const pad = (hi - lo) * 0.08 || hi * 0.02; lo -= pad; hi += pad;
-  const k0 = cs[0].k, n = Math.max(cs[cs.length - 1].k - k0 + 1, 12), cw = (W - PR) / n;
-  const X = (k) => (k - k0 + 0.5) * cw, Y = (v) => PT + (H - PT - PB) * (1 - (v - lo) / (hi - lo));
+  const pad = (hi - lo) * 0.1 || hi * 0.02; lo -= pad; hi += pad;
+  const X = (i) => (i - firstI + 0.5) * cw, Y = (v) => PT + (H - PT - PB) * (1 - (v - lo) / (hi - lo));
   const ax = usd ? fmtCompact : (x) => x.toFixed(1);
-  const grid = [0, 1, 2, 3].map(i => { const v = lo + (hi - lo) * (i + 0.5) / 4; return `<line x1="0" x2="${W - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${W - PR + 6}" y="${Y(v) + 4}" class="cd-tx">${ax(v)}</text>`; }).join('');
-  const bars = cs.map(c => { const up = c.c >= c.o, col = up ? 'var(--gain)' : 'var(--loss)', y1 = Y(Math.max(c.o, c.c)), y2 = Y(Math.min(c.o, c.c)); return `<line x1="${X(c.k)}" x2="${X(c.k)}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${X(c.k) - cw * 0.32}" y="${y1}" width="${cw * 0.64}" height="${Math.max(1, y2 - y1)}" fill="${col}"/>`; }).join('');
-  const last = cs[cs.length - 1], lcol = last.c >= last.o ? 'var(--gain)' : 'var(--loss)';
-  const marks = (cd.events || []).filter(e => e.at >= t0 && e.at <= t1 + step).map(e => {
-    const c = cs.find(x => x.k === Math.floor(e.at / step)) || last, buy = e.kind === 'buy';
-    return `<g><circle cx="${X(c.k)}" cy="${buy ? Y(c.l) + 12 : Y(c.h) - 12}" r="8" fill="${buy ? 'var(--gain)' : 'var(--loss)'}"/><text x="${X(c.k)}" y="${(buy ? Y(c.l) + 12 : Y(c.h) - 12) + 3.5}" text-anchor="middle" class="cd-mk">${buy ? 'B' : 'S'}</text><title>${buy ? 'Bought' : `Sold ${e.pct}%`}${e.sol != null ? ' · ' + e.sol.toFixed(3) + ' SOL' : ''}</title></g>`;
+  const grid = [0, 1, 2, 3, 4].map(i => { const v = lo + (hi - lo) * (i + 0.5) / 5; return `<line x1="0" x2="${W - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W - PR + 8}" y="${Y(v) + 4}" class="cd-tx">${ax(v)}</text>`; }).join('');
+  const bw = Math.max(1, Math.min(cw * 0.7, 18));
+  const bars = view.map(c => { const col = c.c >= c.o ? 'var(--gain)' : 'var(--loss)', y1 = Y(Math.max(c.o, c.c)), y2 = Y(Math.min(c.o, c.c)); return `<line x1="${X(c.i)}" x2="${X(c.i)}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}"/><rect x="${X(c.i) - bw / 2}" y="${y1}" width="${bw}" height="${Math.max(1, y2 - y1)}" fill="${col}"/>`; }).join('');
+  const now = cs[cs.length - 1], ncol = now.c >= now.o ? 'var(--gain)' : 'var(--loss)', ny = Math.min(H - PB, Math.max(PT, Y(now.c)));
+  const marks = (cd.events || []).map(e => {
+    const c = view.find(x => x.k === Math.floor(e.at / step)); if (!c) return '';
+    const buy = e.kind === 'buy', y = buy ? Y(c.l) + 14 : Y(c.h) - 14;
+    return `<g><circle cx="${X(c.i)}" cy="${y}" r="9" fill="${buy ? 'var(--gain)' : 'var(--loss)'}"/><text x="${X(c.i)}" y="${y + 4}" text-anchor="middle" class="cd-mk">${buy ? 'B' : 'S'}</text><title>${buy ? 'Bought' : `Sold ${e.pct}%`}${e.sol != null ? ' · ' + e.sol.toFixed(3) + ' SOL' : ''}</title></g>`;
   }).join('');
-  const tl = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return `<div class="cd-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Market cap candles">
+  const tl = (k) => new Date(k * step).toLocaleTimeString([], step < 60000 ? { hour: 'numeric', minute: '2-digit', second: '2-digit' } : { hour: 'numeric', minute: '2-digit' });
+  const times = [0.08, 0.36, 0.64, 0.92].map(f => { const c = view[Math.min(view.length - 1, Math.round((view.length - 1) * f))]; return c ? `<text x="${X(c.i)}" y="${H - 7}" text-anchor="middle" class="cd-tx">${tl(c.k)}</text>` : ''; }).join('');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Market cap candles. Drag to move, scroll to zoom.">
     ${grid}${bars}
-    ${avg ? `<line x1="0" x2="${W - PR}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--warn)" stroke-dasharray="5 4" stroke-width="1"/><text x="${W - PR - 4}" y="${Y(avg) - 4}" text-anchor="end" class="cd-tx" fill="var(--warn)">Average buy</text>` : ''}
-    <line x1="0" x2="${W - PR}" y1="${Y(last.c)}" y2="${Y(last.c)}" stroke="${lcol}" stroke-dasharray="2 3" stroke-width="1"/>
-    <rect x="${W - PR}" y="${Y(last.c) - 9}" width="${PR}" height="18" fill="${lcol}"/><text x="${W - PR + 6}" y="${Y(last.c) + 4}" class="cd-tx" fill="#000">${ax(last.c)}</text>
-    ${marks}
-    <text x="4" y="${H - 4}" class="cd-tx">${tl(t0)}</text><text x="${W - PR - 4}" y="${H - 4}" text-anchor="end" class="cd-tx">${tl(t1)}</text></svg></div>`;
+    ${avg ? `<line x1="0" x2="${W - PR}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--warn)" stroke-dasharray="6 4"/><text x="8" y="${Y(avg) - 5}" class="cd-tx" fill="var(--warn)">Average buy</text>` : ''}
+    <line x1="0" x2="${W - PR}" y1="${ny}" y2="${ny}" stroke="${ncol}" stroke-dasharray="2 3"/>
+    <rect x="${W - PR}" y="${ny - 10}" width="${PR}" height="20" fill="${ncol}"/><text x="${W - PR + 8}" y="${ny + 4}" class="cd-tx" fill="#000" font-weight="700">${ax(now.c)}</text>
+    ${marks}${times}</svg>${coin.off >= 0.5 ? '<button class="btn sm cd-now" id="cdNow">Back to now</button>' : ''}`;
 }
+let cdDrag = null;
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest?.('#cdNow')) { coin.off = 0; drawCoinChart(); return; }
+  const c = e.target.closest?.('#cdChart'); if (!c || e.button) return;
+  cdDrag = { x: e.clientX, off: coin.off }; e.preventDefault();
+});
+window.addEventListener('pointermove', (e) => { if (!cdDrag) return; coin.off = cdDrag.off + (e.clientX - cdDrag.x) / (coin.cw || 8); drawCoinChart(); });
+window.addEventListener('pointerup', () => { cdDrag = null; });
+document.addEventListener('wheel', (e) => { if (!e.target.closest?.('#cdChart')) return; e.preventDefault(); coin.vis *= e.deltaY > 0 ? 1.15 : 0.87; drawCoinChart(); }, { passive: false });
+document.addEventListener('dblclick', (e) => { if (!e.target.closest?.('#cdChart')) return; coin.off = 0; coin.vis = 90; drawCoinChart(); });
+window.addEventListener('resize', () => { if (tab === 'bcoin') drawCoinChart(); });
 function viewCoin() {
   const v = $('#view');
   if (!coin.data && !coin.err) { v.innerHTML = '<div class="sk big"></div><div class="sk row"></div>'; loadCoin(); coinPoll(); return; }
   coinPoll();
+  v.classList.add('wide');
   const cd = coin.data?.cd, list = coin.data?.list || [];
   const coinsHtml = `<div class="cdx-coins"><div class="sgl">Your coins</div>
     ${cd ? `<button class="cdx-coin active"><b>$${esc(cd.symbol || short(cd.mint))}</b><span class="badge on">Live</span></button>` : ''}
@@ -1822,8 +1839,8 @@ function viewCoin() {
         ${stat('You hold', sup(raw).toFixed(2) + '%')}
         ${stat('P&L', cd.pnlPct != null ? (cd.pnlPct > 0 ? '+' : '') + cd.pnlPct.toFixed(1) + '%' : '–', tone(cd.pnlSol))}
       </div>
-      <div class="cdx-bar"><div class="seg">${['5m', '15m', '1h', 'all'].map(r => `<button data-cdr="${r}" class="${coin.range === r ? 'active' : ''}">${r === 'all' ? 'All' : r}</button>`).join('')}</div><span class="sub">Updated ${cd.lastAt ? ago(cd.lastAt) : '…'}</span></div>
-      ${coinChart(pts, cd, coin.range)}
+      <div class="cdx-bar"><div class="seg">${CD_STEPS.map(([l, ms]) => `<button data-cdr="${ms}" class="${coin.cs === ms ? 'active' : ''}">${l}</button>`).join('')}</div><span class="sub">Drag to move · scroll to zoom · double-click for now</span></div>
+      <div class="cd-chart" id="cdChart"></div>
       ${cd.msg ? `<div class="note warn">${esc(cd.msg)}</div>` : ''}${coin.err ? `<div class="note bad">${esc(coin.err)}</div>` : ''}
       ${busy ? `<div class="note">${job.side === 'sell' ? 'Selling' : 'Buying'} from ${plural(job.rows.length, 'wallet')}…</div>` : ''}
       <div class="cdx-bar" style="margin-top:14px"><div class="seg"><button data-ct="wallets" class="${coin.tabs === 'wallets' ? 'active' : ''}">My wallets · ${cd.wallets.length}</button><button data-ct="trades" class="${coin.tabs === 'trades' ? 'active' : ''}">My trades · ${(cd.events || []).length}</button></div>
@@ -1870,7 +1887,8 @@ function viewCoin() {
   };
   const sell = (extra, label) => act({ type: 'cdSell', ...extra }, label);
   on('#cdCopy', 'click', () => copy(cd.mint, 'CA copied'));
-  $$('[data-cdr]').forEach(b => b.onclick = () => { coin.range = b.dataset.cdr; render(); });
+  $$('[data-cdr]').forEach(b => b.onclick = () => { coin.cs = Number(b.dataset.cdr); coin.off = 0; render(); });
+  drawCoinChart();
   $$('[data-ct]').forEach(b => b.onclick = () => { coin.tabs = b.dataset.ct; render(); });
   $$('[data-side]').forEach(b => b.onclick = () => { coin.side = b.dataset.side; render(); });
   $$('[data-sel]').forEach(cb => cb.onchange = () => { const a = cb.dataset.sel; if (cb.checked) coin.sel.add(a); else coin.sel.delete(a); render(); });

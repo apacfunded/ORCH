@@ -172,7 +172,8 @@ export function setRpcRate(rps) {
   RPC_MAX = Math.max(3, Math.min(25, Math.ceil(r / 3)));
 }
 let rpcActive = 0, rpcLast = 0; const rpcQueue = [];
-function rpcSlot() { return new Promise(res => { rpcQueue.push(res); rpcPump(); }); }
+// first = true jumps the queue (quick balance reads shouldn't wait behind a long portfolio scan).
+function rpcSlot(first) { return new Promise(res => { if (first) rpcQueue.unshift(res); else rpcQueue.push(res); rpcPump(); }); }
 function rpcPump() {
   if (!rpcQueue.length || rpcActive >= RPC_MAX) return;
   const wait = rpcLast + RPC_GAP_MS - Date.now();
@@ -184,10 +185,10 @@ function rpcDone() { rpcActive--; rpcPump(); }
 
 // When the RPC says 429, everyone backs off together (instead of each request retrying on its own).
 let rpcCoolUntil = 0;
-export async function rpc(url, method, params = [], tries = 6) {
+export async function rpc(url, method, params = [], tries = 6, first = false) {
   const queued = method !== 'sendTransaction';
   for (let attempt = 1; ; attempt++) {
-    if (queued) { const cool = rpcCoolUntil - Date.now(); if (cool > 0) await new Promise(r => setTimeout(r, cool)); await rpcSlot(); }
+    if (queued) { const cool = rpcCoolUntil - Date.now(); if (cool > 0) await new Promise(r => setTimeout(r, cool)); await rpcSlot(first); }
     let out;
     try { out = await rpcRaw(url, method, params, queued ? Math.min(2, tries) : tries, !queued); }
     catch (e) {

@@ -2743,7 +2743,7 @@ function viewSettings() {
       <label class="field"><span class="lbl">Auto-lock (minutes)</span><input id="lockm" inputmode="numeric" value="${esc(s.autoLockMinutes)}"></label>
       <label class="field"><span class="lbl">Send fee (µlam/CU)</span><input id="prio" inputmode="numeric" value="${esc(s.priorityMicroLamports)}"></label>
     </div>
-    <label class="field"><span class="lbl">RPC requests per second</span><input id="rps" inputmode="numeric" value="${esc(s.rpcRps ?? 8)}"></label>
+    <label class="field"><span class="lbl">RPC requests per second${s.rpcRpsUsed && s.rpcRpsUsed !== Number(s.rpcRps) ? ` (using ${s.rpcRpsUsed})` : ''}</span><input id="rps" inputmode="numeric" value="${esc(s.rpcRps ?? 8)}"></label>
     <p class="hint">How fast Truth loads all your wallets. Free Helius: 8. Helius Developer or other paid plans: 40–50. Too high and the RPC starts refusing requests.</p>
     <label class="check"><input type="checkbox" id="photo" ${s.showBackground ? 'checked' : ''}> Show the background photo</label>
     <label class="field"><span class="lbl">Background visibility · <span id="pvisv">${esc(s.photoVis ?? 60)}%</span></span><input type="range" id="pvis" min="0" max="100" step="5" value="${esc(s.photoVis ?? 60)}"></label>

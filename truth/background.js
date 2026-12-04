@@ -68,7 +68,11 @@ async function settings() {
     await local.set('settings', saved);
   }
   const out = { ...DEFAULT_SETTINGS, ...saved };
-  S.setRpcRate(out.rpcRps);
+  // The old default of 8 requests/second is meant for the free public RPC. On your own RPC (Helius etc.) that
+  // made everything crawl, so 8 is treated as "not set" there and 40 is used. Set your own number in Settings.
+  const ownRpc = !/api\.mainnet-beta\.solana\.com/.test(out.rpc || '');
+  out.rpcRpsUsed = ownRpc && Number(out.rpcRps) === 8 ? 40 : Number(out.rpcRps) || 8;
+  S.setRpcRate(out.rpcRpsUsed);
   return out;
 }
 
@@ -859,10 +863,10 @@ const RESERVE_LAMPORTS = 12_000_000n; // keep ~0.012 SOL for fees + token accoun
 
 async function balances(rpcUrl, addresses) {
   const out = {};
-  for (const part of chunk(addresses, 100)) {
-    const r = await S.rpc(rpcUrl, 'getMultipleAccounts', [part, { encoding: 'base64', dataSlice: { offset: 0, length: 0 }, commitment: 'confirmed' }], 3);
+  await Promise.all(chunk(addresses, 100).map(async (part) => {
+    const r = await S.rpc(rpcUrl, 'getMultipleAccounts', [part, { encoding: 'base64', dataSlice: { offset: 0, length: 0 }, commitment: 'confirmed' }], 3, true);
     part.forEach((a, i) => { out[a] = String(r.value[i]?.lamports ?? 0); });
-  }
+  }));
   return out;
 }
 
@@ -1947,8 +1951,10 @@ async function portfolioAll(force) {
     if (!prev) throw e;
     bal = Object.fromEntries(addresses.map(a => [a, prevBy.get(a)?.lamports ?? '0']));
   }
-  const holdings = await pool(addresses, 8, async (a) => {
+  const holdings = await pool(addresses, 20, async (a) => {
     const pw = prevBy.get(a);
+    // A wallet with no SOL at all has almost never held a coin: skip its two token scans unless it held some before.
+    if (String(bal[a] ?? 0) === '0' && !pw?.tokAcc?.length) return { a, toks: [], empty: [], tokAt: Date.now() };
     if (!force && pw && !pw.error && pw.tokAcc && pw.empty && pw.lamports === String(bal[a] ?? 0) && Date.now() - (pw.tokAt || prev.at || 0) < TOK_MAX_AGE) {
       return { a, toks: pw.tokAcc.map(t => ({ ...t, ui: Number(t.raw) / 10 ** t.decimals })), empty: pw.empty, tokAt: pw.tokAt || prev.at, reused: true };
     }

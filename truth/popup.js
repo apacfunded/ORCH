@@ -1774,7 +1774,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.g
 
 // ---------------- Coin dashboard (trading desk) ----------------
 // Coin list on the left, candle chart and wallet table in the middle, trade panel on the right.
-const coin = { data: null, loading: false, err: '', cs: 15000, vis: 90, off: 0, cw: 8, ca: '', side: 'sell', buySol: '0.1', anyPct: '', rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null, sel: new Set(), hideEmpty: false, nuke: 0, tabs: 'wallets' };
+const coin = { data: null, loading: false, err: '', cs: 15000, vis: 90, off: 0, cw: 8, ca: '', side: 'sell', buySol: '0.1', anyPct: '', conTo: '', conPct: '100', conBusy: false, rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null, sel: new Set(), hideEmpty: false, nuke: 0, tabs: 'wallets' };
 const fmtCompact = (x) => x == null || !isFinite(x) ? '–' : '$' + (x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(x >= 1e5 ? 0 : 1) + 'K' : x.toFixed(0));
 const sgnSol = (x) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(3) + ' SOL';
 async function loadCoin() {
@@ -1887,7 +1887,8 @@ function viewCoin() {
   const rows = [...cd.wallets].sort((a, b) => (a === cd.dev ? -1 : b === cd.dev ? 1 : 0) || Number(rawOf(b) - rawOf(a)) || solOf(b) - solOf(a)).filter(a => !coin.hideEmpty || rawOf(a) > 0n || a === cd.dev);
   const rules = cd.rules || [];
   const ruleTxt = (r) => `${r.kind === 'pnl' ? `Profit ≥ +${r.level}%` : r.kind === 'mcap' ? `Mcap ≥ ${fmtCompact(r.level)}` : `Loss ≥ −${r.level}%`} → sell ${r.sellPct}%`;
-  const dis = busy ? 'disabled' : '';
+  if (!coin.conTo || !cd.wallets.includes(coin.conTo)) coin.conTo = [...cd.wallets].sort((a, b) => solOf(b) - solOf(a))[0] || '';
+  const conTo = coin.conTo, conSrc = (picked.length ? picked : cd.wallets).filter(a => a !== conTo && rawOf(a) > 0n);
   const supBtns = (grp, on) => `<div class="cdx-sup">${['0.1', '0.5', '1', '5'].map(x => `<button data-sp="${x}" data-grp="${grp}" ${on && !busy ? '' : 'disabled'}>${x}%</button>`).join('')}<button data-sp="max" data-grp="${grp}" ${on && !busy ? '' : 'disabled'}>MAX</button></div>`;
   const stat = (k, val, cls = '', sub = '') => `<div class="cdx-stat"><span>${k}</span><b class="num ${cls}">${val}</b>${sub ? `<i class="num ${cls}">${sub}</i>` : ''}</div>`;
   const usdOf = (sol) => cd.solUsd && sol != null ? sol * cd.solUsd : null;
@@ -1934,6 +1935,11 @@ function viewCoin() {
           <div class="cdx-l">Sell % of supply</div>${supBtns('set', sellSet.length)}
           <div class="cdx-l">Sell % of each bag</div><div class="cdx-sup">${[10, 25, 50, 75, 100].map(x => `<button data-allp="${x}" ${sellSet.length && !busy ? '' : 'disabled'}>${x}%</button>`).join('')}</div>
           <div class="cdx-row"><input id="cdAnyPct" inputmode="decimal" placeholder="Any %" value="${esc(coin.anyPct)}" aria-label="Any percent of each bag"><span class="unit">% of bag</span><button class="btn sm" id="cdAnyGo" ${sellSet.length && !busy ? '' : 'disabled'}>Sell</button></div></div>
+        <div class="cdx-box"><div class="cdx-h"><b>Consolidate &amp; sell</b><span>${plural(conSrc.length, 'wallet')} → 1</span></div>
+          <p class="hint">Fastest exit: ${picked.length ? 'the ticked wallets' : 'every wallet'} send${picked.length ? '' : 's'} the coin to one wallet (a few transactions), then that wallet sells in one transaction.</p>
+          <select id="cdConTo" aria-label="Wallet to gather into">${cd.wallets.map(a => `<option value="${a}" ${a === conTo ? 'selected' : ''}>Gather into ${esc(nameOf(a))} · ${solOf(a).toFixed(3)} SOL</option>`).join('')}</select>
+          <div class="cdx-row"><span class="unit">then sell</span><input id="cdConPct" inputmode="decimal" value="${esc(coin.conPct)}" aria-label="Percent to sell after gathering"><span class="unit">%</span><button class="btn sm primary" id="cdConGo" ${(conSrc.length || rawOf(conTo) > 0n) && !busy && !coin.conBusy ? '' : 'disabled'}>${coin.conBusy ? 'Working…' : 'Go'}</button></div>
+          <p class="hint">Put 0 to only gather without selling. The gathering wallet pays the fees, so it needs a little SOL.</p></div>
         ${cd.dev ? `<div class="cdx-box"><div class="cdx-h"><b>Deployer</b><span>${sup(rawOf(cd.dev)).toFixed(2)}%</span></div><div class="cdx-l">Sell % of supply</div>${supBtns('dev', devHolds)}</div>` : ''}`}
       <div class="cdx-stats">${stat('Bought', usdTxt(cost) || cost.toFixed(3), '', usdTxt(cost) ? cost.toFixed(3) + ' SOL' : '')}${stat('Sold', usdTxt(realized) || realized.toFixed(3), '', usdTxt(realized) ? '≈' + realized.toFixed(3) + ' SOL' : '')}${stat('Holding', cd.fillSol != null ? usdTxt(cd.fillSol) || cd.fillSol.toFixed(3) : '–', '', cd.fillSol != null && usdTxt(cd.fillSol) ? cd.fillSol.toFixed(3) + ' SOL' : '')}${stat('P&L', cd.pnlSol != null ? usdTxt(cd.pnlSol, true) || sgnSol(cd.pnlSol) : '–', tone(cd.pnlSol), cd.pnlSol != null && usdTxt(cd.pnlSol) ? sgnSol(cd.pnlSol) : '')}</div>
       <p class="hint" style="margin:6px 0 0">Dollar values use the live SOL price. Holding = what the whole bag sells for in one go. SOL in: <input id="cdCost" class="cd-inline" inputmode="decimal" value="${esc(coin.cost || cost.toFixed(4))}" aria-label="SOL in"></p>
@@ -1978,6 +1984,20 @@ function viewCoin() {
   on('#cdBuySol', 'input', (e) => { coin.buySol = e.target.value.trim(); });
   on('#cdBuyGo', 'click', () => buy(coin.buySol));
   on('#cdNuke', 'click', () => { if (coin.nuke > Date.now()) { coin.nuke = 0; sell({ pct: 100, addresses: holders }, `Selling everything from ${plural(holders.length, 'wallet')}`); } else { coin.nuke = Date.now() + 4000; render(); setTimeout(() => { if (tab === 'bcoin') render(); }, 4100); } });
+  on('#cdConTo', 'change', (e) => { coin.conTo = e.target.value; render(); });
+  on('#cdConPct', 'input', (e) => { coin.conPct = e.target.value.trim(); });
+  on('#cdConGo', 'click', async () => {
+    if (coin.conBusy) return;
+    const p = Number(coin.conPct);
+    if (!(p >= 0 && p <= 100)) { coin.err = 'Sell percent must be 0 to 100'; return render(); }
+    coin.conBusy = true; coin.err = ''; render();
+    try {
+      const r = await send({ type: 'cdConsolidate', to: conTo, addresses: picked.length ? picked : null, sellPct: p });
+      toast(`Gathered from ${plural(r.moved, 'wallet')}${r.failed ? `, ${r.failed} didn't land` : ''}${r.sold ? `. Selling ${p}% from ${nameOf(conTo)}` : ''}`);
+      st = await send({ type: 'getState' }); await loadCoin();
+    } catch (e) { coin.err = e.message; }
+    coin.conBusy = false; render(); pollWhileRunning();
+  });
   on('#cdClaim', 'click', async () => {
     if (coin.claimBusy) return;
     const address = picked.length === 1 ? picked[0] : cd.dev, ready = coin.claim && coin.claim.at > Date.now() - 20000 && coin.claim.sol > 0;

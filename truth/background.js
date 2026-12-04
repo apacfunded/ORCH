@@ -1599,6 +1599,54 @@ async function cdTick(cd) {
   await cdSave(cd, true, add);
 }
 
+// Consolidate & sell: every chosen wallet sends its whole bag of the coin to ONE wallet (5 wallets per
+// transaction, all sent at once; the receiving wallet pays the fees, so empty wallets can still send), then
+// that wallet sells in a single transaction. Far fewer transactions than selling from each wallet.
+async function cdConsolidate(cd, { to, addresses, sellPct }) {
+  if (!b58.isAddress(to)) throw new Error('Pick the wallet to gather the coin into');
+  { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
+  const pct = Number(sellPct) || 0;
+  if (pct < 0 || pct > 100) throw new Error('Sell percent must be 0 to 100');
+  const s = await settings();
+  const pool2 = [...new Set((addresses?.length ? addresses : cd.wallets).filter(a => a !== to && b58.isAddress(a)))];
+  const h = await cdHoldings(s, cd.mint, [...pool2, to]);
+  const info = cdMintInfo.get(cd.mint);
+  const src = pool2.filter(a => BigInt(h.holdings[a] || 0) > 0n);
+  const out = { moved: 0, failed: 0, signatures: [], sold: false };
+  if (src.length) {
+    const need = 5_000_000n + BigInt(Math.ceil(src.length / 5)) * 100_000n + (BigInt(h.holdings[to] || 0) > 0n ? 0n : 2_200_000n);
+    const have = BigInt((await balances(s.rpc, [to]))[to] || 0);
+    if (have < need) throw new Error(`The gathering wallet needs about ${S.fromRaw(need, 9)} SOL for fees (has ${S.fromRaw(have, 9)}).`);
+    const toAta = await S.getAta(to, cd.mint, info.prog);
+    const { value } = await S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }]);
+    const entries = [];
+    for (const batch of chunk(src, 5)) {
+      const ixs = [S.ix.setCuLimit(40000 + 30000 * batch.length), S.ix.setCuPrice(BigInt(Math.max(Number(s.priorityMicroLamports) || 0, 200000))), S.ix.createAtaIdempotent(to, toAta, to, cd.mint, info.prog)];
+      for (const a of batch) ixs.push(S.ix.transferChecked(await S.getAta(a, cd.mint, info.prog), cd.mint, toAta, a, BigInt(h.holdings[a]), info.decimals, info.prog));
+      const { message, numSigners } = S.compileMessage(to, ixs, value.blockhash);
+      let tx = S.serializeTx(message, Array.from({ length: numSigners }, () => new Uint8Array(64)));
+      if (tx.length > 1232) throw new Error('Consolidation transaction too large');
+      for (const a of [to, ...batch]) tx = S.applySignature(tx, a, await K.sign(await seedFor(a), message));
+      entries.push({ signed: tx, batch });
+    }
+    await Promise.all(entries.map(async (e) => { try { e.signature = await S.sendRawTx(s.rpc, e.signed, { skipPreflight: true, maxRetries: 0 }); } catch (err) { e.error = err.message; } }));
+    await S.confirmMany(s.rpc, entries.filter(e => e.signature), { timeoutMs: 40000, everyMs: 300, resendMs: 1200, onDone: (e, err) => { if (err) e.error = err.message; else e.ok = true; } });
+    for (const e of entries) { if (e.ok) { out.moved += e.batch.length; out.signatures.push(e.signature); } else { out.failed += e.batch.length; out.error = e.error; } }
+    await logActivity({ kind: 'send', at: Date.now(), from: to, asset: { kind: 'TOKEN', mint: cd.mint }, label: `Consolidated $${cd.symbol}`, per: '0', decimals: info.decimals, recipients: [to], notSent: [], signatures: out.signatures, error: out.error || null });
+    if (!out.moved) throw new Error('Couldn\'t gather the coin: ' + (out.error || 'transactions didn\'t land') + '. Nothing was sold.');
+  }
+  const cur = await cdGet();
+  if (cur && cur.mint === cd.mint) { cur.holdingsAt = 0; cur.wallets = [...new Set([...cur.wallets, to])]; await local.set('coinDash', cur); }
+  if (pct > 0) {
+    const j = await runSell({ mint: cd.mint, addresses: [to], pct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)) });
+    const c2 = await cdGet();
+    if (c2 && c2.mint === cd.mint) { c2.events.push({ at: j.startedAt, kind: 'sell', pct, wallets: 1, sol: null, by: 'you' }); await local.set('coinDash', c2); }
+    out.sold = true;
+  }
+  cdRun();
+  return out;
+}
+
 // Claim pump.fun creator rewards for a wallet. pump.fun pays out everything that wallet has earned as a creator
 // in one go (all of its coins), so no coin address is needed. The transaction is simulated first: Truth shows
 // what it would pay and refuses to send if there is nothing to claim.
@@ -1633,6 +1681,7 @@ async function cdCall(msg) {
   if (msg.type === 'cdStart') { if ((await cdList()).some(x => x.mint === msg.mint)) await cdSwitch(msg.mint); else await cdStart(msg); return state(); }
   if (msg.type === 'cdGet') { if (cd?.state === 'live') cdRun(); return { cd, pts: cd ? (await cdPtsGet(cd.mint)).pts : [], list: (await cdList()).map(x => ({ mint: x.mint, symbol: x.symbol, pnlPct: x.pnlPct ?? null })) }; }
   if (msg.type === 'cdSwitch') { await cdSwitch(msg.mint); return state(); }
+  if (msg.type === 'cdConsolidate') { if (!cd) throw new Error('No coin is being watched'); return cdConsolidate(cd, msg); }
   if (msg.type === 'cdClaim') {
     const r = await claimCreatorFees(msg.address || cd?.dev, !!msg.send);
     r.name = ((await local.get('wallets')) || []).find(w => w.address === r.address)?.name || '';
@@ -2576,7 +2625,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'sellRun': return runSell(msg);
       case 'launchRun': return runLaunch(msg);
       case 'cdStart': case 'cdGet': case 'cdStop': case 'cdResume': case 'cdClear': case 'cdCost': case 'cdWallets': case 'cdRuleAdd': case 'cdRuleDel': case 'cdRuleReset': case 'cdSell': case 'cdBuy': case 'cdSwitch': case 'cdForget': return cdCall(msg);
-      case 'cdClaim': return keepAlive(cdCall(msg));
+      case 'cdClaim': case 'cdConsolidate': return keepAlive(cdCall(msg));
       case 'launchSplit': return launchSplit(msg);
       case 'launchSplitClear': await local.set('launchSplit', null); return state();
       case 'tpStop': case 'tpClear': case 'tpTarget': case 'tpSellNow': return tpCall(msg);

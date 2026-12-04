@@ -1299,7 +1299,7 @@ async function runLaunch(msg) {
     // job is done) sees it and opens it.
     if (job.rows[0]?.state === 'bought') {
       const got = job.rows.filter(r => r.state === 'bought');
-      try { await cdStart({ mint, symbol, wallets: got.map(r => r.address), costLamports: got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports }); job.dash = true; }
+      try { await cdStart({ mint, symbol, dev, wallets: got.map(r => r.address), costLamports: got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports }); job.dash = true; }
       catch (e) { job.dashError = e.message; }
     }
     job.stage = 'done'; job.done = true; await save(); await logTrade(job);
@@ -1410,11 +1410,11 @@ async function cdGet() { return (await local.get('coinDash')) || null; }
 // Saves only if this is still the coin being watched: a price check that was mid-flight when you cleared or
 // switched coins must not write the old coin back. Things you change while a check runs (rules, SOL in,
 // pause) are kept from the stored copy.
-async function cdSave(cd, fromTick = false) {
+async function cdSave(cd, fromTick = false, add = null) {
   const cur = await local.get('coinDash');
   if (!cur || cur.startedAt !== cd.startedAt || cur.mint !== cd.mint) return false;
   if (fromTick) {
-    cd.state = cur.state; cd.costLamports = cur.costLamports; cd.wallets = cur.wallets;
+    cd.state = cur.state; cd.costLamports = (BigInt(cur.costLamports) + (add?.cost || 0n)).toString(); cd.wallets = [...new Set([...cur.wallets, ...(add?.wallets || [])])];
     const mine = new Map((cd.rules || []).map(r => [r.id, r]));
     cd.rules = (cur.rules || []).map(r => { const m = mine.get(r.id); return m?.fired && !r.fired && m.firedAt > (r.rearmedAt || 0) ? { ...r, fired: true, firedAt: m.firedAt } : r; });
   }
@@ -1456,7 +1456,25 @@ async function cdHoldings(s, mint, wallets) {
   return { holdings: out, decimals: info.decimals };
 }
 
-async function cdStart({ mint, symbol, wallets, costLamports }) {
+// Coins you watched before are kept (up to 12) so you can switch back with one click.
+async function cdList() { return (await local.get('coinDashList')) || []; }
+async function cdArchive(cd) {
+  if (!cd) return;
+  const list = (await cdList()).filter(x => x.mint !== cd.mint);
+  list.unshift({ ...cd, state: 'stopped', msg: '' });
+  await local.set('coinDashList', list.slice(0, 12));
+}
+async function cdSwitch(mint) {
+  const list = await cdList(), item = list.find(x => x.mint === mint);
+  if (!item) throw new Error('That coin isn\'t in your list any more');
+  await cdArchive(await cdGet());
+  await local.set('coinDashList', (await cdList()).filter(x => x.mint !== mint));
+  await local.set('coinDash', { ...item, state: 'live', startedAt: Date.now(), holdingsAt: 0, msg: '' });
+  cdPts = { mint, pts: [] }; await local.set('coinDashPts', cdPts);
+  cdRun();
+}
+
+async function cdStart({ mint, symbol, wallets, costLamports, dev }) {
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   const all = (await scopedWallets()).map(w => w.address);
   wallets = (wallets?.length ? wallets : all).filter(a => b58.isAddress(a));
@@ -1466,7 +1484,9 @@ async function cdStart({ mint, symbol, wallets, costLamports }) {
     try { const h = await cdHoldings(await settings(), mint, wallets); const held = wallets.filter(a => BigInt(h.holdings[a] || 0) > 0n); if (held.length) wallets = held; } catch {}
   }
   const cost = costLamports != null ? BigInt(costLamports) : await cdCostFromLog(mint, wallets);
-  const cd = { mint, symbol: String(symbol || '').replace(/^\$/, '').slice(0, 12), wallets, costLamports: cost.toString(), realizedLamports: '0', counted: [], rules: [], events: [], state: 'live', startedAt: Date.now(), msg: '', holdings: {}, mcapSol: null, mcapUsd: null, solUsd: null, fillSol: null, pnlSol: null, pnlPct: null, peakPct: null, migrated: false, lastAt: null };
+  { const old = await cdGet(); if (old && old.mint !== mint) await cdArchive(old); }
+  await local.set('coinDashList', (await cdList()).filter(x => x.mint !== mint));
+  const cd = { dev: dev || null, sol: {}, mint, symbol: String(symbol || '').replace(/^\$/, '').slice(0, 12), wallets, costLamports: cost.toString(), realizedLamports: '0', counted: [], rules: [], events: [], state: 'live', startedAt: Date.now(), msg: '', holdings: {}, mcapSol: null, mcapUsd: null, solUsd: null, fillSol: null, pnlSol: null, pnlPct: null, peakPct: null, migrated: false, lastAt: null };
   if (!cd.symbol) { try { const m = await tokenMeta([mint]); cd.symbol = m?.[mint]?.symbol || ''; } catch {} }
   await local.set('coinDash', cd);
   cdPts = { mint, pts: [] }; await local.set('coinDashPts', cdPts);
@@ -1529,15 +1549,27 @@ async function cdTick(cd) {
     if (ev) { ev.sol = got; ev.done = true; } else cd.events.push({ at: job.startedAt, kind: 'sell', pct: job.pct, wallets: job.rows.length, sol: got, done: true, by: 'other' });
     cd.holdingsAt = 0; // re-read bags now
   }
+  // Buys of this coin made after launch (from the dashboard or Bundle buy) add to SOL in.
+  const add = { cost: 0n, wallets: [] };
+  if (job && job.done && job.side === 'buy' && job.mint === cd.mint && !cd.counted.includes(job.startedAt)) {
+    const got = job.rows.filter(r => r.state === 'bought');
+    add.cost = got.reduce((t, r) => t + BigInt(r.lamports || 0), 0n); add.wallets = got.map(r => r.address);
+    cd.counted = [...cd.counted.slice(-50), job.startedAt];
+    cd.wallets = [...new Set([...cd.wallets, ...add.wallets])];
+    const ev = cd.events.find(e => e.at === job.startedAt), sol = Number(add.cost) / 1e9;
+    if (ev) { ev.sol = sol; ev.done = true; } else cd.events.push({ at: job.startedAt, kind: 'buy', wallets: got.length, sol, done: true, by: 'other' });
+    cd.holdingsAt = 0;
+  }
   if (cdTickN++ % CD_TOK_EVERY === 0 || !cd.holdingsAt) {
     const h = await cdHoldings(s, cd.mint, cd.wallets);
     cd.holdings = h.holdings; cd.decimals = h.decimals;
+    try { cd.sol = await balances(s.rpc, cd.wallets); } catch {}
     cd.holdingsAt = now;
   }
   const raw = Object.values(cd.holdings).reduce((t, x) => t + BigInt(x || 0), 0n);
   cd.rawTotal = raw.toString();
   cd.fillSol = raw > 0n ? ((await exitFills(s.rpc, [{ mint: cd.mint, raw: raw.toString() }], { fresh: true }))[cd.mint] ?? cd.fillSol) : 0;
-  const cost = Number(cd.costLamports) / 1e9, realized = Number(cd.realizedLamports) / 1e9;
+  const cost = Number(BigInt(cd.costLamports) + add.cost) / 1e9, realized = Number(cd.realizedLamports) / 1e9;
   if (cd.fillSol != null) {
     cd.pnlSol = realized + cd.fillSol - cost;
     cd.pnlPct = cost > 0 ? cd.pnlSol / cost * 100 : null;
@@ -1564,17 +1596,19 @@ async function cdTick(cd) {
     }
   }
   if (cd.events.length > 100) cd.events.splice(0, cd.events.length - 100);
-  await cdSave(cd, true);
+  await cdSave(cd, true, add);
 }
 
 async function cdCall(msg) {
   const cd = await cdGet();
-  if (msg.type === 'cdStart') { await cdStart(msg); return state(); }
-  if (msg.type === 'cdGet') { if (cd?.state === 'live') cdRun(); return { cd, pts: cd ? (await cdPtsGet(cd.mint)).pts : [] }; }
+  if (msg.type === 'cdStart') { if ((await cdList()).some(x => x.mint === msg.mint)) await cdSwitch(msg.mint); else await cdStart(msg); return state(); }
+  if (msg.type === 'cdGet') { if (cd?.state === 'live') cdRun(); return { cd, pts: cd ? (await cdPtsGet(cd.mint)).pts : [], list: (await cdList()).map(x => ({ mint: x.mint, symbol: x.symbol, pnlPct: x.pnlPct ?? null })) }; }
+  if (msg.type === 'cdSwitch') { await cdSwitch(msg.mint); return state(); }
+  if (msg.type === 'cdForget') { await local.set('coinDashList', (await cdList()).filter(x => x.mint !== msg.mint)); return state(); }
   if (!cd) throw new Error('No coin is being watched');
   if (msg.type === 'cdStop') { cd.state = 'stopped'; await cdSave(cd); await local.set('coinDashPts', await cdPtsGet(cd.mint)); }
   else if (msg.type === 'cdResume') { cd.state = 'live'; await cdSave(cd); cdRun(); }
-  else if (msg.type === 'cdClear') { await local.remove('coinDash'); await local.remove('coinDashPts'); cdPts = null; }
+  else if (msg.type === 'cdClear') { await cdArchive(cd); await local.remove('coinDash'); await local.remove('coinDashPts'); cdPts = null; }
   else if (msg.type === 'cdCost') { cd.costLamports = S.toRaw(String(msg.sol || '0'), 9).toString(); await cdSave(cd); }
   else if (msg.type === 'cdWallets') { cd.wallets = (msg.wallets || []).filter(a => b58.isAddress(a)); cd.holdingsAt = 0; await cdSave(cd); }
   else if (msg.type === 'cdRuleAdd') {
@@ -1587,13 +1621,24 @@ async function cdCall(msg) {
   } else if (msg.type === 'cdRuleDel') { cd.rules = cd.rules.filter(r => r.id !== msg.id); await cdSave(cd); }
   else if (msg.type === 'cdRuleReset') { const r = cd.rules.find(x => x.id === msg.id); if (r) { r.fired = false; r.firedAt = null; r.rearmedAt = Date.now(); } await cdSave(cd); cdRun(); }
   else if (msg.type === 'cdSell') {
-    const pct = Number(msg.pct);
-    if (!(pct > 0 && pct <= 100)) throw new Error('Sell percent must be 1–100');
     const s = await settings();
     const addrs = (msg.addresses?.length ? msg.addresses : cd.wallets).filter(a => BigInt(cd.holdings?.[a] || 0) > 0n);
     if (!addrs.length) throw new Error('None of those wallets hold this coin');
+    let pct = Number(msg.pct);
+    if (msg.supplyPct != null) {
+      // Sell this share of the coin's total supply, taken evenly (same % of each bag) from these wallets.
+      const held = addrs.reduce((t, a) => t + BigInt(cd.holdings[a] || 0), 0n);
+      pct = Math.min(100, Math.round(Number(msg.supplyPct) / 100 * 1e15 / Number(held) * 10000) / 100);
+    }
+    if (!(pct > 0 && pct <= 100)) throw new Error('Sell percent must be above 0 and at most 100');
     const j = await runSell({ mint: cd.mint, addresses: addrs, pct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)) });
     cd.events.push({ at: j.startedAt, kind: 'sell', pct, wallets: addrs.length, sol: null, by: 'you' });
+    await cdSave(cd); cdRun();
+  } else if (msg.type === 'cdBuy') {
+    const addrs = (msg.addresses || []).filter(a => b58.isAddress(a));
+    if (!addrs.length) throw new Error('Pick the wallets to buy from');
+    const j = await runBuy({ mint: cd.mint, addresses: addrs, mode: msg.mode === 'pct' ? 'pct' : 'sol', amount: msg.amount });
+    cd.events.push({ at: j.startedAt, kind: 'buy', wallets: addrs.length, sol: null, by: 'you' });
     await cdSave(cd); cdRun();
   } else throw new Error('Unknown dashboard action');
   return state();
@@ -2495,7 +2540,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'buyRun': return runBuy(msg);
       case 'sellRun': return runSell(msg);
       case 'launchRun': return runLaunch(msg);
-      case 'cdStart': case 'cdGet': case 'cdStop': case 'cdResume': case 'cdClear': case 'cdCost': case 'cdWallets': case 'cdRuleAdd': case 'cdRuleDel': case 'cdRuleReset': case 'cdSell': return cdCall(msg);
+      case 'cdStart': case 'cdGet': case 'cdStop': case 'cdResume': case 'cdClear': case 'cdCost': case 'cdWallets': case 'cdRuleAdd': case 'cdRuleDel': case 'cdRuleReset': case 'cdSell': case 'cdBuy': case 'cdSwitch': case 'cdForget': return cdCall(msg);
       case 'launchSplit': return launchSplit(msg);
       case 'launchSplitClear': await local.set('launchSplit', null); return state();
       case 'tpStop': case 'tpClear': case 'tpTarget': case 'tpSellNow': return tpCall(msg);

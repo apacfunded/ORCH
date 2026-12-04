@@ -1712,150 +1712,194 @@ function viewBundleLaunch(v) {
   on('#review', 'click', () => { launch.stage = 'review'; render(); });
 }
 
-// ---------------- Coin dashboard ----------------
-const coin = { data: null, loading: false, err: '', range: '15m', ca: '', allPct: '', walletPct: {}, rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null };
-const fmtCompact = (x) => x == null || !isFinite(x) ? '–' : '$' + (x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : x.toFixed(0));
+// ---------------- Coin dashboard (trading desk) ----------------
+// Coin list on the left, candle chart and wallet table in the middle, trade panel on the right.
+const coin = { data: null, loading: false, err: '', range: '15m', ca: '', side: 'sell', buySol: '0.1', anyPct: '', rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null, sel: new Set(), hideEmpty: false, nuke: 0, tabs: 'wallets' };
+const fmtCompact = (x) => x == null || !isFinite(x) ? '–' : '$' + (x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(x >= 1e5 ? 0 : 1) + 'K' : x.toFixed(0));
 const sgnSol = (x) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(3) + ' SOL';
 async function loadCoin() {
   if (coin.loading) return; coin.loading = true;
-  try { coin.data = await send({ type: 'cdGet' }); coin.err = ''; } catch (e) { coin.err = e.message; }
+  try { coin.data = await send({ type: 'cdGet' }); } catch (e) { coin.err = e.message; }
   coin.loading = false;
   if (tab === 'bcoin' && !page) renderWhenIdle();
 }
 function coinPoll() {
   clearTimeout(coin.timer);
-  coin.timer = setTimeout(async () => { if (tab !== 'bcoin' || page || document.hidden) return; await loadCoin(); coinPoll(); }, 3000);
+  coin.timer = setTimeout(async () => { if (tab !== 'bcoin' || page || document.hidden) return coinPoll(); await loadCoin(); coinPoll(); }, 3000);
 }
-function coinChart(pts, events, range) {
+// Candles built from the market cap samples Truth takes every 3 seconds.
+function coinChart(pts, cd, range) {
   const span = { '5m': 3e5, '15m': 9e5, '1h': 36e5, all: Infinity }[range] || 9e5;
-  const end = pts.length ? pts[pts.length - 1][0] : Date.now();
   const usd = pts.some(p => p[2] != null);
-  const use = pts.filter(p => p[0] >= end - span && (usd ? p[2] != null : p[1] != null)).map(p => usd ? p : [p[0], p[1], p[1]]);
-  const fmtAx = usd ? fmtCompact : (x) => x.toFixed(1) + ' SOL';
-  if (use.length < 2) return '<div class="cd-chart empty">Collecting price points… the chart fills in every few seconds.</div>';
-  const W = 640, H = 200, P = 6;
-  const t0 = use[0][0], t1 = use[use.length - 1][0] || t0 + 1;
-  let lo = Math.min(...use.map(p => p[2])), hi = Math.max(...use.map(p => p[2]));
-  if (hi === lo) { hi *= 1.01; lo *= 0.99; }
-  const X = (t) => P + (W - 2 * P) * (t - t0) / Math.max(1, t1 - t0);
-  const Y = (v) => H - P - (H - 2 * P) * (v - lo) / (hi - lo);
-  const line = use.map(p => `${X(p[0]).toFixed(1)},${Y(p[2]).toFixed(1)}`).join(' ');
-  const up = use[use.length - 1][2] >= use[0][2];
-  const col = up ? 'var(--gain)' : 'var(--loss)';
-  const marks = (events || []).filter(e => e.at >= t0 && e.at <= t1).map(e => {
-    const near = use.reduce((a, p) => Math.abs(p[0] - e.at) < Math.abs(a[0] - e.at) ? p : a, use[0]);
-    return `<circle cx="${X(e.at).toFixed(1)}" cy="${Y(near[2]).toFixed(1)}" r="5" fill="var(--warn)" stroke="#000" stroke-width="1"><title>Sold ${e.pct}%${e.sol != null ? ' → ' + e.sol.toFixed(3) + ' SOL' : ''}</title></circle>`;
+  const val = (p) => usd ? p[2] : p[1];
+  const end = pts.length ? pts[pts.length - 1][0] : Date.now();
+  const use = pts.filter(p => p[0] >= end - span && val(p) != null);
+  if (use.length < 2) return '<div class="cd-chart empty">Collecting price… candles appear within a few seconds.</div>';
+  const t0 = use[0][0], t1 = use[use.length - 1][0];
+  const step = Math.max(range === '5m' ? 9000 : range === '15m' ? 15000 : range === '1h' ? 60000 : 15000, Math.ceil((t1 - t0) / 90 / 3000) * 3000);
+  const cs = [];
+  for (const p of use) {
+    const k = Math.floor(p[0] / step), v = val(p), c = cs[cs.length - 1];
+    if (c && c.k === k) { c.h = Math.max(c.h, v); c.l = Math.min(c.l, v); c.c = v; }
+    else cs.push({ k, o: c ? c.c : v, h: Math.max(v, c ? c.c : v), l: Math.min(v, c ? c.c : v), c: v });
+  }
+  const W = 900, H = 300, PR = 62, PB = 18, PT = 8;
+  let lo = Math.min(...cs.map(c => c.l)), hi = Math.max(...cs.map(c => c.h));
+  // Average buy line: SOL in ÷ share of supply held, while nothing has been sold yet.
+  const held = Number(cd.rawTotal || 0) / 1e15, cost = Number(cd.costLamports) / 1e9;
+  let avg = held > 0 && cost > 0 && !Number(cd.realizedLamports) ? cost / held * (usd ? (cd.solUsd || 0) : 1) : null;
+  if (avg && (avg > hi * 3 || avg < lo / 3)) avg = null;
+  if (avg) { lo = Math.min(lo, avg); hi = Math.max(hi, avg); }
+  const pad = (hi - lo) * 0.08 || hi * 0.02; lo -= pad; hi += pad;
+  const k0 = cs[0].k, n = Math.max(cs[cs.length - 1].k - k0 + 1, 12), cw = (W - PR) / n;
+  const X = (k) => (k - k0 + 0.5) * cw, Y = (v) => PT + (H - PT - PB) * (1 - (v - lo) / (hi - lo));
+  const ax = usd ? fmtCompact : (x) => x.toFixed(1);
+  const grid = [0, 1, 2, 3].map(i => { const v = lo + (hi - lo) * (i + 0.5) / 4; return `<line x1="0" x2="${W - PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${W - PR + 6}" y="${Y(v) + 4}" class="cd-tx">${ax(v)}</text>`; }).join('');
+  const bars = cs.map(c => { const up = c.c >= c.o, col = up ? 'var(--gain)' : 'var(--loss)', y1 = Y(Math.max(c.o, c.c)), y2 = Y(Math.min(c.o, c.c)); return `<line x1="${X(c.k)}" x2="${X(c.k)}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${X(c.k) - cw * 0.32}" y="${y1}" width="${cw * 0.64}" height="${Math.max(1, y2 - y1)}" fill="${col}"/>`; }).join('');
+  const last = cs[cs.length - 1], lcol = last.c >= last.o ? 'var(--gain)' : 'var(--loss)';
+  const marks = (cd.events || []).filter(e => e.at >= t0 && e.at <= t1 + step).map(e => {
+    const c = cs.find(x => x.k === Math.floor(e.at / step)) || last, buy = e.kind === 'buy';
+    return `<g><circle cx="${X(c.k)}" cy="${buy ? Y(c.l) + 12 : Y(c.h) - 12}" r="8" fill="${buy ? 'var(--gain)' : 'var(--loss)'}"/><text x="${X(c.k)}" y="${(buy ? Y(c.l) + 12 : Y(c.h) - 12) + 3.5}" text-anchor="middle" class="cd-mk">${buy ? 'B' : 'S'}</text><title>${buy ? 'Bought' : `Sold ${e.pct}%`}${e.sol != null ? ' · ' + e.sol.toFixed(3) + ' SOL' : ''}</title></g>`;
   }).join('');
-  const tlabel = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return `<div class="cd-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Market cap chart">
-      <polygon points="${P},${H - P} ${line} ${X(t1).toFixed(1)},${H - P}" fill="${col}" opacity=".12"/>
-      <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>${marks}</svg>
-    <div class="cd-axis"><span>${fmtAx(hi)}</span><span>${fmtAx(lo)}</span></div>
-    <div class="cd-time"><span>${tlabel(t0)}</span><span>${tlabel(t1)}</span></div></div>`;
+  const tl = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return `<div class="cd-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Market cap candles">
+    ${grid}${bars}
+    ${avg ? `<line x1="0" x2="${W - PR}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--warn)" stroke-dasharray="5 4" stroke-width="1"/><text x="${W - PR - 4}" y="${Y(avg) - 4}" text-anchor="end" class="cd-tx" fill="var(--warn)">Average buy</text>` : ''}
+    <line x1="0" x2="${W - PR}" y1="${Y(last.c)}" y2="${Y(last.c)}" stroke="${lcol}" stroke-dasharray="2 3" stroke-width="1"/>
+    <rect x="${W - PR}" y="${Y(last.c) - 9}" width="${PR}" height="18" fill="${lcol}"/><text x="${W - PR + 6}" y="${Y(last.c) + 4}" class="cd-tx" fill="#000">${ax(last.c)}</text>
+    ${marks}
+    <text x="4" y="${H - 4}" class="cd-tx">${tl(t0)}</text><text x="${W - PR - 4}" y="${H - 4}" text-anchor="end" class="cd-tx">${tl(t1)}</text></svg></div>`;
 }
 function viewCoin() {
   const v = $('#view');
-  if (!coin.data && !coin.err) { v.innerHTML = '<div class="sk big"></div><div class="sk row"></div>'; loadCoin(); return; }
+  if (!coin.data && !coin.err) { v.innerHTML = '<div class="sk big"></div><div class="sk row"></div>'; loadCoin(); coinPoll(); return; }
   coinPoll();
-  const cd = coin.data?.cd;
-  const lastLaunch = st.jobs?.buy?.side === 'launch' && st.jobs.buy.rows[0]?.state === 'bought' ? st.jobs.buy.mint : '';
+  const cd = coin.data?.cd, list = coin.data?.list || [];
+  const coinsHtml = `<div class="cdx-coins"><div class="sgl">Your coins</div>
+    ${cd ? `<button class="cdx-coin active"><b>$${esc(cd.symbol || short(cd.mint))}</b><span class="badge on">Live</span></button>` : ''}
+    ${list.map(c => `<button class="cdx-coin" data-sw="${c.mint}"><b>$${esc(c.symbol || short(c.mint))}</b><span class="sub ${tone(c.pnlPct)}">${c.pnlPct != null ? (c.pnlPct > 0 ? '+' : '') + c.pnlPct.toFixed(0) + '%' : ''}</span><span class="cdx-x" data-fg="${c.mint}" title="Remove from list">×</span></button>`).join('')}
+    <div class="cdx-add"><input id="cdCa" value="${esc(coin.ca)}" placeholder="Paste a CA" autocomplete="off" aria-label="Coin address"><button class="btn sm" id="cdStart">Watch</button></div>
+    <button class="btn sm" data-go="blaunch" id="cdLaunch">+ New launch</button></div>`;
+  const wireCoins = () => {
+    on('#cdCa', 'input', (e) => { coin.ca = e.target.value.trim(); });
+    on('#cdStart', 'click', async () => { if (!isAddress(coin.ca)) { toast('Paste a valid coin address'); return; } try { st = await send({ type: 'cdStart', mint: coin.ca }); coin.ca = ''; coin.sel = new Set(); coin.data = null; coin.err = ''; } catch (e) { coin.err = e.message; } render(); });
+    on('#cdLaunch', 'click', () => go({ tab: 'blaunch' }));
+    $$('[data-sw]').forEach(b => b.onclick = async (e) => {
+      if (e.target.closest('[data-fg]')) { st = await send({ type: 'cdForget', mint: e.target.closest('[data-fg]').dataset.fg }); coin.data = null; return render(); }
+      try { st = await send({ type: 'cdSwitch', mint: b.dataset.sw }); coin.sel = new Set(); coin.data = null; coin.err = ''; } catch (err) { toast(err.message); } render();
+    });
+  };
   if (!cd) {
-    if (!coin.ca && lastLaunch) coin.ca = lastLaunch;
-    v.innerHTML = `
-      <h2 style="margin-bottom:4px">Coin dashboard</h2>
-      <p class="hint" style="margin-top:0">Live chart, profit, and selling any % from one wallet or all of them, with auto-sell rules. Starts by itself after a launch. Or watch any coin your wallets hold:</p>
-      <label class="field"><span class="lbl">Coin address (CA)</span><input id="cdCa" value="${esc(coin.ca)}" placeholder="Paste the CA" autocomplete="off"></label>
-      ${coin.err ? `<p class="err">${esc(coin.err)}</p>` : ''}
-      <div class="actions"><button class="btn primary" id="cdStart" ${isAddress(coin.ca) && !coin.busy ? '' : 'disabled'}>Watch this coin</button></div>
-      <p class="hint">Uses every wallet in this group. SOL in is taken from Truth's trade log (launches and bundle buys). You can edit it after.</p>`;
-    on('#cdCa', 'input', (e) => { coin.ca = e.target.value.trim(); const b = $('#cdStart'); if (b) b.disabled = !isAddress(coin.ca); });
-    on('#cdStart', 'click', async () => { coin.busy = true; try { st = await send({ type: 'cdStart', mint: coin.ca }); await loadCoin(); } catch (e) { coin.err = e.message; } coin.busy = false; render(); });
-    return;
+    v.innerHTML = `<div class="cdx">${coinsHtml}<div class="cdx-main"><div class="empty"><b>No coin on the desk</b>Launch one and it opens here by itself, or paste a coin address on the left and click Watch.${coin.err ? `<p class="err">${esc(coin.err)}</p>` : ''}</div></div></div>`;
+    wireCoins(); return;
   }
-  const pts = coin.data.pts || [];
-  const dec = cd.decimals ?? 6;
+  const pts = coin.data.pts || [], dec = cd.decimals ?? 6;
+  const rawOf = (a) => BigInt(cd.holdings?.[a] || 0), solOf = (a) => Number(cd.sol?.[a] || 0) / 1e9;
+  const sup = (r) => Number(BigInt(r) * 1_000_000n / 1_000_000_000_000_000n) / 10000;
   const raw = BigInt(cd.rawTotal || 0);
-  const supplyPct = (r) => Number(BigInt(r) * 1_000_000n / 1_000_000_000_000_000n) / 10000;
   const cost = Number(cd.costLamports) / 1e9, realized = Number(cd.realizedLamports) / 1e9;
-  const job = st.jobs?.buy, selling = job && !job.done && job.mint === cd.mint;
-  const holders = cd.wallets.filter(a => BigInt(cd.holdings?.[a] || 0) > 0n);
-  const perTokSol = raw > 0n && cd.fillSol ? cd.fillSol / Number(raw) : (cd.mcapSol || 0) / 1e15;
+  const job = st.jobs?.buy, busy = !!(job && !job.done);
+  const holders = cd.wallets.filter(a => rawOf(a) > 0n);
+  const others = holders.filter(a => a !== cd.dev), devHolds = cd.dev && rawOf(cd.dev) > 0n;
+  const perTok = raw > 0n && cd.fillSol ? cd.fillSol / Number(raw) : (cd.mcapSol || 0) / 1e15;
+  for (const a of [...coin.sel]) if (!cd.wallets.includes(a)) coin.sel.delete(a);
+  const picked = [...coin.sel];
+  const sellSet = picked.length ? picked.filter(a => rawOf(a) > 0n) : others.length ? others : holders;
+  const rows = [...cd.wallets].sort((a, b) => (a === cd.dev ? -1 : b === cd.dev ? 1 : 0) || Number(rawOf(b) - rawOf(a)) || solOf(b) - solOf(a)).filter(a => !coin.hideEmpty || rawOf(a) > 0n || a === cd.dev);
   const rules = cd.rules || [];
-  const ruleTxt = (r) => `${r.kind === 'pnl' ? `Profit ≥ +${r.level}%` : r.kind === 'mcap' ? `Market cap ≥ ${fmtCompact(r.level)}` : `Loss ≥ −${r.level}%`} → sell ${r.sellPct}% from ${r.wallets?.length ? plural(r.wallets.length, 'wallet') : 'all wallets'}`;
-  v.innerHTML = `
-    <div class="row"><h2 style="margin:0">$${esc(cd.symbol || short(cd.mint))}</h2>
-      <span class="inline">${cd.state === 'live' ? '<span class="badge on live"><span class="dot"></span>live</span>' : '<span class="badge">paused</span>'}
-      <button class="btn icon ghost" id="cdCopy" title="Copy CA" aria-label="Copy CA">${I.copy}</button>
-      <a class="btn icon ghost" target="_blank" rel="noopener" href="https://pump.fun/coin/${esc(cd.mint)}" title="Open on pump.fun" aria-label="Open on pump.fun">${I.ext}</a></span></div>
-    <div class="cd-top"><div><div class="cd-big num">${cd.mcapUsd != null ? fmtCompact(cd.mcapUsd) : cd.mcapSol != null ? cd.mcapSol.toFixed(1) + ' SOL' : '–'}</div><div class="sub">market cap${cd.migrated ? ' · graduated' : cd.curvePct != null ? ` · curve ${cd.curvePct.toFixed(0)}%` : ''}</div></div>
-      <div style="text-align:right"><div class="cd-big num ${tone(cd.pnlSol)}">${cd.pnlPct != null ? (cd.pnlPct > 0 ? '+' : '') + cd.pnlPct.toFixed(1) + '%' : '–'}</div><div class="sub num ${tone(cd.pnlSol)}">${sgnSol(cd.pnlSol)}</div></div></div>
-    <div class="seg" style="margin:10px 0 6px">${['5m', '15m', '1h', 'all'].map(r => `<button data-cdr="${r}" class="${coin.range === r ? 'active' : ''}">${r === 'all' ? 'All' : r}</button>`).join('')}</div>
-    ${coinChart(pts, cd.events, coin.range)}
-    ${cd.msg ? `<div class="note warn">${esc(cd.msg)}</div>` : ''}
-    <div class="summary">
-      <div class="kv"><span class="k">SOL in</span><span class="v num"><input id="cdCost" class="cd-inline" inputmode="decimal" value="${esc(coin.cost || cost.toFixed(4))}" aria-label="SOL in"> SOL</span></div>
-      <div class="kv"><span class="k">Bag worth now (one combined sell)</span><span class="v num">${cd.fillSol != null ? cd.fillSol.toFixed(3) + ' SOL' : '–'}${cd.solUsd && cd.fillSol != null ? ' · ' + fmtUsd(cd.fillSol * cd.solUsd) : ''}</span></div>
-      <div class="kv"><span class="k">Taken out by sells</span><span class="v num">≈ ${realized.toFixed(3)} SOL</span></div>
-      <div class="kv"><span class="k">Profit</span><span class="v num ${tone(cd.pnlSol)}">${sgnSol(cd.pnlSol)}${cd.solUsd && cd.pnlSol != null ? ' · ' + signed(cd.pnlSol * cd.solUsd) : ''}</span></div>
-      <div class="kv"><span class="k">Holding</span><span class="v num">${fmtNum(fromRaw(raw, dec), 0)} · ${supplyPct(raw).toFixed(2)}% of supply · ${plural(holders.length, 'wallet')}</span></div>
-      <div class="kv"><span class="k">Peak profit</span><span class="v num">${cd.peakPct != null ? (cd.peakPct > 0 ? '+' : '') + cd.peakPct.toFixed(1) + '%' : '–'}</span></div>
+  const ruleTxt = (r) => `${r.kind === 'pnl' ? `Profit ≥ +${r.level}%` : r.kind === 'mcap' ? `Mcap ≥ ${fmtCompact(r.level)}` : `Loss ≥ −${r.level}%`} → sell ${r.sellPct}%`;
+  const dis = busy ? 'disabled' : '';
+  const supBtns = (grp, on) => `<div class="cdx-sup">${['0.1', '0.5', '1', '5'].map(x => `<button data-sp="${x}" data-grp="${grp}" ${on && !busy ? '' : 'disabled'}>${x}%</button>`).join('')}<button data-sp="max" data-grp="${grp}" ${on && !busy ? '' : 'disabled'}>MAX</button></div>`;
+  const stat = (k, val, cls = '') => `<div class="cdx-stat"><span>${k}</span><b class="num ${cls}">${val}</b></div>`;
+  v.innerHTML = `<div class="cdx">${coinsHtml}
+    <div class="cdx-main">
+      <div class="cdx-top">
+        <div class="cdx-name"><b>$${esc(cd.symbol || short(cd.mint))}</b>${cd.state === 'live' ? '<span class="badge on live"><span class="dot"></span>live</span>' : '<span class="badge">paused</span>'}
+          <button class="btn icon ghost" id="cdCopy" title="Copy CA" aria-label="Copy CA">${I.copy}</button><a class="btn icon ghost" target="_blank" rel="noopener" href="https://pump.fun/coin/${esc(cd.mint)}" title="Open on pump.fun" aria-label="Open on pump.fun">${I.ext}</a></div>
+        ${stat('Mcap', cd.mcapUsd != null ? fmtCompact(cd.mcapUsd) : cd.mcapSol != null ? cd.mcapSol.toFixed(1) + ' SOL' : '–')}
+        ${stat('Price', cd.mcapUsd != null ? fmtPrice(cd.mcapUsd / 1e9) : '–')}
+        ${stat(cd.migrated ? 'Curve' : 'Curve', cd.migrated ? 'Graduated' : cd.curvePct != null ? cd.curvePct.toFixed(0) + '%' : '–')}
+        ${stat('You hold', sup(raw).toFixed(2) + '%')}
+        ${stat('P&L', cd.pnlPct != null ? (cd.pnlPct > 0 ? '+' : '') + cd.pnlPct.toFixed(1) + '%' : '–', tone(cd.pnlSol))}
+      </div>
+      <div class="cdx-bar"><div class="seg">${['5m', '15m', '1h', 'all'].map(r => `<button data-cdr="${r}" class="${coin.range === r ? 'active' : ''}">${r === 'all' ? 'All' : r}</button>`).join('')}</div><span class="sub">Updated ${cd.lastAt ? ago(cd.lastAt) : '…'}</span></div>
+      ${coinChart(pts, cd, coin.range)}
+      ${cd.msg ? `<div class="note warn">${esc(cd.msg)}</div>` : ''}${coin.err ? `<div class="note bad">${esc(coin.err)}</div>` : ''}
+      ${busy ? `<div class="note">${job.side === 'sell' ? 'Selling' : 'Buying'} from ${plural(job.rows.length, 'wallet')}…</div>` : ''}
+      <div class="cdx-bar" style="margin-top:14px"><div class="seg"><button data-ct="wallets" class="${coin.tabs === 'wallets' ? 'active' : ''}">My wallets · ${cd.wallets.length}</button><button data-ct="trades" class="${coin.tabs === 'trades' ? 'active' : ''}">My trades · ${(cd.events || []).length}</button></div>
+        <span class="inline"><button class="link muted" id="cdAll">${picked.length ? 'Untick all' : 'Tick all'}</button><button class="link muted" id="cdHide">${coin.hideEmpty ? 'Show empty' : 'Hide empty'}</button></span></div>
+      ${coin.tabs === 'trades' ? `<div class="cdx-table">${(cd.events || []).slice().reverse().map(e => `<div class="cdx-tr"><span class="${e.kind === 'buy' ? 'pos' : 'neg'}">${e.kind === 'buy' ? 'Buy' : `Sell ${e.pct}%`}</span><span>${plural(e.wallets, 'wallet')} · ${e.by === 'rule' ? 'auto-sell' : e.by === 'you' ? 'you' : 'Bundle'}</span><span class="num">${e.sol != null ? e.sol.toFixed(3) + ' SOL' : '…'}</span><span class="sub">${ago(e.at)}</span></div>`).join('') || '<div class="cdx-tr"><span class="sub">No trades from here yet.</span></div>'}</div>`
+      : `<div class="cdx-table"><div class="cdx-tr cdx-th"><span></span><span>Wallet</span><span>Supply</span><span>Balance</span><span>Buy · % of SOL</span><span>Sell · % of bag</span></div>
+        ${rows.map(a => { const r = rawOf(a); return `<div class="cdx-tr${coin.sel.has(a) ? ' sel' : ''}"><span><input type="checkbox" data-sel="${a}" ${coin.sel.has(a) ? 'checked' : ''} aria-label="Select ${esc(nameOf(a))}"></span>
+          <span class="trunc"><b>${esc(nameOf(a))}</b>${a === cd.dev ? ' <span class="badge on">Dev</span>' : ''}</span>
+          <span class="num" title="${r > 0n ? '≈ ' + (Number(r) * perTok).toFixed(3) + ' SOL' : ''}">${r > 0n ? sup(r).toFixed(2) + '%' : '0%'}</span>
+          <span class="num">${solOf(a).toFixed(3)}<i class="sub"> SOL</i></span>
+          <span class="cdx-q buy">${[25, 50, 100].map(x => `<button data-bq="${x}" data-a="${a}" ${busy || solOf(a) < 0.02 ? 'disabled' : ''}>${x}%</button>`).join('')}</span>
+          <span class="cdx-q sell">${[25, 50, 75, 100].map(x => `<button data-sq="${x}" data-a="${a}" ${busy || r === 0n ? 'disabled' : ''}>${x}%</button>`).join('')}</span></div>`; }).join('')}
+        <div class="cdx-tr cdx-th"><span></span><span>Total · ${plural(holders.length, 'holder')}</span><span class="num">${sup(raw).toFixed(2)}%</span><span class="num">${cd.wallets.reduce((t, a) => t + solOf(a), 0).toFixed(2)} SOL</span><span></span><span></span></div></div>`}
     </div>
-    ${selling ? `<div class="note">Selling… ${plural(job.rows.length, 'wallet')}. Results show in Bundle sell.</div>` : ''}
+    <div class="cdx-side">
+      <div class="seg cdx-bs"><button data-side="buy" class="${coin.side === 'buy' ? 'active buy' : ''}">Buy</button><button data-side="sell" class="${coin.side === 'sell' ? 'active sell' : ''}">Sell</button></div>
+      ${coin.side === 'buy' ? `
+        <div class="cdx-box"><div class="cdx-h"><b>Buy from ticked wallets</b><span>${picked.length}</span></div>
+          <div class="cdx-sup">${['0.05', '0.1', '0.25', '0.5', '1'].map(x => `<button data-bs="${x}" ${picked.length && !busy ? '' : 'disabled'}>${x}</button>`).join('')}</div>
+          <div class="cdx-row"><input id="cdBuySol" inputmode="decimal" value="${esc(coin.buySol)}" aria-label="SOL per wallet"><span class="unit">SOL each</span><button class="btn sm primary" id="cdBuyGo" ${picked.length && !busy ? '' : 'disabled'}>Buy</button></div>
+          <p class="hint">${picked.length ? `Each of the ${plural(picked.length, 'ticked wallet')} buys this much.` : 'Tick wallets in the table first.'}</p></div>`
+      : `
+        <div class="cdx-box"><div class="cdx-h"><b>${picked.length ? 'Ticked wallets' : 'Holders'}</b><span>${sup(sellSet.reduce((t, a) => t + rawOf(a), 0n)).toFixed(2)}%</span></div>
+          <div class="cdx-l">Sell % of supply</div>${supBtns('set', sellSet.length)}
+          <div class="cdx-l">Sell % of each bag</div><div class="cdx-sup">${[10, 25, 50, 75, 100].map(x => `<button data-allp="${x}" ${sellSet.length && !busy ? '' : 'disabled'}>${x}%</button>`).join('')}</div>
+          <div class="cdx-row"><input id="cdAnyPct" inputmode="decimal" placeholder="Any %" value="${esc(coin.anyPct)}" aria-label="Any percent of each bag"><span class="unit">% of bag</span><button class="btn sm" id="cdAnyGo" ${sellSet.length && !busy ? '' : 'disabled'}>Sell</button></div></div>
+        ${cd.dev ? `<div class="cdx-box"><div class="cdx-h"><b>Deployer</b><span>${sup(rawOf(cd.dev)).toFixed(2)}%</span></div><div class="cdx-l">Sell % of supply</div>${supBtns('dev', devHolds)}</div>` : ''}`}
+      <div class="cdx-stats">${stat('Bought', cost.toFixed(3))}${stat('Sold', '≈' + realized.toFixed(3), 'neg')}${stat('Holding', cd.fillSol != null ? cd.fillSol.toFixed(3) : '–')}${stat('P&L', cd.pnlSol != null ? (cd.pnlSol > 0 ? '+' : cd.pnlSol < 0 ? '−' : '') + Math.abs(cd.pnlSol).toFixed(3) : '–', tone(cd.pnlSol))}</div>
+      <p class="hint" style="margin:6px 0 0">All in SOL. Holding = what the whole bag sells for in one go. SOL in: <input id="cdCost" class="cd-inline" inputmode="decimal" value="${esc(coin.cost || cost.toFixed(4))}" aria-label="SOL in"></p>
+      <button class="btn cdx-nuke" id="cdNuke" ${holders.length && !busy ? '' : 'disabled'}>${coin.nuke > Date.now() ? `Click again: sell 100% from ${plural(holders.length, 'wallet')}` : 'Sell everything'}</button>
+      <div class="cdx-box"><div class="cdx-h"><b>AutoSell</b><span>${rules.filter(r => !r.fired).length} waiting</span></div>
+        ${rules.map(r => `<div class="cdx-rule"><span class="status ${r.fired ? 'ok' : ''}">${r.fired ? '✓' : '·'}</span><span class="grow">${esc(ruleTxt(r))}</span>${r.fired ? `<button class="link" data-rre="${r.id}">Re-arm</button>` : ''}<button class="btn icon ghost" data-rdel="${r.id}" aria-label="Delete rule">${I.x}</button></div>`).join('')}
+        <select id="cdRKind" aria-label="When to sell"><option value="pnl" ${coin.rKind === 'pnl' ? 'selected' : ''}>When profit reaches +%</option><option value="mcap" ${coin.rKind === 'mcap' ? 'selected' : ''}>When market cap reaches $</option><option value="loss" ${coin.rKind === 'loss' ? 'selected' : ''}>When loss reaches −% (stop loss)</option></select>
+        <div class="cdx-row"><input id="cdRLevel" inputmode="decimal" placeholder="${coin.rKind === 'mcap' ? 'e.g. 100000' : 'e.g. 100'}" value="${esc(coin.rLevel)}" aria-label="Trigger level"><span class="unit">sell</span><input id="cdRPct" inputmode="decimal" value="${esc(coin.rPct)}" aria-label="Percent to sell" style="max-width:64px"><span class="unit">%</span><button class="btn sm" id="cdRAdd">Add</button></div>
+        <p class="hint">Sells from every wallet holding the coin. Fires once. Truth must stay open and unlocked.</p></div>
+      <div class="actions"><button class="btn sm" id="cdPause">${cd.state === 'live' ? 'Pause' : 'Resume'}</button><button class="btn sm" id="cdNew">Close coin</button></div>
+    </div></div>`;
 
-    <h3 class="sec">Sell from all wallets</h3>
-    <div class="chips">${[10, 25, 50, 75, 100].map(x => `<button data-allp="${x}" ${selling || !holders.length ? 'disabled' : ''}>${x}%</button>`).join('')}</div>
-    <div style="display:flex;gap:8px;margin-top:8px;align-items:center"><input id="cdAllPct" style="flex:1" inputmode="decimal" placeholder="Any % (e.g. 33)" value="${esc(coin.allPct)}" autocomplete="off"><button class="btn primary" id="cdAllGo" ${selling || !holders.length ? 'disabled' : ''}>Sell</button></div>
-
-    <h3 class="sec" style="margin-top:20px">Wallets</h3>
-    <div class="list">${cd.wallets.map(a => {
-      const r = BigInt(cd.holdings?.[a] || 0);
-      return `<div class="item"><div class="grow"><div class="name">${esc(nameOf(a))}</div>
-        <div class="sub num">${r > 0n ? `${fmtNum(fromRaw(r, dec), 0)} · ${supplyPct(r).toFixed(2)}% · ≈ ${(Number(r) * perTokSol).toFixed(3)} SOL` : 'Holds none'}</div>
-        ${r > 0n ? `<div class="chips" style="margin-top:6px">${[25, 50, 100].map(x => `<button data-wp="${x}" data-wa="${a}" ${selling ? 'disabled' : ''}>${x}%</button>`).join('')}<input class="cd-inline" data-wpi="${a}" inputmode="decimal" placeholder="%" value="${esc(coin.walletPct[a] || '')}" aria-label="Custom percent"><button class="btn sm" data-wgo="${a}" ${selling ? 'disabled' : ''}>Sell</button></div>` : ''}</div></div>`;
-    }).join('')}</div>
-
-    <h3 class="sec" style="margin-top:20px">Auto-sell</h3>
-    <p class="hint" style="margin-top:0">Each rule fires once, from all wallets holding the coin. Truth has to stay open and unlocked for it to sell.</p>
-    ${rules.length ? `<div class="list">${rules.map(r => `<div class="item"><span class="status ${r.fired ? 'ok' : ''}">${r.fired ? '✓' : '·'}</span><div class="grow"><div class="name">${esc(ruleTxt(r))}</div><div class="sub">${r.fired ? 'Fired ' + ago(r.firedAt) : 'Waiting'}</div></div>${r.fired ? `<button class="btn sm" data-rre="${r.id}">Re-arm</button>` : ''}<button class="btn icon ghost" data-rdel="${r.id}" aria-label="Delete rule">${I.x}</button></div>`).join('')}</div>` : ''}
-    <div class="grid2" style="margin-top:8px">
-      <label class="field"><span class="lbl">When</span><select id="cdRKind"><option value="pnl" ${coin.rKind === 'pnl' ? 'selected' : ''}>Profit reaches +%</option><option value="mcap" ${coin.rKind === 'mcap' ? 'selected' : ''}>Market cap reaches $</option><option value="loss" ${coin.rKind === 'loss' ? 'selected' : ''}>Loss reaches −% (stop loss)</option></select></label>
-      <label class="field"><span class="lbl">${coin.rKind === 'mcap' ? 'Market cap ($)' : 'Percent'}</span><input id="cdRLevel" inputmode="decimal" placeholder="${coin.rKind === 'mcap' ? 'e.g. 100000' : 'e.g. 100'}" value="${esc(coin.rLevel)}" autocomplete="off"></label>
-    </div>
-    <div class="grid2">
-      <label class="field"><span class="lbl">Sell</span><div class="with"><input id="cdRPct" inputmode="decimal" value="${esc(coin.rPct)}" autocomplete="off"><span class="unit">%</span></div></label>
-      <div class="field" style="display:flex;align-items:flex-end"><button class="btn" id="cdRAdd" style="width:100%">Add rule</button></div>
-    </div>
-
-    ${(cd.events || []).length ? `<h3 class="sec" style="margin-top:20px">Sells</h3><div class="list">${cd.events.slice().reverse().slice(0, 20).map(e => `<div class="item"><div class="grow"><div class="name">Sold ${e.pct}% from ${plural(e.wallets, 'wallet')}</div><div class="sub">${ago(e.at)} · ${e.by === 'rule' ? 'auto-sell' : e.by === 'you' ? 'you' : 'Bundle sell'}</div></div><div class="right"><div class="v num">${e.sol != null ? '+' + e.sol.toFixed(3) + ' SOL' : '…'}</div></div></div>`).join('')}</div>` : ''}
-
-    <p class="err" id="cdErr">${esc(coin.err)}</p>
-    <div class="actions"><button class="btn" id="cdPause">${cd.state === 'live' ? 'Pause' : 'Resume'}</button><button class="btn" id="cdNew">Watch a different coin</button></div>
-    <p class="hint">Updated ${cd.lastAt ? ago(cd.lastAt) : '…'}. Profit = SOL taken out + what the bag sells for now − SOL in.</p>`;
-
+  wireCoins();
   const act = async (m, ok) => {
     if (coin.busy) return; coin.busy = true; coin.err = '';
-    try { st = await send(m); if (ok) toast(ok); await loadCoin(); } catch (e) { coin.err = e.message; render(); }
-    coin.busy = false; pollWhileRunning();
+    try { st = await send(m); if (ok) toast(ok); await loadCoin(); } catch (e) { coin.err = e.message; }
+    coin.busy = false; render(); pollWhileRunning();
   };
-  const sellAll = (pct) => act({ type: 'cdSell', pct }, `Selling ${pct}% from ${plural(holders.length, 'wallet')}`);
+  const sell = (extra, label) => act({ type: 'cdSell', ...extra }, label);
   on('#cdCopy', 'click', () => copy(cd.mint, 'CA copied'));
   $$('[data-cdr]').forEach(b => b.onclick = () => { coin.range = b.dataset.cdr; render(); });
-  $$('[data-allp]').forEach(b => b.onclick = () => sellAll(Number(b.dataset.allp)));
-  on('#cdAllPct', 'input', (e) => { coin.allPct = e.target.value.trim(); });
-  on('#cdAllGo', 'click', () => { const p = Number(coin.allPct); if (!(p > 0 && p <= 100)) { coin.err = 'Enter a percent from 1 to 100'; return render(); } coin.allPct = ''; sellAll(p); });
-  $$('[data-wp]').forEach(b => b.onclick = () => act({ type: 'cdSell', pct: Number(b.dataset.wp), addresses: [b.dataset.wa] }, `Selling ${b.dataset.wp}% from ${nameOf(b.dataset.wa)}`));
-  $$('[data-wpi]').forEach(i => i.oninput = () => { coin.walletPct[i.dataset.wpi] = i.value.trim(); });
-  $$('[data-wgo]').forEach(b => b.onclick = () => { const a = b.dataset.wgo, p = Number(coin.walletPct[a]); if (!(p > 0 && p <= 100)) { coin.err = 'Enter a percent from 1 to 100'; return render(); } coin.walletPct[a] = ''; act({ type: 'cdSell', pct: p, addresses: [a] }, `Selling ${p}% from ${nameOf(a)}`); });
+  $$('[data-ct]').forEach(b => b.onclick = () => { coin.tabs = b.dataset.ct; render(); });
+  $$('[data-side]').forEach(b => b.onclick = () => { coin.side = b.dataset.side; render(); });
+  $$('[data-sel]').forEach(cb => cb.onchange = () => { const a = cb.dataset.sel; if (cb.checked) coin.sel.add(a); else coin.sel.delete(a); render(); });
+  on('#cdAll', 'click', () => { coin.sel = picked.length ? new Set() : new Set(rows); render(); });
+  on('#cdHide', 'click', () => { coin.hideEmpty = !coin.hideEmpty; render(); });
+  $$('[data-sq]').forEach(b => b.onclick = () => sell({ pct: Number(b.dataset.sq), addresses: [b.dataset.a] }, `Selling ${b.dataset.sq}% from ${nameOf(b.dataset.a)}`));
+  $$('[data-bq]').forEach(b => b.onclick = () => act({ type: 'cdBuy', mode: 'pct', amount: b.dataset.bq, addresses: [b.dataset.a] }, `Buying with ${b.dataset.bq}% of ${nameOf(b.dataset.a)}'s SOL`));
+  $$('[data-sp]').forEach(b => b.onclick = () => {
+    const addrs = b.dataset.grp === 'dev' ? [cd.dev] : sellSet, mx = b.dataset.sp === 'max';
+    sell(mx ? { pct: 100, addresses: addrs } : { supplyPct: Number(b.dataset.sp), addresses: addrs }, mx ? `Selling everything from ${plural(addrs.length, 'wallet')}` : `Selling ${b.dataset.sp}% of supply`);
+  });
+  $$('[data-allp]').forEach(b => b.onclick = () => sell({ pct: Number(b.dataset.allp), addresses: sellSet }, `Selling ${b.dataset.allp}% from ${plural(sellSet.length, 'wallet')}`));
+  on('#cdAnyPct', 'input', (e) => { coin.anyPct = e.target.value.trim(); });
+  on('#cdAnyGo', 'click', () => { const p = Number(coin.anyPct); if (!(p > 0 && p <= 100)) { coin.err = 'Enter a percent from 1 to 100'; return render(); } coin.anyPct = ''; sell({ pct: p, addresses: sellSet }, `Selling ${p}% from ${plural(sellSet.length, 'wallet')}`); });
+  const buy = (sol) => { if (!(Number(sol) > 0)) { coin.err = 'Enter SOL per wallet'; return render(); } act({ type: 'cdBuy', mode: 'sol', amount: String(sol), addresses: picked }, `Buying ${sol} SOL from ${plural(picked.length, 'wallet')}`); };
+  $$('[data-bs]').forEach(b => b.onclick = () => buy(b.dataset.bs));
+  on('#cdBuySol', 'input', (e) => { coin.buySol = e.target.value.trim(); });
+  on('#cdBuyGo', 'click', () => buy(coin.buySol));
+  on('#cdNuke', 'click', () => { if (coin.nuke > Date.now()) { coin.nuke = 0; sell({ pct: 100, addresses: holders }, `Selling everything from ${plural(holders.length, 'wallet')}`); } else { coin.nuke = Date.now() + 4000; render(); setTimeout(() => { if (tab === 'bcoin') render(); }, 4100); } });
   on('#cdCost', 'input', (e) => { coin.cost = e.target.value.trim(); });
   on('#cdCost', 'change', () => { if (/^\d*\.?\d+$/.test(coin.cost)) act({ type: 'cdCost', sol: coin.cost }, 'SOL in updated').then(() => { coin.cost = ''; }); });
   on('#cdRKind', 'change', (e) => { coin.rKind = e.target.value; render(); });
   on('#cdRLevel', 'input', (e) => { coin.rLevel = e.target.value.trim(); });
   on('#cdRPct', 'input', (e) => { coin.rPct = e.target.value.trim(); });
-  on('#cdRAdd', 'click', () => act({ type: 'cdRuleAdd', kind: coin.rKind, level: coin.rLevel, sellPct: coin.rPct }, 'Auto-sell rule added').then(() => { if (!coin.err) coin.rLevel = ''; }));
+  on('#cdRAdd', 'click', () => act({ type: 'cdRuleAdd', kind: coin.rKind, level: coin.rLevel, sellPct: coin.rPct }, 'AutoSell rule added').then(() => { if (!coin.err) coin.rLevel = ''; }));
   $$('[data-rdel]').forEach(b => b.onclick = () => act({ type: 'cdRuleDel', id: b.dataset.rdel }));
   $$('[data-rre]').forEach(b => b.onclick = () => act({ type: 'cdRuleReset', id: b.dataset.rre }, 'Rule re-armed'));
   on('#cdPause', 'click', () => act({ type: cd.state === 'live' ? 'cdStop' : 'cdResume' }));
-  on('#cdNew', 'click', () => act({ type: 'cdClear' }).then(() => { coin.ca = ''; }));
+  on('#cdNew', 'click', () => act({ type: 'cdClear' }, 'Coin moved to your list'));
 }
 
 // ---------------- Callout templates ----------------

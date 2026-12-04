@@ -1355,11 +1355,40 @@ async function cdCostFromLog(mint, wallets) {
   return sum;
 }
 
+// Every wallet's balance of one coin in a few batched requests (not one request per wallet, which used up the
+// RPC's rate limit with many wallets and starved everything else, like the portfolio's SOL balances).
+const cdAtaCache = new Map(), cdMintInfo = new Map();
+async function cdHoldings(s, mint, wallets) {
+  let info = cdMintInfo.get(mint);
+  if (!info) {
+    const r = await S.rpc(s.rpc, 'getMultipleAccounts', [[mint], { encoding: 'base64', dataSlice: { offset: 44, length: 1 }, commitment: 'confirmed' }], 3);
+    const v = r?.value?.[0];
+    if (!v) throw new Error('Coin not found on-chain yet');
+    info = { prog: v.owner, decimals: Uint8Array.from(atob(v.data[0]), c => c.charCodeAt(0))[0] ?? 6 };
+    cdMintInfo.set(mint, info);
+  }
+  const atas = await Promise.all(wallets.map(async (w) => {
+    const k = mint + ':' + w; let a = cdAtaCache.get(k);
+    if (!a) { a = await S.getAta(w, mint, info.prog); cdAtaCache.set(k, a); }
+    return a;
+  }));
+  const out = {};
+  for (let i = 0; i < atas.length; i += 100) {
+    const r = await S.rpc(s.rpc, 'getMultipleAccounts', [atas.slice(i, i + 100), { encoding: 'base64', dataSlice: { offset: 64, length: 8 }, commitment: 'confirmed' }], 3);
+    r.value.forEach((v, k) => { out[wallets[i + k]] = v?.data?.[0] ? u64(Uint8Array.from(atob(v.data[0]), c => c.charCodeAt(0)), 0).toString() : '0'; });
+  }
+  return { holdings: out, decimals: info.decimals };
+}
+
 async function cdStart({ mint, symbol, wallets, costLamports }) {
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   const all = (await scopedWallets()).map(w => w.address);
   wallets = (wallets?.length ? wallets : all).filter(a => b58.isAddress(a));
   if (!wallets.length) throw new Error('No wallets to watch');
+  if (!costLamports) {
+    // Watching a coin by CA: only keep the wallets that hold it (falls back to all if none do yet).
+    try { const h = await cdHoldings(await settings(), mint, wallets); const held = wallets.filter(a => BigInt(h.holdings[a] || 0) > 0n); if (held.length) wallets = held; } catch {}
+  }
   const cost = costLamports != null ? BigInt(costLamports) : await cdCostFromLog(mint, wallets);
   const cd = { mint, symbol: String(symbol || '').replace(/^\$/, '').slice(0, 12), wallets, costLamports: cost.toString(), realizedLamports: '0', counted: [], rules: [], events: [], state: 'live', startedAt: Date.now(), msg: '', holdings: {}, mcapSol: null, mcapUsd: null, solUsd: null, fillSol: null, pnlSol: null, pnlPct: null, peakPct: null, migrated: false, lastAt: null };
   if (!cd.symbol) { try { const m = await tokenMeta([mint]); cd.symbol = m?.[mint]?.symbol || ''; } catch {} }
@@ -1425,9 +1454,8 @@ async function cdTick(cd) {
     cd.holdingsAt = 0; // re-read bags now
   }
   if (cdTickN++ % CD_TOK_EVERY === 0 || !cd.holdingsAt) {
-    const toks = await tokenBalances(s.rpc, cd.mint, cd.wallets);
-    cd.holdings = Object.fromEntries(cd.wallets.map(a => [a, toks[a]?.raw || '0']));
-    cd.decimals = Object.values(toks).find(t => t?.decimals != null)?.decimals ?? 6;
+    const h = await cdHoldings(s, cd.mint, cd.wallets);
+    cd.holdings = h.holdings; cd.decimals = h.decimals;
     cd.holdingsAt = now;
   }
   const raw = Object.values(cd.holdings).reduce((t, x) => t + BigInt(x || 0), 0n);

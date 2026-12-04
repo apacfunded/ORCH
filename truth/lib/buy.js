@@ -3,13 +3,13 @@
 // or Jupiter (no extra fee; may not see a coin in its first minutes). "auto" tries Jupiter first.
 const WSOL = 'So11111111111111111111111111111111111111112';
 
-async function viaPumpPortal({ side = 'buy', wallet, mint, lamports, pct, slippagePct, priorityFeeSol }) {
+async function viaPumpPortal({ side = 'buy', wallet, mint, lamports, pct, slippagePct, priorityFeeSol, exactTokens }) {
   const res = await fetch('https://pumpportal.fun/api/trade-local', {
     method: 'POST', signal: AbortSignal.timeout(8000),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       publicKey: wallet, action: side, mint,
-      ...(side === 'sell' ? { amount: `${pct}%`, denominatedInSol: 'false' } : { amount: Number(lamports) / 1e9, denominatedInSol: 'true' }),
+      ...(side === 'sell' ? { amount: exactTokens != null ? exactTokens : `${pct}%`, denominatedInSol: 'false' } : { amount: Number(lamports) / 1e9, denominatedInSol: 'true' }),
       slippage: slippagePct, priorityFee: priorityFeeSol, pool: 'auto',
     }),
   });

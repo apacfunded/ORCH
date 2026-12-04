@@ -1776,7 +1776,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.g
 
 // ---------------- Coin dashboard (trading desk) ----------------
 // Coin list on the left, candle chart and wallet table in the middle, trade panel on the right.
-const coin = { data: null, loading: false, err: '', cs: 15000, vis: 90, off: 0, cw: 8, ca: '', side: 'sell', buySol: '0.1', anyPct: '', conTo: '', conPct: '100', conBusy: false, rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null, sel: new Set(), hideEmpty: false, nuke: 0, tabs: 'wallets' };
+const coin = { data: null, loading: false, err: '', cs: 15000, vis: 90, off: 0, cw: 8, ca: '', side: 'sell', buySol: '0.1', anyPct: '', via: store.get('cdVia', true), conTo: '', conPct: '100', conBusy: false, rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null, sel: new Set(), hideEmpty: false, nuke: 0, tabs: 'wallets' };
 const fmtCompact = (x) => x == null || !isFinite(x) ? '–' : '$' + (x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(x >= 1e5 ? 0 : 1) + 'K' : x.toFixed(0));
 const sgnSol = (x) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(3) + ' SOL';
 async function loadCoin() {
@@ -1934,6 +1934,7 @@ function viewCoin() {
           <p class="hint">${picked.length ? `Each of the ${plural(picked.length, 'ticked wallet')} buys this much.` : 'Tick wallets in the table first.'}</p></div>`
       : `
         <div class="cdx-box"><div class="cdx-h"><b>${picked.length ? 'Ticked wallets' : 'Holders'}</b><span>${sup(sellSet.reduce((t, a) => t + rawOf(a), 0n)).toFixed(2)}%</span></div>
+          ${sellSet.length > 1 ? `<label class="check" style="margin:0"><input type="checkbox" id="cdVia" ${coin.via ? 'checked' : ''}> Sell through one wallet (faster)</label>` : ''}
           <div class="cdx-l">Sell % of supply</div>${supBtns('set', sellSet.length)}
           <div class="cdx-l">Sell % of each bag</div><div class="cdx-sup">${[10, 25, 50, 75, 100].map(x => `<button data-allp="${x}" ${sellSet.length && !busy ? '' : 'disabled'}>${x}%</button>`).join('')}</div>
           <div class="cdx-row"><input id="cdAnyPct" inputmode="decimal" placeholder="Any %" value="${esc(coin.anyPct)}" aria-label="Any percent of each bag"><span class="unit">% of bag</span><button class="btn sm" id="cdAnyGo" ${sellSet.length && !busy ? '' : 'disabled'}>Sell</button></div></div>
@@ -1963,7 +1964,12 @@ function viewCoin() {
     try { st = await send(m); if (ok) toast(ok); await loadCoin(); } catch (e) { coin.err = e.message; }
     coin.busy = false; render(); pollWhileRunning();
   };
-  const sell = (extra, label) => act({ type: 'cdSell', ...extra }, label);
+  // With "sell through one wallet" on, group sells go out as one transaction from the biggest bag.
+  const sell = (extra, label) => {
+    if (coin.via && extra.addresses?.length > 1 && !extra.noVia) return act({ type: 'cdSellVia', addresses: extra.addresses, supplyPct: extra.supplyPct, pct: extra.pct }, label + ' through one wallet');
+    const { noVia, ...rest } = extra; return act({ type: 'cdSell', ...rest }, label);
+  };
+  on('#cdVia', 'change', (e) => { coin.via = e.target.checked; store.set('cdVia', coin.via); });
   on('#cdCopy', 'click', () => copy(cd.mint, 'CA copied'));
   $$('[data-cdr]').forEach(b => b.onclick = () => { coin.cs = Number(b.dataset.cdr); coin.off = 0; render(); });
   drawCoinChart();

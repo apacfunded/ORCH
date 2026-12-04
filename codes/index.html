@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codes ($CODES) · Launch a coin, fund a Fortnite creator</title>
+<meta name="description" content="Launch a pump.fun coin and every creator fee goes to the Fortnite creator you pick: a Support-A-Creator code, an island code or an X handle.">
+<meta property="og:title" content="Codes ($CODES)">
+<meta property="og:description" content="Launch a coin. Fund a Fortnite creator. Every creator fee goes to the code you pick.">
+<meta property="og:url" content="https://httpss.lol/codes">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#07071a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ffd23f'/%3E%3Cpath d='M26 18 14 32l12 14M38 18l12 14-12 14' fill='none' stroke='%2307071a' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07071a;--s1:#11112b;--s2:#18183a;--line:#24244f;--line2:#33336a;
+  --fg:#f3f1ff;--muted:#a19dc9;--dim:#6f6b99;
+  --gold:#ffd23f;--gold2:#ffe27a;--violet:#7c5cff;--blue:#3b82f6;--live:#3ddc97;--bad:#ff6b7a;
+  --r:20px;--disp:"Chakra Petch",ui-sans-serif,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;background:var(--bg)}
+body{color:var(--fg);font:400 16px/1.55 Rubik,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3,.disp{font-family:var(--disp);font-weight:600;letter-spacing:-.015em;line-height:1.05}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:10px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.muted{color:var(--muted)}
+.eyebrow{font:600 13px var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+
+/* ---------- background: aurora + grain + grid ---------- */
+.bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.bg .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+.bg .b1{width:720px;height:720px;left:-220px;top:-260px;background:radial-gradient(circle,#4a2fd6,transparent 65%)}
+.bg .b2{width:640px;height:640px;right:-200px;top:80px;background:radial-gradient(circle,#1f4fd1,transparent 65%);opacity:.45}
+.bg .b3{width:520px;height:520px;left:38%;top:520px;background:radial-gradient(circle,rgba(255,210,63,.55),transparent 65%);opacity:.18}
+.bg .grid{position:absolute;left:-50%;right:-50%;bottom:-10%;height:70%;
+  background-image:linear-gradient(rgba(140,130,255,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(140,130,255,.10) 1px,transparent 1px);
+  background-size:56px 56px;transform:perspective(700px) rotateX(62deg);transform-origin:center top;
+  mask-image:linear-gradient(180deg,transparent 0%,#000 30%,transparent 95%)}
+.bg .grain{position:absolute;inset:-50%;opacity:.07;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.bg .vig{position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 0%,transparent 40%,rgba(4,4,14,.85) 100%)}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:14px;border:0;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap;transition:transform .15s ease,background-color .15s ease,box-shadow .15s ease}
+.btn:active{transform:translateY(1px)}
+.btn.gold{background:var(--gold);color:#07071a;box-shadow:0 8px 28px -10px rgba(255,210,63,.7)}
+.btn.gold:hover{background:var(--gold2)}
+.btn.line{background:rgba(17,17,43,.6);box-shadow:inset 0 0 0 1px var(--line2)}
+.btn.line:hover{background:var(--s2)}
+.btn.sm{min-height:40px;padding:0 16px;border-radius:12px;font-size:15px}
+
+/* ---------- nav ---------- */
+.navwrap{position:sticky;top:12px;z-index:40;padding:0 16px}
+nav.pill{max-width:1180px;margin:12px auto 0;display:flex;align-items:center;gap:8px;height:60px;padding:0 10px 0 16px;border-radius:18px;background:rgba(10,10,32,.82);border:1px solid var(--line);box-shadow:0 12px 40px -18px rgba(0,0,0,.8)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:600 18px var(--disp)}
+.brand svg{width:32px;height:32px}
+.brand small{font:500 13px Rubik;color:var(--dim);margin-left:2px}
+nav.pill .links{margin-left:auto;display:flex;gap:2px}
+nav.pill .links a{padding:10px 14px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:500;font-size:15px}
+nav.pill .links a:hover{color:var(--fg);background:var(--s1)}
+nav.pill .cta{display:flex;gap:8px;margin-left:8px}
+
+/* ---------- hero ---------- */
+.hero{position:relative;padding:72px 0 56px;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+.hero>*{min-width:0}
+.hero h1{font-size:clamp(44px,6.2vw,80px);margin-top:16px}
+.hero h1 .hl{color:var(--gold)}
+.hero .lede{font-size:19px;color:var(--muted);max-width:520px;margin-top:20px}
+.hero .lede b{color:var(--fg);font-weight:500}
+.status{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:999px;background:rgba(17,17,43,.7);border:1px solid var(--line);font-size:14px;color:var(--muted)}
+.status .pip{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px rgba(255,210,63,.18)}
+.status.on .pip{background:var(--live);box-shadow:0 0 0 4px rgba(61,220,151,.18)}
+
+/* creator-code input (Item-Shop style) */
+.sac{margin-top:32px;max-width:540px;background:rgba(13,13,36,.85);border:1px solid var(--line2);border-radius:18px;padding:8px;display:flex;gap:8px;align-items:center;box-shadow:0 20px 50px -24px rgba(0,0,0,.9)}
+.sac .kind{display:flex;flex-direction:column;justify-content:center;padding:0 6px 0 12px;border-right:1px solid var(--line);min-width:118px}
+.sac .kind label{font-size:12px;color:var(--dim);font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.sac .kind select{background:none;border:0;padding:2px 0;font-weight:600;font-size:15px;cursor:pointer;min-height:28px}
+.sac .kind select option{background:var(--s1)}
+.sac input{flex:1;min-width:0;background:none;border:0;font:600 22px var(--disp);letter-spacing:.06em;text-transform:uppercase;padding:10px 8px;min-height:48px}
+.sac input::placeholder{color:#4c4880}
+.sac input:focus{outline:none}
+.sac:focus-within{border-color:var(--gold)}
+.sac-err{min-height:22px;margin-top:8px;font-size:14px;color:var(--bad)}
+.trust{display:flex;gap:22px;flex-wrap:wrap;margin-top:8px;color:var(--dim);font-size:14px}
+.trust span{display:flex;align-items:center;gap:8px}
+.trust svg{width:16px;height:16px;color:var(--gold)}
+
+/* stage: storm ring + coin card */
+.stage{position:relative;display:grid;place-items:center;min-height:560px}
+.storm{position:absolute;inset:50% auto auto 50%;width:620px;height:620px;transform:translate(-50%,-50%);pointer-events:none}
+.storm i{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(124,92,255,.35);animation:close 9s linear infinite}
+.storm i:nth-child(2){animation-delay:-3s}.storm i:nth-child(3){animation-delay:-6s}
+.storm .eye{position:absolute;inset:18%;border-radius:50%;background:radial-gradient(circle,rgba(124,92,255,.32),rgba(59,130,246,.10) 45%,transparent 70%);filter:blur(10px)}
+.storm .arc{position:absolute;inset:6%;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 70%,rgba(255,210,63,.55) 85%,transparent 100%);
+  -webkit-mask:radial-gradient(circle,transparent 66%,#000 67%,#000 68%,transparent 69%);mask:radial-gradient(circle,transparent 66%,#000 67%,#000 68%,transparent 69%);animation:spin 14s linear infinite}
+@keyframes close{0%{transform:scale(1.15);opacity:0}15%{opacity:1}100%{transform:scale(.42);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.coin{position:relative;width:min(420px,100%);border-radius:26px;padding:1px;background:linear-gradient(150deg,rgba(255,210,63,.9),rgba(124,92,255,.45) 40%,rgba(59,130,246,.35) 70%,rgba(255,255,255,.08));
+  box-shadow:0 40px 90px -30px rgba(0,0,0,.95),0 0 80px -20px rgba(124,92,255,.55);transform-style:preserve-3d;transition:transform .25s ease;will-change:transform}
+.coin .in{border-radius:25px;background:linear-gradient(180deg,#16163a,#0d0d26 60%);padding:24px;position:relative;overflow:hidden}
+.coin .in::before{content:"";position:absolute;inset:-40% -40% auto auto;width:300px;height:300px;background:radial-gradient(circle,rgba(255,210,63,.18),transparent 60%)}
+.coin .sheen{position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.07) 48%,transparent 60%);pointer-events:none;transition:transform .25s ease}
+.coin .top{display:flex;gap:16px;align-items:center;position:relative}
+.coin .logo{width:76px;height:76px;border-radius:20px;flex:none;box-shadow:0 10px 30px -8px rgba(255,210,63,.6)}
+.coin .nm{font:600 26px var(--disp)}
+.coin .tk{color:var(--muted);font-size:15px;display:flex;gap:8px;align-items:center;margin-top:4px}
+.coin .badge{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:rgba(255,210,63,.14);color:var(--gold)}
+.coin .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:22px;position:relative}
+.coin .stats div{background:rgba(7,7,26,.55);border:1px solid var(--line);border-radius:14px;padding:12px}
+.coin .stats small{display:block;font-size:12px;color:var(--dim);font-weight:500}
+.coin .stats b{font:600 20px var(--disp)}
+.coin .stats .up{color:var(--live)}.coin .stats .down{color:var(--bad)}
+.coin .ca{margin-top:14px;display:flex;align-items:center;gap:8px;background:rgba(7,7,26,.55);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px;position:relative}
+.coin .ca code{flex:1;min-width:0;font:500 14px var(--disp);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coin .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;position:relative}
+.coin .foot{margin-top:14px;font-size:13px;color:var(--dim);display:flex;justify-content:space-between;position:relative}
+.floatchip{position:absolute;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:rgba(13,13,36,.92);border:1px solid var(--line2);font-size:14px;box-shadow:0 18px 40px -18px rgba(0,0,0,.9);animation:bob 6s ease-in-out infinite}
+.floatchip b{font-family:var(--disp);font-weight:600}
+.floatchip .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--s2);color:var(--gold);font:600 14px var(--disp)}
+.fc1{left:-34px;top:36px}.fc2{right:-18px;bottom:28px;animation-delay:-3s}
+@keyframes bob{50%{transform:translateY(-10px)}}
+
+/* ---------- live strip ---------- */
+.strip{border-block:1px solid var(--line);background:rgba(10,10,32,.6);overflow:hidden}
+.strip .track{display:flex;gap:40px;padding:14px 0;width:max-content;animation:marq 40s linear infinite}
+.strip .track span{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:15px;white-space:nowrap}
+.strip .track b{color:var(--fg);font-weight:500}
+.strip .track em{font-style:normal;color:var(--gold);font-family:var(--disp);font-weight:600}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+/* ---------- sections ---------- */
+section.blk{padding:96px 0 0}
+.head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:32px;flex-wrap:wrap}
+.head h2{font-size:clamp(32px,4vw,48px);margin-top:10px;max-width:640px}
+.head p{color:var(--muted);max-width:420px}
+.card{background:linear-gradient(180deg,rgba(22,22,58,.9),rgba(13,13,38,.9));border:1px solid var(--line);border-radius:var(--r)}
+
+/* bento */
+.bento{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:16px}
+.step{padding:28px;position:relative;overflow:hidden;min-height:300px;display:flex;flex-direction:column}
+.step .n{font:600 14px var(--disp);color:var(--gold);letter-spacing:.1em}
+.step h3{font-size:26px;margin-top:10px}
+.step p{color:var(--muted);margin-top:10px}
+.step .vis{margin-top:auto;padding-top:24px}
+.vis-codes{display:flex;flex-direction:column;gap:8px}
+.vis-codes div{display:flex;align-items:center;gap:12px;background:rgba(7,7,26,.6);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--muted)}
+.vis-codes div b{font:600 16px var(--disp);color:var(--fg);letter-spacing:.06em;margin-left:auto}
+.vis-codes div.on{border-color:rgba(255,210,63,.6);box-shadow:0 0 0 4px rgba(255,210,63,.08)}
+.vis-codes div.on b{color:var(--gold)}
+.vis-pump{display:flex;align-items:end;gap:6px;height:96px}
+.vis-pump i{flex:1;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,var(--live),rgba(61,220,151,.15))}
+.vis-pay{display:flex;align-items:center;gap:10px}
+.vis-pay .node{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--s2);border:1px solid var(--line2);font:600 13px var(--disp)}
+.vis-pay .node.g{background:var(--gold);color:#07071a;border:0}
+.vis-pay .wire{flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--gold) 0 8px,transparent 8px 14px);background-size:28px 2px;animation:wire 1s linear infinite;opacity:.8}
+@keyframes wire{to{background-position:28px 0}}
+
+/* board */
+.board{display:grid;grid-template-columns:1.45fr 1fr;gap:16px;align-items:start}
+.panel{padding:22px}
+.panel .ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.panel .ph h3{font-size:22px}
+.coins{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.cc{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:rgba(7,7,26,.5);border:1px solid var(--line);text-decoration:none;transition:border-color .15s ease,transform .15s ease}
+.cc:hover{border-color:var(--line2);transform:translateY(-1px)}
+.cc img,.cc .ph0{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;background:var(--s2)}
+.cc .t{min-width:0;flex:1}
+.cc .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.cc .t small{display:block;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cc .t small em{font-style:normal;color:var(--gold)}
+.cc.pin{border-color:rgba(255,210,63,.55)}
+.lb{display:grid;gap:8px}
+.lr{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;padding:12px;border-radius:14px;background:rgba(7,7,26,.5);border:1px solid var(--line)}
+.lr .rk{font:600 16px var(--disp);color:var(--dim);text-align:center}
+.lr:first-child .rk{color:var(--gold)}
+.lr .w b{display:block;font-weight:600}
+.lr .w small{font-size:13px;color:var(--muted)}
+.lr .v{text-align:right;font:600 17px var(--disp)}
+.lr .v small{display:block;font:400 12px Rubik;color:var(--muted)}
+.ver{color:var(--live)}
+.empty{text-align:center;padding:36px 16px;border:1px dashed var(--line2);border-radius:16px}
+.empty .ico{width:52px;height:52px;margin:0 auto 14px;border-radius:14px;background:var(--s2);display:grid;place-items:center;color:var(--gold);font:600 20px var(--disp)}
+.empty h4{font:600 19px var(--disp)}
+.empty p{color:var(--muted);font-size:15px;margin:6px auto 16px;max-width:320px}
+
+/* chart */
+.chart{margin-top:16px;overflow:hidden}
+.chart iframe{display:block;width:100%;height:480px;border:0}
+
+/* creators */
+.creators{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}
+.creators .pitch{padding:36px;position:relative;overflow:hidden}
+.creators .pitch::after{content:"";position:absolute;right:-120px;bottom:-120px;width:360px;height:360px;border-radius:50%;border:1px solid rgba(255,210,63,.25);box-shadow:0 0 0 40px rgba(255,210,63,.04),0 0 0 80px rgba(255,210,63,.03)}
+.creators .pitch h2{font-size:clamp(30px,3.6vw,44px);margin-top:10px}
+.creators .pitch p{color:var(--muted);margin-top:14px;max-width:440px}
+.creators ol{list-style:none;padding:0;margin-top:26px;display:grid;gap:14px;position:relative;z-index:1}
+.creators li{display:grid;grid-template-columns:34px 1fr;gap:12px}
+.creators li .n{width:34px;height:34px;border-radius:10px;background:var(--s2);border:1px solid var(--line2);display:grid;place-items:center;font:600 15px var(--disp);color:var(--gold)}
+.creators li p{margin:0;font-size:15px}
+.creators li b{color:var(--fg);font-weight:600;display:block}
+form .f{display:grid;gap:6px;margin-bottom:14px}
+label{font-size:14px;font-weight:500}
+.inp,select.inp,textarea.inp{width:100%;min-height:48px;background:rgba(7,7,26,.7);border:1px solid var(--line2);border-radius:12px;padding:10px 14px;font-size:16px}
+.inp:focus{border-color:var(--gold);outline:none}
+textarea.inp{min-height:84px;resize:vertical}
+select.inp option{background:var(--s1)}
+.hint{font-size:13px;color:var(--dim);font-weight:400}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-bottom:8px}
+.okbox{background:rgba(7,7,26,.6);border:1px solid rgba(255,210,63,.5);border-radius:16px;padding:20px}
+.okbox .big{font:600 32px var(--disp);color:var(--gold);letter-spacing:.06em;margin:6px 0 10px}
+
+/* lookup + share card */
+.look{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}
+.look>*{min-width:0}
+.look .q{padding:32px;display:flex;flex-direction:column}
+.look .q h2{font-size:clamp(30px,3.6vw,44px);margin-top:10px}
+.look .q p{color:var(--muted);margin-top:12px;max-width:440px}
+.lkform{margin-top:24px;display:flex;gap:8px;background:rgba(7,7,26,.7);border:1px solid var(--line2);border-radius:16px;padding:6px}
+.lkform:focus-within{border-color:var(--gold)}
+.lkform select{background:none;border:0;padding:0 8px 0 10px;font-weight:600;font-size:15px;min-height:48px;border-right:1px solid var(--line)}
+.lkform select option{background:var(--s1)}
+.lkform input{flex:1;min-width:0;background:none;border:0;font:600 20px var(--disp);letter-spacing:.06em;text-transform:uppercase;padding:0 8px;min-height:48px}
+.lkform input:focus{outline:none}
+.lkform input::placeholder{color:#4c4880}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chips button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);background:none;color:var(--muted);font-size:14px;cursor:pointer}
+.chips button:hover{color:var(--fg);border-color:var(--gold)}
+.look .res{padding:28px;display:grid;place-items:center;position:relative;overflow:hidden}
+.look .res::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 60% at 50% 40%,rgba(124,92,255,.22),transparent 70%)}
+.scard{position:relative;width:min(360px,100%);aspect-ratio:4/5;border-radius:24px;padding:1px;background:linear-gradient(160deg,var(--gold),rgba(124,92,255,.6) 45%,rgba(59,130,246,.4))}
+.scard .in{height:100%;border-radius:23px;background:radial-gradient(120% 70% at 50% 0%,#24206a,#0c0c28 65%);padding:22px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.scard .rays{position:absolute;left:50%;top:34%;width:520px;height:520px;transform:translate(-50%,-50%);background:repeating-conic-gradient(from 0deg,rgba(255,210,63,.07) 0 6deg,transparent 6deg 18deg);border-radius:50%;animation:spin 40s linear infinite}
+.scard .lbl{position:relative;font:600 12px var(--disp);letter-spacing:.16em;color:var(--gold);text-transform:uppercase}
+.scard .who{position:relative;font:600 34px var(--disp);letter-spacing:.04em;margin-top:auto;word-break:break-all;line-height:1}
+.scard .kind{position:relative;color:var(--muted);font-size:14px;margin-top:6px}
+.scard .nums{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+.scard .nums div{background:rgba(7,7,26,.6);border:1px solid var(--line);border-radius:12px;padding:10px}
+.scard .nums small{display:block;font-size:12px;color:var(--dim)}
+.scard .nums b{font:600 22px var(--disp)}
+.scard .tagline{position:relative;margin-top:14px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--dim)}
+.scard .tagline span:first-child{display:flex;align-items:center;gap:8px;color:var(--fg);font-weight:500}
+.scard .tagline svg{width:22px;height:22px}
+.scard .stamp{position:absolute;right:16px;top:16px;font:600 12px var(--disp);letter-spacing:.1em;padding:5px 10px;border-radius:999px;background:rgba(61,220,151,.14);color:var(--live)}
+.scard .stamp.wait{background:rgba(255,210,63,.14);color:var(--gold)}
+.res .acts2{position:relative;display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;justify-content:center}
+.res .wrapc{position:relative;display:flex;flex-direction:column;align-items:center;width:100%}
+.lkmsg{color:var(--muted);font-size:14px;min-height:20px;margin-top:10px}
+
+/* faq */
+.faq{display:grid;grid-template-columns:.8fr 1.2fr;gap:48px}
+.faq h2{font-size:clamp(32px,4vw,48px);margin-top:10px}
+.faq details{border-bottom:1px solid var(--line);padding:20px 0}
+.faq details:first-child{padding-top:0}
+.faq summary{cursor:pointer;font-weight:600;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:16px;min-height:28px;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font:600 22px var(--disp);color:var(--gold)}
+.faq details[open] summary::after{content:"–"}
+.faq details p{color:var(--muted);margin-top:10px}
+
+/* final cta + footer */
+.final{margin-top:96px;padding:56px 40px;text-align:center;position:relative;overflow:hidden}
+.final::before{content:"";position:absolute;inset:auto -10% -60% -10%;height:120%;background:radial-gradient(50% 50% at 50% 100%,rgba(124,92,255,.35),transparent 70%)}
+.final h2{font-size:clamp(34px,5vw,60px);position:relative}
+.final p{color:var(--muted);margin:14px auto 26px;max-width:520px;position:relative}
+.final .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;position:relative}
+footer{margin-top:64px;border-top:1px solid var(--line);padding:28px 0 40px;color:var(--dim);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a{color:var(--muted)}
+
+/* ---------- launch sheet ---------- */
+dialog{border:0;padding:0;background:transparent;color:var(--fg);max-width:560px;width:calc(100% - 24px)}
+dialog::backdrop{background:rgba(4,4,14,.78)}
+.sheet{background:linear-gradient(180deg,#17173c,#0e0e28);border:1px solid var(--line2);border-radius:24px;padding:26px;max-height:92vh;overflow:auto}
+.sheet .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.sheet .hd h2{font-size:26px}
+.x{width:44px;height:44px;border-radius:12px;border:0;background:var(--s2);cursor:pointer;font-size:22px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:rgba(7,7,26,.7);padding:4px;border-radius:12px;border:1px solid var(--line)}
+.seg button{min-height:40px;border:0;border-radius:9px;background:none;color:var(--muted);font-weight:600;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--gold);color:#07071a}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.imgpick{display:flex;align-items:center;gap:12px;border:1px dashed var(--line2);border-radius:12px;padding:10px;cursor:pointer;min-height:64px;font-weight:400}
+.imgpick img{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--s2)}
+.paybox{display:grid;gap:12px}
+.paybox .amt{font:600 36px var(--disp);color:var(--gold)}
+.paybox code{display:block;background:rgba(7,7,26,.7);border:1px solid var(--line);border-radius:12px;padding:12px;word-break:break-all;font:500 14px var(--disp)}
+.stat{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:15px}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--gold);animation:spin 1s linear infinite;flex:none}
+
+/* ---------- responsive ---------- */
+@media (max-width:1020px){
+  .hero{grid-template-columns:1fr;padding-top:48px;gap:24px}
+  .stage{min-height:520px}
+  .bento{grid-template-columns:1fr 1fr}.bento .step:first-child{grid-column:1/-1}
+  .board,.creators,.faq,.look{grid-template-columns:1fr}
+  .faq{gap:20px}
+}
+@media (max-width:720px){
+  .wrap{padding:0 18px}
+  nav.pill .links{display:none}
+  nav.pill .cta{margin-left:auto}
+  nav.pill .cta .line{display:none}
+  .brand small{display:none}
+  .hero{padding-top:36px}
+  .hero .lede{font-size:17px}
+  .sac{flex-wrap:wrap}
+  .sac .kind{border-right:0;border-bottom:1px solid var(--line);width:100%;padding:6px 8px 8px}
+  .sac input{font-size:20px}
+  .sac .btn{width:100%}
+  .stage{min-height:auto;padding:40px 0 10px}
+  .storm{width:420px;height:420px}
+  .stage{overflow:hidden;margin:0 -18px}
+  .floatchip{display:none}
+  .coin .in{padding:18px}
+  .coin .stats b{font-size:17px}
+  .bento,.coins{grid-template-columns:1fr}
+  .step{min-height:0}
+  section.blk{padding-top:72px}
+  .creators .pitch{padding:24px}
+  .look .q{padding:24px}.look .res{padding:20px}
+  .lkform{flex-wrap:wrap}.lkform select{border-right:0;border-bottom:1px solid var(--line);width:100%}.lkform .btn{width:100%}
+  .two{grid-template-columns:1fr}
+  .final{padding:40px 20px}
+  .chart iframe{height:380px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grid"></div><div class="grain"></div><div class="vig"></div></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffc21a"/></linearGradient>
+<symbol id="logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="url(#lg)"/><path d="M26 18 14 32l12 14M38 18l12 14-12 14" fill="none" stroke="#07071a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="32" r="4.5" fill="#7c5cff"/></symbol>
+<symbol id="chk" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<div class="navwrap"><nav class="pill" aria-label="Main">
+  <a class="brand" href="#top"><svg><use href="#logo"/></svg>Codes<small>$CODES</small></a>
+  <div class="links"><a href="#lookup">Lookup</a><a href="#how">How it works</a><a href="#board">Coins</a><a href="#creators">For creators</a><a href="#faq">FAQ</a></div>
+  <div class="cta"><button class="btn line sm" type="button" data-launch>Launch a coin</button><a class="btn gold sm" id="navBuy" href="#top">Buy $CODES</a></div>
+</nav></div>
+
+<main id="top">
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <span class="status" id="status"><span class="pip"></span><span id="statusTxt">$CODES launching soon on pump.fun</span></span>
+      <h1>Launch a coin.<br><span class="hl">Fund a creator.</span></h1>
+      <p class="lede">Pick a Fortnite creator and launch a coin for them on pump.fun. <b>Every creator fee it makes goes to that creator</b>, paid out in SOL.</p>
+      <form class="sac" id="sac" novalidate>
+        <div class="kind"><label for="sacKind">Send fees to</label>
+          <select id="sacKind"><option value="code">Creator code</option><option value="island">Island code</option><option value="x">X handle</option></select></div>
+        <input id="sacIn" autocomplete="off" spellcheck="false" placeholder="Enter a code" aria-label="Creator code">
+        <button class="btn gold" type="submit">Launch for them</button>
+      </form>
+      <div class="sac-err" id="sacErr" role="alert"></div>
+      <div class="trust">
+        <span><svg><use href="#chk"/></svg>Launches on pump.fun</span>
+        <span><svg><use href="#chk"/></svg>Fees wait in each coin's own vault</span>
+        <span><svg><use href="#chk"/></svg>Paid in SOL</span>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="storm" aria-hidden="true"><div class="eye"></div><div class="arc"></div><i></i><i></i><i></i></div>
+      <div class="floatchip fc1" aria-hidden="true"><span class="ic">◎</span><span>Fees route to<br><b>the creator</b></span></div>
+      <div class="floatchip fc2" aria-hidden="true"><span class="ic">#</span><span>Any creator code<br><b>or island code</b></span></div>
+      <article class="coin" id="coin" aria-label="$CODES, the main coin">
+        <div class="in">
+          <div class="sheen" id="sheen"></div>
+          <div class="top">
+            <svg class="logo"><use href="#logo"/></svg>
+            <div><div class="nm">Codes</div><div class="tk">$CODES <span class="badge">Main coin</span></div></div>
+          </div>
+          <div class="stats">
+            <div><small>Market cap</small><b id="mcap">—</b></div>
+            <div><small>24h volume</small><b id="vol">—</b></div>
+            <div><small>24h</small><b id="chg">—</b></div>
+          </div>
+          <div class="ca"><code id="caTxt">Contract address drops at launch</code><button class="btn line sm" id="copy" type="button">Copy CA</button></div>
+          <div class="acts">
+            <a class="btn gold" id="buy" href="#top">Buy on pump.fun</a>
+            <a class="btn line" id="chartBtn" href="#chart">View chart</a>
+          </div>
+          <div class="foot"><span>Solana · pump.fun</span><span id="upd">Live once launched</span></div>
+        </div>
+      </article>
+    </div>
+  </section>
+</div>
+
+<div class="strip" id="strip" hidden><div class="track" id="track"></div></div>
+
+<div class="wrap">
+  <section class="blk" id="lookup">
+    <div class="look">
+      <div class="card q">
+        <div class="eyebrow">Creator lookup</div>
+        <h2>How much is waiting for your favourite creator?</h2>
+        <p>Type any creator code, island code or X handle. See every coin pointed at them, what they've earned and whether they've claimed. Then grab their card and post it.</p>
+        <form class="lkform" id="lk" novalidate>
+          <select id="lkKind" aria-label="Type"><option value="code">Code</option><option value="island">Island</option><option value="x">X</option></select>
+          <input id="lkIn" autocomplete="off" spellcheck="false" placeholder="Creator code" aria-label="Creator code">
+          <button class="btn gold" type="submit">Look up</button>
+        </form>
+        <div class="lkmsg" id="lkMsg" aria-live="polite"></div>
+        <div class="chips" id="lkTop" hidden></div>
+      </div>
+      <div class="card res">
+        <div class="wrapc">
+          <div class="scard" id="scard"><div class="in">
+            <div class="rays" aria-hidden="true"></div>
+            <span class="stamp wait" id="scStamp">NOT CLAIMED</span>
+            <div class="lbl">Codes</div>
+            <div class="who" id="scWho">YOURCODE</div>
+            <div class="kind" id="scKind">Support-A-Creator code</div>
+            <div class="nums">
+              <div><small>SOL earned</small><b id="scEarned">0</b></div>
+              <div><small>Waiting</small><b id="scWait">0</b></div>
+              <div><small>Coins</small><b id="scCoins">0</b></div>
+              <div><small>Paid out</small><b id="scPaid">0</b></div>
+            </div>
+            <div class="tagline"><span><svg><use href="#logo"/></svg>httpss.lol/codes</span><span>$CODES</span></div>
+          </div></div>
+          <div class="acts2">
+            <button class="btn gold sm" id="scLaunch" type="button">Launch a coin for them</button>
+            <button class="btn line sm" id="scDl" type="button">Download card</button>
+            <button class="btn line sm" id="scPost" type="button">Post on X</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk" id="how">
+    <div class="head"><div><div class="eyebrow">How it works</div><h2>Three steps from a code to a payout.</h2></div><p>No sign-ups. Type the code players already use in the Item Shop and the coin does the rest.</p></div>
+    <div class="bento">
+      <div class="card step">
+        <span class="n">01</span><h3>Pick a creator</h3>
+        <p>Enter their Support-A-Creator code, a 12-digit island code, or their X handle. Codes are 3–16 characters and aren't case sensitive.</p>
+        <div class="vis vis-codes" aria-hidden="true">
+          <div>Creator code<b>YOURCODE</b></div>
+          <div class="on">Island code<b>1234-5678-9012</b></div>
+          <div>X handle<b>@HANDLE</b></div>
+        </div>
+      </div>
+      <div class="card step">
+        <span class="n">02</span><h3>Launch on pump.fun</h3>
+        <p>Send the launch SOL and the coin goes live on pump.fun, tagged with its creator.</p>
+        <div class="vis vis-pump" aria-hidden="true"><i style="height:22%"></i><i style="height:34%"></i><i style="height:28%"></i><i style="height:48%"></i><i style="height:42%"></i><i style="height:64%"></i><i style="height:58%"></i><i style="height:80%"></i><i style="height:100%"></i></div>
+      </div>
+      <div class="card step">
+        <span class="n">03</span><h3>The creator gets paid</h3>
+        <p>Fees are claimed every minute into the coin's vault and sent on to the creator once they claim.</p>
+        <div class="vis vis-pay" aria-hidden="true"><span class="node">FEES</span><span class="wire"></span><span class="node">VAULT</span><span class="wire"></span><span class="node g">YOU</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk" id="board">
+    <div class="head"><div><div class="eyebrow">Live</div><h2>Coins and the creators they fund.</h2></div><p>Everything here is live from the chain. Nothing shows until it's real.</p></div>
+    <div class="board">
+      <div class="card panel">
+        <div class="ph"><h3>Coins launched</h3><span class="hint" id="coinCount"></span></div>
+        <div class="empty" id="coinsEmpty"><div class="ico">+</div><h4>No coins yet</h4><p>Launch the first coin for a Fortnite creator. It shows up here the moment it's live.</p><button class="btn gold sm" type="button" data-launch>Launch a coin</button></div>
+        <div class="coins" id="coins" hidden></div>
+      </div>
+      <div class="card panel">
+        <div class="ph"><h3>Top creators</h3><span class="hint">by SOL earned</span></div>
+        <div class="empty" id="lbEmpty"><div class="ico">#1</div><h4>No creators funded yet</h4><p>Creators rank here once a coin points its fees at them.</p></div>
+        <div class="lb" id="lb" hidden></div>
+      </div>
+    </div>
+    <div class="card chart" id="chart" hidden></div>
+  </section>
+
+  <section class="blk" id="creators">
+    <div class="creators">
+      <div class="card pitch">
+        <div class="eyebrow">For creators</div>
+        <h2>Someone launched a coin for you? Your fees are waiting.</h2>
+        <p>Every coin keeps its fees in its own vault until you claim. Prove it's you once, and from then on every fee goes straight to your wallet.</p>
+        <ol>
+          <li><span class="n">1</span><p><b>Get a claim code</b>Fill in the form with your code or handle and your wallet.</p></li>
+          <li><span class="n">2</span><p><b>Show it where only you can</b>Put it in your X bio, or your island's description for an island code.</p></li>
+          <li><span class="n">3</span><p><b>Get paid</b>Once you're verified, everything waiting is sent to you and new fees follow automatically.</p></li>
+        </ol>
+      </div>
+      <div class="card panel" style="padding:30px">
+        <h3 style="font-size:24px;margin-bottom:18px">Claim your fees</h3>
+        <form id="cf" novalidate>
+          <div class="f"><label for="cType">I'm claiming</label>
+            <select class="inp" id="cType"><option value="code">My Support-A-Creator code</option><option value="island">My island code</option><option value="x">My X handle</option></select></div>
+          <div class="f"><label for="cWho" id="cWhoL">Creator code</label><input class="inp" id="cWho" autocomplete="off" placeholder="yourcode"></div>
+          <div class="f"><label for="cWallet">Solana wallet to get paid to</label><input class="inp" id="cWallet" autocomplete="off" spellcheck="false" placeholder="Wallet address"></div>
+          <div class="f"><label for="cContact">How to reach you <span class="hint">(optional)</span></label><input class="inp" id="cContact" placeholder="@handle or Discord"></div>
+          <div class="err" id="cErr" role="alert"></div>
+          <button class="btn gold" id="cGo" type="submit" style="width:100%">Get my claim code</button>
+        </form>
+        <div class="okbox" id="cOk" hidden>
+          <div class="muted">Your claim code</div>
+          <div class="big" id="cCode"></div>
+          <p id="cHow"></p>
+          <p class="hint" style="margin-top:10px">Claim id: <span id="cId"></span>. Keep it until you're verified.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk faq" id="faq">
+    <div><div class="eyebrow">FAQ</div><h2>Questions, answered.</h2></div>
+    <div>
+      <details open><summary>Who gets the fees?</summary><p>The creator picked at launch. Each coin's pump.fun creator fees are claimed into that coin's own vault wallet, and once the creator is verified the vault pays out to their wallet automatically.</p></details>
+      <details><summary>What if the creator never claims?</summary><p>The fees stay in that coin's vault, waiting for them. Nobody else can claim them through Codes.</p></details>
+      <details><summary>Which creators can I pick?</summary><p>Anyone with a Support-A-Creator code, a published 12-digit island code, or an X account.</p></details>
+      <details><summary>What does it cost to launch?</summary><p>Just the pump.fun create fee plus a little network gas. The launch form shows the exact amount before you send anything.</p></details>
+      <details><summary>What is $CODES?</summary><p>The main coin of Codes, launched on pump.fun. Its contract address is shown at the top of this page once it's live.</p></details>
+      <details><summary>Is this made by Epic Games?</summary><p>No. Codes is independent and isn't affiliated with or endorsed by Epic Games. Fortnite is a trademark of Epic Games.</p></details>
+    </div>
+  </section>
+
+  <section class="card final">
+    <h2>Back your favourite creator<br>with a coin.</h2>
+    <p>It takes a code, a name and a picture. The fees do the rest.</p>
+    <div class="row"><button class="btn gold" type="button" data-launch>Launch a coin</button><a class="btn line" id="finalBuy" href="#top">Buy $CODES</a></div>
+  </section>
+</div>
+</main>
+
+<footer><div class="wrap"><span>Codes · $CODES · Not affiliated with Epic Games.</span><span>Part of <a href="https://orch.lol">orch.lol</a></span></div></footer>
+
+<dialog id="sheet" aria-labelledby="sheetTitle"><div class="sheet">
+  <div class="hd"><h2 id="sheetTitle">Launch a coin</h2><button class="x" id="sheetX" type="button" aria-label="Close">×</button></div>
+  <form id="lf" novalidate>
+    <div class="f"><label>Send the fees to</label>
+      <div class="seg" id="seg"><button type="button" data-k="code" aria-pressed="true">Creator code</button><button type="button" data-k="island" aria-pressed="false">Island code</button><button type="button" data-k="x" aria-pressed="false">X handle</button></div></div>
+    <div class="f"><label for="fWith" id="fWithL">Creator code</label><input class="inp" id="fWith" autocomplete="off" placeholder="theircode"><span class="hint" id="fWithH">The code players type in the Item Shop.</span></div>
+    <div class="two">
+      <div class="f"><label for="fName">Coin name</label><input class="inp" id="fName" maxlength="32" placeholder="Name"></div>
+      <div class="f"><label for="fTicker">Ticker</label><input class="inp" id="fTicker" maxlength="10" placeholder="TICKER"></div>
+    </div>
+    <div class="f"><label for="fDesc">Description <span class="hint">(optional)</span></label><textarea class="inp" id="fDesc" maxlength="500"></textarea></div>
+    <div class="f"><label for="fImg">Coin picture</label>
+      <label class="imgpick" for="fImg"><img id="fImgPrev" alt=""><span id="fImgTxt" class="muted">Choose a PNG, JPG, GIF or WEBP under 3 MB</span></label>
+      <input id="fImg" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden></div>
+    <div class="two">
+      <div class="f"><label for="fX">X link <span class="hint">(optional)</span></label><input class="inp" id="fX" placeholder="https://x.com/…"></div>
+      <div class="f"><label for="fWeb">Website <span class="hint">(optional)</span></label><input class="inp" id="fWeb" placeholder="https://…"></div>
+    </div>
+    <div class="f"><label for="fTg">Telegram <span class="hint">(optional)</span></label><input class="inp" id="fTg" placeholder="https://t.me/…"></div>
+    <div class="err" id="fErr" role="alert"></div>
+    <button class="btn gold" id="fGo" type="submit" style="width:100%">Create launch wallet</button>
+  </form>
+  <div class="paybox" id="pay" hidden>
+    <p class="muted">Send exactly this to the launch wallet below. Your coin is created on pump.fun as soon as it arrives.</p>
+    <div class="amt" id="pAmt"></div>
+    <code id="pWallet"></code>
+    <button class="btn line" id="pCopy" type="button">Copy address</button>
+    <div class="stat" id="pStat"><span class="spin"></span><span id="pStatTxt">Waiting for your SOL…</span></div>
+    <p class="hint">Launch id: <span id="pId"></span></p>
+  </div>
+</div></dialog>
+
+<script>
+/* ===== settings ===== */
+const API="https://codes-api-aislopv1-8230.vercel.app";
+const CODES_CA=""; // paste the $CODES contract address here when it's live
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+const KIND={code:{lab:"Creator code",ph:"theircode",hint:"The code players type in the Item Shop (3–16 characters)."},
+  island:{lab:"Island code",ph:"1234-5678-9012",hint:"The 12-digit code of a published island."},
+  x:{lab:"X handle",ph:"@handle",hint:"The creator's X account."}};
+const sol=n=>n>=100?Math.round(n).toLocaleString():n>=1?n.toFixed(2):n>0?n.toFixed(3):"0";
+const usd=n=>!isFinite(n)?"—":n>=1e9?"$"+(n/1e9).toFixed(2)+"B":n>=1e6?"$"+(n/1e6).toFixed(2)+"M":n>=1e3?"$"+(n/1e3).toFixed(1)+"K":"$"+Math.round(n);
+const label=(t,w)=>t==="x"?"@"+w:t==="code"?String(w).toUpperCase():w;
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+/* ===== main coin ===== */
+function setupMain(){
+  if(!CODES_CA){
+    ["buy","navBuy","finalBuy"].forEach(id=>$(id).addEventListener("click",e=>{e.preventDefault();flash($(id),"Launching soon")}));
+    $("chartBtn").addEventListener("click",e=>{e.preventDefault();flash($("chartBtn"),"Chart at launch")});
+    return;
+  }
+  const pf="https://pump.fun/coin/"+CODES_CA;
+  ["buy","navBuy","finalBuy"].forEach(id=>{$(id).href=pf;$(id).target="_blank";$(id).rel="noopener"});
+  $("caTxt").textContent=CODES_CA;
+  $("status").classList.add("on");$("statusTxt").textContent="$CODES is live on pump.fun";
+  $("chart").hidden=false;
+  $("chart").innerHTML=`<iframe title="$CODES chart" loading="lazy" src="https://dexscreener.com/solana/${encodeURIComponent(CODES_CA)}?embed=1&theme=dark&trades=0&info=0"></iframe>`;
+  loadMarket();setInterval(loadMarket,30000);
+}
+async function loadMarket(){
+  try{
+    const j=await fetch("https://api.dexscreener.com/latest/dex/tokens/"+CODES_CA).then(r=>r.json());
+    const p=(j.pairs||[]).sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0))[0];
+    if(!p)return;
+    $("mcap").textContent=usd(p.marketCap??p.fdv);
+    $("vol").textContent=usd(p.volume?.h24);
+    const c=p.priceChange?.h24;
+    if(c!=null){$("chg").textContent=(c>0?"+":"")+c.toFixed(1)+"%";$("chg").className=c>=0?"up":"down"}
+    $("upd").textContent="Updated "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+  }catch(_){}
+}
+function flash(el,txt){const o=el.textContent;el.textContent=txt;setTimeout(()=>el.textContent=o,1600)}
+$("copy").addEventListener("click",()=>{if(!CODES_CA){flash($("copy"),"Not live yet");return}navigator.clipboard.writeText(CODES_CA).then(()=>flash($("copy"),"Copied"))});
+setupMain();
+
+/* ===== coin card tilt ===== */
+if(!reduce&&matchMedia("(pointer:fine)").matches){
+  const st=document.querySelector(".stage"),coin=$("coin"),sh=$("sheen");
+  st.addEventListener("pointermove",e=>{const r=coin.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+    coin.style.transform=`perspective(900px) rotateY(${x*10}deg) rotateX(${-y*10}deg)`;sh.style.transform=`translateX(${x*60}px)`});
+  st.addEventListener("pointerleave",()=>{coin.style.transform="";sh.style.transform=""});
+}
+
+/* ===== hero code input → launch ===== */
+const sacSync=()=>{const k=$("sacKind").value;$("sacIn").placeholder=k==="island"?"1234-5678-9012":k==="x"?"@handle":"Enter a code";$("sacIn").setAttribute("aria-label",KIND[k].lab)};
+$("sacKind").addEventListener("change",sacSync);sacSync();
+$("sac").addEventListener("submit",e=>{e.preventDefault();$("sacErr").textContent="";
+  const v=$("sacIn").value.trim();if(!v){$("sacErr").textContent="Type a "+KIND[$("sacKind").value].lab.toLowerCase()+" to launch for.";$("sacIn").focus();return}
+  setKind($("sacKind").value);$("fWith").value=v;openSheet();setTimeout(()=>$("fName").focus(),50)});
+
+/* ===== live data ===== */
+function ago(ts){const s=(Date.now()-ts)/1000;if(s<60)return"just now";if(s<3600)return Math.floor(s/60)+"m ago";if(s<86400)return Math.floor(s/3600)+"h ago";return Math.floor(s/86400)+"d ago"}
+async function load(){
+  const [cR,lR]=await Promise.all([
+    fetch(API+"/api/coins").then(r=>r.ok?r.json():[]).catch(()=>[]),
+    fetch(API+"/api/creators").then(r=>r.ok?r.json():[]).catch(()=>[])]);
+  const coins=Array.isArray(cR)?cR:[],cr=Array.isArray(lR)?lR:[];
+  CREATORS=cr;renderTop();if(cur.who!=="yourcode")showCard(cur.type,cur.who);
+  const by=Object.fromEntries(cr.map(c=>[c.key,c]));
+  if(coins.length){
+    $("coinsEmpty").hidden=true;$("coins").hidden=false;$("coinCount").textContent=coins.length+" live";
+    $("coins").innerHTML=coins.slice(0,24).map(c=>{const e=by[c.pairType+":"+c.pairWith];
+      return `<a class="cc" href="https://pump.fun/coin/${esc(c.mint)}" target="_blank" rel="noopener"><img src="${esc(c.image)}" alt="" loading="lazy"><span class="t"><b>${esc(c.name)} <span class="muted">$${esc(c.ticker)}</span></b><small>Fees to <em>${esc(label(c.pairType,c.pairWith))}</em> · ${e&&e.earned?sol(e.earned)+" SOL":ago(c.created_at)}</small></span></a>`}).join("");
+  }
+  if(cr.length){
+    $("lbEmpty").hidden=true;$("lb").hidden=false;
+    $("lb").innerHTML=cr.slice(0,10).map((c,i)=>`<div class="lr"><span class="rk">${i+1}</span><span class="w"><b>${esc(label(c.type,c.who))}</b><small>${c.coins} coin${c.coins===1?"":"s"} · ${c.verified?'<span class="ver">verified</span>':"waiting to claim"}</small></span><span class="v">${sol(c.earned)}<small>SOL</small></span></div>`).join("");
+  }
+  /* live strip: only real items */
+  const items=[...coins.slice(0,12).map(c=>`<span>New coin <b>$${esc(c.ticker)}</b> for <em>${esc(label(c.pairType,c.pairWith))}</em></span>`),
+               ...cr.filter(c=>c.earned>0).slice(0,8).map(c=>`<span><em>${sol(c.earned)} SOL</em> earned by <b>${esc(label(c.type,c.who))}</b></span>`)];
+  if(items.length>=3){$("strip").hidden=false;$("track").innerHTML=items.join("")+items.join("")}
+}
+load();setInterval(load,30000);
+fetch(API+"/api/tick",{keepalive:true}).catch(()=>{});
+
+/* ===== creator lookup + share card ===== */
+let CREATORS=[],cur={type:"code",who:"yourcode"};
+const KLONG={code:"Support-A-Creator code",island:"Island code",x:"X account"};
+function norm(t,v){v=String(v||"").trim().replace(/^@/,"");if(t==="island"){const d=v.replace(/\D/g,"");return d.length===12?d.slice(0,4)+"-"+d.slice(4,8)+"-"+d.slice(8):null}
+  v=v.toLowerCase();if(t==="code")return /^[a-z0-9._-]{3,16}$/.test(v)?v:null;return /^[a-z0-9_]{1,15}$/.test(v)?v:null}
+function showCard(t,who){
+  cur={type:t,who};const c=CREATORS.find(x=>x.type===t&&x.who===who)||{earned:0,paid:0,waiting:0,coins:0,verified:false};
+  $("scWho").textContent=label(t,who);$("scKind").textContent=KLONG[t];
+  $("scWho").style.fontSize=label(t,who).length>12?"26px":"34px";
+  $("scEarned").textContent=sol(c.earned);$("scWait").textContent=sol(c.waiting);$("scCoins").textContent=c.coins;$("scPaid").textContent=sol(c.paid);
+  $("scStamp").textContent=c.verified?"VERIFIED":"NOT CLAIMED";$("scStamp").className="stamp"+(c.verified?"":" wait");
+  return c;
+}
+const lkSync=()=>{const k=$("lkKind").value;$("lkIn").placeholder=k==="island"?"1234-5678-9012":k==="x"?"@handle":"Creator code"};
+$("lkKind").addEventListener("change",lkSync);lkSync();
+$("lk").addEventListener("submit",e=>{e.preventDefault();const t=$("lkKind").value,w=norm(t,$("lkIn").value);
+  if(!w){$("lkMsg").textContent=t==="island"?"An island code has 12 digits, like 1234-5678-9012.":t==="code"?"Creator codes are 3–16 letters, numbers, dots, dashes or underscores.":"That doesn't look like an X handle.";return}
+  const c=showCard(t,w);
+  $("lkMsg").textContent=c.coins?`${label(t,w)} has ${c.coins} coin${c.coins===1?"":"s"} and ${sol(c.earned)} SOL earned so far.`:`No coins point at ${label(t,w)} yet. Be the first.`;
+  if(innerWidth<1020)$("scard").scrollIntoView({behavior:reduce?"auto":"smooth",block:"center"});
+});
+function renderTop(){if(!CREATORS.length)return;$("lkTop").hidden=false;
+  $("lkTop").innerHTML=CREATORS.slice(0,6).map(c=>`<button type="button" data-t="${esc(c.type)}" data-w="${esc(c.who)}">${esc(label(c.type,c.who))}</button>`).join("")}
+$("lkTop").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;$("lkKind").value=b.dataset.t;lkSync();$("lkIn").value=b.dataset.w;$("lk").requestSubmit()});
+$("scLaunch").addEventListener("click",()=>{setKind(cur.type);$("fWith").value=cur.type==="x"?"@"+cur.who:cur.who;openSheet()});
+$("scPost").addEventListener("click",()=>{const c=CREATORS.find(x=>x.type===cur.type&&x.who===cur.who);
+  const txt=c&&c.coins?`${label(cur.type,cur.who)} has earned ${sol(c.earned)} SOL from coins launched on Codes.\n\nLaunch one for your favourite Fortnite creator:`:`Launching a coin for ${label(cur.type,cur.who)} on Codes. Every creator fee goes to them.`;
+  open("https://x.com/intent/post?text="+encodeURIComponent(txt)+"&url="+encodeURIComponent("https://httpss.lol/codes"),"_blank","noopener")});
+function rr(x,a,b,w,h,r){x.beginPath();x.roundRect(a,b,w,h,r)}
+$("scDl").addEventListener("click",async()=>{
+  try{await document.fonts.ready}catch(_){}
+  const W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");
+  const c=CREATORS.find(q=>q.type===cur.type&&q.who===cur.who)||{earned:0,waiting:0,coins:0,paid:0,verified:false};
+  let g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#ffd23f");g.addColorStop(.45,"#7c5cff");g.addColorStop(1,"#3b82f6");x.fillStyle=g;rr(x,0,0,W,H,72);x.fill();
+  g=x.createRadialGradient(W/2,0,40,W/2,H*.3,H);g.addColorStop(0,"#2a2580");g.addColorStop(.6,"#0c0c28");x.fillStyle=g;rr(x,4,4,W-8,H-8,68);x.fill();
+  x.save();x.translate(W/2,H*.34);x.fillStyle="rgba(255,210,63,.045)";for(let i=0;i<20;i++){x.rotate(Math.PI/10);x.beginPath();x.moveTo(0,0);x.arc(0,0,900,0,.1);x.fill()}x.restore();
+  x.textBaseline="alphabetic";x.fillStyle="#ffd23f";x.font="600 34px 'Chakra Petch',sans-serif";x.fillText("CODES",72,120);
+  const st=c.verified?"VERIFIED":"NOT CLAIMED";x.font="600 30px 'Chakra Petch',sans-serif";const sw=x.measureText(st).width+48;
+  x.fillStyle=c.verified?"rgba(61,220,151,.16)":"rgba(255,210,63,.16)";rr(x,W-72-sw,82,sw,56,28);x.fill();x.fillStyle=c.verified?"#3ddc97":"#ffd23f";x.fillText(st,W-72-sw+24,121);
+  const name=label(cur.type,cur.who);let fs=130;x.font=`600 ${fs}px 'Chakra Petch',sans-serif`;while(x.measureText(name).width>W-144&&fs>50){fs-=6;x.font=`600 ${fs}px 'Chakra Petch',sans-serif`}
+  x.fillStyle="#f3f1ff";x.fillText(name,72,700);x.fillStyle="#a19dc9";x.font="400 38px Rubik,sans-serif";x.fillText(KLONG[cur.type],72,760);
+  const cells=[["SOL earned",sol(c.earned)],["Waiting",sol(c.waiting)],["Coins",String(c.coins)],["Paid out",sol(c.paid)]];
+  cells.forEach(([k,v],i)=>{const cx=72+(i%2)*474,cy=820+Math.floor(i/2)*190;x.fillStyle="rgba(7,7,26,.65)";rr(x,cx,cy,462,170,28);x.fill();x.strokeStyle="#24244f";x.lineWidth=2;x.stroke();
+    x.fillStyle="#6f6b99";x.font="400 30px Rubik,sans-serif";x.fillText(k,cx+30,cy+56);x.fillStyle="#f3f1ff";x.font="600 64px 'Chakra Petch',sans-serif";x.fillText(v,cx+30,cy+136)});
+  x.fillStyle="#ffd23f";rr(x,72,1236,56,56,14);x.fill();x.strokeStyle="#07071a";x.lineWidth=6;x.lineCap="round";x.lineJoin="round";
+  x.beginPath();x.moveTo(95,1250);x.lineTo(84,1264);x.lineTo(95,1278);x.moveTo(105,1250);x.lineTo(116,1264);x.lineTo(105,1278);x.stroke();
+  x.fillStyle="#f3f1ff";x.font="500 34px Rubik,sans-serif";x.fillText("httpss.lol/codes",150,1276);x.fillStyle="#6f6b99";x.textAlign="right";x.fillText("$CODES",W-72,1276);
+  const a=document.createElement("a");a.download=`codes-${cur.who}.png`;a.href=cv.toDataURL("image/png");a.click();
+});
+
+/* ===== claim ===== */
+const syncClaim=()=>{const k=KIND[$("cType").value];$("cWhoL").textContent=k.lab;$("cWho").placeholder=k.ph};
+$("cType").addEventListener("change",syncClaim);syncClaim();
+$("cf").addEventListener("submit",async e=>{e.preventDefault();$("cErr").textContent="";
+  if(!$("cWho").value.trim()){$("cErr").textContent="Add your "+KIND[$("cType").value].lab.toLowerCase()+".";return}
+  if(!$("cWallet").value.trim()){$("cErr").textContent="Add the wallet you want to get paid to.";return}
+  $("cGo").disabled=true;$("cGo").textContent="Creating your code…";
+  try{const r=await fetch(API+"/api/claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pairType:$("cType").value,pairWith:$("cWho").value,wallet:$("cWallet").value,contact:$("cContact").value})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Couldn't create your claim. Try again in a minute.");
+    $("cf").hidden=true;$("cOk").hidden=false;$("cCode").textContent=j.code;$("cId").textContent=j.id;
+    $("cHow").textContent=$("cType").value==="island"?"Add this code to your island's description, then send us your claim id on X.":"Add this code to your X bio, then send us your claim id on X.";
+  }catch(err){$("cErr").textContent=err.message;$("cGo").disabled=false;$("cGo").textContent="Get my claim code"}});
+
+/* ===== launch sheet ===== */
+const sheet=$("sheet");let kind="code",img=null,poll=null;
+function setKind(k){kind=k;document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));const m=KIND[k];$("fWithL").textContent=m.lab;$("fWith").placeholder=m.ph;$("fWithH").textContent=m.hint}
+function openSheet(){sheet.showModal()}
+$("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setKind(b.dataset.k)});
+document.querySelectorAll("[data-launch]").forEach(b=>b.addEventListener("click",openSheet));
+$("sheetX").addEventListener("click",()=>sheet.close());
+$("fImg").addEventListener("change",()=>{const f=$("fImg").files[0];if(!f)return;
+  if(f.size>3*1024*1024){$("fErr").textContent="That picture is over 3 MB. Pick a smaller one.";return}
+  const r=new FileReader();r.onload=()=>{img={type:f.type,b64:String(r.result).split(",")[1]};$("fImgPrev").src=r.result;$("fImgTxt").textContent=f.name;$("fErr").textContent=""};r.readAsDataURL(f)});
+$("lf").addEventListener("submit",async e=>{e.preventDefault();$("fErr").textContent="";
+  if(!$("fWith").value.trim()){$("fErr").textContent="Add the "+KIND[kind].lab.toLowerCase()+" the fees go to.";return}
+  if(!$("fName").value.trim()){$("fErr").textContent="Add a name for the coin.";return}
+  if(!$("fTicker").value.trim()){$("fErr").textContent="Add a ticker.";return}
+  if(!img){$("fErr").textContent="Add a picture for the coin.";return}
+  $("fGo").disabled=true;$("fGo").textContent="Creating launch wallet…";
+  try{const r=await fetch(API+"/api/launch",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+      name:$("fName").value,ticker:$("fTicker").value,description:$("fDesc").value,pairType:kind,pairWith:$("fWith").value,
+      imageBase64:img.b64,imageType:img.type,socials:{x:$("fX").value,tg:$("fTg").value,web:$("fWeb").value}})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Couldn't create the launch. Try again in a minute.");
+    startPay(j);
+  }catch(err){$("fErr").textContent=err.message;$("fGo").disabled=false;$("fGo").textContent="Create launch wallet"}});
+$("pCopy").addEventListener("click",()=>navigator.clipboard.writeText($("pWallet").textContent).then(()=>flash($("pCopy"),"Copied")));
+function startPay(j){
+  $("lf").hidden=true;$("pay").hidden=false;$("sheetTitle").textContent="Send the SOL";
+  $("pAmt").textContent=j.needSol+" SOL";$("pWallet").textContent=j.wallet;$("pId").textContent=j.id;
+  clearInterval(poll);
+  poll=setInterval(async()=>{fetch(API+"/api/tick?claims=0").catch(()=>{});
+    try{const s=await fetch(API+"/api/launch/"+j.id).then(r=>r.json());
+      if(s.status==="launching")$("pStatTxt").textContent="SOL received. Creating your coin on pump.fun…";
+      if(s.status==="live"){clearInterval(poll);$("sheetTitle").textContent="It's live";$("pStat").innerHTML=`<span>$${esc(s.ticker)} is live and its fees go to ${esc(label(s.pairType,s.pairWith))}. <a href="https://pump.fun/coin/${esc(s.mint)}" target="_blank" rel="noopener" style="color:var(--gold);font-weight:600">Open on pump.fun →</a></span>`;load()}
+      if(s.status==="failed"){clearInterval(poll);$("pStat").innerHTML=`<span style="color:var(--bad)">${esc(s.error||"The launch failed.")}</span>`}
+    }catch(_){}},5000);
+}
+</script>
+</body></html>

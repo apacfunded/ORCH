@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quantum Launchpad</title>
+<link rel="icon" href="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261205_002338_c62ce45f-6935-4efd-ad15-8381c8a73ac9.png">
+<meta property="og:image" content="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261205_002338_c62ce45f-6935-4efd-ad15-8381c8a73ac9.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cinematic deep-space film poster; quiet, confident, few words
+   IDEA: the vault is a black hole. Quantum attacks fall in and never come back out
+   PICTURE: live particle black hole with accretion disk + lensed halo; click space to fire attacks into it
+   COLOUR and TYPE: space black, starlight white, accretion orange, one cold blue for attacks; Instrument Serif + Figtree + IBM Plex Mono
+   LAYOUT: full-screen hero, attack bench, orbiting coin system, flight path, launch form, FAQ, giant footer wordmark */
+:root{color-scheme:dark;--bg:#04050a;--card:rgba(11,13,22,.86);--line:rgba(255,255,255,.1);--ink:#f4efe6;--mute:#9c9eb0;--hot:#6fd0ff;--fire:#2f8dff;--cool:#ffb36b;--red:#ff5d4d;--r:20px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+#stars,.neb{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.neb{background:radial-gradient(55% 40% at 85% 8%,rgba(46,66,150,.2),transparent 70%),radial-gradient(50% 38% at 5% 55%,rgba(28,90,170,.16),transparent 70%),radial-gradient(45% 35% at 70% 95%,rgba(40,90,140,.12),transparent 70%)}
+main,header,footer{position:relative;z-index:1}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,18px)}
+.band{padding:clamp(72px,10vw,150px) 0}
+h1,h2,h3{margin:0;font-weight:400;text-wrap:balance}
+h1,h2{font-family:"Instrument Serif",Georgia,serif;letter-spacing:-.015em}
+h2{font-size:clamp(40px,6vw,84px);line-height:.98}
+h2 em,h1 em{font-style:italic;color:var(--hot)}
+h3{font-weight:600;font-size:19px}
+.lede{color:var(--mute);font-size:17px;max-width:54ch;margin:0}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 26px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:#07080d;font:600 15px Figtree,sans-serif;cursor:pointer;text-decoration:none;overflow:hidden;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 40px rgba(111,208,255,.28)}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:rgba(4,5,10,.5);color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--hot);box-shadow:none}
+.btn svg{width:16px;height:16px;transition:transform .25s}.btn:hover svg{transform:translateX(3px)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:3px;border-radius:10px}
+.rv{opacity:0;transform:translateY(36px);transition:opacity 1s ease,transform 1s cubic-bezier(.2,.8,.2,1);transition-delay:var(--d,0s)}
+.rv.in{opacity:1;transform:none}
+.eg{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas><div class="neb" aria-hidden="true"></div>
+
+<style>
+header{position:sticky;top:0;z-index:50;transition:background .4s,border-color .4s;border-bottom:1px solid transparent}
+header.sc{background:rgba(4,5,10,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--line)}
+.nav{display:flex;align-items:center;gap:24px;height:72px}
+.logo{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font:400 26px "Instrument Serif",serif}
+.lgm{position:relative;width:36px;height:36px;flex:none}.lgm svg{width:36px;height:36px;animation:spin 14s linear infinite}.lgm img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;display:none;box-shadow:0 0 18px rgba(47,141,255,.55)}.lgm.ok img{display:block}.lgm.ok svg{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.links{display:flex;gap:2px;margin-left:auto}
+.links a{color:var(--mute);text-decoration:none;font-size:15px;padding:10px 14px;border-radius:999px;transition:color .2s}
+.links a:hover{color:var(--ink)}
+.nav .btn{min-height:44px;padding:0 20px;font-size:14px}
+@media(max-width:760px){.links{display:none}.nav>.btn{margin-left:auto}}
+</style>
+<header id="hd"><div class="wrap nav">
+  <a class="logo" href="#top" aria-label="Quantum home"><span class="lgm"><svg viewBox="0 0 32 32" fill="none"><g stroke="#6fd0ff" stroke-width="1.5"><ellipse cx="16" cy="16" rx="14" ry="5.2"/><ellipse cx="16" cy="16" rx="14" ry="5.2" transform="rotate(60 16 16)"/><ellipse cx="16" cy="16" rx="14" ry="5.2" transform="rotate(120 16 16)"/></g><circle cx="16" cy="16" r="3" fill="#fff"/></svg><img src="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261205_002338_c62ce45f-6935-4efd-ad15-8381c8a73ac9.png" alt="" onload="this.parentNode.classList.add('ok')"></span>Quantum</a>
+  <nav class="links" aria-label="Main"><a href="#bench">Attack test</a><a href="#orbit">Vault</a><a href="#how">How it works</a><a href="#launch">Launch</a><a href="#faq">FAQ</a></nav>
+  <a class="btn" href="#launch">Launch a coin</a>
+</div></header>
+
+<main>
+<style>
+.hero{position:relative;min-height:max(100svh,780px);margin-top:-72px;padding-top:72px;display:flex;flex-direction:column;overflow:hidden;cursor:crosshair}
+#hole{position:absolute;inset:0;width:100%;height:100%}
+.glow{position:absolute;width:10px;height:10px;border-radius:50%;pointer-events:none;box-shadow:0 0 260px 170px rgba(47,141,255,.16),0 0 110px 60px rgba(111,208,255,.14);animation:breathe 6s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.6}}
+.copy{position:relative;text-align:center;padding:clamp(20px,4vh,48px) 18px 0;pointer-events:none}
+.copy a,.copy button{pointer-events:auto}
+.pill{display:inline-flex;align-items:center;gap:10px;padding:8px 16px 8px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(4,5,10,.6);font-size:14px;color:var(--mute);animation:fade 1s .1s both}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--hot);animation:ping 2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(111,208,255,.6)}70%{box-shadow:0 0 0 10px rgba(111,208,255,0)}100%{box-shadow:0 0 0 0 rgba(111,208,255,0)}}
+h1{font-size:clamp(44px,6.6vw,100px);line-height:.95;margin:18px auto 18px}
+.ln{display:block;overflow:hidden;padding-bottom:.1em;margin-bottom:-.1em}
+.ln>span{display:block;transform:translateY(112%);animation:up 1.2s cubic-bezier(.16,.84,.2,1) forwards}
+.ln:nth-child(2)>span{animation-delay:.13s}.ln:nth-child(3)>span{animation-delay:.26s}
+@keyframes up{to{transform:none}}
+@keyframes fade{from{opacity:0;transform:translateY(12px)}}
+.copy .lede{margin:0 auto;animation:fade 1s .6s both;text-shadow:0 2px 20px #04050a}
+.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:28px;animation:fade 1s .75s both}
+.stage{flex:1;min-height:340px}
+.hud{position:relative;display:flex;justify-content:space-between;align-items:end;gap:14px;flex-wrap:wrap;padding:0 max(4vw,18px) 22px;font-size:13px;color:var(--mute);pointer-events:none}
+.hud b{display:block;font-weight:500;font-size:clamp(20px,2.4vw,30px);color:var(--ink)}
+.hud .mid{text-align:center;flex:1;min-width:200px;color:var(--cool);min-height:1.6em}
+.hud .rt{text-align:right}
+@media(max-width:600px){.hud .mid{order:3;flex-basis:100%}}
+</style>
+<section class="hero" id="top">
+  <div class="glow" id="glow"></div><canvas id="hole" aria-hidden="true"></canvas>
+  <div class="copy">
+    <span class="pill"><span class="dot"></span>Quantum-proof launchpad on Solana</span>
+    <h1><span class="ln"><span>Beyond the reach of</span></span><span class="ln"><span><em>quantum</em> computers.</span></span></h1>
+    <p class="lede">Every coin launched on Quantum keeps its fees and dev bag past the event horizon, in hash-based vaults. Safe from quantum AI hacking.</p>
+    <div class="cta"><a class="btn" href="#launch">Launch a coin<svg viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a><button class="btn ghost" id="volley" type="button">Fire a quantum attack</button></div>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="hud mono">
+    <div>Attacks swallowed<b id="swc">0</b></div>
+    <div class="mid" id="log">Tap anywhere in space to attack the vault</div>
+    <div class="rt">Vaults cracked<b>0</b></div>
+  </div>
+</section>
+
+<style>
+.ticker{border-block:1px solid var(--line);background:rgba(4,5,10,.7);overflow:hidden;white-space:nowrap}
+.tk{display:inline-flex;gap:48px;padding:15px 0;animation:tk 46s linear infinite;font-size:14px;color:var(--mute)}
+.tk b{color:var(--hot);font-weight:500}
+@keyframes tk{to{transform:translateX(-50%)}}
+</style>
+<div class="ticker" aria-hidden="true"><div class="tk mono" id="tk"></div></div>
+
+<style>
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-bottom:1px solid var(--line)}
+.nums div{padding:clamp(28px,5vw,64px) 12px;text-align:center;border-left:1px solid var(--line)}
+.nums div:first-child{border-left:0}
+.nums b{display:block;font:400 clamp(44px,8vw,120px)/1 "Instrument Serif",serif;white-space:nowrap}
+.nums span{color:var(--mute);font-size:15px}
+@media(max-width:600px){.nums{grid-template-columns:1fr}.nums div{border-left:0;border-top:1px solid var(--line);padding:26px 12px}.nums div:first-child{border-top:0}}
+</style>
+
+<style>
+.head{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:24px 48px;align-items:end;margin-bottom:clamp(32px,5vw,60px)}
+@media(max-width:820px){.head{grid-template-columns:1fr}}
+.bench{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.rig{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:clamp(20px,2.6vw,30px);overflow:hidden;transition:border-color .5s,box-shadow .5s}
+.rig.bad{border-color:rgba(255,93,77,.7);box-shadow:0 0 80px rgba(255,93,77,.14);animation:shake .5s}
+.rig.good{border-color:rgba(111,208,255,.75);box-shadow:0 0 90px rgba(111,208,255,.14)}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+.rtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}
+.tag{font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap;transition:all .3s}
+.rig.bad .tag{color:#fff;background:var(--red);border-color:var(--red)}
+.rig.good .tag{color:#07080d;background:var(--hot);border-color:var(--hot)}
+.sub{color:var(--mute);font-size:14px;margin:0 0 20px}
+.key{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;font-size:15px;padding:14px;border-radius:14px;background:rgba(0,0,0,.5);border:1px solid var(--line)}
+.key i{font-style:normal;text-align:center;padding:5px 0;border-radius:5px;transition:background .25s,color .25s,transform .25s}
+.key i.hit{background:rgba(255,93,77,.2);color:var(--red);transform:scale(1.08)}
+.key i.try{color:var(--cool);background:rgba(255,179,107,.1)}
+.meter{margin-top:20px;font-size:13px;color:var(--mute)}
+.meter .row{display:flex;justify-content:space-between;margin-bottom:7px}
+.bar{height:6px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+.bar b{display:block;height:100%;width:0;background:var(--red);border-radius:999px}
+.rig#rigB .bar b{background:var(--hot)}
+.verdict{margin-top:18px;min-height:26px;font-size:16px}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:14px 40px;margin-top:18px;padding:20px clamp(20px,2.6vw,30px);border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
+.qc{font-size:13px;color:var(--mute)}.qc b{display:block;color:var(--ink);font-size:22px;font-weight:500}
+.ctrl .btn{margin-left:auto}
+@media(max-width:820px){.bench{grid-template-columns:1fr}.key{grid-template-columns:repeat(8,minmax(0,1fr))}.ctrl .btn{margin-left:0;width:100%}}
+</style>
+<section class="band" id="bench"><div class="wrap">
+  <div class="head"><h2 class="rv">Point a quantum computer <em>at it.</em></h2>
+    <p class="lede rv" style="--d:.1s">Normal wallets sign with elliptic curves, and a big enough quantum computer can pull the private key out of the public one. Quantum vaults sign with hashes. There is nothing to pull.</p></div>
+  <div class="bench">
+    <div class="rig rv" id="rigA">
+      <div class="rtop"><h3>Normal launchpad wallet</h3><span class="tag mono" id="tagA">Ed25519</span></div>
+      <p class="sub">Elliptic-curve key. The public key sits on-chain for anyone to study.</p>
+      <div class="key mono" id="keyA"></div>
+      <div class="meter"><div class="row"><span>Private key recovered</span><span class="mono" id="pA">0%</span></div><div class="bar"><b id="bA"></b></div></div>
+      <div class="verdict" id="vA">&nbsp;</div>
+    </div>
+    <div class="rig rv" id="rigB" style="--d:.12s">
+      <div class="rtop"><h3>Quantum vault</h3><span class="tag mono" id="tagB">Winternitz</span></div>
+      <p class="sub">One-time hash signature. The key is replaced after every use.</p>
+      <div class="key mono" id="keyB"></div>
+      <div class="meter"><div class="row"><span>Private key recovered</span><span class="mono" id="pB">0%</span></div><div class="bar"><b id="bB"></b></div></div>
+      <div class="verdict" id="vB">&nbsp;</div>
+    </div>
+  </div>
+  <div class="ctrl rv">
+    <span class="qc">Logical qubits online<b class="mono" id="qn">0</b></span>
+    <span class="qc">Algorithm<b class="mono">Shor's</b></span>
+    <button class="btn" id="run" type="button">Run quantum attack</button>
+  </div>
+</div></section>
+
+<style>
+.og{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:clamp(20px,4vw,56px);align-items:center}
+.sys{position:relative;aspect-ratio:1/.7;width:100%}
+.ring{position:absolute;left:50%;top:50%;border:1px dashed rgba(255,255,255,.16);border-radius:50%;transform:translate(-50%,-50%)}
+.core{position:absolute;left:50%;top:50%;width:13%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#000;box-shadow:0 0 0 2px rgba(200,235,255,.9),0 0 40px 8px rgba(47,141,255,.55),0 0 120px 40px rgba(47,141,255,.2)}
+.core::after{content:"";position:absolute;inset:38% -70%;border-radius:50%;border:2px solid rgba(111,208,255,.75);transform:rotate(-14deg);box-shadow:0 0 18px rgba(47,141,255,.6)}
+.coin{position:absolute;display:grid;justify-items:center;gap:6px;background:none;border:0;padding:6px;color:var(--ink);cursor:pointer;font:500 12px "IBM Plex Mono",monospace;will-change:left,top,transform}
+.coin .pl{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#e2f4ff,#3da8ff 45%,#0f3a7a 82%,#040d20);box-shadow:inset -6px -6px 12px rgba(0,0,0,.6);filter:hue-rotate(var(--h));transition:box-shadow .3s}
+.coin.sel .pl{box-shadow:inset -6px -6px 12px rgba(0,0,0,.6),0 0 0 3px #04050a,0 0 0 5px var(--ink),0 0 30px rgba(255,255,255,.4)}
+.coin span{padding:2px 8px;border-radius:999px;background:rgba(4,5,10,.8)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:clamp(22px,2.8vw,32px)}
+.panel .nm{font:400 clamp(34px,4vw,52px)/1 "Instrument Serif",serif;margin:8px 0 2px}
+.panel .tk2{color:var(--hot)}
+.kv{display:grid;gap:0;margin-top:20px;font-size:14px}
+.kv div{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
+.kv span:first-child{color:var(--mute)}
+.kv span:last-child{font-family:"IBM Plex Mono",monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:900px){.og{grid-template-columns:1fr}.sys{aspect-ratio:1/.82}}
+</style>
+<section class="band" id="orbit" style="padding-top:0"><div class="wrap">
+  <div class="head"><h2 class="rv">Held in orbit, <em>out of reach.</em></h2>
+    <p class="lede rv" style="--d:.1s">Every coin gets its own vault, and three things live inside it. Tap one to look closer.</p></div>
+  <div class="og">
+    <div class="sys rv" id="sys"><div class="ring" style="width:44%;height:44%"></div><div class="ring" style="width:70%;height:70%"></div><div class="ring" style="width:90%;height:90%"></div><div class="core"></div></div>
+    <aside class="panel rv" style="--d:.12s" aria-live="polite">
+      <span class="tk2 mono" id="oT">FEES</span>
+      <div class="nm" id="oN">Creator fees</div>
+      <p class="lede" id="oP" style="margin-top:14px;font-size:16px"></p>
+      <div class="kv">
+        <div><span>Signed with</span><span>One-time hash keys</span></div>
+        <div><span>Quantum attacks</span><span style="color:var(--hot)">Swallowed</span></div>
+      </div>
+    </aside>
+  </div>
+</div></section>
+
+<style>
+.path{width:100%;height:auto;display:block;margin-bottom:8px;overflow:visible}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.step{padding:clamp(22px,2.8vw,32px);border-radius:var(--r);border:1px solid var(--line);background:var(--card);transition:transform .4s cubic-bezier(.2,.8,.2,1),border-color .4s}
+.step:hover{transform:translateY(-6px);border-color:rgba(111,208,255,.5)}
+.step .n{font:400 56px/1 "Instrument Serif",serif;color:var(--hot);margin-bottom:22px}
+.step p{color:var(--mute);margin:8px 0 0;font-size:15px}
+.trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:clamp(22px,2.8vw,32px)}
+.tile p{color:var(--mute);font-size:14px;margin:4px 0 0}
+.big{font:400 clamp(40px,4.6vw,64px)/1 "Instrument Serif",serif;margin:18px 0 6px;white-space:nowrap}
+.rot{margin-top:16px;display:grid;gap:8px;font-size:13px}
+.rot div{padding:11px 13px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid var(--line);transition:all .6s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rot .used{text-decoration:line-through;opacity:.35;transform:translateX(10px)}
+.rot .new{border-color:var(--hot);color:var(--hot)}
+.split{display:grid;gap:14px;margin-top:18px;font-size:14px}
+.split .row{display:flex;justify-content:space-between;color:var(--mute);margin-bottom:6px}
+.split .bar b{background:var(--hot);transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
+@media(max-width:860px){.steps,.trio{grid-template-columns:1fr}}
+</style>
+<section class="band" id="how" style="padding-top:0"><div class="wrap">
+  <div class="head"><h2 class="rv">Three stages <em>to orbit.</em></h2><p class="lede rv" style="--d:.1s">You launch like normal. Quantum handles the vault.</p></div>
+  <svg class="path" id="path" viewBox="0 0 1200 110" fill="none" aria-hidden="true"><path d="M10 96 C 240 96, 300 20, 600 20 S 980 70, 1190 14" stroke="rgba(255,255,255,.14)" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round"/><path id="pfill" d="M10 96 C 240 96, 300 20, 600 20 S 980 70, 1190 14" stroke="#6fd0ff" stroke-width="2.5" stroke-linecap="round"/><circle id="pdot" r="7" fill="#f4efe6" style="filter:drop-shadow(0 0 10px #6fd0ff)"/></svg>
+  <div class="steps">
+    <div class="step rv"><div class="n">1</div><h3>Launch on pump.fun</h3><p>Your coin goes live through pump.fun. Same curve, same trading, same chart.</p></div>
+    <div class="step rv" style="--d:.1s"><div class="n">2</div><h3>The vault spins up</h3><p>Quantum opens a hash-based Winternitz vault for your coin and routes its fees inside.</p></div>
+    <div class="step rv" style="--d:.2s"><div class="n">3</div><h3>Claim with a fresh key</h3><p>Every claim signs once, then the vault moves to a brand new key. Nothing is left to crack.</p></div>
+  </div>
+  <div class="trio">
+        <div class="tile rv"><h3>Keys never get reused</h3><p>Each signature burns its key.</p><div class="rot mono" id="rot"></div></div>
+    <div class="tile rv" style="--d:.1s"><h3>Where fees go</h3><div class="split" id="split">
+      <div><div class="row"><span>Coin creator</span><span class="mono">50%</span></div><div class="bar"><b data-w="50"></b></div></div>
+      <div><div class="row"><span>$QUANTUM buyback and burn</span><span class="mono">30%</span></div><div class="bar"><b data-w="30"></b></div></div>
+      <div><div class="row"><span>Platform</span><span class="mono">20%</span></div><div class="bar"><b data-w="20"></b></div></div></div></div>
+  </div>
+</div></section>
+
+<style>
+.lg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px;align-items:start}
+form.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:clamp(22px,3vw,36px);display:grid;gap:18px}
+.f2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+label{display:grid;gap:8px;font-size:14px;color:var(--mute)}
+input,textarea{font:16px Figtree,sans-serif;color:var(--ink);background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:14px;padding:13px 15px;min-height:50px;width:100%;transition:border-color .25s,box-shadow .25s}
+textarea{min-height:96px;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--hot);box-shadow:0 0 0 4px rgba(111,208,255,.12)}
+.chk{display:flex;align-items:center;gap:12px;color:var(--ink);font-size:15px;cursor:pointer;min-height:44px}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--hot)}
+.prev{position:sticky;top:96px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:clamp(22px,3vw,36px);text-align:center;overflow:hidden}
+.planet{position:relative;width:150px;height:150px;margin:18px auto 26px;animation:bob 7s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.planet .b{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font:400 64px "Instrument Serif",serif;color:rgba(255,255,255,.92);background:radial-gradient(circle at 32% 28%,#e2f4ff,#3da8ff 42%,#0f3a7a 80%,#040d20);box-shadow:inset -22px -22px 44px rgba(0,0,0,.65),0 0 80px rgba(61,168,255,.3);filter:hue-rotate(var(--h,0deg));transition:filter .9s}
+.planet .rg{position:absolute;inset:36% -26%;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-bottom-color:rgba(255,255,255,.9);transform:rotate(-16deg)}
+.prev .nm{font:400 38px/1.05 "Instrument Serif",serif;overflow-wrap:anywhere}
+.prev .tk2{color:var(--hot)}
+.pd{color:var(--mute);font-size:14px;margin:12px auto 0;max-width:36ch;overflow-wrap:anywhere}
+.prev .kv{text-align:left}
+@media(max-width:900px){.lg{grid-template-columns:1fr}.prev{position:static}}
+@media(max-width:600px){.f2{grid-template-columns:1fr}}
+</style>
+<section class="band" id="launch" style="padding-top:0"><div class="wrap">
+  <div class="head"><h2 class="rv">Send a coin <em>to space.</em></h2><p class="lede rv" style="--d:.1s">Type it in and watch your coin's planet and vault take shape.</p></div>
+  <div class="lg">
+    <form class="card rv" id="lf" novalidate>
+      <div class="f2"><label>Coin name<input id="fn" maxlength="32" placeholder="Your coin" autocomplete="off"></label><label>Ticker<input id="ft" maxlength="10" placeholder="TICKER" autocomplete="off"></label></div>
+      <label>Description<textarea id="fd" maxlength="200" placeholder="What is your coin about?"></textarea></label>
+      <div class="f2"><label>Dev buy (SOL)<input id="fb" type="number" min="0" max="20" step="0.1" placeholder="0" inputmode="decimal"></label><label>X link (optional)<input id="fx" placeholder="https://x.com/yourcoin" autocomplete="off"></label></div>
+      <label class="chk"><input type="checkbox" id="fl" checked>Lock my dev bag in the vault</label>
+      <button class="btn" type="submit">Launch with Quantum</button>
+      <p class="eg" style="margin:0">Launching opens with the $QUANTUM token. This form is a preview.</p>
+    </form>
+    <aside class="prev rv" style="--d:.12s" aria-live="polite">
+      <div class="planet" id="pp"><div class="b" id="pav">Y</div><div class="rg"></div></div>
+      <div class="nm" id="pn">Your coin</div><span class="tk2 mono" id="pt">$TICKER</span>
+      <p class="pd" id="pdsc"></p>
+      <div class="kv">
+        <div><span>Vault</span><span>Created at launch</span></div>
+        <div><span>Dev buy</span><span id="pb">0 SOL</span></div>
+        <div><span>Dev bag</span><span id="pl">Locked in vault</span></div>
+        <div><span>Quantum proof</span><span style="color:var(--hot)">Yes</span></div>
+      </div>
+    </aside>
+  </div>
+</div></section>
+
+<style>
+.fq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:24px 56px;align-items:start}
+.faq{display:grid}
+details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;padding:24px 0;font-size:clamp(18px,2vw,22px);display:flex;justify-content:space-between;gap:16px;align-items:center;min-height:56px;transition:color .2s}
+summary:hover{color:var(--hot)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:14px;height:14px;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+details[open] summary::after{transform:rotate(135deg)}
+details p{margin:0;padding:0 0 26px;color:var(--mute);max-width:60ch;animation:fade .5s}
+@media(max-width:820px){.fq{grid-template-columns:1fr}}
+</style>
+<section class="band" id="faq" style="padding-top:0"><div class="wrap fq">
+  <h2 class="rv">Ground <em>control.</em></h2>
+  <div class="faq rv" style="--d:.1s">
+    <details open><summary>Is it really safe from quantum hacking?</summary><p>Yes. Normal Solana wallets use elliptic-curve keys, which a large quantum computer could break. Quantum vaults use Winternitz one-time signatures, built only from hashes. The quantum attack that breaks curves has nothing to work on.</p></details>
+    <details><summary>Do I trade any differently?</summary><p>No. Coins launch and trade on pump.fun as usual. The vault only guards the fees, the dev bag and the launch reserve.</p></details>
+    <details><summary>Why does the key change every time?</summary><p>A one-time signature is safe because each key signs once. After every claim the vault moves to a fresh key by itself.</p></details>
+    <details><summary>What does $QUANTUM do?</summary><p>30% of every launched coin's fees buy back and burn $QUANTUM. More launches, more burns.</p></details>
+    <details><summary>When can I launch?</summary><p>Launching opens with the $QUANTUM token. Follow on X for the date.</p></details>
+  </div>
+</div></section>
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);padding:clamp(40px,6vw,80px) 0 28px;overflow:hidden;background:linear-gradient(transparent,rgba(47,141,255,.07))}
+.fw{font:400 clamp(72px,22vw,330px)/.82 "Instrument Serif",serif;letter-spacing:-.03em;text-align:center;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.3);background:linear-gradient(100deg,transparent 40%,rgba(111,208,255,.9) 50%,transparent 60%) 200% 0/250% 100% no-repeat;-webkit-background-clip:text;background-clip:text;animation:sheen 7s linear infinite;user-select:none}
+@keyframes sheen{to{background-position:-100% 0}}
+.fl{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-top:36px;color:var(--mute);font-size:14px}
+.fl a{color:var(--mute);text-decoration:none;padding:6px 0}.fl a:hover{color:var(--hot)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140px);background:#0e101b;border:1px solid var(--hot);color:var(--ink);padding:15px 22px;border-radius:16px;font-size:15px;z-index:80;transition:transform .5s cubic-bezier(.2,.8,.2,1);max-width:calc(100vw - 32px);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.toast.on{transform:translate(-50%,0)}
+</style>
+<footer><div class="wrap">
+  <div class="fw" aria-hidden="true">Quantum</div>
+  <div class="fl"><span>Quantum · the quantum-proof launchpad on Solana</span><span><a href="https://x.com" target="_blank" rel="noopener">X</a> &nbsp;·&nbsp; <a href="#faq">FAQ</a> &nbsp;·&nbsp; <a href="#top">Back to top</a></span></div>
+</div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const SMALL=matchMedia('(max-width:700px)').matches;
+const HEX='0123456789abcdef',B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const rnd=(n,set=HEX)=>Array.from({length:n},()=>set[Math.random()*set.length|0]).join('');
+const fmt=n=>n.toLocaleString('en-US');
+const dpr=Math.min(devicePixelRatio||1,2);
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),3000)};
+const scramble=(el,txt)=>{if(RM){el.textContent=txt;return}let f=0;const G='01<>/|#*+=';cancelAnimationFrame(el._r);
+  const step=()=>{f++;let o='';for(let i=0;i<txt.length;i++)o+=(f>i*1.2+6||txt[i]==' ')?txt[i]:G[Math.random()*G.length|0];el.textContent=o;if(f<txt.length*1.2+7)el._r=requestAnimationFrame(step)};step()};
+
+/* header + reveal + counters */
+const hd=$('#hd');const onSc=()=>hd.classList.toggle('sc',scrollY>20);addEventListener('scroll',onSc,{passive:true});onSc();
+const count=el=>{const to=+el.dataset.count,t0=performance.now(),d=RM?0:2000;const step=t=>{const p=d?Math.min(1,(t-t0)/d):1;el.textContent=fmt(Math.round(to*(1-Math.pow(1-p,4))));if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('in');const c=e.target.querySelector('[data-count]');if(c)count(c);io.unobserve(e.target)}),{threshold:.14});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+
+/* pointer */
+let mx=0,my=0,pmx=0,pmy=0;
+addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
+
+/* starfield */
+const sc=$('#stars'),sx=sc.getContext('2d');let SW=0,SH=0;
+const stars=Array.from({length:SMALL?230:460},()=>({x:Math.random(),y:Math.random(),z:.15+Math.pow(Math.random(),2)*.85,p:Math.random()*6.28,w:Math.random()<.1}));
+const ssize=()=>{SW=innerWidth;SH=innerHeight;sc.width=SW*dpr;sc.height=SH*dpr;sx.setTransform(dpr,0,0,dpr,0,0)};
+let shoot=null,nextShoot=2500;
+const sdraw=t=>{sx.clearRect(0,0,SW,SH);const sy=scrollY;
+  for(const s of stars){let y=(s.y*SH-sy*s.z*.22)%SH;if(y<0)y+=SH;let x=s.x*SW-pmx*s.z*40;if(x<0)x+=SW;if(x>SW)x-=SW;
+    sx.globalAlpha=(.3+.7*s.z)*(.55+.45*Math.sin(t*.0012*(1+s.z*2)+s.p));sx.fillStyle=s.w?'#a8dcff':'#ffffff';const r=.6+s.z*1.5;sx.fillRect(x,y,r,r)}
+  sx.globalAlpha=1;
+  if(!RM){if(!shoot&&t>nextShoot){const a=.35+Math.random()*.4;shoot={x:Math.random()*SW*.8,y:Math.random()*SH*.4,vx:Math.cos(a)*16,vy:Math.sin(a)*16,l:1}}
+    if(shoot){const g=sx.createLinearGradient(shoot.x,shoot.y,shoot.x-shoot.vx*9,shoot.y-shoot.vy*9);g.addColorStop(0,`rgba(255,255,255,${shoot.l})`);g.addColorStop(1,'rgba(255,255,255,0)');
+      sx.strokeStyle=g;sx.lineWidth=1.6;sx.beginPath();sx.moveTo(shoot.x,shoot.y);sx.lineTo(shoot.x-shoot.vx*9,shoot.y-shoot.vy*9);sx.stroke();
+      shoot.x+=shoot.vx;shoot.y+=shoot.vy;shoot.l-=.022;if(shoot.l<=0){shoot=null;nextShoot=t+3500+Math.random()*6000}}}};
+
+/* black hole */
+const hero=$('#top'),hc=$('#hole'),hx=hc.getContext('2d'),stage=$('#stage'),glow=$('#glow');
+let HW=0,HH=0,cx=0,cy=0,Rs=80,heroOn=true;
+const hsize=()=>{const b=hero.getBoundingClientRect(),s=stage.getBoundingClientRect();HW=b.width;HH=b.height;hc.width=HW*dpr;hc.height=HH*dpr;hx.setTransform(dpr,0,0,dpr,0,0);
+  cx=HW/2;cy=s.top-b.top+s.height*.5;Rs=Math.min(HW*.105,s.height*.21,104);glow.style.left=cx-5+'px';glow.style.top=cy-5+'px'};
+const lerpC=t=>{const a=[240,250,255],b=[90,190,255],c=[26,70,190];const m=t<.45?[a,b,t/.45]:[b,c,(t-.45)/.55];return `rgb(${m[0].map((v,i)=>Math.round(v+(m[1][i]-v)*m[2])).join(',')})`};
+const D=Array.from({length:SMALL?1500:3000},()=>{const t=Math.pow(Math.random(),1.7),r=1.45+t*3.2;return{r,a:Math.random()*6.283,v:.02*Math.pow(r,-1.5),h:(Math.random()-.5)*.05*r,c:lerpC(t),al:(1-t*.65)*(.5+Math.random()*.5),s:.9+Math.random()*1.5}});
+const Hl=Array.from({length:SMALL?450:900},()=>{const t=Math.pow(Math.random(),2);return{rr:1.05+t*.55,a:Math.random()*6.283,v:.004+Math.random()*.004,c:lerpC(t*.7),al:(1-t*.8)*(.4+Math.random()*.6),s:.8+Math.random()*1.3}});
+const atk=[],rip=[];let flash=0,swallowed=0;
+const logEl=$('#log'),swc=$('#swc');
+const fire=(x,y)=>{if(atk.length<40)atk.push({x,y,px:x,py:y})};
+const edgeFire=()=>{const a=Math.random()*6.283,d=Math.max(HW,HH)*.6;fire(Math.max(4,Math.min(HW-4,cx+Math.cos(a)*d)),Math.max(4,Math.min(HH-4,cy+Math.sin(a)*d*.8)))};
+const hdraw=()=>{
+  hx.globalCompositeOperation='destination-out';hx.globalAlpha=1;hx.fillStyle='rgba(0,0,0,.2)';hx.fillRect(0,0,HW,HH);
+  const T=.2+pmy*.1,ph=-.13+pmx*.08,cs=Math.cos(ph),sn=Math.sin(ph);
+  const disk=front=>{hx.globalCompositeOperation='lighter';for(const p of D){const sa=Math.sin(p.a);if((sa>=0)!==front)continue;const ca=Math.cos(p.a),X=p.r*Rs*ca,Y=p.r*Rs*sa*T+p.h*Rs;
+    hx.globalAlpha=p.al*(.28+.72*(.5-.5*ca));hx.fillStyle=p.c;hx.fillRect(cx+X*cs-Y*sn,cy+X*sn+Y*cs,p.s,p.s)}};
+  for(const p of D){p.a+=p.v;if(p.a>6.2832)p.a-=6.2832}
+  disk(false);
+  /* shadow */
+  hx.globalCompositeOperation='source-over';hx.globalAlpha=1;hx.fillStyle='#000';hx.beginPath();hx.arc(cx,cy,Rs,0,6.2832);hx.fill();
+  /* lensed halo */
+  hx.globalCompositeOperation='lighter';
+  for(const p of Hl){p.a+=p.v;const ca=Math.cos(p.a),sa=Math.sin(p.a);hx.globalAlpha=p.al*(sa<0?1:.42)*(.35+.65*(.5-.5*ca));hx.fillStyle=p.c;hx.fillRect(cx+p.rr*Rs*ca,cy+p.rr*Rs*sa*.97,p.s,p.s)}
+  /* photon ring */
+  hx.globalAlpha=1;hx.strokeStyle=`rgba(220,242,255,${.85})`;hx.lineWidth=1.4+flash*4;hx.shadowColor=flash>.05?'#ffb36b':'#3da8ff';hx.shadowBlur=18+flash*40;hx.beginPath();hx.arc(cx,cy,Rs*1.025,0,6.2832);hx.stroke();hx.shadowBlur=0;
+  disk(true);
+  /* ripples */
+  for(let i=rip.length-1;i>=0;i--){const r=rip[i];r.r+=3.4;r.l-=.04;if(r.l<=0){rip.splice(i,1);continue}hx.globalAlpha=r.l*.6;hx.strokeStyle='#ffb36b';hx.lineWidth=1.5;hx.beginPath();hx.arc(cx,cy,r.r*1.08,0,6.2832);hx.stroke()}
+  /* attacks */
+  hx.lineCap='round';
+  for(let i=atk.length-1;i>=0;i--){const a=atk[i],dx=cx-a.x,dy=cy-a.y,d=Math.hypot(dx,dy);
+    if(d<Rs*1.02){atk.splice(i,1);flash=1;rip.push({r:Rs,l:1});swallowed++;swc.textContent=fmt(swallowed);scramble(logEl,'Shor attack #'+fmt(swallowed)+' swallowed');continue}
+    const k=Math.min(1.5,Rs*2.2/d),sp=Math.max(5,d*.055)/(1+k*.5);a.px=a.x;a.py=a.y;a.x+=(dx/d-dy/d*k)*sp;a.y+=(dy/d+dx/d*k)*sp;
+    hx.globalAlpha=1;hx.strokeStyle='#ffb36b';hx.lineWidth=2.4;hx.beginPath();hx.moveTo(a.px,a.py);hx.lineTo(a.x,a.y);hx.stroke();
+    hx.fillStyle='#ffffff';hx.beginPath();hx.arc(a.x,a.y,2.2,0,6.2832);hx.fill()}
+  flash*=.93;hx.globalAlpha=1};
+hero.addEventListener('click',e=>{if(e.target.closest('a,button'))return;const b=hero.getBoundingClientRect();fire(e.clientX-b.left,e.clientY-b.top);if(RM)for(let i=0;i<120;i++)hdraw()});
+$('#volley').addEventListener('click',()=>{for(let i=0;i<7;i++)setTimeout(edgeFire,i*110);if(RM)setTimeout(()=>{for(let i=0;i<160;i++)hdraw()},900)});
+new IntersectionObserver(es=>{heroOn=es[0].isIntersecting}).observe(hero);
+if(!RM)setInterval(()=>{if(heroOn&&!document.hidden)edgeFire()},2600);
+
+/* orbit system */
+const coins=[['Creator fees','FEES','Creator fees from every trade flow straight into the coin\'s vault and wait there until the creator claims.',,,,0,.22,0,.9],['Dev bag','DEV BAG','Lock the dev buy at launch. It stays in the vault and unlocks on the schedule the creator sets.',,,,200,.35,2.4,.6],['Launch reserve','RESERVE','The SOL set aside at launch sits in the vault, out of reach of any normal wallet key.',,,,290,.45,4.6,.4]];
+const sys=$('#sys');let sysOn=false,hold=false,selI=0;
+const cEls=coins.map((c,i)=>{const b=document.createElement('button');b.type='button';b.className='coin';b.style.setProperty('--h',c[6]+'deg');b.setAttribute('aria-label','Show '+c[0]);
+  const pl=document.createElement('div');pl.className='pl';const s=document.createElement('span');s.textContent=c[1];b.append(pl,s);b.addEventListener('click',()=>pick(i));sys.append(b);return b});
+const pick=i=>{selI=i;const c=coins[i];cEls.forEach((e,j)=>e.classList.toggle('sel',j==i));$('#oN').textContent=c[0];scramble($('#oT'),c[1]);$('#oP').textContent=c[2]};
+pick(0);
+sys.addEventListener('pointerenter',()=>hold=true);sys.addEventListener('pointerleave',()=>hold=false);
+new IntersectionObserver(es=>{sysOn=es[0].isIntersecting}).observe(sys);
+let ot=0;const odraw=()=>{if(!hold)ot+=.004;coins.forEach((c,i)=>{const a=c[8]+ot*c[9]*2.2,x=50+Math.cos(a)*c[7]*100,y=50+Math.sin(a)*c[7]*100,dp=.82+.26*((Math.sin(a)+1)/2);
+  const e=cEls[i];e.style.left=x+'%';e.style.top=y+'%';e.style.transform=`translate(-50%,-50%) scale(${dp.toFixed(3)})`;e.style.zIndex=Math.round(y)})};
+odraw();
+
+/* flight path */
+const pf=$('#pfill'),pd=$('#pdot'),psvg=$('#path'),PL=pf.getTotalLength();pf.style.strokeDasharray=PL;
+const pdraw=()=>{const b=psvg.getBoundingClientRect();let p=RM?1:(innerHeight*.9-b.top)/(innerHeight*.6);p=Math.max(0,Math.min(1,p));pf.style.strokeDashoffset=PL*(1-p);const q=pf.getPointAtLength(PL*p);pd.setAttribute('cx',q.x);pd.setAttribute('cy',q.y)};
+
+/* main loop */
+const ro=new ResizeObserver(()=>{ssize();hsize()});ro.observe(hero);addEventListener('resize',ssize);
+ssize();hsize();
+const loop=t=>{pmx+=(mx-pmx)*.05;pmy+=(my-pmy)*.05;sdraw(t);if(heroOn)hdraw();if(sysOn)odraw();pdraw();requestAnimationFrame(loop)};
+if(RM){sdraw(0);for(let i=0;i<60;i++)hdraw();pdraw();addEventListener('scroll',()=>sdraw(0),{passive:true})}else requestAnimationFrame(loop);
+
+/* ticker */
+const tki=['Quantum proof','Hash-based vaults','Launches through pump.fun','Keys used once','Dev bags locked','Nothing to crack'].map(w=>`<span>${w}</span><span><b>✦</b></span>`).join('');
+$('#tk').innerHTML=tki+tki+tki+tki;
+
+/* attack bench */
+const keyA=$('#keyA'),keyB=$('#keyB');
+const mk=el=>{el.innerHTML=Array.from({length:32},()=>`<i>${HEX[Math.random()*16|0]}</i>`).join('')};mk(keyA);mk(keyB);
+let running=false;
+$('#run').addEventListener('click',()=>{if(running)return;running=true;const btn=$('#run');btn.textContent='Attack running…';
+  const rA=$('#rigA'),rB=$('#rigB');rA.classList.remove('bad');rB.classList.remove('good');$('#tagA').textContent='Ed25519';$('#tagB').textContent='Winternitz';
+  $('#vA').innerHTML='&nbsp;';$('#vB').innerHTML='&nbsp;';mk(keyA);mk(keyB);
+  const iA=[...keyA.children],iB=[...keyB.children],order=iA.map((_,i)=>i).sort(()=>Math.random()-.5);
+  const Dn=RM?300:4200,t0=performance.now();let done=0,fr=0;
+  const tick=t=>{const p=Math.min(1,(t-t0)/Dn),e=p*p*(3-2*p);fr++;
+    $('#qn').textContent=fmt(Math.round(2330*e));
+    const n=Math.floor(e*32);for(;done<n;done++)iA[order[done]].classList.add('hit');
+    if(fr%3==0)iA.forEach(c=>{if(!c.classList.contains('hit'))c.textContent=HEX[Math.random()*16|0]});
+    $('#pA').textContent=Math.round(e*100)+'%';$('#bA').style.width=e*100+'%';
+    if(fr%3==0){iB.forEach(c=>c.classList.remove('try'));if(p<1)for(let k=0;k<6;k++){const c=iB[Math.random()*32|0];c.classList.add('try');c.textContent=HEX[Math.random()*16|0]}}
+    const pb=Math.abs(Math.sin(t*.01))*2*(1-p);$('#bB').style.width=pb+'%';
+    if(p<1)requestAnimationFrame(tick);else{iB.forEach(c=>c.classList.remove('try'));$('#bB').style.width='0%';
+      rA.classList.add('bad');$('#tagA').textContent='Cracked';$('#vA').innerHTML='<span style="color:var(--red)">Private key recovered. Wallet drained.</span>';
+      rB.classList.add('good');$('#tagB').textContent='Held';$('#vB').innerHTML='<span style="color:var(--hot)">Nothing to solve. Vault held.</span>';
+      btn.textContent='Run it again';running=false}};
+  requestAnimationFrame(tick)});
+
+/* tiles */
+const rot=$('#rot'),nk=()=>'Key #'+(++kn);let kn=0,keys=[nk(),nk(),nk()];
+const rrot=u=>{rot.innerHTML=keys.map((k,i)=>`<div class="${i==0&&u?'used':i==2&&!u?'new':''}">${k} · ${i==0&&u?'used, burned':['signing now','up next','queued'][i]}</div>`).join('')};
+rrot(false);if(!RM)setInterval(()=>{rrot(true);setTimeout(()=>{keys.shift();keys.push(nk());rrot(false)},800)},3400);
+const io2=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.querySelectorAll('b[data-w]').forEach(b=>b.style.width=b.dataset.w+'%');io2.unobserve(e.target)}),{threshold:.3});io2.observe($('#split'));
+
+/* launch form */
+const up=()=>{const n=$('#fn').value.trim()||'Your coin',t=($('#ft').value.trim()||'TICKER').toUpperCase().replace(/[^A-Z0-9]/g,'')||'TICKER';
+  $('#pn').textContent=n;$('#pt').textContent='$'+t;$('#pav').textContent=n[0].toUpperCase();
+  let h=0;if($('#ft').value.trim())for(const ch of t)h=(h*31+ch.charCodeAt(0))%360;$('#pp').style.setProperty('--h',h+'deg');
+  $('#pdsc').textContent=$('#fd').value.trim()||'Add a short description.';
+  const b=parseFloat($('#fb').value);$('#pb').textContent=(isNaN(b)?0:b)+' SOL';
+  $('#pl').textContent=$('#fl').checked?'Locked in vault':'Unlocked'};
+['#fn','#ft','#fd','#fb','#fl'].forEach(s=>$(s).addEventListener('input',up));up();
+$('#lf').addEventListener('submit',e=>{e.preventDefault();if(!$('#fn').value.trim()){toast('Add a coin name to continue.');$('#fn').focus();return}toast('Saved. Launching opens with the $QUANTUM token.')});
+}
+</script>
+</body>
+</html>

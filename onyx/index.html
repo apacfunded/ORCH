@@ -198,6 +198,11 @@ details[open] p{animation:up .4s both}
 .facts div{display:flex;justify-content:space-between;gap:16px;align-items:baseline;min-height:52px;padding:12px 0;border-top:1px solid var(--ln)}
 .facts dt{color:var(--mu)}
 .facts dd{font:500 17px var(--m);text-align:right}
+.cak{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:0 14px 0 5px;border:1px solid #5b5136;border-radius:6px;background:#0b0906;color:var(--tx);font:500 14px var(--s);cursor:pointer}
+.cak span{font:500 13px var(--m);color:var(--au);background:var(--sf);border-radius:4px;padding:5px 9px}
+.cak:hover{border-color:var(--au)}
+.cab{min-height:44px;padding:0 12px;border:1px solid #5b5136;border-radius:6px;background:#0b0906;color:var(--au);font:500 16px var(--m);cursor:pointer}
+.cab:hover{border-color:var(--au)}
 .eg{margin-top:26px;padding:16px 18px;border:1px solid var(--ln);background:#0b0906;color:#cfc5ab;font-size:15px}
 .eg b{font:500 15px var(--m);color:var(--au)}
 .split{display:grid;grid-template-columns:auto 1fr;gap:clamp(24px,4vw,56px);align-items:center;margin-top:22px}
@@ -320,7 +325,7 @@ footer{border-top:1px solid var(--ln);padding:64px 0 28px;overflow:hidden}
   <div class="gemw" aria-hidden="true"><i class="rays"></i><canvas id="gemc"></canvas><i class="ring" id="ring"></i></div>
   <canvas id="fx" aria-hidden="true"></canvas>
   <div class="wrap">
-    <div class="kick"><i class="dot"></i>$ONYX launches on pump.fun. CA coming soon.</div>
+    <div class="kick"><i class="dot"></i>$ONYX is live on pump.fun <button class="cak" id="copy2" type="button"><span>2oVz…qivv</span>Copy CA</button></div>
     <h1><span class="ln"><span>Own your CA.</span></span><span class="ln l2"><span><span id="lead">Make it end in</span><input class="sfx" id="sfx" value="onyx" maxlength="6" spellcheck="false" autocomplete="off" aria-label="Your letters" aria-describedby="hintT"></span></span></h1>
     <p class="sub">Every coin has a contract address, or CA. Normally it is random letters. Pick up to 6 letters and Onyx finds an address that spells them, then launches your coin with it.</p>
     <div class="slab"><div class="cap">Your coin’s address would look like this<i>Random part</i><i class="y">Your letters</i></div><div class="ca" id="ca"></div><i class="glint" id="glint"></i></div>
@@ -382,8 +387,9 @@ footer{border-top:1px solid var(--ln);padding:64px 0 28px;overflow:hidden}
           <div><dt>Total supply</dt><dd>1B</dd></div>
           <div><dt>Chain</dt><dd>Solana</dd></div>
           <div><dt>Launches on</dt><dd>pump.fun</dd></div>
-          <div><dt>CA</dt><dd>Coming soon</dd></div>
+          <div><dt>CA</dt><dd><button class="cab" id="copy" type="button" title="Copy CA">2oVz…qivv</button></dd></div>
         </dl>
+        <a class="btn" href="https://pump.fun/coin/2oVzj6T9mrh5sHYRGGGLd2MY5ozpPhrNSPXJKpCvqivv" target="_blank" rel="noopener">Buy on pump.fun</a>
       </div>
       <div class="tile rv">
         <span class="cap">Creator fee split</span>
@@ -656,6 +662,7 @@ $('#lf').addEventListener('submit',e=>{e.preventDefault();
   if(!$('#fN').value.trim()||!$('#fT').value.trim()){$('#err').textContent='Add a coin name and a ticker to launch.';return}
   $('#err').textContent='';toast('Launching opens soon. Your letters are saved for launch day.')});
 setS('onyx');
+const CA='2oVzj6T9mrh5sHYRGGGLd2MY5ozpPhrNSPXJKpCvqivv',cp=()=>{try{navigator.clipboard.writeText(CA).then(()=>toast('CA copied'),()=>toast('Copy didn’t work. Select the CA and copy it.'))}catch(e){toast('Copy didn’t work. Select the CA and copy it.')}};$('#copy').addEventListener('click',cp);$('#copy2').addEventListener('click',cp);
 
 /* ---------- marquee, plaque light, and the front page playing itself until you touch it ---------- */
 const MW=['moon','pepe','cat','wif','bonk','onyx','send','goat','based','frog'];

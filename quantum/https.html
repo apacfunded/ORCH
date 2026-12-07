@@ -357,7 +357,7 @@ const scramble=(el,txt)=>{if(RM){el.textContent=txt;return}let f=0;const G='01<>
   const step=()=>{f++;let o='';for(let i=0;i<txt.length;i++)o+=(f>i*1.2+6||txt[i]==' ')?txt[i]:G[Math.random()*G.length|0];el.textContent=o;if(f<txt.length*1.2+7)el._r=requestAnimationFrame(step)};step()};
 
 /* CONTRACT ADDRESS: paste it between the quotes to switch on the CA bar, footer CA and Buy buttons */
-const CA='';
+const CA='GRnVCRa7Sniscg5XALY4vUwyLFDpgdAommpGqkCwsdw5';
 if(CA){$('#ca').hidden=false;$('#ca .cv').textContent=CA;$('#fca').hidden=false;$('#fca').textContent='CA: '+CA;document.querySelectorAll('.buy').forEach(b=>{b.hidden=false;b.href='https://pump.fun/coin/'+CA});$('.nob').hidden=true;$('.nob2').classList.add('ghost')}
 $('#ca').addEventListener('click',()=>{const c=$('#cac'),ok=()=>{c.textContent='Copied';toast('Contract address copied.');setTimeout(()=>c.textContent='Copy',1800)},no=()=>{const r=document.createRange();r.selectNodeContents($('#ca .cv'));const g=getSelection();g.removeAllRanges();g.addRange(r);toast('Address selected. Press and hold to copy.')};
   try{navigator.clipboard.writeText(CA).then(ok,no)}catch(e){no()}});

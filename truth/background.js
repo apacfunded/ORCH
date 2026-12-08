@@ -928,16 +928,18 @@ function bundleSlippagePct(basePct, othersLamports) {
   return Math.min(BUNDLE_SLIP_CAP_PCT, Math.round((basePct + impactPct) * 10) / 10);
 }
 
-async function prepareBuy(s, address, mint, lamports, slipOverride) {
+async function prepareBuy(s, address, mint, lamports, slipOverride, preLamports) {
   const seed = await seedFor(address);
   const slip = slipOverride ?? Number(s.slippagePct);
   const { tx, route } = await buildBuyTx({ route: s.buyRoute, wallet: address, mint, lamports, slippagePct: slip, priorityFeeSol: Number(s.buyPriorityFeeSol), jupKey: s.jupKey });
   const { signerKeys, numSigs } = S.splitTx(tx);
   if (signerKeys[0] !== address || numSigs !== 1) throw new Error(`${route} returned a transaction for the wrong wallet`);
   // Safety net: simulate and refuse if it would take more SOL than the buy + slippage + fees.
-  const sim = await simulate(s.rpc, tx, address);
-  if (sim.error) throw new Error(sim.error);
   const maxLossSol = Number(lamports) / 1e9 * (1 + slip / 100) + Number(s.buyPriorityFeeSol) + 0.015;
+  // Fast buys pass the balance read a moment ago, so the check is one request instead of two.
+  let sim = preLamports != null ? await simulateSol(s.rpc, tx, address, preLamports) : await simulate(s.rpc, tx, address);
+  if (preLamports != null && !sim.error && sim.solChange != null && -sim.solChange > maxLossSol) sim = await simulate(s.rpc, tx, address);
+  if (sim.error) throw new Error(sim.error);
   if (sim.solChange != null && -sim.solChange > maxLossSol) throw new Error(`Refused: would spend ${(-sim.solChange).toFixed(4)} SOL`);
   const { message } = S.splitTx(tx);
   const signed = S.applySignature(tx, address, await K.sign(seed, message));
@@ -1032,7 +1034,7 @@ async function fireEach(s, job, save, prepare, doneState) {
   for (const row of rows) (async () => {
     try {
       const p = await prepare(row);
-      row.state = 'selling'; row.route = p.route; if (p.solChange != null) row.solChange = p.solChange;
+      row.state = job.side === 'sell' ? 'selling' : 'buying'; row.route = p.route; if (p.solChange != null) row.solChange = p.solChange;
       row.signature = await S.sendRawTx(s.rpc, p.signed, { skipPreflight: true, maxRetries: 0 });
       open.set(row.signature, { row, signed: p.signed, at: Date.now(), resent: Date.now() });
     } catch (e) { row.state = 'failed'; row.error = e.message; }
@@ -1092,7 +1094,7 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
   return job;
 }
 
-async function runBuy({ mint, addresses, mode, amount, route, amounts }) {
+async function runBuy({ mint, addresses, mode, amount, route, amounts, fast }) {
   { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   if (!addresses.length) throw new Error('Pick at least one wallet');
@@ -1115,7 +1117,8 @@ async function runBuy({ mint, addresses, mode, amount, route, amounts }) {
   const save = () => session.set('job_buy', job);
   await save();
   keepAlive((async () => {
-    try { await fireTogether(s, job, save, (row) => prepareBuy(s, row.address, mint, BigInt(row.lamports)), 'bought'); }
+    // fast (Dare): each wallet's buy goes out the moment it is built, instead of all landing together.
+    try { await (fast ? fireEach(s, job, save, (row) => prepareBuy(s, row.address, mint, BigInt(row.lamports), undefined, bal[row.address]), 'bought') : fireTogether(s, job, save, (row) => prepareBuy(s, row.address, mint, BigInt(row.lamports)), 'bought')); }
     catch (e) { for (const r of job.rows) if (!['bought', 'failed', 'skipped'].includes(r.state)) { r.state = 'failed'; r.error = e.message; } }
     job.done = true; await save(); cdKick(); await logTrade(job);
   })());

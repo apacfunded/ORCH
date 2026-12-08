@@ -36,7 +36,7 @@ let custom = store.get('custom', {});         // address -> percent of the buy (
 let mode = store.get('mode', 'total');        // total = split a SOL amount · pct = each wallet spends a % of its SOL
 let total = store.get('total', '1');
 let pctOf = store.get('pctOf', '50');
-let side = 'buy';                             // buy | fund
+let view = 'buy';                             // page tab: buy (import, chart, buy) | fund (fund wallets)
 let fund = store.get('fund', { from: '', kind: 'each', amt: '0.1' });
 let bal = {};                          // address -> lamports
 let bags = null;                       // { mint, raw: bigint, decimals, holders }
@@ -99,14 +99,33 @@ function renderGate() {
 // ---------------- shell ----------------
 function renderShell() {
   app.innerHTML = `
-    <header class="top"><span class="mark">D</span><b>Dare</b><span class="tag">Import coins. Pick the wallets. One button splits the buy.</span><span class="sp"></span>
+    <header class="top"><span class="mark">D</span><b>Dare</b>
+      <nav class="seg" id="nav" aria-label="Pages">${[['buy', 'Trade'], ['fund', 'Fund wallets']].map(([k, l]) => `<button data-v="${k}">${l}</button>`).join('')}</nav><span class="sp"></span>
       <span class="pill num" id="pillSet"></span><a class="pill" href="../truth/">Truth</a><button class="pill" id="lock" style="background:none">Lock</button></header>
-    <div class="grid">
+    <div id="page"></div>`;
+  $('#pillSet').textContent = `${st.settings.slippagePct}% slip · ${({ auto: 'auto route', jupiter: 'Jupiter', pumpportal: 'PumpPortal' })[st.settings.buyRoute] || 'auto route'}`;
+  $('#pillSet').title = 'Slippage and route come from Truth → Settings';
+  $('#lock').onclick = async () => { st = await send({ type: 'lock' }); renderGate(); };
+  $$('[data-v]').forEach(b => b.onclick = () => { if (view === b.dataset.v) return; view = b.dataset.v; renderView(); });
+  renderView();
+}
+// Trade: import a coin, see its chart, buy when you want. Fund wallets: its own page.
+function renderView() {
+  $$('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === view));
+  shownJob = 0; chartShown = '';
+  if (view === 'fund') {
+    $('#page').innerHTML = `<div class="grid fundgrid">
+      <section class="card col-wallets" id="wallets"></section>
+      <aside class="card col-side" id="fundPanel"></aside></div>`;
+    renderWallets(); renderFund($('#fundPanel'));
+    return;
+  }
+  $('#page').innerHTML = `<div class="grid">
       <div class="col-coins">
         <section class="card">
-          <h2>Import coins</h2>
-          <textarea id="imp" spellcheck="false" placeholder="Paste coin addresses or pump.fun links. One or many."></textarea>
-          <div class="row" style="margin-top:10px"><button class="btn buy" id="impGo">Import</button><span class="sp"></span><span class="muted" id="impMsg" style="font-size:12.5px">Importing doesn't buy anything</span></div>
+          <h2>Import a coin</h2>
+          <textarea id="imp" spellcheck="false" placeholder="Paste a coin address (CA) or pump.fun link. One or many."></textarea>
+          <div class="row" style="margin-top:10px"><button class="btn buy" id="impGo">Import</button><span class="sp"></span><span class="muted" id="impMsg" style="font-size:12.5px">Shows the chart. Buys nothing.</span></div>
         </section>
         <section class="card">
           <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Coins · <span id="coinN">0</span></h2><span class="sp"></span><button class="link" id="buyAll" style="font-size:12.5px"></button></div>
@@ -119,9 +138,6 @@ function renderShell() {
       </div>
       <aside class="card col-side" id="side"></aside>
     </div>`;
-  $('#pillSet').textContent = `${st.settings.slippagePct}% slip · ${({ auto: 'auto route', jupiter: 'Jupiter', pumpportal: 'PumpPortal' })[st.settings.buyRoute] || 'auto route'}`;
-  $('#pillSet').title = 'Slippage and route come from Truth → Settings';
-  $('#lock').onclick = async () => { st = await send({ type: 'lock' }); renderGate(); };
   $('#impGo').onclick = importCoins;
   $('#imp').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) importCoins(); };
   $('#buyAll').onclick = buyAll;
@@ -145,7 +161,7 @@ function pickCoin(m, force) {
   sel = m; store.set('sel', sel); bags = null; shownJob = 0;
   $$('.coin').forEach(c => c.classList.toggle('on', c.dataset.m === m));
   renderChart();
-  if (side === 'buy') renderSide();
+  renderSide();
   loadBags();
 }
 
@@ -190,6 +206,7 @@ async function renderChart() {
 
 // ---------------- coin list ----------------
 function renderCoins() {
+  if (!$('#coins')) return;
   $('#coinN').textContent = coins.length;
   const all = $('#buyAll');
   all.hidden = coins.length < 2;
@@ -207,7 +224,7 @@ function renderCoins() {
   });
   $$('[data-x]', box).forEach(b => b.onclick = () => {
     coins = coins.filter(m => m !== b.dataset.x); store.set('coins', coins);
-    if (sel === b.dataset.x) { sel = coins[0] || null; store.set('sel', sel); bags = null; shownJob = 0; renderChart(); if (side === 'buy') renderSide(); loadBags(); }
+    if (sel === b.dataset.x) { sel = coins[0] || null; store.set('sel', sel); bags = null; shownJob = 0; renderChart(); renderSide(); loadBags(); }
     renderCoins();
   });
   paintCoins();
@@ -233,12 +250,12 @@ function renderWallets() {
   box.innerHTML = `
     <div class="row"><h2 style="margin:0">Wallets · <span id="wN"></span> ready</h2><span class="sp"></span>
       <button class="link" id="wAll">All</button><button class="link" id="wFund">Funded</button><button class="link" id="wNone">None</button></div>
-    <div class="row splitbar"><span class="muted">Split</span>
+    <div class="row splitbar" ${view === 'fund' ? 'hidden' : ''}><span class="muted">Split</span>
       <div class="seg" id="segSplit">${[['even', 'Even'], ['balance', 'By balance'], ['custom', 'Custom %']].map(([k, l]) => `<button data-s="${k}" class="${split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <button class="link" id="wRand" title="Uneven shares that still add up to 100%">Randomize</button><span class="sp"></span><span class="num muted" id="shSum"></span></div>
-    <div class="wt"><div class="wh"><span></span><span>Wallet</span><span class="r">SOL</span><span class="r">Share</span><span class="r">Spends</span></div>
+    <div class="wt"><div class="wh"><span></span><span>Wallet</span><span class="r">SOL</span><span class="r">${view === 'fund' ? '' : 'Share'}</span><span class="r">${view === 'fund' ? 'Gets' : 'Spends'}</span></div>
       ${st.wallets.map(w => `<label class="w" data-w="${w.address}"><input type="checkbox" class="tg" ${ready.has(w.address) ? 'checked' : ''} aria-label="Ready to buy"><span class="n">${esc(w.name)}</span><span class="b num r">–</span>
-        <span class="r">${split === 'custom' ? `<span class="pin"><input class="pc num" inputmode="decimal" value="${esc(custom[w.address] ?? '')}" placeholder="0" aria-label="Share for ${esc(w.name)}"><i>%</i></span>` : '<span class="num sh">–</span>'}</span><span class="sp2 num r">–</span></label>`).join('')}</div>
+        <span class="r">${view === 'fund' ? '<span class="num sh fundtag"></span>' : split === 'custom' ? `<span class="pin"><input class="pc num" inputmode="decimal" value="${esc(custom[w.address] ?? '')}" placeholder="0" aria-label="Share for ${esc(w.name)}"><i>%</i></span>` : '<span class="num sh">–</span>'}</span><span class="sp2 num r">–</span></label>`).join('')}</div>
     <p class="hint" id="wHint"></p>`;
   const setReady = (fn) => { ready = new Set(st.wallets.filter(fn).map(w => w.address)); saveReady(); $$('.w', box).forEach(l => { $('.tg', l).checked = ready.has(l.dataset.w); }); paintAll(); };
   $('#wAll').onclick = () => setReady(() => true);
@@ -264,6 +281,19 @@ function renderWallets() {
 }
 function paintWallets() {
   if (!$('#wN')) return;
+  if (view === 'fund') {
+    const fp = fundPlan();
+    $('#wN').textContent = `${readyList().length} of ${st.wallets.length}`;
+    for (const l of $$('.w')) {
+      const a = l.dataset.w, on = ready.has(a), pays = a === fund.from;
+      l.classList.toggle('off', !on && !pays);
+      $('.b', l).textContent = bal[a] != null ? f3(solOf(a)) : '–';
+      $('.fundtag', l).textContent = pays ? 'pays' : '';
+      const sp = $('.sp2', l); sp.textContent = fp[a] ? '+' + f3(fp[a]) : '–'; sp.classList.remove('bad');
+    }
+    $('#wHint').textContent = 'Ticked wallets get funded. The same ticks decide which wallets buy on the Trade page.';
+    return;
+  }
   const sh = shares(), pl = plan(), list = readyList();
   $('#wN').textContent = `${list.length} of ${st.wallets.length}`;
   let short2 = 0, tiny = 0;
@@ -281,15 +311,13 @@ function paintWallets() {
   const sEl = $('#shSum');
   sEl.textContent = mode === 'total' && split === 'custom' && list.length ? `${(Math.round(sum * 10) / 10)}% assigned` : '';
   sEl.classList.toggle('bad', sum > 100.05);
-  $('#wHint').textContent = short2 ? `${plural(short2, 'wallet')} can't cover its share (each keeps ${RESERVE} SOL for fees) and will be skipped. Fund them from the Fund wallets tab.` : tiny ? `${plural(tiny, 'wallet')} would spend under ${MIN_BUY} SOL and will be skipped.` : 'Ticked wallets are ready to buy. The buy button on the right splits the buy across them.';
+  $('#wHint').textContent = short2 ? `${plural(short2, 'wallet')} can't cover its share (each keeps ${RESERVE} SOL for fees) and will be skipped. Fund them on the Fund wallets page.` : tiny ? `${plural(tiny, 'wallet')} would spend under ${MIN_BUY} SOL and will be skipped.` : 'Ticked wallets are ready to buy. The buy button on the right splits the buy across them.';
 }
 
 // ---------------- side panel: buy / fund ----------------
 function renderSide() {
-  const p = $('#side');
-  const tabs = `<div class="seg tabs">${[['buy', 'Buy'], ['fund', 'Fund wallets']].map(([k, l]) => `<button data-t="${k}" class="${side === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  if (side === 'fund') renderFund(p, tabs); else renderBuy(p, tabs);
-  $$('[data-t]', p).forEach(b => b.onclick = () => { if (side === b.dataset.t) return; side = b.dataset.t; shownJob = 0; renderSide(); });
+  const p = $('#side'); if (!p) return;
+  renderBuy(p, '');
 }
 function renderBuy(p, tabs) {
   shownJob = 0;
@@ -394,7 +422,7 @@ async function buyOne() {
 // Buys run one coin after another, each with the same split that is on screen.
 async function buyAll() {
   if (busy || coins.length < 2) return;
-  if (side !== 'buy') { side = 'buy'; renderSide(); }
+  if (view !== 'buy') { view = 'buy'; renderView(); }
   const who = buyers(), pl = plan(), each = who.reduce((t, a) => t + pl[a], 0);
   if (!who.length) { toast('Set the amount and get wallets ready first'); return; }
   if (armedAll < Date.now()) { armedAll = Date.now() + 4000; renderCoins(); setTimeout(() => { if (!busy) renderCoins(); }, 4100); toast(mode === 'pct' ? `${coins.length} coins, ${pctOf}% of each wallet's SOL every time` : `${coins.length} coins × ${f3(each)} SOL = ${f3(coins.length * each)} SOL`); return; }
@@ -411,10 +439,10 @@ async function buyAll() {
 }
 
 // ---------------- funding: send SOL from one wallet to the ready wallets ----------------
-function renderFund(p, tabs) {
+function renderFund(p) {
   if (!fund.from || !st.wallets.some(w => w.address === fund.from)) fund.from = [...st.wallets].sort((a, b) => solOf(b.address) - solOf(a.address))[0]?.address || '';
-  p.innerHTML = `${tabs}
-    <p class="hint" style="margin:14px 0">Send SOL from one of your wallets to every ready wallet, so each one can buy.</p>
+  p.innerHTML = `<h2>Fund wallets</h2>
+    <p class="hint" style="margin:0 0 14px">Send SOL from one of your wallets to every ticked wallet, so each one can buy.</p>
     <label class="field"><span>Pay from</span><select id="fFrom">${st.wallets.map(w => `<option value="${w.address}" ${w.address === fund.from ? 'selected' : ''}>${esc(w.name)} · ${bal[w.address] != null ? f3(solOf(w.address)) : '–'} SOL</option>`).join('')}</select></label>
     <div class="seg" id="segFund" style="margin-bottom:10px">${[['each', 'Send each'], ['topup', 'Top up each to']].map(([k, l]) => `<button data-fk="${k}" class="${fund.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="with"><input id="fAmt" class="big" type="text" inputmode="decimal" autocomplete="off" value="${esc(fund.amt)}" aria-label="SOL per wallet"><span class="unit">SOL</span></div>
@@ -424,9 +452,9 @@ function renderFund(p, tabs) {
     <p class="err" id="ferr"></p><div class="note" id="fRes" hidden></div>`;
   const save = () => store.set('fund', fund);
   $('#fFrom').onchange = (e) => { fund.from = e.target.value; save(); armedFund = 0; paintAll(); };
-  $('#fAmt').oninput = (e) => { fund.amt = e.target.value.trim(); save(); armedFund = 0; paintFund(); };
-  $$('[data-fa]', p).forEach(b => b.onclick = () => { fund.amt = b.dataset.fa; $('#fAmt').value = fund.amt; save(); armedFund = 0; paintFund(); });
-  $$('[data-fk]', p).forEach(b => b.onclick = () => { fund.kind = b.dataset.fk; save(); armedFund = 0; $$('[data-fk]', p).forEach(x => x.classList.toggle('on', x === b)); paintFund(); });
+  $('#fAmt').oninput = (e) => { fund.amt = e.target.value.trim(); save(); armedFund = 0; paintAll(); };
+  $$('[data-fa]', p).forEach(b => b.onclick = () => { fund.amt = b.dataset.fa; $('#fAmt').value = fund.amt; save(); armedFund = 0; paintAll(); });
+  $$('[data-fk]', p).forEach(b => b.onclick = () => { fund.kind = b.dataset.fk; save(); armedFund = 0; $$('[data-fk]', p).forEach(x => x.classList.toggle('on', x === b)); paintAll(); });
   $('#fGo').onclick = fundGo;
   paintFund();
 }
@@ -502,6 +530,6 @@ async function boot() {
   loadInfo(); loadBal(); loadBags();
   if (ticking) return; ticking = true;
   setInterval(() => { if (!document.hidden && st?.unlocked && $('#coins')) loadInfo(); }, 5000);
-  setInterval(() => { if (!document.hidden && st?.unlocked && $('#coins') && !busy) loadBal(); }, 20000);
+  setInterval(() => { if (!document.hidden && st?.unlocked && $('#page') && !busy) loadBal(); }, 20000);
 }
 boot().catch(e => { app.innerHTML = `<div class="gate"><span class="mark">D</span><h1>Couldn't start</h1><p>${esc(e.message)}</p></div>`; });

@@ -1,5 +1,7 @@
-// Dare: import coins, buy them from every wallet at once. Runs on Truth's engine (../truth/background.js)
-// and reads the same encrypted vault, so the wallets you already have in Truth are here after one unlock.
+// Dare: import coins, choose which wallets are ready, and buy with one button that splits the buy across
+// them. Importing a coin never buys it: it sits in the list until you press Buy. Runs on Truth's engine
+// (../truth/background.js) and reads the same encrypted vault, so the wallets you already have in Truth
+// are here after one unlock.
 import { isAddress } from '../truth/lib/base58.js';
 
 const send = (m) => new Promise((res, rej) => chrome.runtime.sendMessage(m, r => r?.ok ? res(r.result) : rej(new Error(r?.error || 'No response from the engine'))));
@@ -14,29 +16,63 @@ const store = {
 };
 const fmtUsd = (x) => x == null || !isFinite(x) ? '–' : '$' + (x >= 1e9 ? (x / 1e9).toFixed(2) + 'B' : x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(x >= 1e5 ? 0 : 1) + 'K' : x.toFixed(0));
 const fmtCap = (i) => i?.mcapUsd != null ? fmtUsd(i.mcapUsd) : i?.mcapSol != null ? i.mcapSol.toFixed(1) + ' SOL' : '–';
-const fmtSol = (lamports) => (Number(lamports || 0) / 1e9).toFixed(3);
+const f3 = (x) => (Math.round(x * 1000) / 1000).toFixed(3);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const num = (s) => { const n = Number(s); return n > 0 && isFinite(n) ? n : 0; };
 const app = $('#app');
 let toastT;
-function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1800); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200); }
 
-let st = null;                       // engine state (wallets, settings, jobs)
-let coins = store.get('coins', []);  // imported coin addresses, newest first
-let info = {};                       // mint -> { symbol, name, icon, mcapUsd, curvePct, migrated }
-let sel = store.get('sel', null);    // coin open in the buy panel
-let picked = null;                   // Set of wallet addresses that will buy (null = all, until first change)
-let amount = store.get('amount', '0.1');
-let bal = {};                        // address -> lamports
-let bags = null;                     // { mint, raw: bigint, decimals, holders }
-let busy = false;                    // a buy (or the buy-all queue) is running
-let queue = null;                    // buy-all: { status: { mint: 'run' | 'ok 3/5' | 'bad …' } }
-let shownJob = 0;                    // startedAt of the job whose rows are on screen
-let armedAll = 0;
+const RESERVE = 0.012;   // SOL every buying wallet keeps for fees and the token account (same as the engine)
+const MIN_BUY = 0.001;   // the engine skips anything smaller
 
-const walletsPicked = () => st.wallets.filter(w => picked.has(w.address)).map(w => w.address);
-const amt = () => { const n = Number(amount); return n > 0 && isFinite(n) ? n : 0; };
+let st = null;                         // engine state (wallets, settings, jobs)
+let coins = store.get('coins', []);    // imported coin addresses, newest first
+let info = {};                         // mint -> { symbol, name, icon, mcapUsd, curvePct, migrated }
+let sel = store.get('sel', null);      // coin the buy button is pointed at
+let ready = null;                      // Set of wallets that are ready to buy
+let split = store.get('split', 'even');       // even | balance | custom
+let custom = store.get('custom', {});         // address -> percent of the buy (custom split)
+let mode = store.get('mode', 'total');        // total = split a SOL amount · pct = each wallet spends a % of its SOL
+let total = store.get('total', '1');
+let pctOf = store.get('pctOf', '50');
+let side = 'buy';                             // buy | fund
+let fund = store.get('fund', { from: '', kind: 'each', amt: '0.1' });
+let bal = {};                          // address -> lamports
+let bags = null;                       // { mint, raw: bigint, decimals, holders }
+let busy = false;                      // a buy, the buy-all queue or a funding run is going
+let queue = null;                      // buy-all: { status: { mint: 'run' | 'ok 3/5' | 'bad …' } }
+let shownJob = 0;                      // startedAt of the job whose rows are on screen
+let armedAll = 0, armedFund = 0;
+
+const solOf = (a) => Number(bal[a] || 0) / 1e9;
+const spendable = (a) => Math.max(0, solOf(a) - RESERVE);
+const readyList = () => st.wallets.map(w => w.address).filter(a => ready.has(a));
+const nameOf = (a) => st.wallets.find(w => w.address === a)?.name || short(a);
 const label = (m) => info[m]?.symbol ? '$' + info[m].symbol : short(m);
 const icoHtml = (m) => `<span class="ico">${info[m]?.icon ? `<img src="${esc(info[m].icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc((info[m]?.symbol || m).slice(0, 2).toUpperCase())}</span>`;
+const saveReady = () => store.set('ready', [...ready]);
+
+// Each ready wallet's share of the buy, in percent.
+function shares() {
+  const list = readyList(), out = {};
+  if (!list.length) return out;
+  if (split === 'custom') { for (const a of list) out[a] = num(custom[a]); return out; }
+  if (split === 'balance') {
+    const sum = list.reduce((t, a) => t + spendable(a), 0);
+    if (sum > 0) { for (const a of list) out[a] = spendable(a) / sum * 100; return out; }
+  }
+  for (const a of list) out[a] = 100 / list.length;
+  return out;
+}
+// What each ready wallet spends with the amounts on screen, in SOL.
+function plan() {
+  const out = {};
+  if (mode === 'pct') { const p = Math.min(100, num(pctOf)); for (const a of readyList()) out[a] = spendable(a) * p / 100; return out; }
+  const t = num(total), sh = shares();
+  for (const a of readyList()) out[a] = t * (sh[a] || 0) / 100;
+  return out;
+}
 
 // ---------------- gate: no vault yet, or locked ----------------
 function renderGate() {
@@ -63,21 +99,22 @@ function renderGate() {
 // ---------------- shell ----------------
 function renderShell() {
   app.innerHTML = `
-    <header class="top"><span class="mark">D</span><b>Dare</b><span class="tag">Import coins. Buy them from every wallet.</span><span class="sp"></span>
+    <header class="top"><span class="mark">D</span><b>Dare</b><span class="tag">Import coins. Pick the wallets. One button splits the buy.</span><span class="sp"></span>
       <span class="pill num" id="pillSet"></span><a class="pill" href="../truth/">Truth</a><button class="pill" id="lock" style="background:none">Lock</button></header>
     <div class="grid">
-      <div>
+      <div class="col-coins">
         <section class="card">
           <h2>Import coins</h2>
           <textarea id="imp" spellcheck="false" placeholder="Paste coin addresses or pump.fun links. One or many."></textarea>
-          <div class="row" style="margin-top:10px"><button class="btn buy" id="impGo">Import</button><span class="sp"></span><span class="muted" id="impMsg" style="font-size:12.5px"></span></div>
+          <div class="row" style="margin-top:10px"><button class="btn buy" id="impGo">Import</button><span class="sp"></span><span class="muted" id="impMsg" style="font-size:12.5px">Importing doesn't buy anything</span></div>
         </section>
         <section class="card">
           <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Coins · <span id="coinN">0</span></h2><span class="sp"></span><button class="link" id="buyAll" style="font-size:12.5px"></button></div>
           <div id="coins"></div>
         </section>
       </div>
-      <section class="card" id="panel"></section>
+      <section class="card col-wallets" id="wallets"></section>
+      <aside class="card col-side" id="side"></aside>
     </div>`;
   $('#pillSet').textContent = `${st.settings.slippagePct}% slip · ${({ auto: 'auto route', jupiter: 'Jupiter', pumpportal: 'PumpPortal' })[st.settings.buyRoute] || 'auto route'}`;
   $('#pillSet').title = 'Slippage and route come from Truth → Settings';
@@ -85,7 +122,7 @@ function renderShell() {
   $('#impGo').onclick = importCoins;
   $('#imp').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) importCoins(); };
   $('#buyAll').onclick = buyAll;
-  renderCoins(); renderPanel();
+  renderCoins(); renderWallets(); renderSide();
 }
 
 function importCoins() {
@@ -96,9 +133,16 @@ function importCoins() {
   if (coins.length + fresh.length > 40) { msg.textContent = 'Up to 40 coins at a time. Remove some first.'; return; }
   coins = [...fresh, ...coins]; store.set('coins', coins);
   $('#imp').value = '';
-  msg.textContent = fresh.length ? `Imported ${plural(fresh.length, 'coin')}` : 'Already in your list';
-  if (fresh.length) { sel = fresh[0]; store.set('sel', sel); bags = null; }
-  renderCoins(); renderPanel(); loadInfo(); loadBags();
+  msg.textContent = fresh.length ? `Imported ${plural(fresh.length, 'coin')}. Nothing bought yet.` : 'Already in your list';
+  if (fresh.length) pickCoin(fresh[0], true);
+  renderCoins(); loadInfo();
+}
+function pickCoin(m, force) {
+  if (sel === m && !force) return;
+  sel = m; store.set('sel', sel); bags = null; shownJob = 0;
+  $$('.coin').forEach(c => c.classList.toggle('on', c.dataset.m === m));
+  if (side === 'buy') renderSide();
+  loadBags();
 }
 
 // ---------------- coin list ----------------
@@ -109,19 +153,18 @@ function renderCoins() {
   all.textContent = armedAll > Date.now() ? `Click again: buy all ${coins.length}` : 'Buy every coin';
   all.disabled = busy;
   const box = $('#coins');
-  if (!coins.length) { box.innerHTML = '<div class="empty"><b>No coins yet</b>Paste a coin address above to start.</div>'; return; }
+  if (!coins.length) { box.innerHTML = '<div class="empty"><b>No coins yet</b>Paste a coin address above. It just gets added here, ready for when you want to buy.</div>'; return; }
   box.innerHTML = `<ul class="coins">${coins.map(m => `<li><div class="coin${m === sel ? ' on' : ''}" data-m="${m}" role="button" tabindex="0">
-    ${icoHtml(m)}<span><span class="nm" data-f="nm"></span><span class="sub" data-f="sub"></span></span>
+    ${icoHtml(m)}<span style="min-width:0"><span class="nm" data-f="nm"></span><span class="sub" data-f="sub"></span></span>
     <span class="mc num"><span data-f="mc"></span><small data-f="st"></small></span>
     <button class="x" data-x="${m}" title="Remove" aria-label="Remove coin">×</button></div></li>`).join('')}</ul>`;
   $$('.coin', box).forEach(el => {
-    const pick = () => { if (sel === el.dataset.m) return; sel = el.dataset.m; store.set('sel', sel); bags = null; $$('.coin', box).forEach(c => c.classList.toggle('on', c === el)); renderPanel(); loadBags(); };
-    el.onclick = (e) => { if (!e.target.closest('[data-x]')) pick(); };
-    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+    el.onclick = (e) => { if (!e.target.closest('[data-x]')) pickCoin(el.dataset.m); };
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickCoin(el.dataset.m); } };
   });
   $$('[data-x]', box).forEach(b => b.onclick = () => {
     coins = coins.filter(m => m !== b.dataset.x); store.set('coins', coins);
-    if (sel === b.dataset.x) { sel = coins[0] || null; store.set('sel', sel); bags = null; renderPanel(); loadBags(); }
+    if (sel === b.dataset.x) { sel = coins[0] || null; store.set('sel', sel); bags = null; shownJob = 0; if (side === 'buy') renderSide(); loadBags(); }
     renderCoins();
   });
   paintCoins();
@@ -141,71 +184,122 @@ function paintCoins() {
   }
 }
 
-// ---------------- buy panel ----------------
-function renderPanel() {
-  const p = $('#panel');
+// ---------------- wallets: who is ready, and each one's share ----------------
+function renderWallets() {
+  const box = $('#wallets');
+  box.innerHTML = `
+    <div class="row"><h2 style="margin:0">Wallets · <span id="wN"></span> ready</h2><span class="sp"></span>
+      <button class="link" id="wAll">All</button><button class="link" id="wFund">Funded</button><button class="link" id="wNone">None</button></div>
+    <div class="row splitbar"><span class="muted">Split</span>
+      <div class="seg" id="segSplit">${[['even', 'Even'], ['balance', 'By balance'], ['custom', 'Custom %']].map(([k, l]) => `<button data-s="${k}" class="${split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <button class="link" id="wRand" title="Uneven shares that still add up to 100%">Randomize</button><span class="sp"></span><span class="num muted" id="shSum"></span></div>
+    <div class="wt"><div class="wh"><span></span><span>Wallet</span><span class="r">SOL</span><span class="r">Share</span><span class="r">Spends</span></div>
+      ${st.wallets.map(w => `<label class="w" data-w="${w.address}"><input type="checkbox" class="tg" ${ready.has(w.address) ? 'checked' : ''} aria-label="Ready to buy"><span class="n">${esc(w.name)}</span><span class="b num r">–</span>
+        <span class="r">${split === 'custom' ? `<span class="pin"><input class="pc num" inputmode="decimal" value="${esc(custom[w.address] ?? '')}" placeholder="0" aria-label="Share for ${esc(w.name)}"><i>%</i></span>` : '<span class="num sh">–</span>'}</span><span class="sp2 num r">–</span></label>`).join('')}</div>
+    <p class="hint" id="wHint"></p>`;
+  const setReady = (fn) => { ready = new Set(st.wallets.filter(fn).map(w => w.address)); saveReady(); $$('.w', box).forEach(l => { $('.tg', l).checked = ready.has(l.dataset.w); }); paintAll(); };
+  $('#wAll').onclick = () => setReady(() => true);
+  $('#wNone').onclick = () => setReady(() => false);
+  $('#wFund').onclick = () => setReady(w => spendable(w.address) >= MIN_BUY);
+  $$('[data-s]', box).forEach(b => b.onclick = () => {
+    if (b.dataset.s === 'custom' && split !== 'custom') { const sh = shares(); custom = {}; for (const a in sh) custom[a] = String(Math.round(sh[a] * 100) / 100); store.set('custom', custom); }
+    split = b.dataset.s; store.set('split', split); renderWallets(); paintAll();
+  });
+  $('#wRand').onclick = () => {
+    const list = readyList(); if (!list.length) return;
+    const w = list.map(() => 0.45 + Math.random() * 1.1), sum = w.reduce((t, x) => t + x, 0);
+    custom = {}; let left = 100;
+    list.forEach((a, i) => { const v = i === list.length - 1 ? Math.round(left * 10) / 10 : Math.round(w[i] / sum * 1000) / 10; left -= v; custom[a] = String(v); });
+    store.set('custom', custom); split = 'custom'; store.set('split', split); renderWallets(); paintAll();
+  };
+  $$('.w', box).forEach(l => {
+    $('.tg', l).onchange = (e) => { e.target.checked ? ready.add(l.dataset.w) : ready.delete(l.dataset.w); saveReady(); paintAll(); };
+    const pc = $('.pc', l);
+    if (pc) { pc.oninput = () => { custom[l.dataset.w] = pc.value.trim(); store.set('custom', custom); paintAll(); }; pc.onclick = (e) => e.preventDefault(); }
+  });
+  paintWallets();
+}
+function paintWallets() {
+  if (!$('#wN')) return;
+  const sh = shares(), pl = plan(), list = readyList();
+  $('#wN').textContent = `${list.length} of ${st.wallets.length}`;
+  let short2 = 0, tiny = 0;
+  for (const l of $$('.w')) {
+    const a = l.dataset.w, on = ready.has(a), spend = pl[a] || 0;
+    l.classList.toggle('off', !on);
+    $('.b', l).textContent = bal[a] != null ? f3(solOf(a)) : '–';
+    const shEl = $('.sh', l); if (shEl) shEl.textContent = on && mode === 'total' ? (sh[a] || 0).toFixed(1) + '%' : '–';
+    const pc = $('.pc', l); if (pc) pc.disabled = !on || mode !== 'total';
+    const over = on && bal[a] != null && spend > spendable(a) + 1e-9, small = on && spend > 0 && spend < MIN_BUY;
+    if (over) short2++; if (small) tiny++;
+    const sp = $('.sp2', l); sp.textContent = on && spend > 0 ? f3(spend) : '–'; sp.classList.toggle('bad', over || small);
+  }
+  const sum = Object.values(sh).reduce((t, x) => t + x, 0);
+  const sEl = $('#shSum');
+  sEl.textContent = mode === 'total' && split === 'custom' && list.length ? `${(Math.round(sum * 10) / 10)}% assigned` : '';
+  sEl.classList.toggle('bad', sum > 100.05);
+  $('#wHint').textContent = short2 ? `${plural(short2, 'wallet')} can't cover its share (each keeps ${RESERVE} SOL for fees) and will be skipped. Fund them from the Fund wallets tab.` : tiny ? `${plural(tiny, 'wallet')} would spend under ${MIN_BUY} SOL and will be skipped.` : 'Ticked wallets are ready to buy. The buy button on the right splits the buy across them.';
+}
+
+// ---------------- side panel: buy / fund ----------------
+function renderSide() {
+  const p = $('#side');
+  const tabs = `<div class="seg tabs">${[['buy', 'Buy'], ['fund', 'Fund wallets']].map(([k, l]) => `<button data-t="${k}" class="${side === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if (side === 'fund') renderFund(p, tabs); else renderBuy(p, tabs);
+  $$('[data-t]', p).forEach(b => b.onclick = () => { if (side === b.dataset.t) return; side = b.dataset.t; shownJob = 0; renderSide(); });
+}
+function renderBuy(p, tabs) {
   shownJob = 0;
-  if (!sel || !coins.includes(sel)) { p.innerHTML = '<div class="empty" style="margin:40px 0"><b>Pick a coin</b>Import a coin on the left, then choose how much each wallet buys.</div>'; return; }
-  if (picked === null) picked = new Set(st.wallets.map(w => w.address));
-  p.innerHTML = `
-    <div class="head">${icoHtml(sel)}<div style="min-width:0"><h1 id="pName"></h1>
-      <button class="ca" id="pCa" title="Copy address">${esc(sel)}</button></div><span style="flex:1"></span>
-      <a class="btn" href="https://pump.fun/coin/${esc(sel)}" target="_blank" rel="noopener">pump.fun</a></div>
+  if (!sel || !coins.includes(sel)) { p.innerHTML = tabs + '<div class="empty" style="margin-top:16px"><b>Pick a coin</b>Import a coin on the left, then set how much to buy.</div>'; return; }
+  p.innerHTML = `${tabs}
+    <div class="head">${icoHtml(sel)}<div style="min-width:0;flex:1"><h1 id="pName"></h1><button class="ca" id="pCa" title="Copy address">${esc(sel)}</button></div></div>
     <div class="stats">
       <div class="stat"><span>Market cap</span><b id="sMc">–</b></div>
-      <div class="stat"><span>Bonding curve</span><b id="sCv">–</b><div class="bar"><i id="sBar" style="width:0"></i></div></div>
-      <div class="stat"><span>Your bag</span><b id="sBag">–</b></div>
+      <div class="stat"><span>Curve</span><b id="sCv">–</b><div class="bar"><i id="sBar" style="width:0"></i></div></div>
+      <div class="stat wide2"><span>Your bag</span><b id="sBag">–</b></div>
     </div>
-    <h2>Each wallet spends</h2>
-    <div class="amt"><div class="with"><input id="amt" type="text" inputmode="decimal" autocomplete="off" value="${esc(amount)}" aria-label="SOL per wallet"><span class="unit">SOL</span></div>
-      <div class="chips">${['0.05', '0.1', '0.25', '0.5', '1'].map(x => `<button data-a="${x}">${x}</button>`).join('')}</div></div>
-    <div class="row" style="margin-top:18px"><h2 style="margin:0">Wallets · <span id="wN"></span></h2><span class="sp"></span>
-      <button class="link" id="wAll">All</button><button class="link" id="wFund">Funded</button><button class="link" id="wNone">None</button></div>
-    <div class="wl">${st.wallets.map(w => `<label class="w" data-w="${w.address}"><input type="checkbox" ${picked.has(w.address) ? 'checked' : ''}><span class="n">${esc(w.name)}</span><span class="b num">–</span></label>`).join('')}</div>
+    <div class="seg" id="segMode" style="margin-bottom:10px">${[['total', 'Split a total'], ['pct', '% of each wallet']].map(([k, l]) => `<button data-m2="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="with"><input id="amt" class="big" type="text" inputmode="decimal" autocomplete="off" value="${esc(mode === 'total' ? total : pctOf)}" aria-label="${mode === 'total' ? 'Total SOL to spend' : 'Percent of each wallet'}"><span class="unit">${mode === 'total' ? 'SOL' : '%'}</span></div>
+    <div class="chips">${(mode === 'total' ? ['0.5', '1', '2', '5', '10'] : ['10', '25', '50', '75', '100']).map(x => `<button data-a="${x}">${x}${mode === 'pct' ? '%' : ''}</button>`).join('')}</div>
     <div class="sum"><span id="sumL"></span><span class="num" id="sumR"></span></div>
     <button class="btn buy wide" id="buy"></button>
     <p class="err" id="perr"></p>
+    <a class="link" href="https://pump.fun/coin/${esc(sel)}" target="_blank" rel="noopener" style="font-size:12.5px">Open on pump.fun</a>
     <div class="prog" id="prog"></div>`;
   $('#pCa').onclick = () => navigator.clipboard?.writeText(sel).then(() => toast('Address copied'));
-  $('#amt').oninput = (e) => { amount = e.target.value.trim(); store.set('amount', amount); paintSum(); };
-  $$('[data-a]', p).forEach(b => b.onclick = () => { amount = b.dataset.a; store.set('amount', amount); $('#amt').value = amount; paintSum(); });
-  $$('.w', p).forEach(l => $('input', l).onchange = (e) => { e.target.checked ? picked.add(l.dataset.w) : picked.delete(l.dataset.w); paintSum(); });
-  const setPicked = (fn) => { picked = new Set(st.wallets.filter(fn).map(w => w.address)); $$('.w', p).forEach(l => { $('input', l).checked = picked.has(l.dataset.w); }); paintSum(); };
-  $('#wAll').onclick = () => setPicked(() => true);
-  $('#wNone').onclick = () => setPicked(() => false);
-  $('#wFund').onclick = () => setPicked(w => funded(w.address));
+  const setAmt = (v) => { if (mode === 'total') { total = v; store.set('total', total); } else { pctOf = v; store.set('pctOf', pctOf); } paintAll(); };
+  $('#amt').oninput = (e) => setAmt(e.target.value.trim());
+  $$('[data-a]', p).forEach(b => b.onclick = () => { $('#amt').value = b.dataset.a; setAmt(b.dataset.a); });
+  $$('[data-m2]', p).forEach(b => b.onclick = () => { if (mode === b.dataset.m2) return; mode = b.dataset.m2; store.set('mode', mode); renderSide(); paintAll(); });
   $('#buy').onclick = () => buyOne();
-  paintPanel(); paintSum();
+  paintBuy();
   const job = st.jobs?.buy;
   if (job && job.mint === sel && job.side === 'buy') paintJob(job);
 }
-// A wallet can buy when it holds the spend plus a little SOL for fees and the token account.
-const funded = (a) => Number(bal[a] || 0) / 1e9 >= amt() + 0.01;
-function paintPanel() {
-  if (!$('#pName')) return;
+// Wallets that will actually buy with the numbers on screen (enough SOL, above the minimum).
+function buyers() {
+  const pl = plan();
+  return readyList().filter(a => pl[a] >= MIN_BUY && (bal[a] == null || pl[a] <= spendable(a) + 1e-9));
+}
+function paintBuy() {
+  if (!$('#buy')) return;
   const i = info[sel] || {};
   $('#pName').textContent = i.symbol ? `$${i.symbol}${i.name ? ' · ' + i.name : ''}` : short(sel);
   $('#sMc').textContent = fmtCap(i);
   $('#sCv').textContent = i.migrated == null ? '–' : i.migrated ? 'Graduated' : `${(i.curvePct || 0).toFixed(1)}%`;
   $('#sBar').style.width = (i.migrated ? 100 : Math.min(100, i.curvePct || 0)) + '%';
   const b = bags && bags.mint === sel ? bags : null;
-  $('#sBag').textContent = !b ? '–' : b.raw === 0n ? 'None' : `${(Number(b.raw) / 10 ** b.decimals / 1e9 * 100).toFixed(2)}% · ${plural(b.holders, 'wallet')}`;
+  $('#sBag').textContent = !b ? '–' : b.raw === 0n ? 'None' : `${(Number(b.raw) / 10 ** b.decimals / 1e9 * 100).toFixed(2)}% of supply · ${plural(b.holders, 'wallet')}`;
   const ico = $('.head .ico');
   if (i.icon && ico && !$('img', ico)) ico.outerHTML = icoHtml(sel);
-  for (const l of $$('.w')) { const a = l.dataset.w; $('.b', l).textContent = bal[a] != null ? fmtSol(bal[a]) + ' SOL' : '–'; l.classList.toggle('low', bal[a] != null && !funded(a)); }
+  const pl = plan(), who = buyers(), spend = who.reduce((t, a) => t + pl[a], 0), n = readyList().length;
+  $('#sumL').textContent = !n ? 'Tick wallets in the list to get them ready' : `${who.length} of ${plural(n, 'ready wallet')} will buy`;
+  $('#sumR').textContent = spend ? f3(spend) + ' SOL' : '';
+  const btn = $('#buy');
+  btn.disabled = busy || !who.length;
+  btn.textContent = busy ? 'Working…' : !n ? 'No wallets ready' : !who.length ? (mode === 'total' && !num(total) ? 'Enter the total SOL' : mode === 'pct' && !num(pctOf) ? 'Enter a percent' : 'No ready wallet can cover it') : `Buy ${label(sel)} · ${f3(spend)} SOL across ${plural(who.length, 'wallet')}`;
 }
-function paintSum() {
-  if (!$('#buy')) return;
-  const n = picked.size, a = amt();
-  $('#wN').textContent = `${n} of ${st.wallets.length}`;
-  const short2 = [...picked].filter(x => bal[x] != null && !funded(x)).length;
-  $('#sumL').textContent = short2 ? `${plural(short2, 'ticked wallet')} can't cover it and will be skipped` : n ? 'All ticked wallets can cover it' : 'Tick at least one wallet';
-  $('#sumR').textContent = a && n ? `${n} × ${a} = ${(n * a).toFixed(3)} SOL` : '';
-  const b = $('#buy');
-  b.disabled = busy || !n || !a;
-  b.textContent = busy ? 'Buying…' : !a ? 'Enter SOL per wallet' : `Buy ${label(sel)} from ${plural(n, 'wallet')}`;
-  for (const l of $$('.w')) l.classList.toggle('low', bal[l.dataset.w] != null && !funded(l.dataset.w));
-}
+function paintAll() { paintWallets(); paintBuy(); paintFund(); }
 
 // ---------------- buying ----------------
 const DOT = { waiting: '', preparing: 'run', buying: 'run', bought: 'ok', failed: 'bad', skipped: '' };
@@ -213,11 +307,10 @@ const WORD = { waiting: 'waiting', preparing: 'building', buying: 'sent', bought
 // Rows are built once per buy, then only their dots and words change.
 function paintJob(job) {
   const box = $('#prog'); if (!box || job.mint !== sel) return;
-  const name = (a) => st.wallets.find(w => w.address === a)?.name || short(a);
   if (shownJob !== job.startedAt) {
     shownJob = job.startedAt;
-    box.innerHTML = `<div class="row" style="margin-bottom:6px"><h2 style="margin:0" id="jT"></h2><span class="sp"></span><a class="link" id="jTruth" href="../truth/" style="font-size:12.5px">Sell or track it in Truth</a></div>
-      ${job.rows.map(r => `<div class="prow" data-r="${r.address}"><span class="dot"></span><span>${esc(name(r.address))}</span><span class="num muted">${(Number(r.lamports) / 1e9).toFixed(3)} SOL</span><span class="num" data-f="s"></span><span class="e" data-f="e" hidden></span></div>`).join('')}`;
+    box.innerHTML = `<div class="row" style="margin-bottom:6px"><h2 style="margin:0" id="jT"></h2><span class="sp"></span><a class="link" id="jTruth" href="../truth/" style="font-size:12.5px">Sell in Truth</a></div>
+      ${job.rows.map(r => `<div class="prow" data-r="${r.address}"><span class="dot"></span><span class="n">${esc(nameOf(r.address))}</span><span class="num muted">${f3(Number(r.lamports) / 1e9)}</span><span class="num" data-f="s"></span><span class="e" data-f="e" hidden></span></div>`).join('')}`;
     $('#jTruth').onclick = () => { try { localStorage.setItem('truthweb.coin', job.mint); } catch {} };
   }
   const ok = job.rows.filter(r => r.state === 'bought').length;
@@ -232,8 +325,10 @@ function paintJob(job) {
   }
 }
 async function runBuy(mint) {
-  const addresses = walletsPicked();
-  await send({ type: 'buyRun', mint, addresses, mode: 'sol', amount: String(amt()) });
+  const who = buyers(), pl = plan();
+  if (!who.length) throw new Error('No ready wallet can cover its share');
+  if (mode === 'pct') await send({ type: 'buyRun', mint, addresses: who, mode: 'pct', amount: String(Math.min(100, num(pctOf))) });
+  else await send({ type: 'buyRun', mint, addresses: who, mode: 'sol', amount: '0', amounts: Object.fromEntries(who.map(a => [a, pl[a].toFixed(6)])) });
   for (;;) {
     st = await send({ type: 'getState' });
     const job = st.jobs?.buy;
@@ -242,43 +337,105 @@ async function runBuy(mint) {
     await sleep(350);
   }
 }
-function fail(e) {
-  const el = $('#perr'); if (el) el.textContent = e.message;
+function fail(e, id = '#perr') {
+  const el = $(id); if (el) el.textContent = e.message;
   if (/locked/i.test(e.message)) send({ type: 'getState' }).then(s => { st = s; if (!st.unlocked) renderGate(); });
 }
 async function buyOne() {
-  if (busy || !picked.size || !amt()) return;
-  busy = true; $('#perr').textContent = ''; paintSum(); renderCoins();
+  if (busy || !buyers().length) return;
+  busy = true; $('#perr').textContent = ''; paintAll(); renderCoins();
   try { const job = await runBuy(sel); const ok = job?.rows.filter(r => r.state === 'bought').length || 0; toast(`Bought ${label(sel)} from ${ok} of ${job?.rows.length || 0}`); }
   catch (e) { fail(e); }
-  busy = false; paintSum(); renderCoins(); loadBal(); loadBags();
+  busy = false; paintAll(); renderCoins(); loadBal(); loadBags();
 }
-// Buys run one coin after another: each wallet spends the same amount on every coin in the list.
+// Buys run one coin after another, each with the same split that is on screen.
 async function buyAll() {
   if (busy || coins.length < 2) return;
-  if (!picked?.size || !amt()) { toast('Set the amount and tick wallets first'); return; }
-  if (armedAll < Date.now()) { armedAll = Date.now() + 4000; renderCoins(); setTimeout(() => { if (!busy) renderCoins(); }, 4100); toast(`${coins.length} coins × ${picked.size} wallets × ${amt()} SOL = ${(coins.length * picked.size * amt()).toFixed(2)} SOL`); return; }
-  armedAll = 0; busy = true; queue = { status: {} }; paintSum(); renderCoins();
+  if (side !== 'buy') { side = 'buy'; renderSide(); }
+  const who = buyers(), pl = plan(), each = who.reduce((t, a) => t + pl[a], 0);
+  if (!who.length) { toast('Set the amount and get wallets ready first'); return; }
+  if (armedAll < Date.now()) { armedAll = Date.now() + 4000; renderCoins(); setTimeout(() => { if (!busy) renderCoins(); }, 4100); toast(mode === 'pct' ? `${coins.length} coins, ${pctOf}% of each wallet's SOL every time` : `${coins.length} coins × ${f3(each)} SOL = ${f3(coins.length * each)} SOL`); return; }
+  armedAll = 0; busy = true; queue = { status: {} }; paintAll(); renderCoins();
   for (const m of [...coins]) {
     queue.status[m] = 'run'; paintCoins();
-    sel = m; store.set('sel', sel); bags = null; renderPanel(); $$('.coin').forEach(c => c.classList.toggle('on', c.dataset.m === m));
+    pickCoin(m, true);
     try { const job = await runBuy(m); const ok = job?.rows.filter(r => r.state === 'bought').length || 0; queue.status[m] = `${ok ? 'ok' : 'bad'} ${ok}/${job?.rows.length || 0}`; }
     catch (e) { queue.status[m] = 'bad'; fail(e); if (/locked/i.test(e.message)) break; }
     paintCoins();
     await loadBal();
   }
-  busy = false; paintSum(); renderCoins(); loadBags();
+  busy = false; paintAll(); renderCoins(); loadBags();
+}
+
+// ---------------- funding: send SOL from one wallet to the ready wallets ----------------
+function renderFund(p, tabs) {
+  if (!fund.from || !st.wallets.some(w => w.address === fund.from)) fund.from = [...st.wallets].sort((a, b) => solOf(b.address) - solOf(a.address))[0]?.address || '';
+  p.innerHTML = `${tabs}
+    <p class="hint" style="margin:14px 0">Send SOL from one of your wallets to every ready wallet, so each one can buy.</p>
+    <label class="field"><span>Pay from</span><select id="fFrom">${st.wallets.map(w => `<option value="${w.address}" ${w.address === fund.from ? 'selected' : ''}>${esc(w.name)} · ${bal[w.address] != null ? f3(solOf(w.address)) : '–'} SOL</option>`).join('')}</select></label>
+    <div class="seg" id="segFund" style="margin-bottom:10px">${[['each', 'Send each'], ['topup', 'Top up each to']].map(([k, l]) => `<button data-fk="${k}" class="${fund.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="with"><input id="fAmt" class="big" type="text" inputmode="decimal" autocomplete="off" value="${esc(fund.amt)}" aria-label="SOL per wallet"><span class="unit">SOL</span></div>
+    <div class="chips">${['0.05', '0.1', '0.25', '0.5', '1'].map(x => `<button data-fa="${x}">${x}</button>`).join('')}</div>
+    <div class="sum"><span id="fL"></span><span class="num" id="fR"></span></div>
+    <button class="btn buy wide" id="fGo"></button>
+    <p class="err" id="ferr"></p><div class="note" id="fRes" hidden></div>`;
+  const save = () => store.set('fund', fund);
+  $('#fFrom').onchange = (e) => { fund.from = e.target.value; save(); armedFund = 0; paintAll(); };
+  $('#fAmt').oninput = (e) => { fund.amt = e.target.value.trim(); save(); armedFund = 0; paintFund(); };
+  $$('[data-fa]', p).forEach(b => b.onclick = () => { fund.amt = b.dataset.fa; $('#fAmt').value = fund.amt; save(); armedFund = 0; paintFund(); });
+  $$('[data-fk]', p).forEach(b => b.onclick = () => { fund.kind = b.dataset.fk; save(); armedFund = 0; $$('[data-fk]', p).forEach(x => x.classList.toggle('on', x === b)); paintFund(); });
+  $('#fGo').onclick = fundGo;
+  paintFund();
+}
+// address -> SOL to send, for the ready wallets other than the paying one.
+function fundPlan() {
+  const a = num(fund.amt), out = {};
+  for (const w of readyList()) {
+    if (w === fund.from) continue;
+    const v = fund.kind === 'topup' ? a - solOf(w) : a;
+    if (v >= 0.0005) out[w] = v;
+  }
+  return out;
+}
+function paintFund() {
+  if (!$('#fGo')) return;
+  const pl = fundPlan(), n = Object.keys(pl).length, sum = Object.values(pl).reduce((t, x) => t + x, 0);
+  const have = solOf(fund.from), fees = 0.002 + Math.ceil(n / 15) * 0.0001, enough = bal[fund.from] == null || have >= sum + fees;
+  $('#fL').textContent = !readyList().filter(w => w !== fund.from).length ? 'Tick the wallets to fund in the list' : !n ? (fund.kind === 'topup' && num(fund.amt) ? 'Every ready wallet already has that much' : 'Enter SOL per wallet') : enough ? `${plural(n, 'wallet')} get funded` : `${nameOf(fund.from)} only has ${f3(have)} SOL`;
+  $('#fL').classList.toggle('bad', !!n && !enough);
+  $('#fR').textContent = n ? f3(sum) + ' SOL' : '';
+  const b = $('#fGo');
+  b.disabled = busy || !n || !enough;
+  b.classList.toggle('armed', armedFund > Date.now());
+  b.textContent = busy ? 'Sending…' : armedFund > Date.now() ? `Click again: send ${f3(sum)} SOL to ${plural(n, 'wallet')}` : n ? `Fund ${plural(n, 'wallet')} · ${f3(sum)} SOL` : 'Fund wallets';
+}
+async function fundGo() {
+  if (busy) return;
+  const pl = fundPlan(), to = Object.keys(pl); if (!to.length) return;
+  if (armedFund < Date.now()) { armedFund = Date.now() + 4000; paintFund(); setTimeout(() => { if (!busy) paintFund(); }, 4100); return; }
+  armedFund = 0; busy = true; $('#ferr').textContent = ''; $('#fRes').hidden = true; paintAll(); renderCoins();
+  try {
+    const lam = Object.fromEntries(to.map(a => [a, String(Math.round(pl[a] * 1e9))]));
+    const avg = Math.round(to.reduce((t, a) => t + pl[a], 0) / to.length * 1e9);
+    const r = await send({ type: 'distribute', from: fund.from, asset: { kind: 'SOL' }, recipients: to, perRecipient: String(avg), amounts: lam, label: fund.kind === 'topup' ? 'Dare top-up' : 'Dare funding' });
+    const sent = to.length - (r.notSent?.length || 0), err = r.results?.find(x => !x.ok)?.error;
+    const res = $('#fRes');
+    if (res) { res.hidden = false; res.className = 'note' + (r.notSent?.length ? ' bad' : ''); res.textContent = `Funded ${sent} of ${plural(to.length, 'wallet')}.${r.notSent?.length ? ` ${r.notSent.length} not sent${err ? ': ' + err : ''}. Check balances before running it again.` : ''}`; }
+    toast(`Funded ${sent} of ${to.length}`);
+  } catch (e) { fail(e, '#ferr'); }
+  busy = false; await loadBal(); paintAll(); renderCoins();
+  const s = $('#fFrom'); if (s) for (const o of s.options) o.textContent = `${nameOf(o.value)} · ${bal[o.value] != null ? f3(solOf(o.value)) : '–'} SOL`;
 }
 
 // ---------------- data ----------------
 async function loadInfo() {
   if (!coins.length) return;
   try { info = { ...info, ...(await send({ type: 'coinInfo', mints: coins })) }; } catch {}
-  paintCoins(); paintPanel();
+  paintCoins(); paintBuy();
 }
 async function loadBal() {
   try { bal = await send({ type: 'balances', addresses: st.wallets.map(w => w.address) }); } catch {}
-  paintPanel(); paintSum();
+  paintAll();
 }
 async function loadBags() {
   const m = sel; if (!m) return;
@@ -287,7 +444,7 @@ async function loadBags() {
     const vals = Object.values(h.holdings || {}).map(x => BigInt(x || 0));
     if (m === sel) bags = { mint: m, raw: vals.reduce((t, x) => t + x, 0n), decimals: h.decimals ?? 6, holders: vals.filter(x => x > 0n).length };
   } catch { if (m === sel) bags = { mint: m, raw: 0n, decimals: 6, holders: 0 }; }
-  paintPanel();
+  paintBuy();
 }
 
 let ticking = false;
@@ -295,6 +452,8 @@ async function boot() {
   st = await send({ type: 'getState' });
   if (!st.hasVault || !st.unlocked) return renderGate();
   if (!st.wallets.length) { app.innerHTML = '<div class="gate"><span class="mark">D</span><h1>This wallet group is empty</h1><p>Dare uses the wallet group that is active in Truth. Switch to a group with wallets there, then reload.</p><a class="btn buy" href="../truth/">Open Truth</a></div>'; return; }
+  const saved = store.get('ready', null), all = st.wallets.map(w => w.address);
+  ready = new Set(saved ? saved.filter(a => all.includes(a)) : all);
   renderShell();
   loadInfo(); loadBal(); loadBags();
   if (ticking) return; ticking = true;

@@ -204,12 +204,16 @@ async function broadcastAccount() {
 // ---------------- split / distribute ----------------
 const chunk = (arr, n) => { const o = []; for (let i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; };
 
-async function distribute({ from, asset, recipients, perRecipient }) {
+async function distribute({ from, asset, recipients, perRecipient, amounts }) {
   const s = await settings();
   const seed = await seedFor(from);
-  const per = BigInt(perRecipient);
-  if (per <= 0n) throw new Error('Amount per wallet is zero');
-  const uniq = [...new Set(recipients)].filter(r => r !== from);
+  // amounts (SOL only): its own amount per wallet, e.g. topping each wallet up to the same balance.
+  const own = asset.kind === 'SOL' && amounts ? amounts : null;
+  const per = own ? 0n : BigInt(perRecipient);
+  const amtOf = (to) => own ? BigInt(own[to] || 0) : per;
+  if (!own && per <= 0n) throw new Error('Amount per wallet is zero');
+  const uniq = [...new Set(recipients)].filter(r => r !== from && amtOf(r) > 0n);
+  if (!uniq.length) throw new Error('Nothing to send');
   for (const r of uniq) if (!b58.isAddress(r)) throw new Error('Bad address: ' + r);
   const results = [];
   const isSol = asset.kind === 'SOL';
@@ -222,7 +226,7 @@ async function distribute({ from, asset, recipients, perRecipient }) {
       ixs.push(S.ix.setCuLimit(cu));
       if (s.priorityMicroLamports > 0) ixs.push(S.ix.setCuPrice(BigInt(s.priorityMicroLamports)));
       for (const to of batch) {
-        if (isSol) ixs.push(S.ix.solTransfer(from, to, per));
+        if (isSol) ixs.push(S.ix.solTransfer(from, to, amtOf(to)));
         else {
           const ata = await S.getAta(to, asset.mint, asset.program);
           ixs.push(S.ix.createAtaIdempotent(from, ata, to, asset.mint, asset.program));
@@ -1088,7 +1092,7 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
   return job;
 }
 
-async function runBuy({ mint, addresses, mode, amount, route }) {
+async function runBuy({ mint, addresses, mode, amount, route, amounts }) {
   { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   if (!addresses.length) throw new Error('Pick at least one wallet');
@@ -1102,7 +1106,7 @@ async function runBuy({ mint, addresses, mode, amount, route }) {
       const pct = Number(amount);
       if (!(pct > 0 && pct <= 100)) throw new Error('Percent must be 1–100');
       lamports = have > RESERVE_LAMPORTS ? (have - RESERVE_LAMPORTS) * BigInt(Math.round(pct * 100)) / 10000n : 0n;
-    } else lamports = S.toRaw(String(amount), 9);
+    } else lamports = S.toRaw(String(amounts?.[a] ?? amount), 9); // amounts: its own SOL amount per wallet (split buys)
     const row = { address: a, lamports: lamports.toString(), state: 'waiting' };
     if (lamports < 1_000_000n) { row.state = 'skipped'; row.error = 'Less than 0.001 SOL to spend'; }
     else if (lamports + RESERVE_LAMPORTS > have) { row.state = 'skipped'; row.error = `Not enough SOL (has ${S.fromRaw(have, 9)})`; }

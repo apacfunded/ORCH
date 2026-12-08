@@ -2648,9 +2648,9 @@ async function coinInfo(mints) {
 // Helius needed, no 30-day limit) and replayed for the whole group as if it were one wallet. Tokens moved
 // between your own wallets carry their cost with them, so buying in one wallet and selling from another
 // still nets out. Total = SOL back from sells - SOL spent on buys + what the bag would sell for right now.
-const CP_KEY = 'coinPnl_v1';
+const CP_KEY = 'coinPnl_v2';
 const cpBusy = new Map();
-function cpParse(tx, wallet, mint) {
+function cpParse(tx, wallet, mint, ata, curve) {
   const meta = tx?.meta; if (!meta || meta.err) return null;
   const msg = tx.transaction?.message || {};
   const keys = [...(msg.accountKeys || []).map(k => typeof k === 'string' ? k : k.pubkey), ...(meta.loadedAddresses?.writable || []), ...(meta.loadedAddresses?.readonly || [])];
@@ -2658,9 +2658,15 @@ function cpParse(tx, wallet, mint) {
   let sol = wi >= 0 ? Number(meta.postBalances[wi]) - Number(meta.preBalances[wi]) : 0, tok = 0;
   const add = (list, sign) => { for (const b of list || []) { if (b.owner !== wallet) continue; const amt = Number(b.uiTokenAmount?.amount || 0); if (b.mint === mint) tok += sign * amt; else if (b.mint === WSOL_MINT) sol += sign * amt; } };
   add(meta.postTokenBalances, 1); add(meta.preTokenBalances, -1);
-  return tok ? [tx.slot || 0, tx.blockTime || 0, tok, sol] : null;   // [slot, time, token change (raw), SOL change (lamports)]
+  if (!tok) return null;
+  // For the fee breakdown: the network fee this wallet paid, rent for a token account opened in this
+  // transaction, and how much SOL went into (or came out of) the bonding curve itself.
+  const d = (addr) => { const i = keys.indexOf(addr); return i < 0 ? null : [Number(meta.preBalances[i]), Number(meta.postBalances[i])]; };
+  const a = d(ata), c = d(curve);
+  return [tx.slot || 0, tx.blockTime || 0, tok, sol, wi === 0 ? Number(meta.fee) || 0 : 0, a && a[0] === 0 && a[1] > 0 ? a[1] : 0, c ? c[1] - c[0] : 0];
+  // [slot, time, token change (raw), SOL change (lamports), network fee, token-account rent, bonding-curve SOL change]
 }
-async function cpSync(s, mint, prog, wallet, c) {
+async function cpSync(s, mint, prog, wallet, c, curve) {
   const k = mint + ':' + wallet; let ata = cdAtaCache.get(k);
   if (!ata) { ata = await S.getAta(wallet, mint, prog); cdAtaCache.set(k, ata); }
   const sigs = []; let before = null;
@@ -2672,7 +2678,7 @@ async function cpSync(s, mint, prog, wallet, c) {
   const rows = await pool(sigs.filter(x => !x.err).reverse(), 6, async (x) => {
     const tx = await S.rpc(s.rpc, 'getTransaction', [x.signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }], 4);
     if (!tx) throw new Error('A transaction is not readable yet');   // nothing is saved for this wallet: it is read again next time
-    return cpParse(tx, wallet, mint);
+    return cpParse(tx, wallet, mint, ata, curve);
   });
   c.tr.push(...rows.filter(Boolean));
   if (sigs.length) c.newest = sigs[0].signature;
@@ -2686,10 +2692,11 @@ function coinPnl({ mint, force }) {
     const addresses = (await scopedWallets()).map(w => w.address);
     const h = await cdHoldings(s, mint, addresses, true), prog = cdMintInfo.get(mint).prog;
     const all = (await local.get(CP_KEY)) || {}, m = (all[mint] ||= { w: {} });
+    const [curve] = await S.findProgramAddress([new TextEncoder().encode('bonding-curve'), b58.decode(mint)], PUMP_PROGRAM);
     const stale = addresses.filter(a => force || !m.w[a] || m.w[a].error || Date.now() - (m.w[a].at || 0) > 45000);
     await pool(stale, 6, async (a) => {
       const c = m.w[a] ? { ...m.w[a], tr: [...m.w[a].tr] } : { tr: [], newest: null };
-      try { await cpSync(s, mint, prog, a, c); c.error = null; m.w[a] = c; }
+      try { await cpSync(s, mint, prog, a, c, curve); c.error = null; m.w[a] = c; }
       catch (e) { m.w[a] = { ...(m.w[a] || { tr: [], newest: null }), error: e.message }; }
     });
     m.at = Date.now();
@@ -2699,10 +2706,19 @@ function coinPnl({ mint, force }) {
     const kind = (r) => r[2] > 0 && r[3] < 0 ? 0 : r[2] < 0 && r[3] > 0 ? 2 : 1;
     const rows = addresses.flatMap(a => m.w[a]?.tr || []).sort((x, y) => x[0] - y[0] || kind(x) - kind(y));
     let qty = 0, cost = 0, realized = 0, bought = 0, sold = 0, buys = 0, sells = 0, first = 0, last = 0;
+    // Fees: network (base + priority) is exact. Trading fees (pump.fun, creator, PumpPortal, tips) are what left
+    // the wallet beyond what reached the bonding curve; known only while the coin trades on the curve.
+    const fee = { buyNet: 0, buyTrade: 0, rent: 0, sellNet: 0, sellTrade: 0, unknown: 0 };
     for (const r of rows) {
       const k = kind(r), tok = r[2], sol = r[3];
-      if (k === 0) { qty += tok; cost += -sol; bought += -sol; if (-sol > 300000) buys++; }   // under 0.0003 SOL it is a transfer in that paid its own fee, not a buy
-      else if (k === 2) { const part = qty > 0 ? Math.min(1, -tok / qty) : 1, out = cost * part; realized += sol - out; cost -= out; qty += tok; sold += sol; sells++; }
+      if (k === 0) {
+        qty += tok; cost += -sol; bought += -sol;
+        if (-sol > 300000) {   // under 0.0003 SOL it is a transfer in that paid its own fee, not a buy
+          buys++; fee.buyNet += r[4] || 0; fee.rent += r[5] || 0;
+          if (r[6] > 0) fee.buyTrade += Math.max(0, -sol - r[6] - (r[4] || 0) - (r[5] || 0)); else fee.unknown++;
+        } else fee.buyNet += -sol;
+      }
+      else if (k === 2) { const part = qty > 0 ? Math.min(1, -tok / qty) : 1, out = cost * part; realized += sol - out; cost -= out; qty += tok; sold += sol; sells++; fee.sellNet += r[4] || 0; if (r[6] < 0) fee.sellTrade += Math.max(0, -r[6] - sol - (r[4] || 0)); }
       else qty += tok;   // moved between wallets: the cost stays with the group
       if (k !== 1) { first ||= r[1]; last = r[1]; }
     }
@@ -2719,6 +2735,7 @@ function coinPnl({ mint, force }) {
     return { mint, at: Date.now(), solUsd, boughtSol: bought / 1e9, soldSol: sold / 1e9, heldSol: heldLam == null ? null : heldLam / 1e9, heldRaw: heldRaw.toString(), decimals: h.decimals,
       holders: Object.values(h.holdings).filter(x => BigInt(x || 0) > 0n).length, realizedSol: realized / 1e9, openCostSol: cost / 1e9, pnlSol: pnl == null ? null : pnl / 1e9,
       pct: pnl != null && bought > 0 ? pnl / bought * 100 : null, buys, sells, first, last, wallets: addresses.length,
+      feeBuySol: (fee.buyNet + fee.buyTrade) / 1e9, feeBuyNetSol: fee.buyNet / 1e9, feeBuyTradeSol: fee.buyTrade / 1e9, rentSol: fee.rent / 1e9, feeSellSol: (fee.sellNet + fee.sellTrade) / 1e9, feeUnknownBuys: fee.unknown,
       partial: addresses.some(a => m.w[a]?.partial), failed: addresses.filter(a => m.w[a]?.error).length, noBuys: bought === 0 && sold > 0 };
   })().finally(() => cpBusy.delete(mint));
   cpBusy.set(mint, p); return p;

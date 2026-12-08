@@ -238,6 +238,7 @@ async function renderChart() {
         <div class="ps"><span>Sold</span><b id="pS">–</b><small id="pSn"></small></div>
         <div class="ps"><span>Own</span><b id="pO">–</b><small id="pOn"></small></div>
         <div class="ps"><span>PnL</span><b id="pP">–</b><small id="pPn"></small></div>
+        <div class="ps"><span>Buy fees</span><b id="pF">–</b><small id="pFn"></small></div>
         <span class="sp"></span>${unitSeg()}<button class="link" id="pnlRef">Refresh</button>
       </div>
       <div class="chartbox"><iframe id="chartFrame" title="Price chart" referrerpolicy="no-referrer" allow="clipboard-write"></iframe><p class="chartmsg" id="chMsg"></p></div>`;
@@ -276,14 +277,18 @@ function paintCoinBar() {
 // ---------------- PnL: bought, sold, own and profit for a coin across the wallet group ----------------
 const supplyPct = (d) => Number(d.heldRaw) / 10 ** (d.decimals ?? 6) / 1e9 * 100;
 const pnlNote = (d) => d.failed ? `${plural(d.failed, 'wallet')} couldn't be read, so this may be short` : d.partial ? 'Very long history: oldest trades not counted' : d.noBuys ? 'No buys found in these wallets' : '';
+// Buy fees: network and priority fees plus trading fees (pump.fun, creator, PumpPortal). Already inside PnL.
+const feeNote = (d) => !d.buys ? '' : d.feeUnknownBuys ? `network only on ${plural(d.feeUnknownBuys, 'buy')}` : d.boughtSol > 0 ? `${(d.feeBuySol / d.boughtSol * 100).toFixed(2)}% of what you spent` : '';
+const feeTip = (d) => `Network and priority: ${money(d.feeBuyNetSol, d)}\nTrading fees (pump.fun, creator, PumpPortal): ${money(d.feeBuyTradeSol, d)}\nToken-account rent, not counted as a fee: ${money(d.rentSol, d)}\nFees on sells: ${money(d.feeSellSol, d)}${d.feeUnknownBuys ? `\n${plural(d.feeUnknownBuys, 'buy')} happened off the bonding curve, where only the network fee can be measured.` : ''}`;
 function paintPnl() {
   if (!$('#pB') || !sel) return;
   const d = pnl[sel];
-  if (!d || d.error) { for (const id of ['pB', 'pS', 'pO', 'pP']) $('#' + id).textContent = d?.error ? '–' : '…'; for (const id of ['pBn', 'pSn', 'pOn']) $('#' + id).textContent = ''; $('#pPn').textContent = d?.error || ''; $('#pP').className = ''; return; }
+  if (!d || d.error) { for (const id of ['pB', 'pS', 'pO', 'pP', 'pF']) $('#' + id).textContent = d?.error ? '–' : '…'; for (const id of ['pBn', 'pSn', 'pOn', 'pFn']) $('#' + id).textContent = ''; $('#pPn').textContent = d?.error || ''; $('#pP').className = ''; return; }
   $('#pB').textContent = money(d.boughtSol, d); $('#pBn').textContent = plural(d.buys, 'buy');
   $('#pS').textContent = money(d.soldSol, d); $('#pSn').textContent = plural(d.sells, 'sell');
   $('#pO').textContent = d.heldRaw === '0' ? 'None' : money(d.heldSol, d); $('#pOn').textContent = d.heldRaw === '0' ? '' : `${supplyPct(d).toFixed(2)}% of supply, ${plural(d.holders, 'wallet')}`;
   $('#pP').textContent = money(d.pnlSol, d, true); $('#pP').className = tone(d.pnlSol);
+  $('#pF').textContent = money(d.feeBuySol, d); $('#pFn').textContent = feeNote(d); $('#pF').parentElement.title = feeTip(d);
   const n = $('#pPn'); n.textContent = [pctTxt(d.pct), pnlNote(d)].filter(Boolean).join(' · '); n.className = pnlNote(d) ? '' : tone(d.pnlSol);
 }
 const pnlLoading = new Set();
@@ -299,11 +304,11 @@ function renderPnlPage() {
   if (!coins.length) { box.innerHTML = '<div class="empty tall"><b>No coins yet</b>Add a coin on the Trade page and its PnL shows here.</div>'; return; }
   box.innerHTML = `<div class="row"><h2>PnL by coin</h2><span class="sp"></span>${unitSeg()}<button class="link" id="pnlAll">Refresh all</button></div>
     <p class="hint" style="margin:4px 0 14px">Counted across every wallet in the group as one wallet, from the chain. Own is what the bag would sell for right now.</p>
-    <div class="pt"><div class="ph"><span>Coin</span><span class="r">Bought</span><span class="r">Sold</span><span class="r">Own</span><span class="r">PnL</span><span class="r">Return</span></div>
+    <div class="pt"><div class="ph"><span>Coin</span><span class="r">Bought</span><span class="r">Sold</span><span class="r">Own</span><span class="r">PnL</span><span class="r">Return</span><span class="r">Buy fees</span></div>
       ${coins.map(m => `<div class="pr" data-pm="${m}" role="button" tabindex="0">${icoHtml(m)}<span class="cn"><span class="nm">${esc(label(m))}</span><span class="sub">${esc(info[m]?.name || short(m))}</span></span>
-        <span class="r" data-f="b">…</span><span class="r" data-f="s">…</span><span class="r" data-f="o">…</span><span class="r" data-f="p">…</span><span class="r" data-f="r"></span></div>`).join('')}
+        <span class="r" data-f="b">…</span><span class="r" data-f="s">…</span><span class="r" data-f="o">…</span><span class="r" data-f="p">…</span><span class="r" data-f="r"></span><span class="r" data-f="f"></span></div>`).join('')}
       <div class="pr total"><span></span><span class="cn"><span class="nm">All coins</span><span class="sub" id="ptNote"></span></span>
-        <span class="r" id="ptB"></span><span class="r" id="ptS"></span><span class="r" id="ptO"></span><span class="r" id="ptP"></span><span class="r" id="ptR"></span></div></div>`;
+        <span class="r" id="ptB"></span><span class="r" id="ptS"></span><span class="r" id="ptO"></span><span class="r" id="ptP"></span><span class="r" id="ptR"></span><span class="r" id="ptF"></span></div></div>`;
   wireUnit(box);
   $$('.pr[data-pm]', box).forEach(el => { const go = () => { view = 'buy'; renderView(); pickCoin(el.dataset.pm, true); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === 'Enter') go(); }; });
   const loadAll = async (force) => { for (const m of [...coins]) { if (!$('#pnlPage')) return; if (force || !pnl[m] || pnl[m].error) await loadPnl(m, force); } };
@@ -312,7 +317,7 @@ function renderPnlPage() {
 }
 function paintPnlPage() {
   if (!$('#pnlPage .pt')) return;
-  const t = { b: 0, s: 0, o: 0, p: 0, n: 0, usd: null };
+  const t = { b: 0, s: 0, o: 0, p: 0, f: 0, n: 0, usd: null };
   for (const el of $$('.pr[data-pm]')) {
     const d = pnl[el.dataset.pm], f = (k) => $(`[data-f="${k}"]`, el);
     if (!d) continue;
@@ -320,11 +325,13 @@ function paintPnlPage() {
     f('b').textContent = money(d.boughtSol, d); f('s').textContent = money(d.soldSol, d); f('o').textContent = d.heldRaw === '0' ? 'None' : money(d.heldSol, d);
     f('p').textContent = money(d.pnlSol, d, true); f('p').className = 'r ' + tone(d.pnlSol); f('p').title = pnlNote(d);
     f('r').textContent = pctTxt(d.pct); f('r').className = 'r ' + tone(d.pnlSol);
-    t.b += d.boughtSol; t.s += d.soldSol; t.o += d.heldSol || 0; t.p += d.pnlSol || 0; t.n++; t.usd = d.solUsd || t.usd;
+    f('f').textContent = money(d.feeBuySol, d); f('f').title = feeTip(d);
+    t.f += d.feeBuySol || 0; t.b += d.boughtSol; t.s += d.soldSol; t.o += d.heldSol || 0; t.p += d.pnlSol || 0; t.n++; t.usd = d.solUsd || t.usd;
   }
   const d = { solUsd: t.usd }, pct = t.b > 0 ? t.p / t.b * 100 : null;
   $('#ptNote').textContent = t.n < coins.length ? `${t.n} of ${coins.length} loaded` : plural(t.n, 'coin');
   $('#ptB').textContent = money(t.b, d); $('#ptS').textContent = money(t.s, d); $('#ptO').textContent = money(t.o, d);
+  $('#ptF').textContent = money(t.f, d);
   $('#ptP').textContent = money(t.p, d, true); $('#ptP').className = 'r ' + tone(t.p); $('#ptR').textContent = pctTxt(pct); $('#ptR').className = 'r ' + tone(t.p);
 }
 

@@ -2882,6 +2882,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'buyRun': return runBuy(msg);
       case 'coinInfo': return coinInfo(msg.mints);
       case 'coinPnl': return keepAlive(coinPnl(msg));
+      // Dare: the same gather-then-sell as the coin dashboard, for any coin (no dashboard needed).
+      case 'consolidateSell': { if (!b58.isAddress(msg.mint)) throw new Error('That isn\'t a valid coin address'); return keepAlive(cdConsolidate({ mint: msg.mint, wallets: msg.addresses || [], symbol: String(msg.symbol || '').slice(0, 12) || msg.mint.slice(0, 4), migrated: msg.migrated }, msg)); }
       case 'coinBags': { const h = await cdHoldings(await settings(), msg.mint, (msg.addresses || []).filter(a => b58.isAddress(a)), true); return h; }
       case 'sellRun': return runSell(msg);
       case 'launchRun': return runLaunch(msg);

@@ -40,6 +40,8 @@ let mode = store.get('mode', 'total');        // total = split a SOL amount · p
 let total = store.get('total', '1');
 let pctOf = store.get('pctOf', '50');
 let sellPct = store.get('sellPct', '100');
+let sellMode = store.get('sellMode', 'each');   // each = every wallet sells its own bag · gather = move the bags into one wallet, then one sell
+let gatherTo = store.get('gatherTo', '');
 let fund = store.get('fund', { from: '', kind: 'each', amt: '0.1' });
 let bal = {};                          // address -> lamports
 let bags = null;                       // { mint, raw: bigint, decimals, holders, by: { address: bigint } }
@@ -424,8 +426,11 @@ function paintWallets() {
       l.classList.toggle('off', !on);
       $('.b', l).textContent = bal[a] != null ? f3(solOf(a)) : '–';
       $('.sh', l).textContent = raw > 0n ? (Number(raw) / 10 ** dec / 1e9 * 100).toFixed(2) + '%' : '–';
-      const sp = $('.sp2', l); sp.textContent = on && raw > 0n && p ? p + '%' : '–'; sp.classList.toggle('bad', noFee);
+      const sp = $('.sp2', l);
+      if (sellMode === 'gather') { const to = gatherTarget(); sp.textContent = a === to ? (p ? p + '%' : 'keeps') : on && raw > 0n ? 'moves' : '–'; sp.classList.remove('bad'); }
+      else { sp.textContent = on && raw > 0n && p ? p + '%' : '–'; sp.classList.toggle('bad', noFee); }
     }
+    if (sellMode === 'gather') { $('#wHint').textContent = `Ticked wallets holding the coin send their whole bag to ${nameOf(gatherTarget())}, which then sells in one transaction.`; return; }
     $('#wHint').textContent = dry ? `${plural(dry, 'wallet')} can't pay the sell fee (${SELL_FEE} SOL) and will be skipped.` : 'Ticked wallets that hold the coin sell. Bag is each wallet\'s share of the supply.';
     return;
   }
@@ -460,9 +465,11 @@ function renderSide() {
       <div class="seg" id="segMode">${[['total', 'Split a total'], ['pct', '% of each wallet']].map(([k, l]) => `<button data-m2="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="with"><input id="amt" class="big" type="text" inputmode="decimal" autocomplete="off" value="${esc(mode === 'total' ? total : pctOf)}" aria-label="${mode === 'total' ? 'Total SOL to spend' : 'Percent of each wallet'}"><span class="unit">${mode === 'total' ? 'SOL' : '%'}</span></div>
       <div class="chips">${(mode === 'total' ? ['0.5', '1', '2', '5', '10'] : ['10', '25', '50', '75', '100']).map(x => `<button data-a="${x}">${x}${mode === 'pct' ? '%' : ''}</button>`).join('')}</div>` : `
-      <p class="tlabel">Sell this much of each bag</p>
+      <div class="seg" id="segSell">${[['each', 'Each wallet sells'], ['gather', 'Gather, then one sell']].map(([k, l]) => `<button data-sm="${k}" class="${sellMode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <p class="tlabel" style="margin-top:14px">${sellMode === 'gather' ? 'Sell this much once it is gathered (0 to only gather)' : 'Sell this much of each bag'}</p>
       <div class="with"><input id="amt" class="big" type="text" inputmode="decimal" autocomplete="off" value="${esc(sellPct)}" aria-label="Percent of each bag to sell"><span class="unit">%</span></div>
-      <div class="chips">${['10', '25', '50', '75', '100'].map(x => `<button data-a="${x}">${x}%</button>`).join('')}</div>`}
+      <div class="chips">${['10', '25', '50', '75', '100'].map(x => `<button data-a="${x}">${x}%</button>`).join('')}</div>
+      ${sellMode === 'gather' ? `<label class="field" style="margin:14px 0 0"><span>Gather into</span><select id="gTo">${[...st.wallets].sort((a, b) => solOf(b.address) - solOf(a.address)).map(w => `<option value="${w.address}" ${w.address === gatherTarget() ? 'selected' : ''}>${esc(w.name)} (${bal[w.address] != null ? f3(solOf(w.address)) : '–'} SOL${bagOf(w.address) > 0n ? ', holds it' : ''})</option>`).join('')}</select></label>` : ''}`}
     ${!has ? '' : `
       <div class="use">
         <div class="row"><p class="tlabel" style="margin:0">${side === 'sell' ? 'Holders to sell from' : 'Wallets to buy with'}</p><span class="sp"></span><b id="useN"></b></div>
@@ -478,6 +485,8 @@ function renderSide() {
   const setAmt = (v) => { if (side === 'sell') { sellPct = v; store.set('sellPct', v); } else if (mode === 'total') { total = v; store.set('total', v); } else { pctOf = v; store.set('pctOf', v); } paintAll(); };
   $('#amt').oninput = (e) => setAmt(e.target.value.trim());
   $$('[data-a]', p).forEach(b => b.onclick = () => { $('#amt').value = b.dataset.a; setAmt(b.dataset.a); });
+  $$('[data-sm]', p).forEach(b => b.onclick = () => { if (sellMode === b.dataset.sm) return; sellMode = b.dataset.sm; store.set('sellMode', sellMode); renderSide(); paintAll(); });
+  const gt = $('#gTo'); if (gt) gt.onchange = () => { gatherTo = gt.value; store.set('gatherTo', gatherTo); paintAll(); };
   $$('[data-m2]', p).forEach(b => b.onclick = () => { if (mode === b.dataset.m2) return; mode = b.dataset.m2; store.set('mode', mode); renderSide(); paintAll(); });
   $('#useR').oninput = (e) => pickShare(Number(e.target.value));
   $$('[data-u]', p).forEach(b => b.onclick = () => { $('#useR').value = b.dataset.u; pickShare(Number(b.dataset.u)); });
@@ -487,11 +496,31 @@ function renderSide() {
   const job = st.jobs?.buy;
   if (job && job.mint === sel && (job.side === 'buy' || job.side === 'sell')) paintJob(job);
 }
+// Gather mode: the wallet everything is moved into (the ticked holder with the most SOL unless one was picked),
+// and the ticked holders that send their bag to it.
+function gatherTarget() {
+  if (gatherTo && st.wallets.some(w => w.address === gatherTo)) return gatherTo;
+  const holders = readyList().filter(a => bagOf(a) > 0n), pool = holders.length ? holders : st.wallets.map(w => w.address);
+  return [...pool].sort((a, b) => solOf(b) - solOf(a))[0] || '';
+}
+const gatherFrom = () => { const to = gatherTarget(); return readyList().filter(a => a !== to && bagOf(a) > 0n); };
 function paintTicket() {
   const btn = $('#go'); if (!btn) return;
   const n = readyList().length, all = st.wallets.length;
   $$('[data-u]').forEach(b => b.classList.toggle('on', Number(b.dataset.u) === usePct && n === (side === 'sell' ? sellers().length : n)));
+  if (side === 'sell' && sellMode === 'gather') {
+    const to = gatherTarget(), src = gatherFrom(), holders = st.wallets.filter(w => bagOf(w.address) > 0n).length, p = Math.min(100, num(sellPct)), toHas = bagOf(to) > 0n;
+    const need = 0.005 + Math.ceil(src.length / 5) * 0.0001 + (toHas ? 0 : 0.0022), low = !!src.length && bal[to] != null && solOf(to) < need;
+    $('#useN').textContent = bags && bags.mint === sel ? `${src.length + (toHas && ready.has(to) ? 1 : 0)} of ${holders} holding` : 'checking bags…';
+    $('#sumL').textContent = low ? `${nameOf(to)} needs about ${need.toFixed(3)} SOL for fees` : src.length ? `${plural(src.length, 'wallet')} send their bag to ${nameOf(to)}` : toHas ? `Everything is already in ${nameOf(to)}` : 'None of the ticked wallets hold this coin';
+    $('#sumL').classList.toggle('bad', low);
+    $('#sumR').textContent = p && (src.length || toHas) ? `then sell ${p}%` : '';
+    btn.disabled = busy || low || !(src.length || (toHas && p));
+    btn.textContent = busy ? 'Working…' : src.length ? `Gather ${plural(src.length, 'wallet')} into ${nameOf(to)}${p ? ` and sell ${p}%` : ''}` : toHas && p ? `Sell ${p}% from ${nameOf(to)}` : 'Nothing to gather';
+    return;
+  }
   if (side === 'sell') {
+    $('#sumL').classList.remove('bad');
     const who = sellers(), holders = st.wallets.filter(w => bagOf(w.address) > 0n).length, p = Math.min(100, num(sellPct));
     $('#useN').textContent = bags && bags.mint === sel ? `${who.length} of ${holders} holding` : 'checking bags…';
     $('#sumL').textContent = !holders ? 'None of your wallets hold this coin' : `${plural(who.length, 'wallet')} will sell`;
@@ -566,9 +595,28 @@ function fail(e, id = '#perr') {
   const el = $(id); if (el) el.textContent = e.message;
   if (/locked/i.test(e.message)) send({ type: 'getState' }).then(s => { st = s; if (!st.unlocked) renderGate(); });
 }
+// Gather every ticked holder's bag into one wallet (5 wallets per transaction), then that wallet sells once.
+async function runGather(mint) {
+  const to = gatherTarget(), src = gatherFrom(), p = Math.min(100, num(sellPct));
+  const box = $('#prog'); if (box) { shownJob = 0; box.innerHTML = `<div class="row"><h2>Gathering ${plural(src.length, 'bag')} into ${esc(nameOf(to))}…</h2></div><div class="meter"><i class="busy"></i></div>`; }
+  const r = await send({ type: 'consolidateSell', mint, to, addresses: src, sellPct: p, symbol: info[mint]?.symbol || '', migrated: info[mint]?.migrated });
+  const moved = `Gathered ${r.moved} of ${plural(src.length, 'wallet')}${r.failed ? `, ${r.failed} didn't land` : ''}`;
+  if (!r.sold) { if (box) box.innerHTML = `<div class="row"><h2>${esc(moved)}</h2></div>`; toast(moved); return null; }
+  toast(moved + '. Selling…');
+  return watchJob();
+}
 async function trade() {
   if (busy) return;
   const sell = side === 'sell';
+  if (sell && sellMode === 'gather') {
+    if ($('#go').disabled) return;
+    busy = true; $('#perr').textContent = ''; paintAll(); renderCoins();
+    try { const job = await runGather(sel); if (job) toast(job.rows.some(r => r.state === 'sold') ? `Sold ${label(sel)} from ${nameOf(gatherTarget())}` : 'The sell did not land'); }
+    catch (e) { fail(e); const box = $('#prog'); if (box && !shownJob) box.innerHTML = ''; }
+    busy = false; await loadBags(); paintAll(); renderCoins(); loadBal();
+    loadPnl(sel, true); setTimeout(() => loadPnl(sel, true), 4000);
+    return;
+  }
   if (!(sell ? sellers() : buyers()).length) return;
   busy = true; $('#perr').textContent = ''; paintAll(); renderCoins();
   try {

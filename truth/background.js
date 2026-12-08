@@ -957,15 +957,31 @@ async function tokenBalances(rpcUrl, mint, addresses) {
   return out;
 }
 
-async function prepareSell(s, address, mint, pct, tokenRaw, exactTokens) {
+// The same safety check as simulate(), in ONE request: the wallet's SOL before is the balance runSell read a
+// moment ago, so only the simulation itself is asked for (was two requests per wallet, one of them queued
+// behind every other balance and portfolio read).
+async function simulateSol(rpcUrl, tx, address, preLamports) {
+  let str = ''; for (const b of tx) str += String.fromCharCode(b);
+  const sim = await S.rpc(rpcUrl, 'simulateTransaction', [btoa(str), { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed', accounts: { encoding: 'base64', addresses: [address] } }]);
+  if (sim.value.err) {
+    const logs = (sim.value.logs || []).filter(l => /error|failed|insufficient/i.test(l)).slice(-2).join(' · ');
+    return { error: 'Simulation failed: ' + (logs || JSON.stringify(sim.value.err)) };
+  }
+  const after = sim.value.accounts?.[0];
+  return { solChange: after ? (Number(after.lamports) - Number(preLamports)) / 1e9 : null };
+}
+async function prepareSell(s, address, mint, pct, tokenRaw, exactTokens, preLamports) {
   const seed = await seedFor(address);
   const { tx, route } = await buildBuyTx({ side: 'sell', route: s.buyRoute, wallet: address, mint, pct, tokenRaw, exactTokens, slippagePct: Number(s.slippagePct), priorityFeeSol: Number(s.buyPriorityFeeSol), jupKey: s.jupKey });
   const { signerKeys, numSigs, message } = S.splitTx(tx);
   if (signerKeys[0] !== address || numSigs !== 1) throw new Error(`${route} returned a transaction for the wrong wallet`);
   // A sell should never cost more SOL than fees.
-  const sim = await simulate(s.rpc, tx, address);
+  const maxCost = Number(s.buyPriorityFeeSol) + 0.01;
+  let sim = preLamports != null ? await simulateSol(s.rpc, tx, address, preLamports) : await simulate(s.rpc, tx, address);
+  // The balance may have moved since it was read: before refusing, check again against a fresh one.
+  if (preLamports != null && !sim.error && sim.solChange != null && -sim.solChange > maxCost) sim = await simulate(s.rpc, tx, address);
   if (sim.error) throw new Error(sim.error);
-  if (sim.solChange != null && -sim.solChange > Number(s.buyPriorityFeeSol) + 0.01) throw new Error(`Refused: sell would cost ${(-sim.solChange).toFixed(4)} SOL`);
+  if (sim.solChange != null && -sim.solChange > maxCost) throw new Error(`Refused: sell would cost ${(-sim.solChange).toFixed(4)} SOL`);
   const signed = S.applySignature(tx, address, await K.sign(seed, message));
   return { signed, route, solChange: sim.solChange };
 }
@@ -999,6 +1015,48 @@ async function fireTogether(s, job, save, prepare, doneState) {
   await save();
 }
 
+// Sells don't wait for each other: every wallet's sell is sent the moment it is built and checked, instead
+// of holding all of them until the slowest wallet is ready. One status check per tick covers every wallet
+// still open, and each signed sell is re-sent until it lands.
+async function fireEach(s, job, save, prepare, doneState) {
+  const rows = job.rows.filter(r => r.state === 'waiting');
+  for (const r of rows) r.state = 'preparing';
+  await save();
+  let saving = null;
+  const saveSoon = () => { saving ||= new Promise(r => setTimeout(r, 120)).then(() => { saving = null; return save(); }); };
+  const open = new Map(); let pending = rows.length;
+  for (const row of rows) (async () => {
+    try {
+      const p = await prepare(row);
+      row.state = 'selling'; row.route = p.route; if (p.solChange != null) row.solChange = p.solChange;
+      row.signature = await S.sendRawTx(s.rpc, p.signed, { skipPreflight: true, maxRetries: 0 });
+      open.set(row.signature, { row, signed: p.signed, at: Date.now(), resent: Date.now() });
+    } catch (e) { row.state = 'failed'; row.error = e.message; }
+    pending--; saveSoon();
+  })();
+  while (pending > 0 || open.size) {
+    await sleep(open.size ? 250 : 60);
+    const sigs = [...open.keys()];
+    for (let i = 0; i < sigs.length; i += 256) {
+      let r;
+      try { r = await S.rpc(s.rpc, 'getSignatureStatuses', [sigs.slice(i, i + 256)]); } catch { continue; }
+      sigs.slice(i, i + 256).forEach((sig, k) => {
+        const st = r.value[k], e = open.get(sig);
+        if (!st || !e) return;
+        if (st.err) { e.row.state = 'failed'; e.row.error = 'Transaction failed on-chain: ' + JSON.stringify(st.err); open.delete(sig); saveSoon(); }
+        else if (st.confirmationStatus === 'confirmed' || st.confirmationStatus === 'finalized') { e.row.state = doneState; open.delete(sig); saveSoon(); }
+      });
+    }
+    const now = Date.now();
+    for (const [sig, e] of open) {
+      if (now - e.at > 60000) { e.row.state = 'failed'; e.row.error = 'Not confirmed within 60s — check Solscan before retrying'; open.delete(sig); saveSoon(); }
+      else if (now - e.resent >= 1500) { e.resent = now; S.sendRawTx(s.rpc, e.signed, { skipPreflight: true, maxRetries: 0 }).catch(() => {}); }
+    }
+  }
+  if (saving) await saving;
+  await save();
+}
+
 async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
   { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
@@ -1007,7 +1065,7 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
   if (!(pct > 0 && pct <= 100)) throw new Error('Percent must be 1–100');
   const s = { ...(await settings()), ...(slippagePct ? { slippagePct } : {}), ...(route ? { buyRoute: route } : {}) };
   // Every wallet's bag in one or two batched requests (was one request per wallet).
-  const fastToks = async () => { const h = await cdHoldings(s, mint, addresses); return Object.fromEntries(addresses.map(a => [a, { raw: h.holdings[a] || '0', decimals: h.decimals }])); };
+  const fastToks = async () => { const h = await cdHoldings(s, mint, addresses, true); return Object.fromEntries(addresses.map(a => [a, { raw: h.holdings[a] || '0', decimals: h.decimals }])); };
   const [bal, toks] = await Promise.all([balances(s.rpc, addresses), fastToks().catch(() => tokenBalances(s.rpc, mint, addresses))]);
   const job = { side: 'sell', pct, mint, startedAt: Date.now(), done: false, rows: [] };
   for (const a of addresses) {
@@ -1023,7 +1081,7 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
   const save = () => session.set('job_buy', job);
   await save();
   keepAlive((async () => {
-    try { await fireTogether(s, job, save, (row) => prepareSell(s, row.address, mint, row.exact ? 100 : pct, BigInt(row.tokenRaw), row.exact ? Number(row.tokenRaw) / 10 ** row.decimals : undefined), 'sold'); }
+    try { await fireEach(s, job, save, (row) => prepareSell(s, row.address, mint, row.exact ? 100 : pct, BigInt(row.tokenRaw), row.exact ? Number(row.tokenRaw) / 10 ** row.decimals : undefined, bal[row.address]), 'sold'); }
     catch (e) { for (const r of job.rows) if (!['sold', 'failed', 'skipped'].includes(r.state)) { r.state = 'failed'; r.error = e.message; } }
     job.done = true; await save(); cdKick(); await logTrade(job);
   })());
@@ -1377,7 +1435,7 @@ async function tpStart({ mint, symbol, wallets, costLamports, targetPct }) {
 }
 
 function tpRun() {
-  if (tpLoop) return;
+  if (tpLoop || globalThis.TRUTH_ENGINE_ONLY) return;
   tpLoop = keepAlive((async () => {
     try {
       for (;;) {
@@ -1480,10 +1538,10 @@ async function cdCostFromLog(mint, wallets) {
 // Every wallet's balance of one coin in a few batched requests (not one request per wallet, which used up the
 // RPC's rate limit with many wallets and starved everything else, like the portfolio's SOL balances).
 const cdAtaCache = new Map(), cdMintInfo = new Map();
-async function cdHoldings(s, mint, wallets) {
+async function cdHoldings(s, mint, wallets, first = false) {
   let info = cdMintInfo.get(mint);
   if (!info) {
-    const r = await S.rpc(s.rpc, 'getMultipleAccounts', [[mint], { encoding: 'base64', dataSlice: { offset: 44, length: 1 }, commitment: 'confirmed' }], 3);
+    const r = await S.rpc(s.rpc, 'getMultipleAccounts', [[mint], { encoding: 'base64', dataSlice: { offset: 44, length: 1 }, commitment: 'confirmed' }], 3, first);
     const v = r?.value?.[0];
     if (!v) throw new Error('Coin not found on-chain yet');
     info = { prog: v.owner, decimals: Uint8Array.from(atob(v.data[0]), c => c.charCodeAt(0))[0] ?? 6 };
@@ -1496,7 +1554,7 @@ async function cdHoldings(s, mint, wallets) {
   }));
   const out = {};
   for (let i = 0; i < atas.length; i += 100) {
-    const r = await S.rpc(s.rpc, 'getMultipleAccounts', [atas.slice(i, i + 100), { encoding: 'base64', dataSlice: { offset: 64, length: 8 }, commitment: 'confirmed' }], 3);
+    const r = await S.rpc(s.rpc, 'getMultipleAccounts', [atas.slice(i, i + 100), { encoding: 'base64', dataSlice: { offset: 64, length: 8 }, commitment: 'confirmed' }], 3, first);
     r.value.forEach((v, k) => { out[wallets[i + k]] = v?.data?.[0] ? u64(Uint8Array.from(atob(v.data[0]), c => c.charCodeAt(0)), 0).toString() : '0'; });
   }
   return { holdings: out, decimals: info.decimals };
@@ -1541,7 +1599,7 @@ async function cdStart({ mint, symbol, wallets, costLamports, dev }) {
 }
 
 function cdRun() {
-  if (cdLoop) return;
+  if (cdLoop || globalThis.TRUTH_ENGINE_ONLY) return; // other sites on the engine (Dare) never run the dashboard loop or its auto-sells
   cdLoop = keepAlive((async () => {
     try {
       for (;;) {
@@ -2570,6 +2628,14 @@ async function simulate(rpcUrl, tx, address) {
   return out;
 }
 
+// Name, picture, market cap and bonding-curve progress for a list of coins (used by Dare's coin list).
+async function coinInfo(mints) {
+  mints = [...new Set((mints || []).filter(m => b58.isAddress(m)))].slice(0, 40);
+  const s = await settings();
+  const [meta, prices] = await Promise.all([tokenMeta(mints).catch(() => ({})), pool(mints, 4, (m) => cdPrice(s, m).catch(() => null))]);
+  return Object.fromEntries(mints.map((m, i) => [m, { symbol: meta[m]?.symbol || null, name: meta[m]?.name || null, icon: meta[m]?.icon || null, ...(prices[i] || {}) }]));
+}
+
 // ---------------- message router ----------------
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
@@ -2726,6 +2792,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'clearLikeRunsDone': { await loadLikeRuns(); for (const [id, j] of likeRuns) if (j.done) likeRuns.delete(id); await saveLikeRuns(); return state(); }
       case 'selfView': return keepAlive(runSelfView(msg));
       case 'buyRun': return runBuy(msg);
+      case 'coinInfo': return coinInfo(msg.mints);
+      case 'coinBags': { const h = await cdHoldings(await settings(), msg.mint, (msg.addresses || []).filter(a => b58.isAddress(a)), true); return h; }
       case 'sellRun': return runSell(msg);
       case 'launchRun': return runLaunch(msg);
       case 'cdStart': case 'cdGet': case 'cdStop': case 'cdResume': case 'cdClear': case 'cdCost': case 'cdWallets': case 'cdRuleAdd': case 'cdRuleDel': case 'cdRuleReset': case 'cdSell': case 'cdBuy': case 'cdSwitch': case 'cdForget': return cdCall(msg);

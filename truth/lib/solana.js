@@ -173,7 +173,13 @@ export function setRpcRate(rps) {
 }
 let rpcActive = 0, rpcLast = 0; const rpcQueue = [];
 // first = true jumps the queue (quick balance reads shouldn't wait behind a long portfolio scan).
-function rpcSlot(first) { return new Promise(res => { if (first) rpcQueue.unshift(res); else rpcQueue.push(res); rpcPump(); }); }
+// Urgent calls (trades, quick balance reads) don't wait for the pacing gap at all: they start at once, up to
+// RPC_URGENT_MAX in flight, so a sell never sits behind a portfolio scan. A 429 still backs everyone off.
+const RPC_URGENT_MAX = 16;
+function rpcSlot(first) {
+  if (first && rpcActive < Math.max(RPC_URGENT_MAX, RPC_MAX)) { rpcActive++; return Promise.resolve(); }
+  return new Promise(res => { if (first) rpcQueue.unshift(res); else rpcQueue.push(res); rpcPump(); });
+}
 function rpcPump() {
   if (!rpcQueue.length || rpcActive >= RPC_MAX) return;
   const wait = rpcLast + RPC_GAP_MS - Date.now();

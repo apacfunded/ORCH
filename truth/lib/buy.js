@@ -4,15 +4,19 @@
 const WSOL = 'So11111111111111111111111111111111111111112';
 
 async function viaPumpPortal({ side = 'buy', wallet, mint, lamports, pct, slippagePct, priorityFeeSol, exactTokens }) {
-  const res = await fetch('https://pumpportal.fun/api/trade-local', {
-    method: 'POST', signal: AbortSignal.timeout(8000),
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      publicKey: wallet, action: side, mint,
-      ...(side === 'sell' ? { amount: exactTokens != null ? exactTokens : `${pct}%`, denominatedInSol: 'false' } : { amount: Number(lamports) / 1e9, denominatedInSol: 'true' }),
-      slippage: slippagePct, priorityFee: priorityFeeSol, pool: 'auto',
-    }),
+  const body = JSON.stringify({
+    publicKey: wallet, action: side, mint,
+    ...(side === 'sell' ? { amount: exactTokens != null ? exactTokens : `${pct}%`, denominatedInSol: 'false' } : { amount: Number(lamports) / 1e9, denominatedInSol: 'true' }),
+    slippage: slippagePct, priorityFee: priorityFeeSol, pool: 'auto',
   });
+  // Many wallets ask at the same moment: a rate limit (429) or a hiccup gets two quick retries instead of failing the wallet.
+  let res;
+  for (let attempt = 1; ; attempt++) {
+    try { res = await fetch('https://pumpportal.fun/api/trade-local', { method: 'POST', signal: AbortSignal.timeout(6000), headers: { 'Content-Type': 'application/json' }, body }); }
+    catch (e) { if (attempt >= 3) throw new Error('PumpPortal: ' + (e?.name === 'TimeoutError' ? 'timed out' : 'unreachable')); await new Promise(r => setTimeout(r, 200 * attempt)); continue; }
+    if ((res.status === 429 || res.status >= 500) && attempt < 3) { await new Promise(r => setTimeout(r, 250 * attempt + Math.random() * 150)); continue; }
+    break;
+  }
   if (res.status !== 200) throw new Error('PumpPortal: ' + ((await res.text()).slice(0, 160) || `HTTP ${res.status}`));
   return new Uint8Array(await res.arrayBuffer());
 }
@@ -43,11 +47,17 @@ export async function buildBuyTx(opts) {
   // Auto: ask both at the same time. Jupiter still wins when it has a route (no extra fee), but when it
   // doesn't (new bonding-curve coins) the PumpPortal tx is already built instead of starting from scratch.
   // Building a PumpPortal tx costs nothing unless it's actually sent.
-  const pp = viaPumpPortal(opts);
-  pp.catch(() => {}); // handled below; stops an "unhandled rejection" if Jupiter wins
-  try { return { tx: await viaJupiter(opts), route: 'Jupiter' }; }
-  catch (je) {
-    try { return { tx: await pp, route: 'PumpPortal' }; }
-    catch (pe) { throw new Error(`${je.message} · ${pe.message}`); }
+  // Jupiter only gets a short head start, though: once the PumpPortal tx is ready, Jupiter has JUP_HEAD_MS
+  // more to answer. A slow or rate-limited Jupiter used to hold every wallet's trade for up to 14 seconds.
+  const pp = viaPumpPortal(opts).then(tx => ({ tx, route: 'PumpPortal' }));
+  const jup = viaJupiter(opts).then(tx => ({ tx, route: 'Jupiter' }));
+  const jupFailed = jup.then(() => new Promise(() => {}), () => pp); // Jupiter said no: PumpPortal right away
+  const ppLate = pp.then(r => new Promise(res => setTimeout(() => res(r), JUP_HEAD_MS)));
+  for (const p of [pp, jup, jupFailed, ppLate]) p.catch(() => {});
+  try { return await Promise.any([jup, jupFailed, ppLate]); }
+  catch {
+    const why = async (p) => { try { await p; return ''; } catch (e) { return e.message; } };
+    throw new Error([await why(jup), await why(pp)].filter(Boolean).join(' · '));
   }
 }
+const JUP_HEAD_MS = 900;

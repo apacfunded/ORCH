@@ -1961,7 +1961,10 @@ function viewCoin() {
   wireCoins();
   const act = async (m, ok) => {
     if (coin.busy) return; coin.busy = true; coin.err = '';
-    try { st = await send(m); if (ok) toast(ok); await loadCoin(); } catch (e) { coin.err = e.message; }
+    if (ok) toast(ok);
+    // Some dashboard actions (sell through one wallet) answer with their own result, not the app state.
+    // Putting that in st made the whole site fall back to the "Create a password" screen.
+    try { const r = await send(m); st = r && typeof r === 'object' && 'hasVault' in r ? r : await send({ type: 'getState' }); await loadCoin(); } catch (e) { coin.err = e.message; }
     coin.busy = false; render(); pollWhileRunning();
   };
   // With "sell through one wallet" on, group sells go out as one transaction from the biggest bag.

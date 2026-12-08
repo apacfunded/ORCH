@@ -113,7 +113,10 @@ function renderShell() {
           <div id="coins"></div>
         </section>
       </div>
-      <section class="card col-wallets" id="wallets"></section>
+      <div class="col-mid">
+        <section class="card" id="chart"></section>
+        <section class="card col-wallets" id="wallets"></section>
+      </div>
       <aside class="card col-side" id="side"></aside>
     </div>`;
   $('#pillSet').textContent = `${st.settings.slippagePct}% slip · ${({ auto: 'auto route', jupiter: 'Jupiter', pumpportal: 'PumpPortal' })[st.settings.buyRoute] || 'auto route'}`;
@@ -122,7 +125,7 @@ function renderShell() {
   $('#impGo').onclick = importCoins;
   $('#imp').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) importCoins(); };
   $('#buyAll').onclick = buyAll;
-  renderCoins(); renderWallets(); renderSide();
+  renderCoins(); renderChart(); renderWallets(); renderSide();
 }
 
 function importCoins() {
@@ -141,8 +144,48 @@ function pickCoin(m, force) {
   if (sel === m && !force) return;
   sel = m; store.set('sel', sel); bags = null; shownJob = 0;
   $$('.coin').forEach(c => c.classList.toggle('on', c.dataset.m === m));
+  renderChart();
   if (side === 'buy') renderSide();
   loadBags();
+}
+
+// ---------------- chart: shows for any imported coin, bought or not ----------------
+let chartSrc = store.get('chartSrc', 'dex');   // dex = DexScreener · bird = Birdeye
+const pairs = {};                              // mint -> DexScreener pair address, or '' when it has none yet
+let chartShown = '';                           // what the iframe is showing, so price ticks never reload it
+async function dexPair(mint) {
+  if (pairs[mint] != null) return pairs[mint];
+  try {
+    const r = await fetch('https://api.dexscreener.com/latest/dex/tokens/' + mint, { signal: AbortSignal.timeout(6000) });
+    const list = ((await r.json())?.pairs || []).filter(p => p.chainId === 'solana');
+    list.sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
+    pairs[mint] = list[0]?.pairAddress || '';
+  } catch { return ''; }   // not cached: try again next time
+  return pairs[mint];
+}
+const birdUrl = (m) => `https://birdeye.so/tv-widget/${m}?chain=solana&viewMode=pair&chartInterval=1&chartType=CANDLE&chartLeftToolbar=hide&theme=dark`;
+const dexUrl = (pair) => `https://dexscreener.com/solana/${pair}?embed=1&loadChartSettings=0&trades=0&tabs=0&info=0&chartLeftToolbar=0&chartTheme=dark&theme=dark&chartStyle=1&chartType=usd&interval=1`;
+async function renderChart() {
+  const box = $('#chart'); if (!box) return;
+  const m = sel && coins.includes(sel) ? sel : null;
+  if (!m) { chartShown = ''; box.innerHTML = '<div class="empty"><b>No coin picked</b>Import a coin and its chart shows here. You don\'t have to buy it.</div>'; return; }
+  if (!$('#chartFrame')) {
+    box.innerHTML = `<div class="row" style="margin-bottom:10px"><h2 style="margin:0">Chart · <span id="chName"></span></h2><span class="sp"></span>
+      <div class="seg">${[['dex', 'DexScreener'], ['bird', 'Birdeye']].map(([k, l]) => `<button data-cs="${k}">${l}</button>`).join('')}</div></div>
+      <div class="chartbox"><iframe id="chartFrame" title="Price chart" loading="lazy" referrerpolicy="no-referrer" allow="clipboard-write"></iframe><p class="chartmsg" id="chMsg"></p></div>`;
+    $$('[data-cs]', box).forEach(b => b.onclick = () => { chartSrc = b.dataset.cs; store.set('chartSrc', chartSrc); renderChart(); });
+    chartShown = '';
+  }
+  $('#chName').textContent = label(m);
+  $$('[data-cs]', box).forEach(b => b.classList.toggle('on', b.dataset.cs === chartSrc));
+  let url = birdUrl(m), note = '';
+  if (chartSrc === 'dex') {
+    const pair = await dexPair(m);
+    if (m !== sel) return;            // another coin was picked while this one was looking up
+    if (pair) url = dexUrl(pair); else note = 'DexScreener has no chart for this coin yet, so this is Birdeye.';
+  }
+  $('#chMsg').textContent = note;
+  if (chartShown !== url) { chartShown = url; $('#chartFrame').src = url; }
 }
 
 // ---------------- coin list ----------------
@@ -164,7 +207,7 @@ function renderCoins() {
   });
   $$('[data-x]', box).forEach(b => b.onclick = () => {
     coins = coins.filter(m => m !== b.dataset.x); store.set('coins', coins);
-    if (sel === b.dataset.x) { sel = coins[0] || null; store.set('sel', sel); bags = null; shownJob = 0; if (side === 'buy') renderSide(); loadBags(); }
+    if (sel === b.dataset.x) { sel = coins[0] || null; store.set('sel', sel); bags = null; shownJob = 0; renderChart(); if (side === 'buy') renderSide(); loadBags(); }
     renderCoins();
   });
   paintCoins();
@@ -432,6 +475,7 @@ async function loadInfo() {
   if (!coins.length) return;
   try { info = { ...info, ...(await send({ type: 'coinInfo', mints: coins })) }; } catch {}
   paintCoins(); paintBuy();
+  const cn = $('#chName'); if (cn && sel) cn.textContent = label(sel);
 }
 async function loadBal() {
   try { bal = await send({ type: 'balances', addresses: st.wallets.map(w => w.address) }); } catch {}

@@ -2643,6 +2643,87 @@ async function coinInfo(mints) {
   return Object.fromEntries(mints.map((m, i) => [m, { symbol: meta[m]?.symbol || null, name: meta[m]?.name || null, icon: meta[m]?.icon || null, ...(prices[i] || {}) }]));
 }
 
+// ---------------- one coin's PnL across the wallet group, read straight from the chain (Dare) ----------------
+// Every transaction that touched each wallet's token account for the coin is read from the RPC (any RPC, no
+// Helius needed, no 30-day limit) and replayed for the whole group as if it were one wallet. Tokens moved
+// between your own wallets carry their cost with them, so buying in one wallet and selling from another
+// still nets out. Total = SOL back from sells - SOL spent on buys + what the bag would sell for right now.
+const CP_KEY = 'coinPnl_v1';
+const cpBusy = new Map();
+function cpParse(tx, wallet, mint) {
+  const meta = tx?.meta; if (!meta || meta.err) return null;
+  const msg = tx.transaction?.message || {};
+  const keys = [...(msg.accountKeys || []).map(k => typeof k === 'string' ? k : k.pubkey), ...(meta.loadedAddresses?.writable || []), ...(meta.loadedAddresses?.readonly || [])];
+  const wi = keys.indexOf(wallet);
+  let sol = wi >= 0 ? Number(meta.postBalances[wi]) - Number(meta.preBalances[wi]) : 0, tok = 0;
+  const add = (list, sign) => { for (const b of list || []) { if (b.owner !== wallet) continue; const amt = Number(b.uiTokenAmount?.amount || 0); if (b.mint === mint) tok += sign * amt; else if (b.mint === WSOL_MINT) sol += sign * amt; } };
+  add(meta.postTokenBalances, 1); add(meta.preTokenBalances, -1);
+  return tok ? [tx.slot || 0, tx.blockTime || 0, tok, sol] : null;   // [slot, time, token change (raw), SOL change (lamports)]
+}
+async function cpSync(s, mint, prog, wallet, c) {
+  const k = mint + ':' + wallet; let ata = cdAtaCache.get(k);
+  if (!ata) { ata = await S.getAta(wallet, mint, prog); cdAtaCache.set(k, ata); }
+  const sigs = []; let before = null;
+  for (let page = 0; page < 3; page++) {
+    const r = await S.rpc(s.rpc, 'getSignaturesForAddress', [ata, { limit: 1000, commitment: 'confirmed', ...(before ? { before } : {}), ...(c.newest ? { until: c.newest } : {}) }], 3);
+    sigs.push(...(r || [])); if (!r || r.length < 1000) break;
+    before = r[r.length - 1].signature; if (page === 2) c.partial = true;
+  }
+  const rows = await pool(sigs.filter(x => !x.err).reverse(), 6, async (x) => {
+    const tx = await S.rpc(s.rpc, 'getTransaction', [x.signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }], 4);
+    if (!tx) throw new Error('A transaction is not readable yet');   // nothing is saved for this wallet: it is read again next time
+    return cpParse(tx, wallet, mint);
+  });
+  c.tr.push(...rows.filter(Boolean));
+  if (sigs.length) c.newest = sigs[0].signature;
+  c.at = Date.now();
+}
+function coinPnl({ mint, force }) {
+  if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
+  const running = cpBusy.get(mint); if (running) return running;
+  const p = (async () => {
+    const s = await settings();
+    const addresses = (await scopedWallets()).map(w => w.address);
+    const h = await cdHoldings(s, mint, addresses, true), prog = cdMintInfo.get(mint).prog;
+    const all = (await local.get(CP_KEY)) || {}, m = (all[mint] ||= { w: {} });
+    const stale = addresses.filter(a => force || !m.w[a] || m.w[a].error || Date.now() - (m.w[a].at || 0) > 45000);
+    await pool(stale, 6, async (a) => {
+      const c = m.w[a] ? { ...m.w[a], tr: [...m.w[a].tr] } : { tr: [], newest: null };
+      try { await cpSync(s, mint, prog, a, c); c.error = null; m.w[a] = c; }
+      catch (e) { m.w[a] = { ...(m.w[a] || { tr: [], newest: null }), error: e.message }; }
+    });
+    m.at = Date.now();
+    for (const old of Object.keys(all).sort((x, y) => (all[y].at || 0) - (all[x].at || 0)).slice(40)) delete all[old];
+    try { await local.set(CP_KEY, all); } catch {}
+    // Replay the group's trades in order. In one slot: buys, then moves between wallets, then sells.
+    const kind = (r) => r[2] > 0 && r[3] < 0 ? 0 : r[2] < 0 && r[3] > 0 ? 2 : 1;
+    const rows = addresses.flatMap(a => m.w[a]?.tr || []).sort((x, y) => x[0] - y[0] || kind(x) - kind(y));
+    let qty = 0, cost = 0, realized = 0, bought = 0, sold = 0, buys = 0, sells = 0, first = 0, last = 0;
+    for (const r of rows) {
+      const k = kind(r), tok = r[2], sol = r[3];
+      if (k === 0) { qty += tok; cost += -sol; bought += -sol; if (-sol > 300000) buys++; }   // under 0.0003 SOL it is a transfer in that paid its own fee, not a buy
+      else if (k === 2) { const part = qty > 0 ? Math.min(1, -tok / qty) : 1, out = cost * part; realized += sol - out; cost -= out; qty += tok; sold += sol; sells++; }
+      else qty += tok;   // moved between wallets: the cost stays with the group
+      if (k !== 1) { first ||= r[1]; last = r[1]; }
+    }
+    const heldRaw = Object.values(h.holdings).reduce((t, x) => t + BigInt(x || 0), 0n);
+    let heldLam = 0;
+    if (heldRaw > 0n) {
+      let v = null;
+      try { v = (await exitFills(s.rpc, [{ mint, raw: heldRaw.toString() }], { fresh: true }))[mint] ?? null; } catch {}
+      if (v == null) { try { const p2 = await cdPrice(s, mint); if (p2?.mcapSol) v = p2.mcapSol * Number(heldRaw) / Number(PUMP_SUPPLY_RAW); } catch {} }
+      heldLam = v == null ? null : v * 1e9;
+    } else if (cost > 0) { realized -= cost; cost = 0; }   // nothing left in the group: any cost still open is gone
+    const solUsd = (await usdPrices([WSOL_MINT]).catch(() => ({})))[WSOL_MINT] ?? null;
+    const pnl = heldLam == null ? null : sold - bought + heldLam;
+    return { mint, at: Date.now(), solUsd, boughtSol: bought / 1e9, soldSol: sold / 1e9, heldSol: heldLam == null ? null : heldLam / 1e9, heldRaw: heldRaw.toString(), decimals: h.decimals,
+      holders: Object.values(h.holdings).filter(x => BigInt(x || 0) > 0n).length, realizedSol: realized / 1e9, openCostSol: cost / 1e9, pnlSol: pnl == null ? null : pnl / 1e9,
+      pct: pnl != null && bought > 0 ? pnl / bought * 100 : null, buys, sells, first, last, wallets: addresses.length,
+      partial: addresses.some(a => m.w[a]?.partial), failed: addresses.filter(a => m.w[a]?.error).length, noBuys: bought === 0 && sold > 0 };
+  })().finally(() => cpBusy.delete(mint));
+  cpBusy.set(mint, p); return p;
+}
+
 // ---------------- message router ----------------
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
@@ -2800,6 +2881,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'selfView': return keepAlive(runSelfView(msg));
       case 'buyRun': return runBuy(msg);
       case 'coinInfo': return coinInfo(msg.mints);
+      case 'coinPnl': return keepAlive(coinPnl(msg));
       case 'coinBags': { const h = await cdHoldings(await settings(), msg.mint, (msg.addresses || []).filter(a => b58.isAddress(a)), true); return h; }
       case 'sellRun': return runSell(msg);
       case 'launchRun': return runLaunch(msg);

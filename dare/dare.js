@@ -239,9 +239,10 @@ async function renderChart() {
         <div class="ps"><span>Own</span><b id="pO">–</b><small id="pOn"></small></div>
         <div class="ps"><span>PnL</span><b id="pP">–</b><small id="pPn"></small></div>
         <div class="ps"><span>Buy fees</span><b id="pF">–</b><small id="pFn"></small></div>
-        <span class="sp"></span>${unitSeg()}<button class="link" id="pnlRef">Refresh</button>
+        <span class="sp"></span>${unitSeg()}<button class="link" id="pnlCard">PnL card</button><button class="link" id="pnlRef">Refresh</button>
       </div>
       <div class="chartbox"><iframe id="chartFrame" title="Price chart" referrerpolicy="no-referrer" allow="clipboard-write"></iframe><p class="chartmsg" id="chMsg"></p></div>`;
+    $('#pnlCard').onclick = () => { const d = pnl[m]; if (!d || d.error || d.pnlSol == null) return toast('No PnL to show yet'); openPnlCard(cardOf(label(m), 'Coin PnL', d.boughtSol, d.soldSol, d.heldSol, d.pnlSol, d.solUsd, plural(d.buys, 'buy') + ', ' + plural(d.sells, 'sell'))); };
     $('#cbCa').onclick = () => navigator.clipboard?.writeText(m).then(() => toast('Address copied'));
     $$('[data-cs]', box).forEach(b => b.onclick = () => { chartSrc = b.dataset.cs; store.set('chartSrc', chartSrc); renderChart(); });
     wireUnit(box); $('#pnlRef').onclick = () => { $('#pP').textContent = '…'; loadPnl(m, true); };
@@ -302,7 +303,7 @@ async function loadPnl(m = sel, force = false) {
 function renderPnlPage() {
   const box = $('#pnlPage'); if (!box) return;
   if (!coins.length) { box.innerHTML = '<div class="empty tall"><b>No coins yet</b>Add a coin on the Trade page and its PnL shows here.</div>'; return; }
-  box.innerHTML = `<div class="row"><h2>PnL by coin</h2><span class="sp"></span>${unitSeg()}<button class="link" id="pnlAll">Refresh all</button></div>
+  box.innerHTML = `<div class="row"><h2>PnL by coin</h2><span class="sp"></span>${unitSeg()}<button class="link" id="pnlCardAll">PnL card</button><button class="link" id="pnlAll">Refresh all</button></div>
     <p class="hint" style="margin:4px 0 14px">Counted across every wallet in the group as one wallet, from the chain. Own is what the bag would sell for right now.</p>
     <div class="pt"><div class="ph"><span>Coin</span><span class="r">Bought</span><span class="r">Sold</span><span class="r">Own</span><span class="r">PnL</span><span class="r">Return</span><span class="r">Buy fees</span></div>
       ${coins.map(m => `<div class="pr" data-pm="${m}" role="button" tabindex="0">${icoHtml(m)}<span class="cn"><span class="nm">${esc(label(m))}</span><span class="sub">${esc(info[m]?.name || short(m))}</span></span>
@@ -313,8 +314,77 @@ function renderPnlPage() {
   $$('.pr[data-pm]', box).forEach(el => { const go = () => { view = 'buy'; renderView(); pickCoin(el.dataset.pm, true); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === 'Enter') go(); }; });
   const loadAll = async (force) => { for (const m of [...coins]) { if (!$('#pnlPage')) return; if (force || !pnl[m] || pnl[m].error) await loadPnl(m, force); } };
   $('#pnlAll').onclick = () => { $$('.pr[data-pm] [data-f="p"]', box).forEach(x => { x.textContent = '…'; x.className = 'r'; }); loadAll(true); };
+  $('#pnlCardAll').onclick = () => {
+    const ok = coins.map(m => pnl[m]).filter(d => d && !d.error), t = (k) => ok.reduce((x, d) => x + (d[k] || 0), 0);
+    if (!ok.length) return toast('No PnL to show yet');
+    openPnlCard(cardOf('All coins', 'Total PnL', t('boughtSol'), t('soldSol'), t('heldSol'), t('pnlSol'), ok.find(d => d.solUsd)?.solUsd, plural(ok.length, 'coin')));
+  };
   paintPnlPage(); loadAll(false);
 }
+
+// ---------------- PnL card (Truth's shareable image, with Dare's numbers) ----------------
+function cardOf(title, sub, bought, sold, held, p, solUsd, note) {
+  const v = (x) => solUsd ? '$' + (x * solUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : x.toFixed(3) + ' SOL';
+  return { title, sub, pnlSol: p, pnlUsd: solUsd ? p * solUsd : null, pct: bought > 0 ? p / bought * 100 : null, note,
+    stats: [['Bought', v(bought)], ['Sold', v(sold)], ['Own', held > 0 ? v(held) : 'None']] };
+}
+let cardBg = null;
+const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+function drawPnlCard(cv, d, img) {
+  const W = cv.width = 1200, H = cv.height = 675, x = cv.getContext('2d');
+  x.fillStyle = '#15101c'; x.fillRect(0, 0, W, H);
+  if (img) { const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s; x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); }
+  const g = x.createLinearGradient(0, 0, W * 0.78, 0); g.addColorStop(0, 'rgba(14,9,20,.94)'); g.addColorStop(1, 'rgba(14,9,20,.25)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const font = (px, wt = 700, fam = '"Bricolage Grotesque", "DM Sans"') => { x.font = `${wt} ${px}px ${fam}, system-ui, sans-serif`; };
+  const up = d.pnlSol >= 0, col = up ? '#37d99a' : '#ff5d73', sg = (v) => v >= 0 ? '+' : '−';
+  x.textBaseline = 'alphabetic';
+  font(32, 800); x.fillStyle = '#ff7a2f'; x.fillText('Dare', 64, 86);
+  const bw = x.measureText('Dare').width;
+  font(22, 500, '"DM Sans"'); x.fillStyle = 'rgba(255,255,255,.6)'; x.fillText([d.sub, d.note].filter(Boolean).join('  ·  '), 64 + bw + 22, 86);
+  font(64, 800); x.fillStyle = '#fff'; x.fillText(d.title.length > 24 ? d.title.slice(0, 23) + '…' : d.title, 64, 196);
+  const big = d.pnlUsd != null ? sg(d.pnlUsd) + '$' + Math.abs(d.pnlUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : sg(d.pnlSol) + Math.abs(d.pnlSol).toFixed(3) + ' SOL';
+  font(big.length > 12 ? 104 : 132, 800); x.fillStyle = col; x.fillText(big, 60, 356);
+  font(40, 700, '"DM Sans"');
+  x.fillText([d.pnlUsd != null ? sg(d.pnlSol) + Math.abs(d.pnlSol).toFixed(3) + ' SOL' : '', d.pct != null ? sg(d.pct) + Math.abs(d.pct).toFixed(1) + '%' : ''].filter(Boolean).join('   ·   '), 64, 424);
+  let cx = 64;
+  for (const [k, v] of d.stats) {
+    font(20, 500, '"DM Sans"'); x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText(k.toUpperCase(), cx, 528);
+    font(32, 700, '"DM Sans"'); x.fillStyle = '#fff'; x.fillText(v, cx, 572);
+    cx += Math.max(x.measureText(v).width, 150) + 56;
+  }
+  font(20, 500, '"DM Sans"'); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText(new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '  ·  orch.lol/dare', 64, 632);
+}
+async function openPnlCard(d) {
+  $('#pnlcard')?.remove();
+  const o = document.createElement('div'); o.id = 'pnlcard'; o.className = 'pnlcard';
+  o.innerHTML = `<div class="pnlcard-in" role="dialog" aria-modal="true" aria-label="PnL card"><canvas></canvas>
+    <div class="pc-actions"><label class="btn">Choose photo<input type="file" id="pcFile" accept="image/*" hidden></label><button class="btn brand" id="pcSave">Save image</button><button class="btn" id="pcCopy">Copy image</button><button class="btn" id="pcClose">Close</button></div></div>`;
+  document.body.appendChild(o);
+  const cv = $('canvas', o);
+  try { await document.fonts.load('800 64px "Bricolage Grotesque"'); await document.fonts.load('700 40px "DM Sans"'); } catch {}
+  // Your own photo if you picked one (here or on Truth), otherwise Truth's default.
+  const saved = () => store.get('pnlBg', '') || (() => { try { return JSON.parse(localStorage.getItem('truth.pnlBg') || '""'); } catch { return ''; } })();
+  const paint = async () => drawPnlCard(cv, d, cardBg || (cardBg = await loadImg(saved() || '../truth/images/bg.jpg')));
+  await paint();
+  const close = () => o.remove();
+  o.addEventListener('click', (e) => { if (e.target === o) close(); });
+  $('#pcClose', o).onclick = close;
+  $('#pcFile', o).onchange = (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = async () => {
+      const img = await loadImg(String(rd.result)); if (!img) return toast('Couldn\'t read that image');
+      const c = document.createElement('canvas'), k = Math.min(1, 1400 / Math.max(img.width, img.height));
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      try { store.set('pnlBg', c.toDataURL('image/jpeg', 0.82)); } catch {}
+      cardBg = img; paint();
+    };
+    rd.readAsDataURL(f);
+  };
+  $('#pcSave', o).onclick = () => cv.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `pnl-${d.title.replace(/[^a-z0-9]+/gi, '') || 'dare'}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/png');
+  $('#pcCopy', o).onclick = () => cv.toBlob(async (b) => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); toast('Image copied'); } catch { toast('Couldn\'t copy. Use Save image.'); } }, 'image/png');
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#pnlcard')?.remove(); });
 function paintPnlPage() {
   if (!$('#pnlPage .pt')) return;
   const t = { b: 0, s: 0, o: 0, p: 0, f: 0, n: 0, usd: null };

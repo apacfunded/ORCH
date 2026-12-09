@@ -2002,10 +2002,11 @@ async function heliusGet(url) {
 // one of these with no coin moving is a creator-fee claim.
 const PUMP_PROGRAMS = new Set(['6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P', 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA', 'pfeeUxB6jkeY1Hxd7CsFCAjcbHA9rWtchMGdZ6VojVZ']);
 const touchesPump = (tx) => (tx.instructions || []).some(i => PUMP_PROGRAMS.has(i.programId) || (i.innerInstructions || []).some(x => PUMP_PROGRAMS.has(x.programId)));
-// Timeline of realized profit for the PnL chart: [unix seconds, SOL].
-function addEvent(c, ts, sol) { (c.events ||= []).push([ts, +sol.toFixed(6)]); if (c.events.length > 5000) c.events.splice(0, c.events.length - 5000); }
+// What is kept per wallet: every coin movement as a row [unix seconds, coin index, tokens, SOL, signature start],
+// and creator-fee claims as [unix seconds, SOL]. PnL and the chart are worked out from these rows for all the
+// wallets together (see replayTrades), so a bag bought in one wallet and sold from another is counted right.
+const HIST_KEY = 'chainPnl_v4', HIST_ROWS = 4000;
 function applyTrade(tx, addr, c) {
-  const mints = c.mints;
   if (tx.transactionError) return;
   let sol = 0; const tok = {};
   for (const ad of tx.accountData || []) {
@@ -2014,22 +2015,67 @@ function applyTrade(tx, addr, c) {
       if (tb.userAccount !== addr) continue;
       const raw = Number(tb.rawTokenAmount?.tokenAmount) || 0, dec = Number(tb.rawTokenAmount?.decimals) || 0;
       if (tb.mint === WSOL_MINT) { sol += raw; continue; } // wrapped SOL counts as SOL
-      (tok[tb.mint] ||= { ui: 0 }).ui += raw / 10 ** dec;
+      tok[tb.mint] = (tok[tb.mint] || 0) + raw / 10 ** dec;
     }
   }
-  const changed = Object.keys(tok).filter(m => Math.abs(tok[m].ui) > 0);
-  if (!changed.length && sol > 0 && touchesPump(tx)) { c.fees = (c.fees || 0) + sol / 1e9; c.feeClaims = (c.feeClaims || 0) + 1; addEvent(c, tx.timestamp, sol / 1e9); return; }
-  for (const m of changed) { const a = (mints[m] ||= { cost: 0, proc: 0, bought: 0, sold: 0, net: 0, first: 0, last: 0 }); a.net += tok[m].ui; }
-  if (changed.length !== 1) return; // transfers, multi-coin txs: holdings only, no PnL
-  const a = mints[changed[0]], d = tok[changed[0]].ui;
-  if (d > 0 && sol < 0) { a.cost += -sol / 1e9; a.bought += d; }
-  else if (d < 0 && sol > 0) {
-    // profit of this sell at the average price paid so far (only when the buys are in the history)
-    if (a.bought > 0) addEvent(c, tx.timestamp, sol / 1e9 - (a.cost / a.bought) * Math.min(-d, Math.max(0, a.bought - a.sold)));
-    a.proc += sol / 1e9; a.sold += -d;
+  const changed = Object.keys(tok).filter(m => Math.abs(tok[m]) > 0);
+  if (!changed.length) {
+    if (sol > 0 && touchesPump(tx)) { c.fees = (c.fees || 0) + sol / 1e9; c.feeClaims = (c.feeClaims || 0) + 1; (c.fev ||= []).push([tx.timestamp, +(sol / 1e9).toFixed(6)]); if (c.fev.length > 2000) c.fev.splice(0, c.fev.length - 2000); }
+    return;
   }
-  else return;
-  a.first = a.first ? Math.min(a.first, tx.timestamp) : tx.timestamp; a.last = Math.max(a.last, tx.timestamp);
+  c.rows ||= []; c.mintIx ||= [];
+  for (const m of changed) {
+    let i = c.mintIx.indexOf(m); if (i < 0) i = c.mintIx.push(m) - 1;
+    // SOL only counts when one coin moved: with several coins in one transaction there is no telling which it paid for.
+    c.rows.push([tx.timestamp, i, tok[m], changed.length === 1 ? +(sol / 1e9).toFixed(9) : 0, String(tx.signature || '').slice(0, 10)]);
+  }
+  if (c.rows.length > HIST_ROWS) { c.rows.splice(0, c.rows.length - HIST_ROWS); c.cut = true; }
+}
+// Replays every wallet's rows in time order, coin by coin, at average cost.
+//  buy   tokens in, SOL out: adds to that wallet's cost
+//  sell  tokens out, SOL in: profit = SOL in - the cost of the tokens sold
+//  move  between two of these wallets (both sides are in the same transaction): the cost travels with the tokens
+//  out   to a wallet that isn't one of these: its cost leaves with it, no profit or loss
+// A sell of tokens with no buy in the history (bought before the history starts) has no cost to compare
+// against, so it is left out rather than counted as pure profit.
+function replayTrades(addresses, hist) {
+  const byMint = new Map();
+  for (const w of addresses) { const c = hist[w]; for (const r of c?.rows || []) { const m = c.mintIx[r[1]]; let l = byMint.get(m); if (!l) byMint.set(m, l = []); l.push({ w, ts: r[0], d: r[2], sol: r[3], sig: r[4] }); } }
+  const pos = new Map(), events = [];   // pos: wallet -> coin -> state
+  const stOf = (w, m) => { let a = pos.get(w); if (!a) pos.set(w, a = new Map()); let x = a.get(m); if (!x) a.set(m, x = { qty: 0, cost: 0, realized: 0, buySol: 0, basis: 0, proc: 0, sells: 0, last: 0, from: new Set() }); return x; };
+  for (const [m, list] of byMint) {
+    const bySig = new Map();
+    for (const e of list) { const k = e.sig + ':' + e.ts; let g = bySig.get(k); if (!g) bySig.set(k, g = []); g.push(e); }
+    const ops = [];
+    for (const g of bySig.values()) {
+      const ins = g.filter(e => e.d > 0), outs = g.filter(e => e.d < 0);
+      if (ins.length && outs.length && new Set(g.map(e => e.w)).size > 1) ops.push({ ts: g[0].ts, k: 1, ins, outs });
+      else for (const e of g) ops.push({ ts: e.ts, k: e.d > 0 && e.sol < 0 ? 0 : e.d < 0 && e.sol > 0 ? 2 : 1, e });
+    }
+    ops.sort((x, y) => x.ts - y.ts || x.k - y.k);
+    for (const op of ops) {
+      if (op.ins) {   // a move between your wallets: fees and rent paid on it join the cost
+        let moved = 0, fee = 0; const total = op.ins.reduce((t, e) => t + e.d, 0);
+        for (const e of op.outs) { const a = stOf(e.w, m), part = a.qty > 1e-9 ? Math.min(1, -e.d / a.qty) : 0, c = a.cost * part; a.cost -= c; a.qty += e.d; moved += c; fee -= e.sol; }
+        for (const e of op.ins) fee -= e.sol;
+        for (const e of op.ins) { const a = stOf(e.w, m), c = (moved + Math.max(0, fee)) * e.d / total; a.qty += e.d; a.cost += c; a.basis += c; for (const o of op.outs) a.from.add(o.w); }
+        continue;
+      }
+      const e = op.e, a = stOf(e.w, m);
+      if (op.k === 0) { a.qty += e.d; a.cost += -e.sol; a.buySol += -e.sol; a.basis += -e.sol; a.last = Math.max(a.last, e.ts); }
+      else if (op.k === 2) {
+        const sold = -e.d, covered = Math.min(sold, Math.max(0, a.qty));
+        if (covered > 1e-9) {
+          const c = a.cost * Math.min(1, covered / a.qty), gain = e.sol * (covered / sold) - c;
+          a.cost -= c; a.realized += gain; a.proc += e.sol; a.sells++; events.push([e.ts, +gain.toFixed(6)]);
+        } else a.unknown = true;
+        a.qty += e.d; a.last = Math.max(a.last, e.ts);
+      }
+      else if (e.d < 0) { const part = a.qty > 1e-9 ? Math.min(1, -e.d / a.qty) : 0; a.cost -= a.cost * part; a.qty += e.d; }
+      else a.qty += e.d;   // sent in from outside: tokens with no cost
+    }
+  }
+  return { pos, events };
 }
 async function syncHistory(key, addr, c) {
   const since = Date.now() / 1000 - HISTORY_DAYS * 86400;
@@ -2058,67 +2104,52 @@ async function syncHistory(key, addr, c) {
 }
 let chainSyncing = null;
 async function chainPnl(key, addresses, force) {
-  const all = (await local.get('chainPnl_v3')) || {};
+  const all = (await local.get(HIST_KEY)) || {};
+  try { await local.remove?.('chainPnl_v3'); } catch {}   // the old per-wallet totals: no longer used
   const stale = addresses.filter(a => force || !all[a] || Date.now() - (all[a].syncedAt || 0) > 180000);
   if (stale.length) {
     chainSyncing ||= (async () => {
       try {
         await pool(stale, 2, async (a) => {
-          try { all[a] = await syncHistory(key, a, all[a] || { mints: {} }); all[a].error = null; }
-          catch (e) { all[a] = { ...(all[a] || { mints: {} }), error: e.message }; }
+          try { all[a] = await syncHistory(key, a, all[a] || {}); all[a].error = null; }
+          catch (e) { all[a] = { ...(all[a] || {}), error: e.message }; }
         });
-        await local.set('chainPnl_v3', all);
+        await local.set(HIST_KEY, all);
       } finally { chainSyncing = null; }
     })();
     await chainSyncing;
   }
-  return (await local.get('chainPnl_v3')) || all;
+  return (await local.get(HIST_KEY)) || all;
 }
 async function pnlFromChain(key, addresses, force) {
   const [hist, overview] = await Promise.all([
     chainPnl(key, addresses, force),
     fetchJson('https://profile-api.pump.fun/wallet-overview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallets: addresses }) }).catch(() => ({ wallets: {} })),
   ]);
-  const held = (a) => a.net > 1e-6 ? a.net : 0;
-  const mints = [...new Set(addresses.flatMap(w => Object.keys(hist[w]?.mints || {})))];
-  // A coin that moved between your own wallets (gather then sell, or a send) is measured for the wallets
-  // together: per wallet, the one that sold never bought and the ones that bought never sold. Its figures
-  // go on the wallet holding the most of it, or the one that sold the most.
-  const grouped = new Map();
-  for (const m of mints) {
-    const rows = addresses.map(w => [w, hist[w]?.mints?.[m]]).filter(x => x[1]);
-    if (rows.length < 2 || !rows.some(([, a]) => Math.abs(a.net - (a.bought - a.sold)) > Math.max(1e-6, a.bought * 1e-6))) continue;
-    const g = { cost: 0, proc: 0, bought: 0, sold: 0, net: 0, first: 0, last: 0 };
-    for (const [, a] of rows) { g.cost += a.cost; g.proc += a.proc; g.bought += a.bought; g.sold += a.sold; g.net += a.net; g.last = Math.max(g.last, a.last || 0); }
-    const top = (f) => rows.reduce((x, y) => f(y[1]) > f(x[1]) ? y : x);
-    const holder = top(a => a.net), seller = top(a => a.proc);
-    grouped.set(m, { g, on: holder[1].net > 1e-6 ? holder[0] : seller[0], n: rows.length });
-  }
-  const openMints = [...new Set([...addresses.flatMap(w => Object.entries(hist[w]?.mints || {}).filter(([, a]) => held(a) && a.bought > 0).map(([m]) => m)), ...[...grouped].filter(([, G]) => held(G.g) && G.g.bought > 0).map(([m]) => m)])];
-  const [prices, meta] = await Promise.all([usdPrices([WSOL_MINT, ...openMints]), tokenMeta(mints.filter(m => addresses.some(w => hist[w]?.mints?.[m]?.bought > 0)))]);
+  const { pos, events } = replayTrades(addresses, hist);
+  const shown = (a) => a.basis > 0 && (a.sells > 0 || a.qty > 1e-6);   // something to measure, and still held or sold
+  const each = (f) => { for (const [w, coins] of pos) for (const [m, a] of coins) f(w, m, a); };
+  const openMints = new Set(), metaMints = new Set();
+  each((w, m, a) => { if (shown(a)) { metaMints.add(m); if (a.qty > 1e-6) openMints.add(m); } });
+  const [prices, meta] = await Promise.all([usdPrices([WSOL_MINT, ...openMints]), tokenMeta([...metaMints])]);
   const solUsd = prices[WSOL_MINT] || Object.values(overview?.wallets || {}).find(o => o.sol_price_usd)?.sol_price_usd || 0;
   const wallets = [], positions = [];
   let oldest = 0;
   for (const addr of addresses) {
-    const c0 = hist[addr] || { mints: {} }, ov = overview?.wallets?.[addr] || {};
-    const c = { ...c0, mints: Object.fromEntries(Object.entries(c0.mints).flatMap(([m, a]) => { const G = grouped.get(m); return !G ? [[m, a]] : G.on === addr ? [[m, G.g]] : []; })) };
+    const c = hist[addr] || {}, ov = overview?.wallets?.[addr] || {};
     if (c.oldest) oldest = oldest ? Math.min(oldest, c.oldest) : c.oldest;
     const w = { address: addr, error: c.error || null, valueUsd: ov.total_value_usd ?? null, sol: ov.native_balance_sol ?? null, realized: 0, unrealized: 0, bought: 0, open: 0, closed: 0, fees: (c.fees || 0) * solUsd, feeSol: c.fees || 0 };
     w.realized += w.fees; // claimed creator fees count as profit
-    for (const [mint, a] of Object.entries(c.mints)) {
-      if (!(a.bought > 0)) continue; // bought before the history window: no cost basis to measure against
-      const ratio = Math.min(1, a.sold / a.bought);
-      const realizedSol = a.proc - a.cost * ratio;
-      const h = held(a), openCostSol = a.cost * (1 - ratio);
-      const price = prices[mint];
-      const exited = !h || ratio >= 0.999;
+    for (const [mint, a] of pos.get(addr) || []) {
+      w.bought += a.buySol * solUsd;   // what this wallet paid, even if the bag was then moved to another wallet
+      if (!shown(a)) continue;
+      const h = a.qty > 1e-6 ? a.qty : 0, exited = !h, price = prices[mint];
       const valueUsd = !exited && price > 0 ? h * price : null;
-      const unrealizedUsd = valueUsd != null ? valueUsd - openCostSol * solUsd : 0;
-      const realizedUsd = realizedSol * solUsd;
-      const pnlUsd = realizedUsd + unrealizedUsd, costUsd = a.cost * solUsd;
-      positions.push({ wallet: addr, mint, group: grouped.get(mint)?.n || 0, live: valueUsd != null, valueUsd, costBasisUsd: exited ? null : openCostSol * solUsd, realizedUsd, name: meta[mint]?.name || null, symbol: meta[mint]?.symbol || null, image: meta[mint]?.icon || null,
-        pnlUsd, pct: costUsd > 0 ? pnlUsd / costUsd * 100 : 0, boughtUsd: costUsd, held: h, exited, pnlSol: realizedSol + (valueUsd != null && solUsd ? valueUsd / solUsd - openCostSol : 0), last: a.last });
-      w.bought += costUsd; w.realized += realizedUsd; w.unrealized += unrealizedUsd;
+      const unrealizedUsd = valueUsd != null ? valueUsd - a.cost * solUsd : 0;
+      const realizedUsd = a.realized * solUsd, pnlUsd = realizedUsd + unrealizedUsd, costUsd = a.basis * solUsd;
+      positions.push({ wallet: addr, mint, group: a.from.size ? a.from.size + 1 : 0, live: valueUsd != null, valueUsd, costBasisUsd: exited ? null : a.cost * solUsd, realizedUsd, name: meta[mint]?.name || null, symbol: meta[mint]?.symbol || null, image: meta[mint]?.icon || null,
+        pnlUsd, pct: costUsd > 0 ? pnlUsd / costUsd * 100 : 0, boughtUsd: costUsd, held: h, exited, pnlSol: a.realized + (valueUsd != null && solUsd ? valueUsd / solUsd - a.cost : 0), last: a.last });
+      w.realized += realizedUsd; w.unrealized += unrealizedUsd;
       if (exited) w.closed++; else w.open++;
     }
     wallets.push(w);
@@ -2130,8 +2161,9 @@ async function pnlFromChain(key, addresses, force) {
   data.totals.pnl = data.totals.realized + data.totals.unrealized;
   data.totals.pct = data.totals.bought > 0 ? data.totals.pnl / data.totals.bought * 100 : null;
   data.totals.pnlSol = solUsd ? data.totals.pnl / solUsd : null;
-  // Cumulative realized profit over time across the group (sells + creator fees), in SOL.
-  const ev = addresses.flatMap(a => hist[a]?.events || []).sort((x, y) => x[0] - y[0]);
+  // Cumulative realized profit over time across the group (sells + creator fees), in SOL. Same sells, same
+  // profit per sell as the totals above, so the chart ends on the realized figure.
+  const ev = [...events, ...addresses.flatMap(a => hist[a]?.fev || [])].sort((x, y) => x[0] - y[0]);
   let run = 0; const series = ev.map(([t, v]) => [t * 1000, +(run += v).toFixed(6)]);
   data.series = series.length > 400 ? series.filter((_, i) => i % Math.ceil(series.length / 400) === 0 || i === series.length - 1) : series;
   data.realizedSol = +run.toFixed(6);

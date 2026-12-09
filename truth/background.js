@@ -1525,7 +1525,10 @@ async function cdSave(cd, fromTick = false, add = null) {
   const cur = await local.get('coinDash');
   if (!cur || cur.startedAt !== cd.startedAt || cur.mint !== cd.mint) return false;
   if (fromTick) {
-    cd.state = cur.state; cd.costLamports = (BigInt(cur.costLamports) + (add?.cost || 0n)).toString(); cd.wallets = [...new Set([...cur.wallets, ...(add?.wallets || [])])];
+    cd.state = cur.state; cd.walletsManual = cur.walletsManual;
+    // The chain's SOL in stands unless you typed a new figure while this check was running.
+    if (!(add?.abs && cur.costLamports === add.was)) { cd.costLamports = (BigInt(cur.costLamports) + (add?.abs ? 0n : add?.cost || 0n)).toString(); cd.costAdj = cur.costAdj; }
+    cd.wallets = [...new Set([...cur.wallets, ...(add?.wallets || []), ...(cur.walletsManual ? [] : add?.found || [])])];
     const mine = new Map((cd.rules || []).map(r => [r.id, r]));
     cd.rules = (cur.rules || []).map(r => { const m = mine.get(r.id); return m?.fired && !r.fired && m.firedAt > (r.rearmedAt || 0) ? { ...r, fired: true, firedAt: m.firedAt } : r; });
   }
@@ -1580,7 +1583,7 @@ async function cdSwitch(mint) {
   if (!item) throw new Error('That coin isn\'t in your list any more');
   await cdArchive(await cdGet());
   await local.set('coinDashList', (await cdList()).filter(x => x.mint !== mint));
-  await local.set('coinDash', { ...item, state: 'live', startedAt: Date.now(), holdingsAt: 0, msg: '' });
+  await local.set('coinDash', { ...item, state: 'live', startedAt: Date.now(), holdingsAt: 0, chainHold: null, chainMiss: 0, msg: '' });
   cdPts = { mint, pts: [] }; await local.set('coinDashPts', cdPts);
   cdRun();
 }
@@ -1644,6 +1647,53 @@ async function cdPrice(s, mint) {
   return { mcapSol: mcapUsd / sol, mcapUsd, solUsd: sol, migrated: true, curvePct: 100 };
 }
 
+// Reads the coin's buys and sells for the watched wallets from the chain and makes them the dashboard's
+// SOL in / SOL out. Runs when a bag changed, every 30s to look at the other wallets in the group, and every
+// 2 minutes in full. The replayed token total must equal the bags on-chain before the figures are used; until
+// it does (a trade just landed and its transaction is not readable yet) the last P&L is kept, so a sell made
+// elsewhere never shows as a sudden loss or sets off a stop loss. Returns true while P&L should be held.
+async function cdChain(s, cd, now, add) {
+  const miss = cd.chainMiss || 0, seen = cd.chainHold || null;
+  const changedIn = (h, list) => list.filter(a => (h[a] || '0') !== ((seen || {})[a] || '0'));
+  const local0 = !seen || changedIn(cd.holdings, cd.wallets).length > 0;
+  const look = now - (cd.chainLookAt || 0) > 30000, full = now - (cd.chainAt || 0) > 120000;
+  if (miss > 5 && now - (cd.chainTryAt || 0) < 60000) return false;   // it keeps not adding up: try once a minute, not every tick
+  const retry = miss > 0;
+  if (!local0 && !look && !full && !retry) return false;
+  let addrs = cd.wallets, h = cd.holdings;
+  if (!cd.walletsManual) {
+    addrs = [...new Set([...cd.wallets, ...(await scopedWallets()).map(w => w.address)])];
+    if (addrs.length > cd.wallets.length) h = (await cdHoldings(s, cd.mint, addrs)).holdings;
+  }
+  cd.chainLookAt = now;
+  const sameSet = !!seen && addrs.length === Object.keys(seen).length && addrs.every(a => a in seen);
+  const changed = seen ? changedIn(h, addrs) : addrs;
+  if (sameSet && !changed.length && !full && !retry) return false;
+  let L = await cpLedger(s, cd.mint, addrs, seen ? new Set(changed) : false);
+  // A bag went to (or came from) a wallet whose bag looks unchanged, e.g. gathered into an empty wallet and
+  // sold from there straight away: read every wallet again so that sale is counted.
+  if (!L.failed && L.moveNet !== (cd.chainMove || 0)) L = await cpLedger(s, cd.mint, addrs, true);
+  const heldRaw = addrs.reduce((t, a) => t + BigInt(h[a] || 0), 0n);
+  cd.chainTryAt = now;
+  if (L.failed || L.partial || BigInt(Math.round(L.qty)) !== heldRaw) {
+    cd.chainMiss = miss + 1; cd.holdingsAt = 0;   // read the bags again next tick and try once more
+    return cd.chainBought != null && cd.chainMiss <= 5;
+  }
+  const bought = BigInt(Math.round(L.bought)), sold = BigInt(Math.round(L.sold));
+  // First time: a SOL in figure you had with no buys on-chain (coins sent in from outside) is kept as is.
+  if (cd.chainBought == null) cd.costAdj = bought === 0n && BigInt(cd.costLamports) > 0n ? cd.costLamports : '0';
+  cd.chainBought = bought.toString(); cd.chainSold = sold.toString();
+  { const c = bought + BigInt(cd.costAdj || 0); cd.costLamports = (c > 0n ? c : 0n).toString(); }
+  cd.realizedLamports = sold.toString();
+  cd.chainHold = Object.fromEntries(addrs.map(a => [a, h[a] || '0'])); cd.chainAt = now; cd.chainMiss = 0; cd.chainMove = L.moveNet;
+  add.abs = true;
+  if (addrs.length > cd.wallets.length) {
+    const have = new Set(cd.wallets), found = addrs.filter(a => !have.has(a) && BigInt(h[a] || 0) > 0n);
+    if (found.length) { add.found = found; cd.wallets = [...cd.wallets, ...found]; for (const a of found) cd.holdings[a] = h[a]; try { Object.assign(cd.sol, await balances(s.rpc, found)); } catch {} }
+  }
+  return false;
+}
+
 async function cdTick(cd) {
   const s = await settings();
   const p = await cdPrice(s, cd.mint);
@@ -1684,11 +1734,19 @@ async function cdTick(cd) {
     try { cd.sol = await balances(s.rpc, cd.wallets); } catch {}
     cd.holdingsAt = now;
   }
+  // SOL in and SOL out come from the chain, so trades made on Dare, in another tab or anywhere else count too.
+  const was = cd.costLamports;
+  let hold = false;
+  if (!tradeRunning && cd.holdingsAt) {
+    try { hold = await cdChain(s, cd, now, add); }
+    catch (e) { cd.chainMiss = (cd.chainMiss || 0) + 1; cd.chainTryAt = now; }
+  }
+  if (add.abs) add.was = was;
   const raw = Object.values(cd.holdings).reduce((t, x) => t + BigInt(x || 0), 0n);
   cd.rawTotal = raw.toString();
   if (!tradeRunning) cd.fillSol = raw > 0n ? ((await exitFills(s.rpc, [{ mint: cd.mint, raw: raw.toString() }], { fresh: true }))[cd.mint] ?? cd.fillSol) : 0;
-  const cost = Number(BigInt(cd.costLamports) + add.cost) / 1e9, realized = Number(cd.realizedLamports) / 1e9;
-  if (cd.fillSol != null) {
+  const cost = Number(BigInt(cd.costLamports) + (add.abs ? 0n : add.cost)) / 1e9, realized = Number(cd.realizedLamports) / 1e9;
+  if (cd.fillSol != null && !hold) {
     cd.pnlSol = realized + cd.fillSol - cost;
     cd.pnlPct = cost > 0 ? cd.pnlSol / cost * 100 : null;
     if (cd.pnlPct != null) cd.peakPct = Math.max(cd.peakPct ?? -100, cd.pnlPct);
@@ -1860,8 +1918,8 @@ async function cdCall(msg) {
   if (msg.type === 'cdStop') { cd.state = 'stopped'; await cdSave(cd); await local.set('coinDashPts', await cdPtsGet(cd.mint)); }
   else if (msg.type === 'cdResume') { cd.state = 'live'; await cdSave(cd); cdRun(); }
   else if (msg.type === 'cdClear') { await cdArchive(cd); await local.remove('coinDash'); await local.remove('coinDashPts'); cdPts = null; }
-  else if (msg.type === 'cdCost') { cd.costLamports = S.toRaw(String(msg.sol || '0'), 9).toString(); await cdSave(cd); }
-  else if (msg.type === 'cdWallets') { cd.wallets = (msg.wallets || []).filter(a => b58.isAddress(a)); cd.holdingsAt = 0; await cdSave(cd); }
+  else if (msg.type === 'cdCost') { cd.costLamports = S.toRaw(String(msg.sol || '0'), 9).toString(); if (cd.chainBought != null) cd.costAdj = (BigInt(cd.costLamports) - BigInt(cd.chainBought)).toString(); await cdSave(cd); }
+  else if (msg.type === 'cdWallets') { cd.wallets = (msg.wallets || []).filter(a => b58.isAddress(a)); cd.walletsManual = true; cd.holdingsAt = 0; cd.chainHold = null; await cdSave(cd); }
   else if (msg.type === 'cdRuleAdd') {
     const level = Number(msg.level), sellPct = Number(msg.sellPct);
     if (!['pnl', 'mcap', 'loss'].includes(msg.kind)) throw new Error('Pick when to sell');
@@ -2023,13 +2081,27 @@ async function pnlFromChain(key, addresses, force) {
   ]);
   const held = (a) => a.net > 1e-6 ? a.net : 0;
   const mints = [...new Set(addresses.flatMap(w => Object.keys(hist[w]?.mints || {})))];
-  const openMints = [...new Set(addresses.flatMap(w => Object.entries(hist[w]?.mints || {}).filter(([, a]) => held(a) && a.bought > 0).map(([m]) => m)))];
+  // A coin that moved between your own wallets (gather then sell, or a send) is measured for the wallets
+  // together: per wallet, the one that sold never bought and the ones that bought never sold. Its figures
+  // go on the wallet holding the most of it, or the one that sold the most.
+  const grouped = new Map();
+  for (const m of mints) {
+    const rows = addresses.map(w => [w, hist[w]?.mints?.[m]]).filter(x => x[1]);
+    if (rows.length < 2 || !rows.some(([, a]) => Math.abs(a.net - (a.bought - a.sold)) > Math.max(1e-6, a.bought * 1e-6))) continue;
+    const g = { cost: 0, proc: 0, bought: 0, sold: 0, net: 0, first: 0, last: 0 };
+    for (const [, a] of rows) { g.cost += a.cost; g.proc += a.proc; g.bought += a.bought; g.sold += a.sold; g.net += a.net; g.last = Math.max(g.last, a.last || 0); }
+    const top = (f) => rows.reduce((x, y) => f(y[1]) > f(x[1]) ? y : x);
+    const holder = top(a => a.net), seller = top(a => a.proc);
+    grouped.set(m, { g, on: holder[1].net > 1e-6 ? holder[0] : seller[0], n: rows.length });
+  }
+  const openMints = [...new Set([...addresses.flatMap(w => Object.entries(hist[w]?.mints || {}).filter(([, a]) => held(a) && a.bought > 0).map(([m]) => m)), ...[...grouped].filter(([, G]) => held(G.g) && G.g.bought > 0).map(([m]) => m)])];
   const [prices, meta] = await Promise.all([usdPrices([WSOL_MINT, ...openMints]), tokenMeta(mints.filter(m => addresses.some(w => hist[w]?.mints?.[m]?.bought > 0)))]);
   const solUsd = prices[WSOL_MINT] || Object.values(overview?.wallets || {}).find(o => o.sol_price_usd)?.sol_price_usd || 0;
   const wallets = [], positions = [];
   let oldest = 0;
   for (const addr of addresses) {
-    const c = hist[addr] || { mints: {} }, ov = overview?.wallets?.[addr] || {};
+    const c0 = hist[addr] || { mints: {} }, ov = overview?.wallets?.[addr] || {};
+    const c = { ...c0, mints: Object.fromEntries(Object.entries(c0.mints).flatMap(([m, a]) => { const G = grouped.get(m); return !G ? [[m, a]] : G.on === addr ? [[m, G.g]] : []; })) };
     if (c.oldest) oldest = oldest ? Math.min(oldest, c.oldest) : c.oldest;
     const w = { address: addr, error: c.error || null, valueUsd: ov.total_value_usd ?? null, sol: ov.native_balance_sol ?? null, realized: 0, unrealized: 0, bought: 0, open: 0, closed: 0, fees: (c.fees || 0) * solUsd, feeSol: c.fees || 0 };
     w.realized += w.fees; // claimed creator fees count as profit
@@ -2044,7 +2116,7 @@ async function pnlFromChain(key, addresses, force) {
       const unrealizedUsd = valueUsd != null ? valueUsd - openCostSol * solUsd : 0;
       const realizedUsd = realizedSol * solUsd;
       const pnlUsd = realizedUsd + unrealizedUsd, costUsd = a.cost * solUsd;
-      positions.push({ wallet: addr, mint, live: valueUsd != null, valueUsd, costBasisUsd: exited ? null : openCostSol * solUsd, realizedUsd, name: meta[mint]?.name || null, symbol: meta[mint]?.symbol || null, image: meta[mint]?.icon || null,
+      positions.push({ wallet: addr, mint, group: grouped.get(mint)?.n || 0, live: valueUsd != null, valueUsd, costBasisUsd: exited ? null : openCostSol * solUsd, realizedUsd, name: meta[mint]?.name || null, symbol: meta[mint]?.symbol || null, image: meta[mint]?.icon || null,
         pnlUsd, pct: costUsd > 0 ? pnlUsd / costUsd * 100 : 0, boughtUsd: costUsd, held: h, exited, pnlSol: realizedSol + (valueUsd != null && solUsd ? valueUsd / solUsd - openCostSol : 0), last: a.last });
       w.bought += costUsd; w.realized += realizedUsd; w.unrealized += unrealizedUsd;
       if (exited) w.closed++; else w.open++;
@@ -2684,16 +2756,16 @@ async function cpSync(s, mint, prog, wallet, c, curve) {
   if (sigs.length) c.newest = sigs[0].signature;
   c.at = Date.now();
 }
-function coinPnl({ mint, force }) {
-  if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
-  const running = cpBusy.get(mint); if (running) return running;
-  const p = (async () => {
-    const s = await settings();
-    const addresses = (await scopedWallets()).map(w => w.address);
-    const h = await cdHoldings(s, mint, addresses, true), prog = cdMintInfo.get(mint).prog;
+// Syncs and replays the group's trades of one coin. `force` is true (re-read every wallet), false (only wallets
+// not read in the last 45s) or a Set of wallets to re-read. cdHoldings must have run for the mint first.
+// One at a time per coin, so the dashboard and a PnL request never write over each other.
+const cpChain = new Map();
+function cpLedger(s, mint, addresses, force) {
+  const run = async () => {
+    const prog = cdMintInfo.get(mint).prog;
     const all = (await local.get(CP_KEY)) || {}, m = (all[mint] ||= { w: {} });
     const [curve] = await S.findProgramAddress([new TextEncoder().encode('bonding-curve'), b58.decode(mint)], PUMP_PROGRAM);
-    const stale = addresses.filter(a => force || !m.w[a] || m.w[a].error || Date.now() - (m.w[a].at || 0) > 45000);
+    const stale = addresses.filter(a => force === true || (force && force.has?.(a)) || !m.w[a] || m.w[a].error || Date.now() - (m.w[a].at || 0) > 45000);
     await pool(stale, 6, async (a) => {
       const c = m.w[a] ? { ...m.w[a], tr: [...m.w[a].tr] } : { tr: [], newest: null };
       try { await cpSync(s, mint, prog, a, c, curve); c.error = null; m.w[a] = c; }
@@ -2703,6 +2775,9 @@ function coinPnl({ mint, force }) {
     for (const old of Object.keys(all).sort((x, y) => (all[y].at || 0) - (all[x].at || 0)).slice(40)) delete all[old];
     try { await local.set(CP_KEY, all); } catch {}
     // Replay the group's trades in order. In one slot: buys, then moves between wallets, then sells.
+    // A buy is tokens in for SOL out beyond the network fee and token-account rent; tokens in that only cost
+    // the fee or rent (a wallet receiving a gathered bag pays both) are a move, not a buy.
+    const spent = (r) => -r[3] - (r[4] || 0) - (r[5] || 0);
     const kind = (r) => r[2] > 0 && r[3] < 0 ? 0 : r[2] < 0 && r[3] > 0 ? 2 : 1;
     const rows = addresses.flatMap(a => m.w[a]?.tr || []).sort((x, y) => x[0] - y[0] || kind(x) - kind(y));
     let qty = 0, cost = 0, realized = 0, bought = 0, sold = 0, buys = 0, sells = 0, first = 0, last = 0;
@@ -2713,15 +2788,32 @@ function coinPnl({ mint, force }) {
       const k = kind(r), tok = r[2], sol = r[3];
       if (k === 0) {
         qty += tok; cost += -sol; bought += -sol;
-        if (-sol > 300000) {   // under 0.0003 SOL it is a transfer in that paid its own fee, not a buy
+        if (spent(r) > 300000) {
           buys++; fee.buyNet += r[4] || 0; fee.rent += r[5] || 0;
-          if (r[6] > 0) fee.buyTrade += Math.max(0, -sol - r[6] - (r[4] || 0) - (r[5] || 0)); else fee.unknown++;
-        } else fee.buyNet += -sol;
+          if (r[6] > 0) fee.buyTrade += Math.max(0, spent(r) - r[6]); else fee.unknown++;
+        } else { fee.buyNet += -sol - (r[5] || 0); fee.rent += r[5] || 0; }
       }
       else if (k === 2) { const part = qty > 0 ? Math.min(1, -tok / qty) : 1, out = cost * part; realized += sol - out; cost -= out; qty += tok; sold += sol; sells++; fee.sellNet += r[4] || 0; if (r[6] < 0) fee.sellTrade += Math.max(0, -r[6] - sol - (r[4] || 0)); }
       else qty += tok;   // moved between wallets: the cost stays with the group
-      if (k !== 1) { first ||= r[1]; last = r[1]; }
+      if (k !== 1 && (k === 2 || spent(r) > 300000)) { first ||= r[1]; last = r[1]; }
     }
+    // Tokens that moved without a trade. Between your own wallets they net to zero once both sides are read.
+    const moveNet = rows.reduce((t, r) => t + (kind(r) === 1 || (kind(r) === 0 && spent(r) <= 300000) ? r[2] : 0), 0);
+    return { qty, cost, realized, bought, sold, buys, sells, first, last, fee, moveNet,
+      partial: addresses.some(a => m.w[a]?.partial), failed: addresses.filter(a => m.w[a]?.error).length };
+  };
+  const p = (cpChain.get(mint) || Promise.resolve()).catch(() => {}).then(run);
+  cpChain.set(mint, p); return p;
+}
+function coinPnl({ mint, force }) {
+  if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
+  const running = cpBusy.get(mint); if (running) return running;
+  const p = (async () => {
+    const s = await settings();
+    const addresses = (await scopedWallets()).map(w => w.address);
+    const h = await cdHoldings(s, mint, addresses, true);
+    const L = await cpLedger(s, mint, addresses, !!force);
+    let { cost, realized } = L; const { bought, sold, buys, sells, first, last, fee } = L;
     const heldRaw = Object.values(h.holdings).reduce((t, x) => t + BigInt(x || 0), 0n);
     let heldLam = 0;
     if (heldRaw > 0n) {
@@ -2736,7 +2828,7 @@ function coinPnl({ mint, force }) {
       holders: Object.values(h.holdings).filter(x => BigInt(x || 0) > 0n).length, realizedSol: realized / 1e9, openCostSol: cost / 1e9, pnlSol: pnl == null ? null : pnl / 1e9,
       pct: pnl != null && bought > 0 ? pnl / bought * 100 : null, buys, sells, first, last, wallets: addresses.length,
       feeBuySol: (fee.buyNet + fee.buyTrade) / 1e9, feeBuyNetSol: fee.buyNet / 1e9, feeBuyTradeSol: fee.buyTrade / 1e9, rentSol: fee.rent / 1e9, feeSellSol: (fee.sellNet + fee.sellTrade) / 1e9, feeUnknownBuys: fee.unknown,
-      partial: addresses.some(a => m.w[a]?.partial), failed: addresses.filter(a => m.w[a]?.error).length, noBuys: bought === 0 && sold > 0 };
+      partial: L.partial, failed: L.failed, noBuys: bought === 0 && sold > 0 };
   })().finally(() => cpBusy.delete(mint));
   cpBusy.set(mint, p); return p;
 }

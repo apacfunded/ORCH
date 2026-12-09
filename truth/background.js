@@ -1900,6 +1900,48 @@ async function claimCreatorFees(address, send) {
   return { sol, address, signature };
 }
 
+// Claim creator rewards from every wallet in the vault in one go. First call (send: false) checks each wallet
+// by building and simulating its claim, and returns what each would pay. Second call (send: true, addresses)
+// claims for those wallets: each claim is built and simulated again, and only sent if it pays out.
+// A wallet that never created a coin, or has nothing waiting, is skipped; so is one too low on SOL for the fee.
+async function claimAllFees({ send, addresses }) {
+  const s = await settings();
+  const all = ((await local.get('wallets')) || []);
+  const list = send ? all.filter(w => (addresses || []).includes(w.address)) : all;
+  if (!list.length) throw new Error(send ? 'Nothing picked to claim' : 'No wallets yet');
+  const bal = await balances(s.rpc, list.map(w => w.address));
+  const rows = await pool(list, 4, async (w) => {
+    const row = { address: w.address, name: w.name || w.address.slice(0, 4) + '…', sol: 0, signature: null, note: '' };
+    try {
+      if (BigInt(bal[w.address] || 0) < 2_000_000n) { row.low = true; row.note = 'Too little SOL to pay the fee'; return row; }
+      let res;
+      for (let attempt = 1; ; attempt++) {
+        res = await fetch('https://pumpportal.fun/api/trade-local', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publicKey: w.address, action: 'collectCreatorFee', priorityFee: 0.00001, pool: 'pump' }), signal: AbortSignal.timeout(12000) });
+        if ((res.status === 429 || res.status >= 500) && attempt < 3) { await sleep(600 * attempt); continue; }
+        break;
+      }
+      if (res.status !== 200) { row.failed = true; row.note = 'PumpPortal: ' + ((await res.text()).slice(0, 100) || `HTTP ${res.status}`); return row; }
+      const tx = new Uint8Array(await res.arrayBuffer());
+      const { signerKeys, numSigs, message } = S.splitTx(tx);
+      if (signerKeys[0] !== w.address || numSigs !== 1) { row.failed = true; row.note = 'PumpPortal returned a claim for the wrong wallet'; return row; }
+      const sim = await simulate(s.rpc, tx, w.address);
+      if (sim.error) { if (!/AccountNotFound|custom program error|insufficient|0x/i.test(sim.error)) { row.failed = true; row.note = sim.error; } return row; }   // otherwise: nothing to claim
+      row.sol = Math.max(0, sim.solChange ?? 0);
+      if (!send || !(row.sol > 0)) return row;
+      const signed = S.applySignature(tx, w.address, await K.sign(await seedFor(w.address), message));
+      const signature = await S.sendRawTx(s.rpc, signed);
+      row.signature = signature;
+      try { await S.waitForConfirm(s.rpc, signature); row.done = true; }
+      catch (e) { row.failed = true; row.note = 'Sent, but not confirmed yet: check the wallet before trying again'; return row; }
+      await logActivity({ kind: 'claim', at: Date.now(), from: w.address, asset: { kind: 'SOL', mint: null }, label: 'Creator rewards', per: String(Math.round(row.sol * 1e9)), decimals: 9, recipients: [w.address], notSent: [], signatures: [signature], error: null });
+    } catch (e) { row.failed = true; row.note = e.message; }
+    return row;
+  });
+  const pay = rows.filter(r => r.sol > 0 && (!send || r.done));
+  return { send: !!send, checked: rows.length, rows: rows.filter(r => r.sol > 0 || r.failed), low: rows.filter(r => r.low).length,
+    failed: rows.filter(r => r.failed).length, count: pay.length, total: +pay.reduce((t, r) => t + r.sol, 0).toFixed(9) };
+}
+
 async function cdCall(msg) {
   const cd = await cdGet();
   if (msg.type === 'cdStart') { if ((await cdList()).some(x => x.mint === msg.mint)) await cdSwitch(msg.mint); else await cdStart(msg); return state(); }
@@ -3030,6 +3072,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'launchRun': return runLaunch(msg);
       case 'cdStart': case 'cdGet': case 'cdStop': case 'cdResume': case 'cdClear': case 'cdCost': case 'cdWallets': case 'cdRuleAdd': case 'cdRuleDel': case 'cdRuleReset': case 'cdSell': case 'cdBuy': case 'cdSwitch': case 'cdForget': return cdCall(msg);
       case 'cdClaim': case 'cdConsolidate': case 'cdSellVia': return keepAlive(cdCall(msg));
+      case 'claimAllFees': return keepAlive(claimAllFees(msg));
       case 'launchSplit': return launchSplit(msg);
       case 'launchSplitClear': await local.set('launchSplit', null); return state();
       case 'tpStop': case 'tpClear': case 'tpTarget': case 'tpSellNow': return tpCall(msg);

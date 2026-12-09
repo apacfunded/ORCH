@@ -2575,6 +2575,32 @@ function viewActivity() {
   $$('[data-aopen]').forEach(b => b.onclick = () => { act.open = act.open === b.dataset.aopen ? null : b.dataset.aopen; render(); });
 }
 
+// ---------------- Claim creator fees from every wallet at once ----------------
+// Step 1 checks every wallet and shows what each would pay. Step 2 claims those, after you confirm.
+let fees = {};
+function feesHtml() {
+  const r = fees.res; if (!r && !fees.err) return '';
+  const box = (inner) => `<div class="card" style="margin:10px 0;padding:12px" role="status">${inner}</div>`;
+  if (fees.err) return box(`<div class="row"><span class="neg">${esc(fees.err)}</span><button class="btn sm ghost" id="feeX">Close</button></div>`);
+  const rows = r.rows.map(x => `<div class="row" style="padding:3px 0"><span>${esc(x.name)}</span><span class="num ${x.failed ? 'neg' : 'pos'}">${x.failed ? esc(x.note) : (r.send ? 'Claimed ' : '') + x.sol.toFixed(4) + ' SOL'}</span></div>`).join('');
+  const notes = [r.low ? `${plural(r.low, 'wallet')} skipped: under 0.002 SOL, so ${r.low === 1 ? 'it' : 'they'} can't pay the claim fee.` : '', r.failed ? `${plural(r.failed, 'wallet')} couldn't be ${r.send ? 'claimed' : 'checked'}.` : ''].filter(Boolean).join(' ');
+  if (r.send) return box(`<div class="row"><b>${r.count ? `Claimed ${r.total.toFixed(4)} SOL from ${plural(r.count, 'wallet')}` : 'Nothing was claimed'}</b><button class="btn sm ghost" id="feeX">Close</button></div>${rows}${notes ? `<p class="hint" style="margin:6px 0 0">${notes}</p>` : ''}`);
+  return box(`<div class="row"><b>${r.count ? `${r.total.toFixed(4)} SOL to claim in ${plural(r.count, 'wallet')}` : `Nothing to claim in ${plural(r.checked, 'wallet')}`}</b><span class="inline">${r.count ? `<button class="btn sm primary" id="feeGo" ${fees.busy ? 'disabled' : ''}>Claim ${r.total.toFixed(4)} SOL</button>` : ''}<button class="btn sm ghost" id="feeX">Close</button></span></div>${rows}
+    <p class="hint" style="margin:6px 0 0">${r.count ? 'Each wallet claims into itself and pays its own network fee. ' : ''}${notes}</p>`);
+}
+async function feesCheck() {
+  if (fees.busy) return;
+  fees = { busy: 'check' }; render();
+  try { fees = { res: await send({ type: 'claimAllFees', send: false }) }; } catch (e) { fees = { err: e.message }; }
+  render();
+}
+async function feesClaim() {
+  const r = fees.res; if (fees.busy || !r || r.send || !r.count) return;
+  fees.busy = 'claim'; render();
+  try { fees = { res: await send({ type: 'claimAllFees', send: true, addresses: r.rows.filter(x => x.sol > 0).map(x => x.address) }) }; if (fees.res.count) toast(`Claimed ${fees.res.total.toFixed(4)} SOL in creator fees`); }
+  catch (e) { fees = { err: e.message }; }
+  render(); if (fees.res?.count) loadPnl(true);
+}
 function viewPnl(v, seg) {
   if (pnl === null) loadPnl();
   if (pnl === 'loading' || pnl === null) { v.innerHTML = seg + '<div class="pnlhero glass"><div class="sk big"></div><div class="sk" style="width:40%;margin-top:10px"></div></div><p class="hint center">Reading your wallets\' trade history. The first time can take up to a minute; after that only new trades are fetched.</p><div class="sk row"></div><div class="sk row"></div>'; return; }
@@ -2589,7 +2615,8 @@ function viewPnl(v, seg) {
   const best = pnl.positions[0], worst = pnl.positions[pnl.positions.length - 1];
   v.innerHTML = `${seg}
     <div class="pnlhero glass">
-      <div class="row"><span class="eyebrow" style="color:var(--text-2)">All ${plural(st.wallets.length, 'wallet')} · PnL</span><span class="inline"><button class="btn sm" data-pnlcard="all">PnL card</button><button class="btn icon ghost" id="rf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
+      <div class="row"><span class="eyebrow" style="color:var(--text-2)">All ${plural(st.wallets.length, 'wallet')} · PnL</span><span class="inline"><button class="btn sm" id="feeAll" ${fees.busy ? 'disabled' : ''}>${fees.busy === 'check' ? 'Checking…' : fees.busy === 'claim' ? 'Claiming…' : 'Claim creator fees'}</button><button class="btn sm" data-pnlcard="all">PnL card</button><button class="btn icon ghost" id="rf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
+      ${feesHtml()}
       <div class="pnl-big ${tone(t.pnl)} num">${signed(t.pnl)}</div>
       <div class="pnl-sub num">${t.pnlSol != null ? `<b class="${tone(t.pnlSol)}">${t.pnlSol > 0 ? '+' : ''}${fmtNum(t.pnlSol, 2)} SOL</b> · ` : ''}${t.pct == null ? '' : `<span class="${tone(t.pct)}">${t.pct > 0 ? '+' : ''}${t.pct.toFixed(1)}%</span> on `}${fmtUsd(t.bought)} bought${pnl.solPrice ? ` · SOL ${fmtUsd(pnl.solPrice)}` : ''}</div>
       <div class="pnl-grid">
@@ -2616,6 +2643,7 @@ function viewPnl(v, seg) {
         <div class="right"><div class="v num ${tone(x.pnlUsd)}">${signed(x.pnlUsd)}</div><div class="sub num ${tone(x.pct)}">${x.pct > 0 ? '+' : ''}${x.pct.toFixed(1)}%</div></div></div>`).join('') : '<div class="empty glass">No open positions.</div>'}</div>
     <p class="hint" style="margin-top:10px">${pnl.source === 'chain' ? `From every buy and sell in these wallets' on-chain history${pnl.historyFrom ? ` since ${new Date(pnl.historyFrom).toLocaleDateString()}` : ''}, including sold bags, trades made outside Truth and claimed creator fees (counted as realized profit). Coins bought before that aren't counted. Updated ${ago(pnl.at)}.` : `From pump.fun's position tracking (coins still held only). Use a Helius RPC in Settings to count sold bags too. Updated ${ago(pnl.at)}.`}</p>`;
   on('#rf', 'click', () => loadPnl(true));
+  on('#feeAll', 'click', feesCheck); on('#feeGo', 'click', feesClaim); on('#feeX', 'click', () => { fees = {}; render(); });
   wirePnlChart(pnl);
 }
 

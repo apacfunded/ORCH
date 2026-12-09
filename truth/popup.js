@@ -2601,7 +2601,10 @@ async function feesClaim() {
   catch (e) { fees = { err: e.message }; }
   render(); if (fees.res?.count) loadPnl(true);
 }
+const feesBar = () => `<div class="row" style="margin:0 0 8px"><span class="muted xs">pump.fun creator fees, every wallet</span><button class="btn sm primary" id="feeAll" ${fees.busy ? 'disabled' : ''}>${fees.busy === 'check' ? 'Checking…' : fees.busy === 'claim' ? 'Claiming…' : 'Claim creator fees'}</button></div>${feesHtml()}`;
+const feesWire = () => { on('#feeAll', 'click', feesCheck); on('#feeGo', 'click', feesClaim); on('#feeX', 'click', () => { fees = {}; render(); }); };
 function viewPnl(v, seg) {
+  seg += feesBar(); setTimeout(feesWire, 0);   // there while the history is still loading, and if it fails
   if (pnl === null) loadPnl();
   if (pnl === 'loading' || pnl === null) { v.innerHTML = seg + '<div class="pnlhero glass"><div class="sk big"></div><div class="sk" style="width:40%;margin-top:10px"></div></div><p class="hint center">Reading your wallets\' trade history. The first time can take up to a minute; after that only new trades are fetched.</p><div class="sk row"></div><div class="sk row"></div>'; return; }
   if (pnl.error) { v.innerHTML = seg + `<div class="note bad"><b>Couldn't load PnL from pump.fun.</b> ${esc(pnl.error)}<div class="actions end"><button class="btn sm" id="rl">Try again</button></div></div>`; on('#rl', 'click', () => loadPnl(true)); return; }
@@ -2615,8 +2618,7 @@ function viewPnl(v, seg) {
   const best = pnl.positions[0], worst = pnl.positions[pnl.positions.length - 1];
   v.innerHTML = `${seg}
     <div class="pnlhero glass">
-      <div class="row"><span class="eyebrow" style="color:var(--text-2)">All ${plural(st.wallets.length, 'wallet')} · PnL</span><span class="inline"><button class="btn sm" id="feeAll" ${fees.busy ? 'disabled' : ''}>${fees.busy === 'check' ? 'Checking…' : fees.busy === 'claim' ? 'Claiming…' : 'Claim creator fees'}</button><button class="btn sm" data-pnlcard="all">PnL card</button><button class="btn icon ghost" id="rf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
-      ${feesHtml()}
+      <div class="row"><span class="eyebrow" style="color:var(--text-2)">All ${plural(st.wallets.length, 'wallet')} · PnL</span><span class="inline"><button class="btn sm" data-pnlcard="all">PnL card</button><button class="btn icon ghost" id="rf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
       <div class="pnl-big ${tone(t.pnl)} num">${signed(t.pnl)}</div>
       <div class="pnl-sub num">${t.pnlSol != null ? `<b class="${tone(t.pnlSol)}">${t.pnlSol > 0 ? '+' : ''}${fmtNum(t.pnlSol, 2)} SOL</b> · ` : ''}${t.pct == null ? '' : `<span class="${tone(t.pct)}">${t.pct > 0 ? '+' : ''}${t.pct.toFixed(1)}%</span> on `}${fmtUsd(t.bought)} bought${pnl.solPrice ? ` · SOL ${fmtUsd(pnl.solPrice)}` : ''}</div>
       <div class="pnl-grid">
@@ -2643,7 +2645,6 @@ function viewPnl(v, seg) {
         <div class="right"><div class="v num ${tone(x.pnlUsd)}">${signed(x.pnlUsd)}</div><div class="sub num ${tone(x.pct)}">${x.pct > 0 ? '+' : ''}${x.pct.toFixed(1)}%</div></div></div>`).join('') : '<div class="empty glass">No open positions.</div>'}</div>
     <p class="hint" style="margin-top:10px">${pnl.source === 'chain' ? `From every buy and sell in these wallets' on-chain history${pnl.historyFrom ? ` since ${new Date(pnl.historyFrom).toLocaleDateString()}` : ''}, including sold bags, trades made outside Truth and claimed creator fees (counted as realized profit). Coins bought before that aren't counted. Updated ${ago(pnl.at)}.` : `From pump.fun's position tracking (coins still held only). Use a Helius RPC in Settings to count sold bags too. Updated ${ago(pnl.at)}.`}</p>`;
   on('#rf', 'click', () => loadPnl(true));
-  on('#feeAll', 'click', feesCheck); on('#feeGo', 'click', feesClaim); on('#feeX', 'click', () => { fees = {}; render(); });
   wirePnlChart(pnl);
 }
 

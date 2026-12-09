@@ -21,11 +21,19 @@ const DEFAULT_SETTINGS = {
 };
 const PUMP_URLS = ['https://pump.fun/*', 'https://*.pump.fun/*'];
 
+// Things that can be thrown away and read again: old trade-history copies and the PnL / portfolio caches.
+// They are cleared at start-up (the history copies) and whenever a save fails for lack of room, so a full
+// store can never stop wallets, settings or the coin dashboard from saving.
+const OLD_HISTORY = ['chainPnl_v3', 'chainPnl_v4'], CACHES = [...OLD_HISTORY, 'coinPnl_v2', 'pnlSnap', 'portSnap'];
 const local = {
   get: async (k) => (await chrome.storage.local.get(k))[k],
-  set: (k, v) => chrome.storage.local.set({ [k]: v }),
+  set: async (k, v) => {
+    try { return await chrome.storage.local.set({ [k]: v }); }
+    catch (e) { try { await chrome.storage.local.remove(CACHES.filter(c => c !== k)); } catch {} return chrome.storage.local.set({ [k]: v }); }
+  },
   remove: (k) => chrome.storage.local.remove(k),
 };
+try { chrome.storage.local.remove(OLD_HISTORY).catch?.(() => {}); } catch {}
 const session = {
   get: async (k) => (await chrome.storage.session.get(k))[k],
   set: (k, v) => chrome.storage.session.set({ [k]: v }),

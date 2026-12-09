@@ -2602,11 +2602,12 @@ async function feesClaim() {
   render(); if (fees.res?.count) loadPnl(true);
 }
 const feesBar = () => `<div class="row" style="margin:0 0 8px"><span class="muted xs">pump.fun creator fees, every wallet</span><button class="btn sm primary" id="feeAll" ${fees.busy ? 'disabled' : ''}>${fees.busy === 'check' ? 'Checking…' : fees.busy === 'claim' ? 'Claiming…' : 'Claim creator fees'}</button></div>${feesHtml()}`;
+setInterval(async () => { const el = document.getElementById('pnlProg'); if (!el) return; try { const p = await send({ type: 'pnlProgress' }); if (p?.total && document.getElementById('pnlProg')) el.textContent = `${p.done} of ${p.total} wallets read`; } catch {} }, 1000);
 const feesWire = () => { on('#feeAll', 'click', feesCheck); on('#feeGo', 'click', feesClaim); on('#feeX', 'click', () => { fees = {}; render(); }); };
 function viewPnl(v, seg) {
   seg += feesBar(); setTimeout(feesWire, 0);   // there while the history is still loading, and if it fails
   if (pnl === null) loadPnl();
-  if (pnl === 'loading' || pnl === null) { v.innerHTML = seg + '<div class="pnlhero glass"><div class="sk big"></div><div class="sk" style="width:40%;margin-top:10px"></div></div><p class="hint center">Reading your wallets\' trade history. The first time can take up to a minute; after that only new trades are fetched.</p><div class="sk row"></div><div class="sk row"></div>'; return; }
+  if (pnl === 'loading' || pnl === null) { v.innerHTML = seg + '<div class="pnlhero glass"><div class="sk big"></div><div class="sk" style="width:40%;margin-top:10px"></div></div><p class="hint center">Reading your wallets\' trade history. The first time can take a few minutes with many wallets; after that only wallets with new trades are read.</p><p class="hint center num" id="pnlProg" aria-live="polite"></p><div class="sk row"></div><div class="sk row"></div>'; return; }
   if (pnl.error) { v.innerHTML = seg + `<div class="note bad"><b>Couldn't load PnL from pump.fun.</b> ${esc(pnl.error)}<div class="actions end"><button class="btn sm" id="rl">Try again</button></div></div>`; on('#rl', 'click', () => loadPnl(true)); return; }
   // Open bags are valued as one combined sell across the wallets (price impact), not at market cap.
   const imp = portReady() ? port.totals.pnlImpactUsd || 0 : 0;

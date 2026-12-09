@@ -2586,7 +2586,7 @@ function feesHtml() {
   const notes = [r.low ? `${plural(r.low, 'wallet')} skipped: under 0.002 SOL, so ${r.low === 1 ? 'it' : 'they'} can't pay the claim fee.` : '', r.failed ? `${plural(r.failed, 'wallet')} couldn't be ${r.send ? 'claimed' : 'checked'}.` : ''].filter(Boolean).join(' ');
   if (r.send) return box(`<div class="row"><b>${r.count ? `Claimed ${r.total.toFixed(4)} SOL from ${plural(r.count, 'wallet')}` : 'Nothing was claimed'}</b><button class="btn sm ghost" id="feeX">Close</button></div>${rows}${notes ? `<p class="hint" style="margin:6px 0 0">${notes}</p>` : ''}`);
   return box(`<div class="row"><b>${r.count ? `${r.total.toFixed(4)} SOL to claim in ${plural(r.count, 'wallet')}` : `Nothing to claim in ${plural(r.checked, 'wallet')}`}</b><span class="inline">${r.count ? `<button class="btn sm primary" id="feeGo" ${fees.busy ? 'disabled' : ''}>Claim ${r.total.toFixed(4)} SOL</button>` : ''}<button class="btn sm ghost" id="feeX">Close</button></span></div>${rows}
-    <p class="hint" style="margin:6px 0 0">${r.count ? 'Each wallet claims into itself and pays its own network fee. ' : ''}${notes}</p>`);
+    <p class="hint" style="margin:6px 0 0">${r.count ? 'Each wallet claims into itself and pays its own network fee. ' : 'None of these wallets has creator fees waiting. A coin that shares its fees between wallets pays out on pump.fun itself, not here. '}${notes}</p>`);
 }
 async function feesCheck() {
   if (fees.busy) return;

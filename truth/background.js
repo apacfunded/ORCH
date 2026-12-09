@@ -1884,6 +1884,7 @@ async function claimCreatorFees(address, send) {
   let res;
   try { res = await fetch('https://pumpportal.fun/api/trade-local', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publicKey: address, action: 'collectCreatorFee', priorityFee: 0.00001, pool: 'pump' }), signal: AbortSignal.timeout(12000) }); }
   catch (e) { throw new Error('Couldn\'t reach PumpPortal to build the claim (' + e.message + ')'); }
+  if (res.status === 400) throw new Error(`Nothing to claim for ${who}: PumpPortal has no creator fees it can claim for this wallet. If its coin shares fees between wallets, those are paid out on pump.fun itself.`);
   if (res.status !== 200) throw new Error('PumpPortal: ' + ((await res.text()).slice(0, 160) || `HTTP ${res.status}`));
   const tx = new Uint8Array(await res.arrayBuffer());
   const { signerKeys, numSigs, message } = S.splitTx(tx);
@@ -1920,6 +1921,9 @@ async function claimAllFees({ send, addresses }) {
         if ((res.status === 429 || res.status >= 500) && attempt < 3) { await sleep(600 * attempt); continue; }
         break;
       }
+      // PumpPortal answers 400 "Bad Request" when it has no claim to build for a wallet (it isn't the creator of
+      // anything paying fees to it). Checked against live creator wallets: some build, some get exactly this.
+      if (res.status === 400) { row.none = true; return row; }
       if (res.status !== 200) { row.failed = true; row.note = 'PumpPortal: ' + ((await res.text()).slice(0, 100) || `HTTP ${res.status}`); return row; }
       const tx = new Uint8Array(await res.arrayBuffer());
       const { signerKeys, numSigs, message } = S.splitTx(tx);

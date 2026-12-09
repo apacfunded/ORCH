@@ -2039,7 +2039,7 @@ async function heliusGet(url) {
     const wait = helLast + 250 - Date.now(); if (wait > 0) await sleep(wait);
     helLast = Date.now();
     const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
-    if (r.status === 429 && attempt < 6) { await sleep(800 * attempt); continue; }
+    if ((r.status === 429 || r.status >= 500) && attempt < 9) { await sleep(Math.min(8000, 800 * attempt)); continue; }
     if (!r.ok) throw new Error(`Helius history HTTP ${r.status}`);
     return r.json();
   }
@@ -2148,24 +2148,41 @@ async function syncHistory(key, addr, c) {
   c.syncedAt = Date.now();
   return c;
 }
-let chainSyncing = null;
+// The trade history is kept in IndexedDB, not with the rest of Truth's data: with many wallets it runs to several
+// MB, more than a website's 5 MB of ordinary storage holds, and a failed save there took the whole PnL page down.
+// It stays in memory for the session either way, so PnL still works where IndexedDB is blocked (private windows).
+let histMem = null;
+const histDb = () => new Promise((res, rej) => { const r = indexedDB.open('truth-history', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function histLoad() {
+  if (histMem) return histMem;
+  try { const db = await histDb(); histMem = await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(HIST_KEY); q.onsuccess = () => res(q.result || {}); q.onerror = () => rej(q.error); }); db.close(); }
+  catch { histMem = {}; }
+  return histMem;
+}
+async function histSave() {
+  try { const db = await histDb(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(histMem, HIST_KEY); t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); db.close(); }
+  catch (e) { console.warn('trade history not saved', e); }
+}
+let chainSyncing = null, histTidied = false;
 async function chainPnl(key, addresses, force) {
-  const all = (await local.get(HIST_KEY)) || {};
-  try { await local.remove?.('chainPnl_v3'); } catch {}   // the old per-wallet totals: no longer used
-  const stale = addresses.filter(a => force || !all[a] || Date.now() - (all[a].syncedAt || 0) > 180000);
+  const all = await histLoad();
+  if (!histTidied) { histTidied = true; for (const k of ['chainPnl_v3', 'chainPnl_v4']) { try { await local.remove(k); } catch {} } }   // earlier copies kept in ordinary storage
+  const stale = addresses.filter(a => force || !all[a] || !all[a].syncedAt || all[a].error || Date.now() - (all[a].syncedAt || 0) > 180000);
   if (stale.length) {
     chainSyncing ||= (async () => {
       try {
+        let n = 0;
         await pool(stale, 2, async (a) => {
-          try { all[a] = await syncHistory(key, a, all[a] || {}); all[a].error = null; }
+          try { const c = await syncHistory(key, a, { ...(all[a] || {}), rows: [...(all[a]?.rows || [])], mintIx: [...(all[a]?.mintIx || [])], fev: [...(all[a]?.fev || [])] }); c.error = null; all[a] = c; }
           catch (e) { all[a] = { ...(all[a] || {}), error: e.message }; }
+          if (++n % 8 === 0) await histSave();   // keep what's read so far if the page is closed part-way
         });
-        await local.set(HIST_KEY, all);
+        await histSave();
       } finally { chainSyncing = null; }
     })();
     await chainSyncing;
   }
-  return (await local.get(HIST_KEY)) || all;
+  return all;
 }
 async function pnlFromChain(key, addresses, force) {
   const [hist, overview] = await Promise.all([
@@ -2217,12 +2234,13 @@ async function pnlFromChain(key, addresses, force) {
 }
 
 async function pnlAll(addresses, force) {
+  let chainErr = null;
   const key = addresses.join(',');
   if (!force && pnlCache.data && pnlCache.key === key && Date.now() - pnlCache.at < 20000) return pnlCache.data;
   const hk = heliusKey((await settings()).rpc);
   if (hk) {
     try { const data = await pnlFromChain(hk, addresses, force); pnlCache = { at: Date.now(), key, data }; saveSnap('pnlSnap', key, data); return data; }
-    catch (e) { console.warn('chain PnL failed, using pump.fun', e); }
+    catch (e) { console.warn('chain PnL failed, using pump.fun', e); chainErr = e.message || String(e); }
   }
   const [overview, portfolios] = await Promise.all([
     fetchJson('https://profile-api.pump.fun/wallet-overview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallets: addresses }) }).catch(() => ({ wallets: {} })),
@@ -2263,6 +2281,7 @@ async function pnlAll(addresses, force) {
   };
   data.totals.pnl = data.totals.realized + data.totals.unrealized;
   data.totals.pct = data.totals.bought > 0 ? data.totals.pnl / data.totals.bought * 100 : null;
+  data.chainError = chainErr; data.noHelius = !hk;
   pnlCache = { at: Date.now(), key, data };
   saveSnap('pnlSnap', key, data);
   return data;

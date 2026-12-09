@@ -2635,8 +2635,11 @@ function viewPnl(v, seg) {
       <div class="card tight glass"><span class="muted xs">Worst</span><div class="name trunc">${esc(worst.symbol ? '$' + worst.symbol : worst.name || short(worst.mint))}</div><div class="num neg" style="font-weight:700">${signed(worst.pnlUsd)}</div></div>
     </div>` : ''}
     <h3 class="sec">By wallet</h3>
+    ${(() => { const bad = pnl.wallets.filter(w => w.error); if (!bad.length) return '';
+      const why = pnl.chainError ? `Reading the on-chain history failed (${esc(pnl.chainError)}), so this fell back to pump.fun, which doesn't answer websites.` : pnl.noHelius ? 'PnL needs a Helius RPC: add one in Settings. Without it this falls back to pump.fun, which doesn\'t answer websites.' : esc(bad[0].error);
+      return `<div class="note bad" style="margin-bottom:8px"><b>No data for ${bad.length === pnl.wallets.length ? 'any wallet' : plural(bad.length, 'wallet')}.</b> ${why}<div class="actions end"><button class="btn sm" id="rl2">Try again</button></div></div>`; })()}
     <div class="list">${pnl.wallets.map(w => { const p = w.realized + w.unrealized; return `
-      <div class="item glass">${avatar(walletOf(w.address), 'sm')}<div class="grow"><div class="name">${esc(nameOf(w.address))}${w.error ? '<span class="badge bad">no data</span>' : ''}</div><div class="sub num">${w.valueUsd != null ? fmtUsd(w.valueUsd) + ' · ' : ''}${w.sol != null ? fmtNum(w.sol, 3) + ' SOL · ' : ''}${w.open} open${w.feeSol ? ` · ${fmtNum(w.feeSol, 3)} SOL fees` : ''}</div></div>
+      <div class="item glass">${avatar(walletOf(w.address), 'sm')}<div class="grow"><div class="name">${esc(nameOf(w.address))}${w.error ? `<span class="badge bad" title="${esc(w.error)}">no data</span>` : ''}</div><div class="sub num">${w.valueUsd != null ? fmtUsd(w.valueUsd) + ' · ' : ''}${w.sol != null ? fmtNum(w.sol, 3) + ' SOL · ' : ''}${w.open} open${w.feeSol ? ` · ${fmtNum(w.feeSol, 3)} SOL fees` : ''}</div></div>
         <div class="right"><div class="v num ${tone(p)}">${signed(p)}</div><div class="sub num">${w.bought ? fmtUsd(w.bought) + ' in' : ''}</div></div></div>`; }).join('')}</div>
     ${pnl.source === 'chain' ? `<h3 class="sec">Trades by coin · ${pnl.positions.length}</h3>` : `<h3 class="sec">Open positions · ${open.length}</h3>`}
     <div class="list">${(pnl.source === 'chain' ? pnl.positions : open).length ? (pnl.source === 'chain' ? pnl.positions : open).slice(0, 40).map(x => `
@@ -2645,6 +2648,7 @@ function viewPnl(v, seg) {
         <div class="right"><div class="v num ${tone(x.pnlUsd)}">${signed(x.pnlUsd)}</div><div class="sub num ${tone(x.pct)}">${x.pct > 0 ? '+' : ''}${x.pct.toFixed(1)}%</div></div></div>`).join('') : '<div class="empty glass">No open positions.</div>'}</div>
     <p class="hint" style="margin-top:10px">${pnl.source === 'chain' ? `From every buy and sell in these wallets' on-chain history${pnl.historyFrom ? ` since ${new Date(pnl.historyFrom).toLocaleDateString()}` : ''}, including sold bags, trades made outside Truth and claimed creator fees (counted as realized profit). Coins bought before that aren't counted. Updated ${ago(pnl.at)}.` : `From pump.fun's position tracking (coins still held only). Use a Helius RPC in Settings to count sold bags too. Updated ${ago(pnl.at)}.`}</p>`;
   on('#rf', 'click', () => loadPnl(true));
+  on('#rl2', 'click', () => loadPnl(true));
   wirePnlChart(pnl);
 }
 

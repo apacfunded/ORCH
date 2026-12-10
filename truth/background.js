@@ -1100,6 +1100,22 @@ async function fireEach(s, job, save, prepare, doneState) {
   await save();
 }
 
+// ---------------- wallets that never sell ----------------
+// Some wallets must never sell or move a coin out: above all the wallet that launched it, since a sell from
+// the dev wallet shows on pump.fun as "dev sold" and kills the chart. Two kinds of lock:
+//   list   wallets you lock yourself; they never sell or send out any coin
+//   auto   (on by default) the coin's creator wallet, if it is one of yours, never sells that coin
+// Every sell path checks here: Sell, stop loss / take profit, gather (as a source, or as the wallet that sells).
+async function sellLocks() { const l = (await local.get('sellLocks')) || {}; return { list: Array.isArray(l.list) ? l.list : [], auto: l.auto !== false }; }
+async function lockedFor(s, mint) {
+  const L = await sellLocks(), out = new Map(L.list.map(a => [a, 'Locked: never sells']));
+  if (L.auto && b58.isAddress(mint)) {
+    let c = cdCreator.get(mint);
+    if (c === undefined) { try { await cdPrice(s, mint); } catch {} c = cdCreator.get(mint) ?? null; if (c == null) cdCreator.set(mint, null); }
+    if (c) out.set(c, 'Dev wallet of this coin: never sells');
+  }
+  return out;
+}
 async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
   { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
@@ -1111,13 +1127,16 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
   const fastToks = async () => { const h = await cdHoldings(s, mint, addresses, true); return Object.fromEntries(addresses.map(a => [a, { raw: h.holdings[a] || '0', decimals: h.decimals }])); };
   const [bal, toks] = await Promise.all([balances(s.rpc, addresses), fastToks().catch(() => tokenBalances(s.rpc, mint, addresses))]);
   const job = { side: 'sell', pct, mint, startedAt: Date.now(), done: false, rows: [] };
+  const locked = await lockedFor(s, mint);
+  if (addresses.every(a => locked.has(a))) throw new Error(addresses.length === 1 ? locked.get(addresses[0]) : 'Every wallet picked is locked and never sells');
   for (const a of addresses) {
     const t = toks[a];
     // raws: sell this exact amount from the wallet (capped at what it holds) instead of a percent of its bag.
     const want = raws?.[a] != null ? BigInt(raws[a]) : null;
     const tokenRaw = want != null ? (want > BigInt(t.raw) ? BigInt(t.raw) : want) : BigInt(t.raw) * BigInt(Math.round(pct * 100)) / 10000n;
     const row = { address: a, tokenRaw: tokenRaw.toString(), decimals: t.decimals, state: 'waiting', ...(want != null && tokenRaw < BigInt(t.raw) ? { exact: true } : {}) };
-    if (tokenRaw === 0n) { row.state = 'skipped'; row.error = 'Holds none of this coin'; }
+    if (locked.has(a)) { row.state = 'skipped'; row.error = locked.get(a); }
+    else if (tokenRaw === 0n) { row.state = 'skipped'; row.error = 'Holds none of this coin'; }
     else if (BigInt(bal[a]) < 3_000_000n) { row.state = 'skipped'; row.error = 'Needs ~0.003 SOL for fees'; }
     job.rows.push(row);
   }
@@ -1664,6 +1683,8 @@ function cdRun() {
 // for it to fail on curve coins, which added a second or more to every trade.
 const cdRoute = (cd) => cd && cd.migrated === false ? 'pumpportal' : undefined;
 
+const PUMP_REAL_TOK0 = 793_100_000_000_000n;   // tokens a new pump.fun curve starts with for sale (793.1M, 6 decimals)
+const cdCreator = new Map();                    // mint -> the wallet that launched it, once read from its curve
 async function cdPrice(s, mint) {
   const [curve] = await S.findProgramAddress([new TextEncoder().encode('bonding-curve'), b58.decode(mint)], PUMP_PROGRAM);
   const r = await S.rpc(s.rpc, 'getMultipleAccounts', [[curve], { encoding: 'base64', commitment: 'confirmed' }], 3);
@@ -1672,9 +1693,14 @@ async function cdPrice(s, mint) {
   if (v?.data?.[0]) {
     const d = Uint8Array.from(atob(v.data[0]), ch => ch.charCodeAt(0));
     if (d.length >= 49 && d[48] === 0) {
-      const vTok = u64(d, 8), vSol = u64(d, 16);
+      const vTok = u64(d, 8), vSol = u64(d, 16), realTok = u64(d, 24), realSol = u64(d, 32);
       const mcapSol = Number(vSol * PUMP_SUPPLY_RAW / vTok) / 1e9;
-      return { mcapSol, mcapUsd: sol ? mcapSol * sol : null, solUsd: sol, migrated: false, curvePct: Math.min(100, Math.max(0, Number(u64(d, 32)) / 85e9 * 100)) };
+      // liqSol: the SOL actually sitting in the curve (everyone's buys, less sells). outRaw: tokens that have
+      // left the curve, i.e. what all holders hold between them. creator: the wallet that launched the coin.
+      const outRaw = PUMP_REAL_TOK0 > realTok ? (PUMP_REAL_TOK0 - realTok).toString() : '0';
+      const creator = d.length >= 81 ? b58.encode(d.slice(49, 81)) : null;
+      if (creator) cdCreator.set(mint, creator);
+      return { mcapSol, mcapUsd: sol ? mcapSol * sol : null, solUsd: sol, migrated: false, curvePct: Math.min(100, Math.max(0, Number(realSol) / 85e9 * 100)), liqSol: Number(realSol) / 1e9, outRaw, creator };
     }
   }
   // Graduated (or not on the curve): price from Jupiter.
@@ -1821,7 +1847,9 @@ async function cdConsolidate(cd, { to, addresses, sellPct }) {
   const pct = Number(sellPct) || 0;
   if (pct < 0 || pct > 100) throw new Error('Sell percent must be 0 to 100');
   const s = await settings();
-  const pool2 = [...new Set((addresses?.length ? addresses : cd.wallets).filter(a => a !== to && b58.isAddress(a)))];
+  const locked = await lockedFor(s, cd.mint);
+  if (pct > 0 && locked.has(to)) throw new Error(`${locked.get(to)}. Gather into a different wallet.`);
+  const pool2 = [...new Set((addresses?.length ? addresses : cd.wallets).filter(a => a !== to && b58.isAddress(a) && !locked.has(a)))];
   const h = await cdHoldings(s, cd.mint, [...pool2, to]);
   const info = cdMintInfo.get(cd.mint);
   const src = pool2.filter(a => BigInt(h.holdings[a] || 0) > 0n);
@@ -1866,7 +1894,9 @@ async function cdConsolidate(cd, { to, addresses, sellPct }) {
 async function cdSellVia(cd, { addresses, supplyPct, pct }) {
   { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
   const s = await settings();
-  const addrs = [...new Set((addresses?.length ? addresses : cd.wallets).filter(a => b58.isAddress(a)))];
+  const locked = await lockedFor(s, cd.mint);
+  const addrs = [...new Set((addresses?.length ? addresses : cd.wallets).filter(a => b58.isAddress(a) && !locked.has(a)))];
+  if (!addrs.length) throw new Error('Every wallet picked is locked and never sells');
   const [h, bal] = await Promise.all([cdHoldings(s, cd.mint, addrs), balances(s.rpc, addrs)]);
   const info = cdMintInfo.get(cd.mint);
   const raw = (a) => BigInt(h.holdings[a] || 0);
@@ -3234,6 +3264,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'consolidateSell': { if (!b58.isAddress(msg.mint)) throw new Error('That isn\'t a valid coin address'); return keepAlive(cdConsolidate({ mint: msg.mint, wallets: msg.addresses || [], symbol: String(msg.symbol || '').slice(0, 12) || msg.mint.slice(0, 4), migrated: msg.migrated }, msg)); }
       case 'coinBags': { const h = await cdHoldings(await settings(), msg.mint, (msg.addresses || []).filter(a => b58.isAddress(a)), true); return h; }
       case 'sellRun': return runSell(msg);
+      case 'sellLocks': return sellLocks();
+      case 'setSellLocks': { const cur = await sellLocks(); const list = Array.isArray(msg.list) ? [...new Set(msg.list.filter(a => b58.isAddress(a)))] : cur.list; await local.set('sellLocks', { list, auto: msg.auto ?? cur.auto }); return sellLocks(); }
       case 'launchRun': return runLaunch(msg);
       case 'cdStart': case 'cdGet': case 'cdStop': case 'cdResume': case 'cdClear': case 'cdCost': case 'cdWallets': case 'cdRuleAdd': case 'cdRuleDel': case 'cdRuleReset': case 'cdSell': case 'cdBuy': case 'cdSwitch': case 'cdForget': return cdCall(msg);
       case 'cdClaim': case 'cdConsolidate': case 'cdSellVia': return keepAlive(cdCall(msg));

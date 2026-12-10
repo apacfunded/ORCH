@@ -7,6 +7,7 @@ const send = (m) => new Promise((res, rej) => chrome.runtime.sendMessage(m, r =>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const LOCK = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>';
 const short = (a) => a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const store = {
@@ -86,7 +87,13 @@ function plan() {
 }
 // Wallets that will actually buy (enough SOL, above the minimum) or sell (hold the coin, can pay the fee).
 function buyers() { const pl = plan(); return readyList().filter(a => pl[a] >= MIN_BUY && (bal[a] == null || pl[a] <= spendable(a) + 1e-9)); }
-function sellers() { return readyList().filter(a => bagOf(a) > 0n && (bal[a] == null || solOf(a) >= SELL_FEE)); }
+// Wallets that never sell: ones you locked, and the coin's dev wallet (the engine enforces both on every sell).
+let locks = { list: [], auto: true };
+const devOf = (m = sel) => info[m]?.creator || null;
+const lockWhy = (a) => locks.list.includes(a) ? 'Locked' : locks.auto && a === devOf() ? 'Dev wallet' : '';
+function sellers() { return readyList().filter(a => !lockWhy(a) && bagOf(a) > 0n && (bal[a] == null || solOf(a) >= SELL_FEE)); }
+async function loadLocks() { try { locks = await send({ type: 'sellLocks' }); } catch {} }
+async function setLocks(next) { try { locks = await send({ type: 'setSellLocks', ...next }); } catch (e) { toast(e.message); } renderWallets(); paintAll(); }
 
 // "Use 25% of my wallets": picks that share at random. Buying prefers wallets that have SOL; selling
 // picks among the wallets holding the coin.
@@ -207,7 +214,7 @@ function pickCoin(m, force) {
 
 // ---------------- chart: shows for any added coin, bought or not ----------------
 let chartSrc = store.get('chartSrc', 'dex');   // dex = DexScreener · bird = Birdeye
-const pairs = {};                              // mint -> DexScreener pair address, or '' when it has none yet
+const pairs = {}, pairLiq = {};               // mint -> DexScreener pair address ('' when none yet) · its pool's SOL
 let chartShown = '';                           // what the iframe is showing, so price ticks never reload it
 async function dexPair(mint) {
   if (pairs[mint] != null) return pairs[mint];
@@ -216,6 +223,8 @@ async function dexPair(mint) {
     const list = ((await r.json())?.pairs || []).filter(p => p.chainId === 'solana');
     list.sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
     pairs[mint] = list[0]?.pairAddress || '';
+    const top = list[0];   // the SOL side of the biggest pool, for "Others' liquidity" after graduation
+    if (top?.liquidity) pairLiq[mint] = { sol: top.quoteToken?.address === 'So11111111111111111111111111111111111111112' ? Number(top.liquidity.quote) || null : top.baseToken?.address === 'So11111111111111111111111111111111111111112' ? Number(top.liquidity.base) || null : null, usd: top.liquidity.usd ?? null, at: Date.now() };
   } catch { return ''; }   // not cached: try again next time
   return pairs[mint];
 }
@@ -231,6 +240,7 @@ async function renderChart() {
         <div class="cb-name"><h1 id="cbName"></h1><button class="ca" id="cbCa" title="Copy address">${esc(m)}</button></div>
         <div class="cb-stat"><span>Market cap</span><b id="cbMc">–</b></div>
         <div class="cb-stat"><span>Bonding curve</span><b id="cbCv">–</b><div class="bar"><i id="cbBar"></i></div></div>
+        <div class="cb-stat cb-liq" id="cbLiqBox" title=""><span>Others' liquidity</span><b id="cbLiq">–</b><small id="cbLiqN"></small></div>
         <div class="seg small" id="chSrc">${[['dex', 'DexScreener'], ['bird', 'Birdeye']].map(([k, l]) => `<button data-cs="${k}">${l}</button>`).join('')}</div>
       </div>
       <div class="pnlbar">
@@ -273,6 +283,22 @@ function paintCoinBar() {
   $('#cbBar').style.width = (i.migrated ? 100 : Math.min(100, i.curvePct || 0)) + '%';
   const ico = $('.coinbar .ico');
   if (i.icon && ico && !$('img', ico)) ico.outerHTML = icoHtml(sel);
+  paintLiq();
+}
+// The SOL in the pool, and how much of it is other people's: the pool minus what your own bags would take
+// out if every one of your wallets sold now. That is the money there is to sell into. On the curve it comes
+// from the curve itself; after graduation from DexScreener's pool figures.
+function paintLiq() {
+  if (!$('#cbLiq') || !sel) return;
+  const i = info[sel] || {}, d = pnl[sel], pl = pairLiq[sel];
+  const liq = i.migrated ? pl?.sol ?? null : i.liqSol ?? null;
+  if (liq == null) { $('#cbLiq').textContent = i.migrated && !pl ? '…' : '–'; $('#cbLiqN').textContent = ''; return; }
+  const mineOk = d && !d.error && d.heldSol != null, yours = mineOk ? Math.min(liq, d.heldSol) : null, others = yours == null ? null : Math.max(0, liq - yours);
+  const m = (v) => money(v, i);
+  $('#cbLiq').textContent = others == null ? m(liq) : m(others);
+  const held = !i.migrated && i.outRaw && mineOk ? Math.max(0, (Number(i.outRaw) - Number(d.heldRaw)) / 10 ** (d.decimals ?? 6) / 1e9 * 100) : null;
+  $('#cbLiqN').textContent = others == null ? 'in the pool · yours loading' : `of ${m(liq)} in the pool · yours ${m(yours)}${held != null ? ` · they hold ${held.toFixed(1)}%` : ''}`;
+  $('#cbLiqBox').title = `${i.migrated ? 'SOL in the trading pool (DexScreener)' : 'SOL in the bonding curve'}: ${f3(liq)} SOL.\nYours: what all your wallets' bags would take out if sold now${mineOk ? ` (${f3(yours)} SOL)` : ''}.\nOthers' liquidity is the rest: SOL other people put in that is there to sell into.${held != null ? `\nOther holders have ${held.toFixed(2)}% of the supply.` : ''}`;
 }
 
 // ---------------- PnL: bought, sold, own and profit for a coin across the wallet group ----------------
@@ -301,7 +327,7 @@ async function loadPnl(m = sel, force = false) {
   try { pnl[m] = await send({ type: 'coinPnl', mint: m, force }); savePnl(); }
   catch (e) { if (!pnl[m] || pnl[m].error) pnl[m] = { error: e.message }; }
   pnlLoading.delete(m);
-  paintPnl(); paintPnlPage();
+  paintPnl(); paintPnlPage(); paintLiq();
 }
 function savePnl() { const keep = {}; for (const m of coins) if (pnl[m] && !pnl[m].error) keep[m] = pnl[m]; try { store.set('pnl', keep); } catch {} }
 function renderPnlPage() {
@@ -462,9 +488,17 @@ function renderWallets() {
       <div class="seg small" id="segSplit">${[['even', 'Evenly'], ['balance', 'By balance'], ['custom', 'My own %']].map(([k, l]) => `<button data-s="${k}" class="${split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <button class="link" id="wRand" title="Uneven shares that still add up to 100%">Randomize</button><span class="sp"></span><span class="muted" id="shSum"></span></div>
     <div class="wt"><div class="wh"><span></span><span>Wallet</span><span class="r">SOL</span><span class="r">${cols[0]}</span><span class="r">${cols[1]}</span></div>
-      ${st.wallets.map(w => `<label class="w" data-w="${w.address}"><input type="checkbox" class="tg" ${ready.has(w.address) ? 'checked' : ''} aria-label="Use ${esc(w.name)}"><span class="n">${dotHtml(w.address)}${esc(w.name)}</span><span class="b r">–</span>
+      ${st.wallets.map(w => `<label class="w" data-w="${w.address}"><input type="checkbox" class="tg" ${ready.has(w.address) ? 'checked' : ''} aria-label="Use ${esc(w.name)}"><span class="n">${dotHtml(w.address)}${esc(w.name)}<button class="lk" data-lk="${w.address}" title="Never sell from this wallet" aria-label="Never sell from ${esc(w.name)}" aria-pressed="false">${LOCK}</button><em class="lkt"></em></span><span class="b r">–</span>
         <span class="r">${view !== 'fund' && side === 'buy' && split === 'custom' ? `<span class="pin"><input class="pc" inputmode="decimal" value="${esc(custom[w.address] ?? '')}" placeholder="0" aria-label="Share for ${esc(w.name)}"><i>%</i></span>` : '<span class="sh"></span>'}</span><span class="sp2 r">–</span></label>`).join('')}</div>
-    <p class="hint" id="wHint"></p>`;
+    <p class="hint" id="wHint"></p>
+    <label class="lkauto"><input type="checkbox" id="lkAuto" ${locks.auto ? 'checked' : ''}> The coin's dev wallet never sells</label>`;
+  $$('[data-lk]', box).forEach(b => b.onclick = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const a = b.dataset.lk, on = locks.list.includes(a);
+    setLocks({ list: on ? locks.list.filter(x => x !== a) : [...locks.list, a] });
+    toast(on ? `${nameOf(a)} can sell again` : `${nameOf(a)} will never sell`);
+  });
+  $('#lkAuto').onchange = (e) => setLocks({ auto: e.target.checked });
   const setReady = (fn) => { ready = new Set(st.wallets.filter(fn).map(w => w.address)); saveReady(); $$('.w', box).forEach(l => { $('.tg', l).checked = ready.has(l.dataset.w); }); paintAll(); };
   $('#wAll').onclick = () => setReady(() => true);
   $('#wNone').onclick = () => setReady(() => false);
@@ -490,6 +524,12 @@ function renderWallets() {
 function paintWallets() {
   if (!$('#wTitle')) return;
   const list = readyList();
+  for (const l of $$('.w')) {
+    const a = l.dataset.w, why = lockWhy(a), b = $('.lk', l);
+    if (b) { b.classList.toggle('on', locks.list.includes(a)); b.setAttribute('aria-pressed', String(locks.list.includes(a))); }
+    const t = $('.lkt', l); if (t) t.textContent = why === 'Dev wallet' ? 'dev' : '';
+    l.classList.toggle('locked', !!why);
+  }
   $('#wTitle').textContent = `${list.length} of ${plural(st.wallets.length, 'wallet')} ${view === 'fund' ? 'ticked' : 'in'}`;
   if (view === 'fund') {
     const fp = fundPlan();
@@ -514,9 +554,11 @@ function paintWallets() {
       const sp = $('.sp2', l);
       if (sellMode === 'gather') { const to = gatherTarget(); sp.textContent = a === to ? (p ? p + '%' : 'keeps') : on && raw > 0n ? 'moves' : '–'; sp.classList.remove('bad'); }
       else { sp.textContent = on && raw > 0n && p ? p + '%' : '–'; sp.classList.toggle('bad', noFee); }
+      if (lockWhy(a) && raw > 0n) { sp.textContent = 'never sells'; sp.classList.remove('bad'); }
     }
     if (sellMode === 'gather') { $('#wHint').textContent = `Ticked wallets holding the coin send their whole bag to ${nameOf(gatherTarget())}, which then sells in one transaction.`; return; }
-    $('#wHint').textContent = dry ? `${plural(dry, 'wallet')} can't pay the sell fee (${SELL_FEE} SOL) and will be skipped.` : 'Ticked wallets that hold the coin sell. Bag is each wallet\'s share of the supply.';
+    const lk = readyList().filter(a => lockWhy(a) && bagOf(a) > 0n).length;
+    $('#wHint').textContent = [dry ? `${plural(dry, 'wallet')} can't pay the sell fee (${SELL_FEE} SOL) and will be skipped.` : 'Ticked wallets that hold the coin sell. Bag is each wallet\'s share of the supply.', lk ? `${plural(lk, 'locked wallet')} keep${lk === 1 ? 's' : ''} its bag.` : ''].filter(Boolean).join(' ');
     return;
   }
   const sh = shares(), pl = plan();
@@ -585,10 +627,10 @@ function renderSide() {
 // and the ticked holders that send their bag to it.
 function gatherTarget() {
   if (gatherTo && st.wallets.some(w => w.address === gatherTo)) return gatherTo;
-  const holders = readyList().filter(a => bagOf(a) > 0n), pool = holders.length ? holders : st.wallets.map(w => w.address);
+  const holders = readyList().filter(a => bagOf(a) > 0n && !lockWhy(a)), pool = holders.length ? holders : st.wallets.map(w => w.address).filter(a => !lockWhy(a));
   return [...pool].sort((a, b) => solOf(b) - solOf(a))[0] || '';
 }
-const gatherFrom = () => { const to = gatherTarget(); return readyList().filter(a => a !== to && bagOf(a) > 0n); };
+const gatherFrom = () => { const to = gatherTarget(); return readyList().filter(a => a !== to && bagOf(a) > 0n && !lockWhy(a)); };
 function paintTicket() {
   const btn = $('#go'); if (!btn) return;
   const n = readyList().length, all = st.wallets.length;
@@ -795,6 +837,7 @@ async function fundGo() {
 async function loadInfo() {
   if (!coins.length) return;
   try { info = { ...info, ...(await send({ type: 'coinInfo', mints: coins })) }; } catch {}
+  if (sel && info[sel]?.migrated && Date.now() - (pairLiq[sel]?.at || 0) > 30000) { delete pairs[sel]; dexPair(sel).then(paintLiq); }
   paintCoins(); paintCoinBar(); paintTicket();
 }
 async function loadBal() {
@@ -819,7 +862,7 @@ async function boot() {
   const saved = store.get('ready', null), all = st.wallets.map(w => w.address);
   ready = new Set(saved ? saved.filter(a => all.includes(a)) : all);
   renderShell();
-  loadInfo(); loadBal(); loadBags();
+  loadInfo(); loadBal(); loadBags(); loadLocks().then(() => { renderWallets(); paintAll(); });
   if (ticking) return; ticking = true;
   setInterval(() => { if (!document.hidden && st?.unlocked && $('#coins')) loadInfo(); }, 5000);
   setInterval(() => { if (!document.hidden && st?.unlocked && $('#page') && !busy) loadBal(); }, 20000);

@@ -95,7 +95,7 @@ nav a:hover{color:var(--text)}
 .mid{height:var(--row);display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;color:var(--muted);padding:0 12px}
 .mid i{flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--line2) 0 4px,transparent 4px 8px)}
 .right{display:flex;flex-direction:column;min-width:0}
-.ctl{padding:16px;border-bottom:1px solid var(--line);display:grid;gap:14px}
+.ctl{padding:16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .fld label,.fld .lab{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px}
 .fld .lab b{font-family:var(--mono);color:var(--text);font-weight:500}
 .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -107,6 +107,12 @@ input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(
 input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--accent)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--text);margin-top:-9px;border:4px solid var(--bg)}
 input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--text);border:4px solid var(--bg)}
+.conn{display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.conn span{display:flex;align-items:center;gap:8px;min-width:0;flex:1;overflow:hidden}
+.conn span b{flex:none;width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.conn.live span b{background:var(--long)}
+.conn button{flex:none;height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);color:var(--text);font-family:var(--disp);font-size:14px;font-weight:500}
+.conn button[disabled]{color:var(--dim)}
 .ls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ls button{height:64px;border-radius:10px;font-weight:600;font-size:17px;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;transition:transform .08s}
 .ls button small{font-family:var(--mono);font-size:12px;font-weight:400;opacity:.75}
@@ -239,13 +245,13 @@ footer{margin-top:110px;border-top:1px solid var(--line);padding:40px 0 0;overfl
     <h1>One tap.<br><em id="hWord">Risk on.</em></h1>
     <div class="herorow">
       <p>Long or short with leverage in a single tap. Every level shows what you can lose before it shows what you can win.</p>
-      <span class="demo-tag"><b></b>Demo below · simulated prices · play money</span>
+      <span class="demo-tag"><b></b>Practice free below · connect a wallet to trade live</span>
     </div>
   </div>
 
   <div class="term" id="demo">
     <div class="tick" id="tick">
-      <div class="stat"><span>Streak <b id="streak">0</b></span><span>Demo balance <b id="bal">$5,000.00</b></span></div>
+      <div class="stat"><span>Streak <b id="streak">0</b></span><span><i id="balL" style="font-style:normal">Demo balance</i> <b id="bal">$5,000.00</b></span></div>
     </div>
     <div class="body">
       <div class="left">
@@ -258,10 +264,11 @@ footer{margin-top:110px;border-top:1px solid var(--line);padding:40px 0 0;overfl
           <canvas id="cv" aria-hidden="true"></canvas>
           <div class="ladder" id="ladder" aria-label="Price levels. Tap one to open a demo trade."></div>
         </div>
-        <div class="note">Simulated price feed. Fees and funding are not modeled. Nothing here touches real funds.</div>
+        <div class="note" id="note">Practice mode: simulated prices and play money. Connect a wallet to trade live on Hyperliquid.</div>
       </div>
       <div class="right">
         <div class="ctl">
+          <div class="conn" id="conn"><span><b></b><i id="connT" style="font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Practice · play money</i></span><button id="connB">Connect wallet</button></div>
           <div class="fld">
             <div class="lab"><span>Amount</span><b id="amtV">$250</b></div>
             <div class="chips" id="amts"></div>
@@ -271,8 +278,8 @@ footer{margin-top:110px;border-top:1px solid var(--line);padding:40px 0 0;overfl
             <input type="range" id="lev" min="1" max="40" value="20" step="1">
           </div>
           <div class="ls">
-            <button class="bl" id="goL">Long<small id="goLs">1:1 · $12.00</small></button>
-            <button class="bs" id="goS">Short<small id="goSs">1:1 · $12.00</small></button>
+            <button class="bl" id="goL">Long<small id="goLs">max loss $12.00</small></button>
+            <button class="bs" id="goS">Short<small id="goSs">max loss $12.00</small></button>
           </div>
           <div class="riskline"><span>Size <b id="sizeV">$5,000</b></span><span>Max loss per tap <b id="riskV">$12.00</b></span></div>
         </div>
@@ -330,7 +337,7 @@ footer{margin-top:110px;border-top:1px solid var(--line);padding:40px 0 0;overfl
           <div><span>Chain</span><b>Solana</b></div>
           <div><span>Launch</span><b>pump.fun</b></div>
           <div><span>Trading venue</span><b>Hyperliquid perps</b></div>
-          <div><span>Status</span><b>Demo live · app at launch</b></div>
+          <div><span>Status</span><b>Practice + live beta</b></div>
         </div>
       </div>
     </div>
@@ -341,9 +348,10 @@ footer{margin-top:110px;border-top:1px solid var(--line);padding:40px 0 0;overfl
     <h2 class="rv">Before you tap.</h2>
     <div class="faq rv">
       <details><summary>What is Risk?</summary><p>Risk is a one-tap way to open leveraged longs and shorts on Hyperliquid perps, with $RISK as its coin on Solana. You pick an amount and a leverage, tap a price level, and the trade is open.</p></details>
-      <details><summary>Is the terminal on this page real?</summary><p>No. It is a demo with a simulated price feed and a play-money balance, so you can feel how tapping works. It does not connect a wallet or place orders.</p></details>
-      <details><summary>What does "max loss per tap" mean?</summary><p>Each tap carries a stop three levels away from your entry. If price gets there first, the trade closes and you lose that amount. In the demo it is always smaller than your stake.</p></details>
-      <details><summary>How much leverage can I use?</summary><p>Hyperliquid sets a cap for each market, and it is lower on smaller coins. The demo uses a cap per market as a guide. Check the live cap before trading for real.</p></details>
+      <details><summary>Is the terminal on this page real?</summary><p>Both. Without a wallet it runs in practice mode, with simulated prices and play money. Connect a wallet and each tap places a real order on Hyperliquid from your own account. <span id="netNote"></span></p></details>
+      <details><summary>What does "max loss per tap" mean?</summary><p>Each tap carries a stop three levels away from your entry. If price gets there first, the trade closes and you lose about that amount plus fees. In live mode it is a stop order on Hyperliquid, so a fast move can fill worse than the level shown.</p></details>
+      <details><summary>How much leverage can I use?</summary><p>Hyperliquid sets a cap for each market, and it is lower on smaller coins. Live mode reads the real cap for each market when you connect.</p></details>
+      <details><summary>Where does my money sit?</summary><p>In your own Hyperliquid account. Risk never holds funds. When you connect, your wallet approves a trading key that is stored in this browser. That key can place and close trades but cannot withdraw.</p></details>
       <details><summary>Can I lose money?</summary><p>Yes. Leveraged trading can lose your entire stake quickly, and most short-term traders lose. $RISK is a memecoin with no promise of value. Only use money you can afford to lose.</p></details>
     </div>
   </section>
@@ -352,7 +360,7 @@ footer{margin-top:110px;border-top:1px solid var(--line);padding:40px 0 0;overfl
 
 <footer>
   <div class="wrap fr">
-    <p>Risk is not available where leveraged trading is restricted. Nothing on this page is financial advice. The demo uses simulated prices and play money.</p>
+    <p>Risk is not available where leveraged trading is restricted. Nothing on this page is financial advice. Practice mode uses simulated prices and play money.</p>
     <span class="mono">$RISK · Solana</span>
   </div>
   <div class="word" aria-hidden="true">risk</div>
@@ -361,6 +369,7 @@ footer{margin-top:110px;border-top:1px solid var(--line);padding:40px 0 0;overfl
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="hl.js" defer></script>
 <script>
 (function(){
 "use strict";
@@ -379,7 +388,11 @@ var MK = [
   {s:"DOGE",n:"Dogecoin",p:0.412,d:5,max:10},
   {s:"ZEC",n:"Zcash",p:61.2,d:3,max:10}
 ];
-var STEP = 0.0008, STOPK = 3, MAXOPEN = 3;
+var NET = /[?&]net=main\b/.test(location.search) ? "main" : "test";
+var BUILDER = "", BUILDER_FEE = 0; // builder address + fee in tenths of a bp, set to earn fees
+var STEP = 0.0008, FEE = 0, STOPK = 3, MAXOPEN = 3;
+var live = {on:false, hl:null, mids:{}, pos:[], tpsl:{}, bal:0, busy:false, timer:0, addr:""};
+try{live.tpsl=JSON.parse(localStorage.getItem("risk.tpsl."+NET)||"{}")}catch(_){}
 var st = {m:MK[0], price:MK[0].p, open0:MK[0].p, cam:MK[0].p, hist:[], amt:250, lev:20, bal:5000, streak:0, pos:[], log:[], tab:"open", vel:0};
 var R = 6, rowH = 34;
 
@@ -400,13 +413,14 @@ MK.forEach(function(m){
   var b=document.createElement("button"); b.innerHTML=m.s+"<span>"+m.max+"x</span>";
   b.setAttribute("aria-pressed",m===st.m); b.setAttribute("aria-label",m.n+", up to "+m.max+"x in this demo");
   b.onclick=function(){
-    if(st.pos.length){toast("Open taps keep this market locked. Close them to switch.");return}
-    st.m=m; st.price=st.cam=st.open0=m.p*(1+(Math.random()-.5)*.01); st.hist=[]; st.vel=0;
+    if(b.disabled)return;
+    if(!live.on&&st.pos.length){toast("Open taps keep this market locked. Close them to switch.");return}
+    st.m=m; st.price=st.cam=st.open0=(live.on&&+live.mids[m.s])||m.p*(1+(Math.random()-.5)*.01); st.hist=[]; st.vel=0;
     [].forEach.call(tick.querySelectorAll("button"),function(x){x.setAttribute("aria-pressed",x===b)});
     var lv=$("lev"); lv.max=m.max; if(st.lev>m.max){st.lev=m.max} lv.value=st.lev;
     $("sym").textContent=m.n; syncCtl(); paintLevels(true);
   };
-  tick.insertBefore(b,statEl);
+  m.btn=b; tick.insertBefore(b,statEl);
 });
 
 /* ---------- controls ---------- */
@@ -417,12 +431,13 @@ MK.forEach(function(m){
 });
 $("lev").oninput=function(){st.lev=+this.value;syncCtl()};
 function notional(){return st.amt*st.lev}
-function riskAmt(){return notional()*STEP*STOPK}
+function riskAmt(){return notional()*(STEP*STOPK+FEE)}
+function payAmt(k){return notional()*(STEP*k-FEE)}
 function syncCtl(){
   var lv=$("lev"); lv.style.setProperty("--f",((st.lev-1)/(lv.max-1)*100)+"%");
   $("amtV").textContent="$"+fmt(st.amt,0); $("levV").textContent=st.lev+"x";
   $("sizeV").textContent=usd(notional(),0); $("riskV").textContent=usd(riskAmt());
-  var s="1:1 · "+usd(riskAmt()); $("goLs").textContent=s; $("goSs").textContent=s;
+  var s="max loss "+usd(riskAmt()); $("goLs").textContent=s; $("goSs").textContent=s;
   paintLevels(true);
 }
 
@@ -449,9 +464,9 @@ function paintLevels(all){
     var dir=c.side==="l"?1:-1, lvl=st.cam*(1+dir*c.k*STEP);
     c.el.children[0].textContent="$"+fmt(lvl,st.m.d);
     if(all){
-      var pay=notional()*STEP*c.k;
-      c.el.children[1].textContent="+"+usd(pay);
-      c.el.children[2].textContent=(c.k/STOPK).toFixed(1)+"x";
+      var pay=payAmt(c.k);
+      c.el.children[1].textContent=pay>0?"+"+usd(pay):"—";
+      c.el.children[2].textContent=pay>0?(pay/riskAmt()).toFixed(1)+"x":"";
       c.el.setAttribute("aria-label",(dir>0?"Long":"Short")+" to $"+fmt(lvl,st.m.d)+", win "+usd(pay)+", risk "+usd(riskAmt()));
     }
   });
@@ -459,6 +474,7 @@ function paintLevels(all){
 
 /* ---------- positions ---------- */
 function openPos(dir,k,el){
+  if(live.on){liveOpen(dir,k,el);return}
   if(st.pos.length>=MAXOPEN){toast("Three taps open at once is the demo limit. Close one to add another.");return}
   var risk=riskAmt();
   if(risk>st.bal){toast("Demo balance is too low for that size. Try a smaller amount.");return}
@@ -487,6 +503,17 @@ function setTab(t){st.tab=t;[].forEach.call(document.querySelectorAll(".tabs but
 [].forEach.call(document.querySelectorAll(".tabs button"),function(b){b.onclick=function(){setTab(b.dataset.tab)}});
 function renderPane(){
   var p=$("pane"), h="";
+  if(live.on&&st.tab==="open"){
+    $("openN").textContent=live.pos.length?"("+live.pos.length+")":"";
+    if(!live.pos.length) h='<div class="empty">No open positions. Tap a level on the ladder to open one on Hyperliquid.</div>';
+    live.pos.forEach(function(x,i){
+      var t=live.tpsl[x.coin], d=mk(x.coin).d;
+      h+='<div class="rowi"><span>'+(x.dir>0?'<b class="up">Long</b> ':'<b class="dn">Short</b> ')+x.coin+" "+x.lev+'x</span><span class="v" data-pnl="'+i+'"></span><span class="m">'+(t?"target $"+fmt(t.tp,d)+" · stop $"+fmt(t.sl,d):"entry $"+fmt(x.entry,d))+'</span><button data-lclose="'+x.coin+'">Close now</button></div>';
+    });
+    p.innerHTML=h;
+    [].forEach.call(p.querySelectorAll("[data-lclose]"),function(b){b.onclick=function(){liveClose(b.dataset.lclose,b)}});
+    livePnl(); return;
+  }
   $("openN").textContent=st.pos.length?"("+st.pos.length+")":"";
   if(st.tab==="open"){
     if(!st.pos.length) h='<div class="empty">No open taps. Tap a level on the ladder to open your first one.</div>';
@@ -511,14 +538,21 @@ function renderPane(){
 function livePnl(){
   if(st.tab!=="open")return;
   [].forEach.call($("pane").querySelectorAll("[data-pnl]"),function(e){
-    var x=st.pos[+e.dataset.pnl]; if(!x)return; var v=pnl(x);
+    var x=(live.on?live.pos:st.pos)[+e.dataset.pnl]; if(!x)return;
+    var v=live.on?(+live.mids[x.coin]?x.size*(+live.mids[x.coin]-x.entry):x.pnl):pnl(x);
     e.textContent=(v>=0?"+":"")+usd(v); e.className="v "+(v>=0?"up":"dn");
   });
 }
 
 /* ---------- sim ---------- */
 function gauss(){var u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function showPrice(){
+  $("val").textContent="$"+fmt(st.price,st.m.d);
+  var c=(st.price/st.open0-1)*100, ce=$("chg"); ce.textContent=(c>=0?"+":"")+c.toFixed(2)+"% this session"; ce.className="chg "+(c>=0?"up":"dn");
+  livePnl();
+}
 function stepSim(){
+  if(live.on)return;
   st.vel=st.vel*.86+gauss()*0.00002;
   st.price*=1+st.vel+gauss()*0.0001;
   var now=performance.now(); st.hist.push({t:now,p:st.price});
@@ -527,9 +561,7 @@ function stepSim(){
     if(p.dir*(st.price-p.target)>=0) settle(p,p.win,"hit target");
     else if(p.dir*(st.price-p.stop)<=0) settle(p,-p.risk,"hit max loss");
   });
-  $("val").textContent="$"+fmt(st.price,st.m.d);
-  var c=(st.price/st.open0-1)*100, ce=$("chg"); ce.textContent=(c>=0?"+":"")+c.toFixed(2)+"% this session"; ce.className="chg "+(c>=0?"up":"dn");
-  livePnl();
+  showPrice();
 }
 
 /* ---------- canvas ---------- */
@@ -552,8 +584,9 @@ function draw(){
   ctx.setLineDash([]);
   // positions
   ctx.font="500 12px 'IBM Plex Mono',monospace"; ctx.textBaseline="middle";
-  st.pos.forEach(function(p,pi){
+  curPos().forEach(function(p,pi){
     [[p.target,cLong,"target"],[p.stop,cShort,"stop"],[p.entry,css("--dim"),"entry"]].forEach(function(a){
+      if(!a[0])return;
       var yy=y(a[0]); if(yy<-10||yy>H+10)return;
       ctx.strokeStyle=a[1]; ctx.globalAlpha=a[2]==="entry"?.7:.9; ctx.setLineDash(a[2]==="entry"?[4,4]:[]);
       ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(headX,yy);ctx.stroke();
@@ -576,6 +609,96 @@ function draw(){
   }
   requestAnimationFrame(draw);
 }
+
+/* ---------- live (Hyperliquid) ---------- */
+function mk(c){for(var i=0;i<MK.length;i++)if(MK[i].s===c)return MK[i];return {d:2,s:c}}
+function curPos(){
+  if(!live.on)return st.pos;
+  return live.pos.filter(function(x){return x.coin===st.m.s}).map(function(x){var t=live.tpsl[x.coin]||{};return {dir:x.dir,entry:x.entry,target:t.tp,stop:t.sl}});
+}
+function saveTpsl(){try{localStorage.setItem("risk.tpsl."+NET,JSON.stringify(live.tpsl))}catch(_){}}
+function netName(){return NET==="main"?"mainnet":"testnet"}
+function setConnUI(){
+  var c=$("conn"),b=$("connB"); c.classList.toggle("live",live.on); b.disabled=false;
+  if(live.on){
+    $("connT").textContent="Live · "+netName()+" · "+live.addr.slice(0,6)+"…"+live.addr.slice(-4); b.textContent="Disconnect";
+    $("balL").textContent="Free balance"; $("bal").textContent=usd(live.bal);
+    $("note").textContent="Live prices and real orders on Hyperliquid "+netName()+". Every tap trades from your own account. Amounts shown are estimates after fees.";
+  } else {
+    $("connT").textContent="Practice · play money"; b.textContent="Connect wallet";
+    $("balL").textContent="Demo balance"; $("bal").textContent=usd(st.bal);
+    $("note").textContent="Practice mode: simulated prices and play money. Connect a wallet to trade live on Hyperliquid.";
+  }
+}
+function onMids(m){
+  live.mids=m; if(!live.on)return;
+  var p=+m[st.m.s]; if(!p)return;
+  st.price=p; var now=performance.now(); st.hist.push({t:now,p:p});
+  while(st.hist.length&&now-st.hist[0].t>60000) st.hist.shift();
+  showPrice();
+}
+function poll(){
+  if(!live.on)return;
+  live.hl.state().then(function(s){
+    if(!live.on||!s)return;
+    live.pos.forEach(function(o){
+      if(s.positions.some(function(n){return n.coin===o.coin}))return;
+      var t=live.tpsl[o.coin]||{}; delete live.tpsl[o.coin]; saveTpsl();
+      live.hl.closedPnl(o.coin,t.t0||Date.now()-86400000).then(function(v){
+        v=v||0; st.streak=v>0?st.streak+1:0; $("streak").textContent=st.streak;
+        st.log.unshift({dir:o.dir,sym:o.coin,lev:o.lev,amt:v,why:"closed on Hyperliquid"});
+        toast((o.dir>0?"Long ":"Short ")+o.coin+" closed · "+(v>=0?"+":"")+usd(v)); if(st.tab==="act")renderPane();
+      },function(){});
+    });
+    var ch=s.positions.length!==live.pos.length;
+    live.pos=s.positions; live.bal=s.withdrawable; $("bal").textContent=usd(live.bal);
+    if(ch||st.tab==="open")renderPane();
+  },function(){});
+}
+function goLive(addr,universe){
+  var by={}; universe.forEach(function(u){if(!u.delisted)by[u.coin]=u});
+  MK.forEach(function(m){var u=by[m.s]; m.btn.disabled=!u; m.btn.style.opacity=u?"":".35"; if(u){m.max=u.maxLeverage; m.btn.querySelector("span").textContent=u.maxLeverage+"x"}});
+  live.on=true; live.addr=addr; st.pos=[]; STEP=0.002; FEE=0.0009;
+  var m=by[st.m.s]?st.m:MK.filter(function(x){return by[x.s]})[0];
+  st.m=m; [].forEach.call(tick.querySelectorAll("button"),function(x){x.setAttribute("aria-pressed",x===m.btn)}); $("sym").textContent=m.n;
+  st.price=st.cam=st.open0=+live.mids[m.s]||st.price; st.hist=[{t:performance.now()-20000,p:st.price},{t:performance.now(),p:st.price}];
+  var lv=$("lev"); lv.max=m.max; if(st.lev>m.max)st.lev=m.max; lv.value=st.lev;
+  setConnUI(); syncCtl(); showPrice(); renderPane(); poll(); clearInterval(live.timer); live.timer=setInterval(poll,2500);
+}
+function goPractice(){
+  clearInterval(live.timer); if(live.hl)live.hl.disconnect();
+  live.on=false; live.pos=[]; STEP=0.0008; FEE=0; st.hist=[]; st.open0=st.cam=st.price;
+  setConnUI(); syncCtl(); renderPane();
+}
+$("connB").onclick=function(){
+  var b=this;
+  if(live.on){goPractice();return}
+  if(!window.RiskHL){toast("Live trading didn't load. Refresh the page and connect again.");return}
+  b.disabled=true; b.textContent="Connecting…";
+  if(!live.hl){live.hl=RiskHL.create({testnet:NET!=="main",builder:BUILDER,builderFee:BUILDER_FEE}); live.feed=live.hl.feed(onMids)}
+  var addr;
+  live.hl.connect().then(function(r){addr=r.address;return Promise.all([live.hl.meta(),live.feed])}).then(function(a){
+    var tries=0;(function wait(){if(Object.keys(live.mids).length||++tries>40)goLive(addr,a[0]);else setTimeout(wait,150)})();
+  }).catch(function(e){setConnUI();toast(e.message||"Couldn't connect. Nothing was changed.")});
+};
+function liveOpen(dir,k,el){
+  if(live.busy)return;
+  var c=st.m.s;
+  if(live.pos.some(function(x){return x.coin===c})){toast("You already have a "+c+" position open. Close it to open a new one.");return}
+  if(st.amt>live.bal){toast("Your free Hyperliquid balance is "+usd(live.bal)+". Pick a smaller amount or deposit more.");return}
+  if(payAmt(k)<=0){toast("That level is too close to cover fees. Pick one further out.");return}
+  live.busy=true; setMode(dir>0);
+  if(el){el.classList.remove("hit");void el.offsetWidth;el.classList.add("hit")}
+  live.hl.open({coin:c,isBuy:dir>0,margin:st.amt,leverage:st.lev,mid:st.price,tpFrac:k*STEP,slFrac:STOPK*STEP}).then(function(r){
+    live.tpsl[c]={tp:r.tp,sl:r.sl,t0:Date.now()-3000}; saveTpsl();
+    toast((dir>0?"Long ":"Short ")+c+" opened at $"+fmt(r.entry,st.m.d)); if(st.tab!=="open")setTab("open"); poll();
+  },function(e){toast(e.message)}).then(function(){live.busy=false});
+}
+function liveClose(coin,b){
+  if(live.busy)return; live.busy=true; if(b){b.disabled=true;b.textContent="Closing…"}
+  live.hl.close(coin,+live.mids[coin]||st.price).then(function(){poll()},function(e){toast(e.message);renderPane()}).then(function(){live.busy=false});
+}
+if($("netNote"))$("netNote").textContent=NET==="main"?"":"Live mode currently points at Hyperliquid testnet while it is being tested.";
 
 /* ---------- math section ---------- */
 function syncMath(){

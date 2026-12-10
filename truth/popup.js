@@ -2609,17 +2609,22 @@ function viewPnl(v, seg) {
   if (pnl === null) loadPnl();
   if (pnl === 'loading' || pnl === null) { v.innerHTML = seg + '<div class="pnlhero glass"><div class="sk big"></div><div class="sk" style="width:40%;margin-top:10px"></div></div><p class="hint center">Reading your wallets\' trade history. The first time can take a few minutes with many wallets; after that only wallets with new trades are read.</p><p class="hint center num" id="pnlProg" aria-live="polite"></p><div class="sk row"></div><div class="sk row"></div>'; return; }
   if (pnl.error) { v.innerHTML = seg + `<div class="note bad"><b>Couldn't load PnL from pump.fun.</b> ${esc(pnl.error)}<div class="actions end"><button class="btn sm" id="rl">Try again</button></div></div>`; on('#rl', 'click', () => loadPnl(true)); return; }
+  // The time period picked at the top drives every figure on the page and the chart. "All" is the whole history.
+  const per = chartRange !== 'all' && pnl.source === 'chain' && pnl.periods?.[chartRange] ? chartRange : 'all';
+  const pv = per === 'all' ? pnl : { ...pnl, ...pnl.periods[per] }, perLabel = RANGES.find(r => r[0] === per)[1];
+  const perSeg = pnl.source === 'chain' ? `<div class="row" style="margin:0 0 8px"><span class="muted xs">Time period</span><div class="seg sm" role="group" aria-label="Time period">${RANGES.map(([k, l]) => `<button class="${k === chartRange ? 'active' : ''}" data-pcr="${k}" aria-pressed="${k === chartRange}">${l}</button>`).join('')}</div></div>` : '';
+  seg += perSeg;
   // Open bags are valued as one combined sell across the wallets (price impact), not at market cap.
-  const imp = portReady() ? port.totals.pnlImpactUsd || 0 : 0;
-  const t = imp ? { ...pnl.totals, pnl: pnl.totals.pnl - imp, unrealized: pnl.totals.unrealized - imp, valueUsd: pnl.totals.valueUsd != null ? pnl.totals.valueUsd - imp : null } : pnl.totals;
+  const imp = per === 'all' && portReady() ? port.totals.pnlImpactUsd || 0 : 0;
+  const t = imp ? { ...pv.totals, pnl: pv.totals.pnl - imp, unrealized: pv.totals.unrealized - imp, valueUsd: pv.totals.valueUsd != null ? pv.totals.valueUsd - imp : null } : pv.totals;
   if (imp) { t.pct = t.bought > 0 ? t.pnl / t.bought * 100 : null; t.pnlSol = pnl.solPrice ? t.pnl / pnl.solPrice : null; }
-  pnlCardData.all = { title: `All ${plural(st.wallets.length, 'wallet')}`, sub: 'Total PnL', pnlUsd: t.pnl, pnlSol: t.pnlSol ?? null, pct: t.pct ?? null,
+  pnlCardData.all = { title: `All ${plural(st.wallets.length, 'wallet')}`, sub: per === 'all' ? 'Total PnL' : `PnL · last ${perLabel}`, pnlUsd: t.pnl, pnlSol: t.pnlSol ?? null, pct: t.pct ?? null,
     stats: [['Realized', signed(t.realized)], ['Unrealized', signed(t.unrealized)], ['Bought', fmtUsd(t.bought)], ['Coins', String((t.open || 0) + (t.closed || 0))]] };
-  const open = pnl.positions.filter(x => !x.exited);
-  const best = pnl.positions[0], worst = pnl.positions[pnl.positions.length - 1];
+  const open = pv.positions.filter(x => !x.exited);
+  const best = pv.positions[0], worst = pv.positions[pv.positions.length - 1];
   v.innerHTML = `${seg}
     <div class="pnlhero glass">
-      <div class="row"><span class="eyebrow" style="color:var(--text-2)">All ${plural(st.wallets.length, 'wallet')} · PnL</span><span class="inline"><button class="btn sm" data-pnlcard="all">PnL card</button><button class="btn icon ghost" id="rf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
+      <div class="row"><span class="eyebrow" style="color:var(--text-2)">All ${plural(st.wallets.length, 'wallet')} · PnL${per === 'all' ? (chartRange !== 'all' && pnl.source === 'chain' ? ' · all time (loading ' + RANGES.find(r => r[0] === chartRange)[1] + '…)' : '') : ' · last ' + perLabel}</span><span class="inline"><button class="btn sm" data-pnlcard="all">PnL card</button><button class="btn icon ghost" id="rf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
       <div class="pnl-big ${tone(t.pnl)} num">${signed(t.pnl)}</div>
       <div class="pnl-sub num">${t.pnlSol != null ? `<b class="${tone(t.pnlSol)}">${t.pnlSol > 0 ? '+' : ''}${fmtNum(t.pnlSol, 2)} SOL</b> · ` : ''}${t.pct == null ? '' : `<span class="${tone(t.pct)}">${t.pct > 0 ? '+' : ''}${t.pct.toFixed(1)}%</span> on `}${fmtUsd(t.bought)} bought${pnl.solPrice ? ` · SOL ${fmtUsd(pnl.solPrice)}` : ''}</div>
       <div class="pnl-grid">
@@ -2631,23 +2636,23 @@ function viewPnl(v, seg) {
       </div>
     </div>
     ${pnl.source === 'chain' ? pnlChartHtml(pnl) : ''}
-    ${best && worst && pnl.positions.length > 1 ? `<div class="grid2" style="margin-top:8px">
+    ${best && worst && pv.positions.length > 1 ? `<div class="grid2" style="margin-top:8px">
       <div class="card tight glass"><span class="muted xs">Best</span><div class="name trunc">${esc(best.symbol ? '$' + best.symbol : best.name || short(best.mint))}</div><div class="num pos" style="font-weight:700">${signed(best.pnlUsd)}</div></div>
       <div class="card tight glass"><span class="muted xs">Worst</span><div class="name trunc">${esc(worst.symbol ? '$' + worst.symbol : worst.name || short(worst.mint))}</div><div class="num neg" style="font-weight:700">${signed(worst.pnlUsd)}</div></div>
     </div>` : ''}
     <h3 class="sec">By wallet</h3>
-    ${(() => { const bad = pnl.wallets.filter(w => w.error); if (!bad.length) return '';
+    ${(() => { const bad = pv.wallets.filter(w => w.error); if (!bad.length) return '';
       const why = pnl.chainError ? `Reading the on-chain history failed (${esc(pnl.chainError)}), so this fell back to pump.fun, which doesn't answer websites.` : pnl.noHelius ? 'PnL needs a Helius RPC: add one in Settings. Without it this falls back to pump.fun, which doesn\'t answer websites.' : esc(bad[0].error);
-      return `<div class="note bad" style="margin-bottom:8px"><b>No data for ${bad.length === pnl.wallets.length ? 'any wallet' : plural(bad.length, 'wallet')}.</b> ${why}<div class="actions end"><button class="btn sm" id="rl2">Try again</button></div></div>`; })()}
-    <div class="list">${pnl.wallets.map(w => { const p = w.realized + w.unrealized; return `
+      return `<div class="note bad" style="margin-bottom:8px"><b>No data for ${bad.length === pv.wallets.length ? 'any wallet' : plural(bad.length, 'wallet')}.</b> ${why}<div class="actions end"><button class="btn sm" id="rl2">Try again</button></div></div>`; })()}
+    <div class="list">${pv.wallets.map(w => { const p = w.realized + w.unrealized; return `
       <div class="item glass">${avatar(walletOf(w.address), 'sm')}<div class="grow"><div class="name">${esc(nameOf(w.address))}${w.error ? `<span class="badge bad" title="${esc(w.error)}">no data</span>` : ''}</div><div class="sub num">${w.valueUsd != null ? fmtUsd(w.valueUsd) + ' · ' : ''}${w.sol != null ? fmtNum(w.sol, 3) + ' SOL · ' : ''}${w.open} open${w.feeSol ? ` · ${fmtNum(w.feeSol, 3)} SOL fees` : ''}</div></div>
         <div class="right"><div class="v num ${tone(p)}">${signed(p)}</div><div class="sub num">${w.bought ? fmtUsd(w.bought) + ' in' : ''}</div></div></div>`; }).join('')}</div>
-    ${pnl.source === 'chain' ? `<h3 class="sec">Trades by coin · ${pnl.positions.length}</h3>` : `<h3 class="sec">Open positions · ${open.length}</h3>`}
-    <div class="list">${(pnl.source === 'chain' ? pnl.positions : open).length ? (pnl.source === 'chain' ? pnl.positions : open).slice(0, 40).map(x => `
+    ${pnl.source === 'chain' ? `<h3 class="sec">${per === 'all' ? 'Trades by coin' : 'Coins traded in the last ' + perLabel} · ${pv.positions.length}</h3>` : `<h3 class="sec">Open positions · ${open.length}</h3>`}
+    <div class="list">${(pnl.source === 'chain' ? pv.positions : open).length ? (pnl.source === 'chain' ? pv.positions : open).slice(0, 40).map(x => `
       <div class="item glass"><span class="ico">${esc((x.symbol || x.name || '?').slice(0, 2).toUpperCase())}</span>
         <div class="grow"><div class="name">${esc(x.symbol ? '$' + x.symbol : x.name || short(x.mint))}${pnl.source === 'chain' ? (x.exited ? ' <span class="badge">sold</span>' : ' <span class="badge on">holding</span>') : ''}</div><div class="sub">${x.group ? plural(x.group, 'wallet') + ' together' : esc(nameOf(x.wallet))} · <a href="https://pump.fun/coin/${x.mint}" target="_blank" rel="noopener">pump.fun</a></div></div>
-        <div class="right"><div class="v num ${tone(x.pnlUsd)}">${signed(x.pnlUsd)}</div><div class="sub num ${tone(x.pct)}">${x.pct > 0 ? '+' : ''}${x.pct.toFixed(1)}%</div></div></div>`).join('') : '<div class="empty glass">No open positions.</div>'}</div>
-    <p class="hint" style="margin-top:10px">${pnl.source === 'chain' ? `From every buy and sell in these wallets' on-chain history${pnl.historyFrom ? ` since ${new Date(pnl.historyFrom).toLocaleDateString()}` : ''}, including sold bags, trades made outside Truth and claimed creator fees (counted as realized profit). Coins bought before that aren't counted. Updated ${ago(pnl.at)}.` : `From pump.fun's position tracking (coins still held only). Use a Helius RPC in Settings to count sold bags too. Updated ${ago(pnl.at)}.`}</p>`;
+        <div class="right"><div class="v num ${tone(x.pnlUsd)}">${signed(x.pnlUsd)}</div><div class="sub num ${tone(x.pct)}">${x.pct > 0 ? '+' : ''}${x.pct.toFixed(1)}%</div></div></div>`).join('') : `<div class="empty glass">${per === 'all' ? 'No open positions.' : 'No trades in the last ' + perLabel + '.'}</div>`}</div>
+    <p class="hint" style="margin-top:10px">${per === 'all' ? '' : `Last ${perLabel}: Realized is profit on sells made in this period plus creator fees claimed in it. Bought is what you spent on buys in it. Unrealized covers the bags you still hold of coins you traded in it, at today's price. `}${pnl.source === 'chain' ? `From every buy and sell in these wallets' on-chain history${pnl.historyFrom ? ` since ${new Date(pnl.historyFrom).toLocaleDateString()}` : ''}, including sold bags, trades made outside Truth and claimed creator fees (counted as realized profit). Coins bought before that aren't counted. Updated ${ago(pnl.at)}.` : `From pump.fun's position tracking (coins still held only). Use a Helius RPC in Settings to count sold bags too. Updated ${ago(pnl.at)}.`}</p>`;
   on('#rf', 'click', () => loadPnl(true));
   on('#rl2', 'click', () => loadPnl(true));
   wirePnlChart(pnl);
@@ -3046,7 +3051,7 @@ function viewSettings() {
 
 // ---------------- PnL chart: realized profit (sells + creator fees) over time, in SOL ----------------
 let chartRange = (() => { try { return localStorage.getItem('pnlRange') || '7d'; } catch { return '7d'; } })();
-const RANGES = [['24h', '24H', 864e5], ['7d', '7D', 6048e5], ['30d', '30D', 2592e6], ['all', 'All', Infinity]];
+const RANGES = [['1h', '1H', 36e5], ['24h', '24H', 864e5], ['7d', '7D', 6048e5], ['30d', '30D', 2592e6], ['all', 'All', Infinity]];
 function chartPoints(pnl) {
   const all = pnl.series || [];
   const span = RANGES.find(r => r[0] === chartRange)?.[2] ?? Infinity;
@@ -3070,7 +3075,7 @@ function pnlChartHtml(pnl) {
   for (let i = 1; i < pts.length; i++) d += `H${x(pts[i][0]).toFixed(1)}V${y(pts[i][1]).toFixed(1)}`;
   const area = `${d}V${y(0).toFixed(1)}H${x(pts[0][0]).toFixed(1)}Z`;
   const last = vals[vals.length - 1];
-  const fmtD = (t) => chartRange === '24h' ? new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const fmtD = (t) => chartRange === '24h' || chartRange === '1h' ? new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const empty = !(pnl.series || []).length;
   return `<div class="card glass pnlchart" style="margin-top:8px">
     <div class="row"><div><span class="muted xs">Realized profit · ${esc(RANGES.find(r => r[0] === chartRange)[1])}</span>

@@ -2095,11 +2095,11 @@ function applyTrade(tx, addr, c) {
 //  out   to a wallet that isn't one of these: its cost leaves with it, no profit or loss
 // A sell of tokens with no buy in the history (bought before the history starts) has no cost to compare
 // against, so it is left out rather than counted as pure profit.
-function replayTrades(addresses, hist) {
+function replayTrades(addresses, hist, since = 0) {
   const byMint = new Map();
   for (const w of addresses) { const c = hist[w]; for (const r of c?.rows || []) { const m = c.mintIx[r[1]]; let l = byMint.get(m); if (!l) byMint.set(m, l = []); l.push({ w, ts: r[0], d: r[2], sol: r[3], sig: r[4] }); } }
   const pos = new Map(), events = [];   // pos: wallet -> coin -> state
-  const stOf = (w, m) => { let a = pos.get(w); if (!a) pos.set(w, a = new Map()); let x = a.get(m); if (!x) a.set(m, x = { qty: 0, cost: 0, realized: 0, buySol: 0, basis: 0, proc: 0, sells: 0, last: 0, from: new Set() }); return x; };
+  const stOf = (w, m) => { let a = pos.get(w); if (!a) pos.set(w, a = new Map()); let x = a.get(m); if (!x) a.set(m, x = { qty: 0, cost: 0, realized: 0, buySol: 0, basis: 0, proc: 0, sells: 0, last: 0, from: new Set(), realizedIn: 0, buyIn: 0, sellsIn: 0, act: false }); return x; };
   for (const [m, list] of byMint) {
     const bySig = new Map();
     for (const e of list) { const k = e.sig + ':' + e.ts; let g = bySig.get(k); if (!g) bySig.set(k, g = []); g.push(e); }
@@ -2115,16 +2115,18 @@ function replayTrades(addresses, hist) {
         let moved = 0, fee = 0; const total = op.ins.reduce((t, e) => t + e.d, 0);
         for (const e of op.outs) { const a = stOf(e.w, m), part = a.qty > 1e-9 ? Math.min(1, -e.d / a.qty) : 0, c = a.cost * part; a.cost -= c; a.qty += e.d; moved += c; fee -= e.sol; }
         for (const e of op.ins) fee -= e.sol;
-        for (const e of op.ins) { const a = stOf(e.w, m), c = (moved + Math.max(0, fee)) * e.d / total; a.qty += e.d; a.cost += c; a.basis += c; for (const o of op.outs) a.from.add(o.w); }
+        const moverAct = op.outs.some(e => stOf(e.w, m).act);
+        for (const e of op.ins) { const a = stOf(e.w, m), c = (moved + Math.max(0, fee)) * e.d / total; a.qty += e.d; a.cost += c; a.basis += c; if (moverAct || e.ts >= since) a.act = true; for (const o of op.outs) a.from.add(o.w); }
         continue;
       }
       const e = op.e, a = stOf(e.w, m);
-      if (op.k === 0) { a.qty += e.d; a.cost += -e.sol; a.buySol += -e.sol; a.basis += -e.sol; a.last = Math.max(a.last, e.ts); }
+      if (op.k === 0) { a.qty += e.d; a.cost += -e.sol; a.buySol += -e.sol; a.basis += -e.sol; a.last = Math.max(a.last, e.ts); if (e.ts >= since) { a.buyIn += -e.sol; a.act = true; } }
       else if (op.k === 2) {
         const sold = -e.d, covered = Math.min(sold, Math.max(0, a.qty));
         if (covered > 1e-9) {
           const c = a.cost * Math.min(1, covered / a.qty), gain = e.sol * (covered / sold) - c;
           a.cost -= c; a.realized += gain; a.proc += e.sol; a.sells++; events.push([e.ts, +gain.toFixed(6)]);
+          if (e.ts >= since) { a.realizedIn += gain; a.sellsIn++; a.act = true; }
         } else a.unknown = true;
         a.qty += e.d; a.last = Math.max(a.last, e.ts);
       }
@@ -2215,39 +2217,51 @@ async function pnlFromChain(key, addresses, force) {
   ]);
   const { pos, events } = replayTrades(addresses, hist);
   const shown = (a) => a.basis > 0 && (a.sells > 0 || a.qty > 1e-6);   // something to measure, and still held or sold
-  const each = (f) => { for (const [w, coins] of pos) for (const [m, a] of coins) f(w, m, a); };
   const openMints = new Set(), metaMints = new Set();
-  each((w, m, a) => { if (shown(a)) { metaMints.add(m); if (a.qty > 1e-6) openMints.add(m); } });
+  for (const [, coins] of pos) for (const [m, a] of coins) if (shown(a)) { metaMints.add(m); if (a.qty > 1e-6) openMints.add(m); }
   const [prices, meta] = await Promise.all([usdPrices([WSOL_MINT, ...openMints]), tokenMeta([...metaMints])]);
   const solUsd = prices[WSOL_MINT] || Object.values(overview?.wallets || {}).find(o => o.sol_price_usd)?.sol_price_usd || 0;
-  const wallets = [], positions = [];
   let oldest = 0;
-  for (const addr of addresses) {
-    const c = hist[addr] || {}, ov = overview?.wallets?.[addr] || {};
-    if (c.oldest) oldest = oldest ? Math.min(oldest, c.oldest) : c.oldest;
-    const w = { address: addr, error: c.error || null, valueUsd: ov.total_value_usd ?? null, sol: ov.native_balance_sol ?? null, realized: 0, unrealized: 0, bought: 0, open: 0, closed: 0, fees: (c.fees || 0) * solUsd, feeSol: c.fees || 0 };
-    w.realized += w.fees; // claimed creator fees count as profit
-    for (const [mint, a] of pos.get(addr) || []) {
-      w.bought += a.buySol * solUsd;   // what this wallet paid, even if the bag was then moved to another wallet
-      if (!shown(a)) continue;
-      const h = a.qty > 1e-6 ? a.qty : 0, exited = !h, price = prices[mint];
-      const valueUsd = !exited && price > 0 ? h * price : null;
-      const unrealizedUsd = valueUsd != null ? valueUsd - a.cost * solUsd : 0;
-      const realizedUsd = a.realized * solUsd, pnlUsd = realizedUsd + unrealizedUsd, costUsd = a.basis * solUsd;
-      positions.push({ wallet: addr, mint, group: a.from.size ? a.from.size + 1 : 0, live: valueUsd != null, valueUsd, costBasisUsd: exited ? null : a.cost * solUsd, realizedUsd, name: meta[mint]?.name || null, symbol: meta[mint]?.symbol || null, image: meta[mint]?.icon || null,
-        pnlUsd, pct: costUsd > 0 ? pnlUsd / costUsd * 100 : 0, boughtUsd: costUsd, held: h, exited, pnlSol: a.realized + (valueUsd != null && solUsd ? valueUsd / solUsd - a.cost : 0), last: a.last });
-      w.realized += realizedUsd; w.unrealized += unrealizedUsd;
-      if (exited) w.closed++; else w.open++;
+  for (const addr of addresses) { const c = hist[addr] || {}; if (c.oldest) oldest = oldest ? Math.min(oldest, c.oldest) : c.oldest; }
+  // The figures for everything (since = 0) or for one time period (since = unix seconds). For a period:
+  //   realized   = profit on sells made in the period, plus creator fees claimed in it
+  //   bought     = SOL spent on buys in the period
+  //   unrealized = open bags of coins you bought or sold in the period, at today's price against their cost
+  //   coins      = only the ones traded in the period
+  // The cost of a sell always comes from the whole history, so selling an older bag in the period is right.
+  const build = (since) => {
+    const P = since ? replayTrades(addresses, hist, since).pos : pos;
+    const wallets = [], positions = [];
+    for (const addr of addresses) {
+      const c = hist[addr] || {}, ov = overview?.wallets?.[addr] || {};
+      const feeSol = since ? (c.fev || []).reduce((t, [ts, v]) => t + (ts >= since ? v : 0), 0) : (c.fees || 0);
+      const w = { address: addr, error: c.error || null, valueUsd: ov.total_value_usd ?? null, sol: ov.native_balance_sol ?? null, realized: 0, unrealized: 0, bought: 0, open: 0, closed: 0, fees: feeSol * solUsd, feeSol };
+      w.realized += w.fees; // claimed creator fees count as profit
+      for (const [mint, a] of P.get(addr) || []) {
+        w.bought += (since ? a.buyIn : a.buySol) * solUsd;   // what this wallet paid, even if the bag was then moved to another wallet
+        if (!shown(a) || (since && !a.act)) continue;
+        const h = a.qty > 1e-6 ? a.qty : 0, exited = !h, price = prices[mint];
+        const valueUsd = !exited && price > 0 ? h * price : null;
+        const unrealizedUsd = valueUsd != null ? valueUsd - a.cost * solUsd : 0;
+        const real = since ? a.realizedIn : a.realized;
+        const realizedUsd = real * solUsd, pnlUsd = realizedUsd + unrealizedUsd, costUsd = a.basis * solUsd;
+        positions.push({ wallet: addr, mint, group: a.from.size ? a.from.size + 1 : 0, live: valueUsd != null, valueUsd, costBasisUsd: exited ? null : a.cost * solUsd, realizedUsd, name: meta[mint]?.name || null, symbol: meta[mint]?.symbol || null, image: meta[mint]?.icon || null,
+          pnlUsd, pct: costUsd > 0 ? pnlUsd / costUsd * 100 : 0, boughtUsd: costUsd, held: h, exited, pnlSol: real + (valueUsd != null && solUsd ? valueUsd / solUsd - a.cost : 0), last: a.last });
+        w.realized += realizedUsd; w.unrealized += unrealizedUsd;
+        if (exited) w.closed++; else w.open++;
+      }
+      wallets.push(w);
     }
-    wallets.push(w);
-  }
-  const sum = (k) => wallets.reduce((x, w) => x + (Number(w[k]) || 0), 0);
-  const data = { at: Date.now(), solPrice: solUsd || null, source: 'chain', historyFrom: oldest ? oldest * 1000 : null,
-    totals: { valueUsd: sum('valueUsd'), sol: sum('sol'), realized: sum('realized'), unrealized: sum('unrealized'), bought: sum('bought'), open: sum('open'), closed: sum('closed'), fees: sum('fees'), feeSol: sum('feeSol') },
-    wallets, positions: positions.sort((x, y) => y.pnlUsd - x.pnlUsd) };
-  data.totals.pnl = data.totals.realized + data.totals.unrealized;
-  data.totals.pct = data.totals.bought > 0 ? data.totals.pnl / data.totals.bought * 100 : null;
-  data.totals.pnlSol = solUsd ? data.totals.pnl / solUsd : null;
+    const sum = (k) => wallets.reduce((x, w) => x + (Number(w[k]) || 0), 0);
+    const totals = { valueUsd: sum('valueUsd'), sol: sum('sol'), realized: sum('realized'), unrealized: sum('unrealized'), bought: sum('bought'), open: sum('open'), closed: sum('closed'), fees: sum('fees'), feeSol: sum('feeSol') };
+    totals.pnl = totals.realized + totals.unrealized;
+    totals.pct = totals.bought > 0 ? totals.pnl / totals.bought * 100 : null;
+    totals.pnlSol = solUsd ? totals.pnl / solUsd : null;
+    return { totals, wallets, positions: positions.sort((x, y) => y.pnlUsd - x.pnlUsd) };
+  };
+  const data = { at: Date.now(), solPrice: solUsd || null, source: 'chain', historyFrom: oldest ? oldest * 1000 : null, ...build(0) };
+  const nowS = Math.floor(Date.now() / 1000);
+  data.periods = Object.fromEntries(PNL_PERIODS.map(([k, secs]) => [k, build(nowS - secs)]));
   // Cumulative realized profit over time across the group (sells + creator fees), in SOL. Same sells, same
   // profit per sell as the totals above, so the chart ends on the realized figure.
   const ev = [...events, ...addresses.flatMap(a => hist[a]?.fev || [])].sort((x, y) => x[0] - y[0]);
@@ -2256,6 +2270,7 @@ async function pnlFromChain(key, addresses, force) {
   data.realizedSol = +run.toFixed(6);
   return data;
 }
+const PNL_PERIODS = [['1h', 3600], ['24h', 86400], ['7d', 604800], ['30d', 2592000]];
 
 async function pnlAll(addresses, force) {
   let chainErr = null;
@@ -2263,7 +2278,7 @@ async function pnlAll(addresses, force) {
   if (!force && pnlCache.data && pnlCache.key === key && Date.now() - pnlCache.at < 20000) return pnlCache.data;
   const hk = heliusKey((await settings()).rpc);
   if (hk) {
-    try { const data = await pnlFromChain(hk, addresses, force); pnlCache = { at: Date.now(), key, data }; saveSnap('pnlSnap', key, data); return data; }
+    try { const data = await pnlFromChain(hk, addresses, force); pnlCache = { at: Date.now(), key, data }; saveSnap('pnlSnap', key, { ...data, periods: undefined }); return data; }
     catch (e) { console.warn('chain PnL failed, using pump.fun', e); chainErr = e.message || String(e); }
   }
   const [overview, portfolios] = await Promise.all([

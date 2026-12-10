@@ -1002,13 +1002,26 @@ async function prepareSell(s, address, mint, pct, tokenRaw, exactTokens, preLamp
 
 // Bundle trades: build, check and sign every wallet's transaction first, then send them all at the
 // same moment so they land together instead of whenever each wallet's API calls happen to finish.
+const priceMoved = (m) => /0x177[123]\b|"Custom":600[123]\b|TooMuchSolRequired|TooLittleSolReceived|SlippageToleranceExceeded/.test(String(m));
+// A quote that is already out of date when it is checked (the coin is moving, or other wallets got in first)
+// is quoted again instead of failing the wallet.
+async function prepareRetry(s, prepare, row) {
+  for (;;) {
+    try { return await prepare(row); }
+    catch (e) {
+      if (!priceMoved(e.message)) throw e;
+      if ((row.tries = (row.tries || 0) + 1) > 3) throw new Error(`The price kept moving past your ${s.slippagePct}% slippage (tried ${row.tries - 1} times). Raise slippage in Settings, or trade from fewer wallets at once.`);
+      await sleep(150 * row.tries);
+    }
+  }
+}
 async function fireTogether(s, job, save, prepare, doneState) {
   const rows = job.rows.filter(r => r.state === 'waiting');
   for (const r of rows) r.state = 'preparing';
   await save();
   const ready = [];
   await Promise.all(rows.map(async (row) => {
-    try { ready.push({ row, p: await prepare(row) }); }
+    try { ready.push({ row, p: await prepareRetry(s, prepare, row) }); }
     catch (e) { row.state = 'failed'; row.error = e.message; }
   }));
   for (const { row } of ready) row.state = job.side === 'sell' ? 'selling' : 'buying';
@@ -1039,15 +1052,28 @@ async function fireEach(s, job, save, prepare, doneState) {
   let saving = null;
   const saveSoon = () => { saving ||= new Promise(r => setTimeout(r, 120)).then(() => { saving = null; return save(); }); };
   const open = new Map(); let pending = rows.length;
-  for (const row of rows) (async () => {
-    try {
-      const p = await prepare(row);
-      row.state = job.side === 'sell' ? 'selling' : 'buying'; row.route = p.route; if (p.solChange != null) row.solChange = p.solChange;
-      row.signature = await S.sendRawTx(s.rpc, p.signed, { skipPreflight: true, maxRetries: 0 });
-      open.set(row.signature, { row, signed: p.signed, at: Date.now(), resent: Date.now() });
-    } catch (e) { row.state = 'failed'; row.error = e.message; }
-    pending--; saveSoon();
-  })();
+  // Every wallet's trade is quoted at the same starting price, but the ones that land first move it. A wallet
+  // whose quote is then out of date fails with pump.fun error 6002 on a buy (0x1772, "too much SOL required")
+  // or 6003 on a sell (0x1773), in the safety check or on-chain. That is not a real failure: the trade is
+  // quoted again at the new price and sent again, up to 3 times. A re-quoted buy spends the same SOL for
+  // fewer tokens; a re-quoted sell takes less SOL for the same tokens.
+  const moved = priceMoved;
+  const fire = async (row) => {
+    for (;;) {
+      try {
+        const p = await prepare(row);
+        row.state = job.side === 'sell' ? 'selling' : 'buying'; row.route = p.route; if (p.solChange != null) row.solChange = p.solChange;
+        row.signature = await S.sendRawTx(s.rpc, p.signed, { skipPreflight: true, maxRetries: 0 });
+        open.set(row.signature, { row, signed: p.signed, at: Date.now(), resent: Date.now() });
+        return;
+      } catch (e) {
+        if (moved(e.message) && (row.tries = (row.tries || 0) + 1) <= 3) { row.state = 'preparing'; row.note = 'Price moved, quoting again'; saveSoon(); await sleep(120 * row.tries); continue; }
+        row.state = 'failed'; row.error = moved(e.message) ? `The price kept moving past your ${s.slippagePct}% slippage (tried ${row.tries} times). Raise slippage in Settings, or trade from fewer wallets at once.` : e.message;
+        return;
+      }
+    }
+  };
+  for (const row of rows) fire(row).finally(() => { pending--; saveSoon(); });
   while (pending > 0 || open.size) {
     await sleep(open.size ? 250 : 60);
     const sigs = [...open.keys()];
@@ -1057,7 +1083,10 @@ async function fireEach(s, job, save, prepare, doneState) {
       sigs.slice(i, i + 256).forEach((sig, k) => {
         const st = r.value[k], e = open.get(sig);
         if (!st || !e) return;
-        if (st.err) { e.row.state = 'failed'; e.row.error = 'Transaction failed on-chain: ' + JSON.stringify(st.err); open.delete(sig); saveSoon(); }
+        if (st.err && moved(JSON.stringify(st.err)) && (e.row.tries = (e.row.tries || 0) + 1) <= 3) {   // landed after the others and missed its price: quote again
+          open.delete(sig); e.row.state = 'preparing'; e.row.note = 'Price moved, quoting again'; pending++; fire(e.row).finally(() => { pending--; saveSoon(); }); saveSoon();
+        }
+        else if (st.err) { e.row.state = 'failed'; e.row.error = moved(JSON.stringify(st.err)) ? `The price kept moving past your ${s.slippagePct}% slippage (tried ${e.row.tries} times). Raise slippage in Settings, or trade from fewer wallets at once.` : 'Transaction failed on-chain: ' + JSON.stringify(st.err); open.delete(sig); saveSoon(); }
         else if (st.confirmationStatus === 'confirmed' || st.confirmationStatus === 'finalized') { e.row.state = doneState; open.delete(sig); saveSoon(); }
       });
     }
@@ -1126,7 +1155,7 @@ async function runBuy({ mint, addresses, mode, amount, route, amounts, fast }) {
   await save();
   keepAlive((async () => {
     // fast (Dare): each wallet's buy goes out the moment it is built, instead of all landing together.
-    try { await (fast ? fireEach(s, job, save, (row) => prepareBuy(s, row.address, mint, BigInt(row.lamports), undefined, bal[row.address]), 'bought') : fireTogether(s, job, save, (row) => prepareBuy(s, row.address, mint, BigInt(row.lamports)), 'bought')); }
+    try { await (fast ? fireEach(s, job, save, (row) => prepareBuy(s, row.address, mint, BigInt(row.lamports), (row.tries || 0) >= 2 ? Math.max(Number(s.slippagePct), Math.min(60, Number(s.slippagePct) * 2)) : undefined, bal[row.address]), 'bought') : fireTogether(s, job, save, (row) => prepareBuy(s, row.address, mint, BigInt(row.lamports)), 'bought')); }
     catch (e) { for (const r of job.rows) if (!['bought', 'failed', 'skipped'].includes(r.state)) { r.state = 'failed'; r.error = e.message; } }
     job.done = true; await save(); cdKick(); await logTrade(job);
   })());

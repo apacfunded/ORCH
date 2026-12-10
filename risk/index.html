@@ -78,6 +78,7 @@ nav a:hover{color:var(--text)}
 .px .chg{font-family:var(--mono);font-size:12px}
 .up{color:var(--long)} .dn{color:var(--short)}
 .stage{position:relative;margin:6px 0 0;height:calc(var(--row)*13 + 28px);overflow:hidden;touch-action:manipulation}
+.stage.wait .ladder{opacity:.2;pointer-events:none}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .ladder{position:absolute;top:14px;right:12px;left:40%;display:flex;flex-direction:column}
 .cell{height:var(--row);display:grid;grid-template-columns:1fr auto 52px;align-items:center;gap:10px;padding:0 12px;margin:0;border:1px solid transparent;border-radius:7px;font-family:var(--mono);font-size:12px;text-align:left;position:relative;transition:background .12s,border-color .12s,transform .08s}
@@ -416,7 +417,7 @@ MK.forEach(function(m){
   b.onclick=function(){
     if(b.disabled)return;
     if(!live.on&&st.pos.length){toast("Open taps keep this market locked. Close them to switch.");return}
-    st.m=m; st.price=st.cam=st.open0=(live.on&&+live.mids[m.s])||(!live.on&&real.on&&+real.mids[m.s])||m.p*(1+(Math.random()-.5)*.01); st.hist=[]; st.vel=0;
+    st.m=m; jumpTo((live.on&&+live.mids[m.s])||(!live.on&&real.on&&+real.mids[m.s])||m.p*(1+(Math.random()-.5)*.01)); if(!feedOn())st.hist=[];
     [].forEach.call(tick.querySelectorAll("button"),function(x){x.setAttribute("aria-pressed",x===b)});
     var lv=$("lev"); lv.max=m.max; if(st.lev>m.max){st.lev=m.max} lv.value=st.lev;
     $("sym").textContent=m.n; syncCtl(); paintLevels(true);
@@ -475,6 +476,7 @@ function paintLevels(all){
 
 /* ---------- positions ---------- */
 function openPos(dir,k,el){
+  if(st.wait){toast("Prices are still loading. Try again in a second.");return}
   if(live.on){liveOpen(dir,k,el);return}
   if(st.pos.length>=MAXOPEN){toast("Three taps open at once is the demo limit. Close one to add another.");return}
   var risk=riskAmt();
@@ -547,9 +549,16 @@ function livePnl(){
 
 /* ---------- sim ---------- */
 function gauss(){var u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function feedOn(){return live.on||real.on}
+var lastTxt=0;
 function showPrice(){
-  $("val").textContent="$"+fmt(st.price,st.m.d);
-  var c=(st.price/st.open0-1)*100, ce=$("chg"); ce.textContent=(c>=0?"+":"")+c.toFixed(2)+"% this session"; ce.className="chg "+(c>=0?"up":"dn");
+  var now=performance.now(); if(now-lastTxt<240)return; lastTxt=now;
+  if(st.wait){$("val").textContent="Loading…";$("chg").textContent="";return}
+  var shown=feedOn()&&st.tgt?st.tgt:st.price;
+  $("val").textContent="$"+fmt(shown,st.m.d);
+  var ce=$("chg");
+  if(feedOn()&&Date.now()-st.lastTick>9000){ce.textContent="price feed reconnecting…";ce.className="chg"}
+  else{var c=(shown/st.open0-1)*100; ce.textContent=(c>=0?"+":"")+c.toFixed(2)+"% this session"; ce.className="chg "+(c>=0?"up":"dn")}
   livePnl();
 }
 function checkSim(){
@@ -558,29 +567,26 @@ function checkSim(){
     else if(p.dir*(st.price-p.stop)<=0) settle(p,-p.risk,"hit max loss");
   });
 }
+function jumpTo(p){st.price=st.tgt=st.cam=st.open0=p; st.hist=[{t:performance.now()-1500,p:p}]; st.vel=0; lastTxt=0}
+function endWait(){if(!st.wait)return; st.wait=false; stage.classList.remove("wait"); lastTxt=0}
 function onReal(m){
-  real.mids=m;
+  real.mids=m; st.lastTick=Date.now();
   if(!real.on){
     if(!+m[st.m.s])return;
     real.on=true; MK.forEach(function(x){var ok=!!+m[x.s]; x.btn.disabled=!ok; x.btn.style.opacity=ok?"":".35"});
-    if(!live.on){st.pos=[]; STEP=STEP_REAL; st.price=st.cam=st.open0=+m[st.m.s]; st.hist=[{t:performance.now()-20000,p:st.price}]; setConnUI(); syncCtl(); renderPane()}
+    if(!live.on){st.pos=[]; STEP=STEP_REAL; jumpTo(+m[st.m.s]); endWait(); setConnUI(); syncCtl(); renderPane()}
   }
   if(live.on)return;
-  var p=+m[st.m.s]; if(!p)return;
-  st.price=p; var now=performance.now(); st.hist.push({t:now,p:p});
-  while(st.hist.length&&now-st.hist[0].t>60000) st.hist.shift();
-  checkSim(); showPrice();
+  var p=+m[st.m.s]; if(p)st.tgt=p;
 }
+// one clock for every mode: 10 ticks a second, so the line is drawn the same way from any source
 function stepSim(){
-  if(live.on||real.on)return;
-  st.vel=st.vel*.86+gauss()*0.00002;
-  st.price*=1+st.vel+gauss()*0.0001;
+  if(st.wait){showPrice();return}
+  if(feedOn()){ if(st.tgt)st.price+=(st.tgt-st.price)*.3 }
+  else { st.vel=st.vel*.86+gauss()*0.00002; st.price*=1+st.vel+gauss()*0.0001 }
   var now=performance.now(); st.hist.push({t:now,p:st.price});
   while(st.hist.length&&now-st.hist[0].t>60000) st.hist.shift();
-  st.pos.slice().forEach(function(p){
-    if(p.dir*(st.price-p.target)>=0) settle(p,p.win,"hit target");
-    else if(p.dir*(st.price-p.stop)<=0) settle(p,-p.risk,"hit max loss");
-  });
+  if(!live.on)checkSim();
   showPrice();
 }
 
@@ -651,11 +657,8 @@ function setConnUI(){
   }
 }
 function onMids(m){
-  live.mids=m; if(!live.on)return;
-  var p=+m[st.m.s]; if(!p)return;
-  st.price=p; var now=performance.now(); st.hist.push({t:now,p:p});
-  while(st.hist.length&&now-st.hist[0].t>60000) st.hist.shift();
-  showPrice();
+  live.mids=m; if(!live.on)return; st.lastTick=Date.now();
+  var p=+m[st.m.s]; if(p)st.tgt=p;
 }
 function poll(){
   if(!live.on)return;
@@ -681,13 +684,13 @@ function goLive(addr,universe){
   live.on=true; live.addr=addr; st.pos=[]; STEP=0.002; FEE=0.0009;
   var m=by[st.m.s]?st.m:MK.filter(function(x){return by[x.s]})[0];
   st.m=m; [].forEach.call(tick.querySelectorAll("button"),function(x){x.setAttribute("aria-pressed",x===m.btn)}); $("sym").textContent=m.n;
-  st.price=st.cam=st.open0=+live.mids[m.s]||st.price; st.hist=[{t:performance.now()-20000,p:st.price},{t:performance.now(),p:st.price}];
+  jumpTo(+live.mids[m.s]||st.price);
   var lv=$("lev"); lv.max=m.max; if(st.lev>m.max)st.lev=m.max; lv.value=st.lev;
   setConnUI(); syncCtl(); showPrice(); renderPane(); poll(); clearInterval(live.timer); live.timer=setInterval(poll,2500);
 }
 function goPractice(){
   clearInterval(live.timer); if(live.hl)live.hl.disconnect();
-  live.on=false; live.pos=[]; STEP=real.on?STEP_REAL:STEP_SIM; FEE=0; if(real.on&&+real.mids[st.m.s])st.price=+real.mids[st.m.s]; st.hist=[{t:performance.now()-20000,p:st.price}]; st.open0=st.cam=st.price;
+  live.on=false; live.pos=[]; STEP=real.on?STEP_REAL:STEP_SIM; FEE=0; jumpTo((real.on&&+real.mids[st.m.s])||st.price);
   setConnUI(); syncCtl(); renderPane();
 }
 $("connB").onclick=function(){
@@ -709,7 +712,7 @@ function liveOpen(dir,k,el){
   if(payAmt(k)<=0){toast("That level is too close to cover fees. Pick one further out.");return}
   live.busy=true; setMode(dir>0);
   if(el){el.classList.remove("hit");void el.offsetWidth;el.classList.add("hit")}
-  live.hl.open({coin:c,isBuy:dir>0,margin:st.amt,leverage:st.lev,mid:st.price,tpFrac:k*STEP,slFrac:STOPK*STEP}).then(function(r){
+  live.hl.open({coin:c,isBuy:dir>0,margin:st.amt,leverage:st.lev,mid:+live.mids[c]||st.price,tpFrac:k*STEP,slFrac:STOPK*STEP}).then(function(r){
     live.tpsl[c]={tp:r.tp,sl:r.sl,t0:Date.now()-3000}; saveTpsl();
     toast((dir>0?"Long ":"Short ")+c+" opened at $"+fmt(r.entry,st.m.d)); if(st.tab!=="open")setTab("open"); poll();
   },function(e){toast(e.message)}).then(function(){live.busy=false});
@@ -745,8 +748,9 @@ if("IntersectionObserver" in window){
 /* ---------- boot ---------- */
 function relayout(){buildLadder();size()}
 var rz;addEventListener("resize",function(){clearTimeout(rz);rz=setTimeout(relayout,120)});
-// warm history so the chart isn't empty on load
-(function(){var now=performance.now();for(var i=260;i>0;i--){st.vel=st.vel*.86+gauss()*0.00002;st.price*=1+st.vel+gauss()*0.0001;st.hist.push({t:now-i*100,p:st.price})}st.cam=st.price;st.open0=st.hist[0].p})();
+function warmSim(){var now=performance.now();st.hist=[];for(var i=260;i>0;i--){st.vel=st.vel*.86+gauss()*0.00002;st.price*=1+st.vel+gauss()*0.0001;st.hist.push({t:now-i*100,p:st.price})}st.cam=st.price;st.open0=st.hist[0].p}
+st.wait=true; st.lastTick=0; st.tgt=0; stage.classList.add("wait");
+setTimeout(function(){if(st.wait){warmSim();endWait();paintLevels(true)}},6000);
 relayout(); syncCtl(); syncMath(); renderPane(); stepSim();
 setInterval(stepSim,100);
 requestAnimationFrame(draw);

@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spark Launchpad</title>
-<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" type="image/png">
+<meta property="og:image" content="https://httpss.lol/spark/pfp.png">
 <meta name="description" content="Spark is a Solana launchpad for tokens with rules built in. The rule runs on every transfer, and any trade that breaks it never lands.">
 <meta property="og:title" content="Spark Launchpad">
 <meta property="og:description" content="Launch a Solana token with rules built into the token itself.">
@@ -13,11 +14,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* Spark: storm-black launchpad with one volt-yellow accent. Hero is a live lightning strike into the bolt mark; tap anywhere to call a strike. Single dark theme by choice. */
+/* Spark: black launchpad with one gold accent, matched to the gold bolt PFP. Hero is a live lightning strike into the bolt mark; tap anywhere to call a strike. Single dark theme by choice. */
 :root{
   color-scheme:dark;
   --bg:#07090f; --surface:#0e111a; --surface-2:#151926; --line:#222838;
-  --text:#f2f4fa; --muted:#98a0b5; --volt:#ffd60a; --volt-soft:#231f08; --on-volt:#0b0b05;
+  --text:#f2f4fa; --muted:#98a0b5; --volt:#f0b952; --volt-soft:#231a08; --on-volt:#0b0b05;
   --ok:#3ddc97; --no:#ff5d5d;
   --display:"Sora","Helvetica Neue",Arial,sans-serif;
   --mono:"Geist Mono",ui-monospace,Menlo,monospace;
@@ -41,12 +42,12 @@ h2{font-size:clamp(34px,5.2vw,60px);margin:14px 0 18px}
 header{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;gap:28px;height:68px}
 .brand{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:600;letter-spacing:-.04em}
-.brand svg{width:18px;height:28px}
+.brand img{width:36px;height:36px;border-radius:50%;border:1px solid var(--line)}
 nav{margin-left:auto;display:flex;gap:26px;font-size:15px;color:var(--muted)}
 nav a{padding:12px 0;transition:color .15s}
 nav a:hover{color:var(--text)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;border:1px solid transparent;background:var(--volt);color:var(--on-volt);font-weight:600;font-size:15px;cursor:pointer;transition:transform .15s,background .15s}
-.btn:hover{background:#ffe14d;transform:translateY(-1px)}
+.btn:hover{background:#f7c96e;transform:translateY(-1px)}
 .btn:active{transform:translateY(0)}
 .btn.ghost{background:var(--surface-2);color:var(--text);border-color:var(--line)}
 .btn.ghost:hover{background:#1c2132}
@@ -63,18 +64,17 @@ nav a:hover{color:var(--text)}
 .hero .lede{margin-bottom:32px}
 .cta{display:flex;flex-wrap:wrap;gap:12px}
 .stage{position:relative;height:min(62vh,560px);display:grid;place-items:center}
-.mark{position:relative;width:min(34vh,230px);aspect-ratio:100/160}
-.mark svg{width:100%;height:100%;overflow:visible}
-.mark .fill{fill:var(--volt);opacity:0;animation:fillin .6s .9s forwards}
-.mark .edge{fill:none;stroke:var(--volt);stroke-width:2.5;stroke-linejoin:round;stroke-dasharray:520;stroke-dashoffset:520;animation:draw 1s .1s cubic-bezier(.6,0,.2,1) forwards}
-.mark .halo{position:absolute;inset:-40%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,214,10,.16),transparent 70%);animation:breathe 3.6s ease-in-out infinite}
-.mark .ring{position:absolute;left:50%;top:50%;width:60%;aspect-ratio:1;border-radius:50%;border:1.5px solid var(--volt);transform:translate(-50%,-50%) scale(.4);opacity:0}
-.mark.hit .fill{animation:fillin 0s forwards,flash .5s}
+.mark{position:relative;width:min(56vh,470px);aspect-ratio:1;perspective:900px}
+.mark img{position:relative;width:100%;height:100%;display:block;opacity:0;transform:scale(.86);animation:markin 1s .15s cubic-bezier(.2,.8,.2,1) forwards;transition:transform .25s ease-out;will-change:transform,filter}
+.mark .floaty{animation:floaty 5s ease-in-out infinite}
+.mark .halo{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(closest-side,rgba(240,185,82,.2),transparent 72%);animation:breathe 3.6s ease-in-out infinite}
+.mark .ring{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;border-radius:50%;border:1.5px solid var(--volt);transform:translate(-50%,-50%) scale(.4);opacity:0}
+.mark.hit img{animation:markin 0s forwards,flash .55s}
 .mark.hit .ring{animation:ring .7s ease-out}
-.mark.hit svg{animation:jolt .28s}
-@keyframes draw{to{stroke-dashoffset:0}}
-@keyframes fillin{to{opacity:1}}
-@keyframes flash{0%{fill:#fff}35%{fill:#fff6c2}100%{fill:var(--volt)}}
+.mark.hit .floaty{animation:jolt .28s}
+@keyframes markin{to{opacity:1;transform:none}}
+@keyframes floaty{50%{transform:translateY(-10px)}}
+@keyframes flash{0%{filter:brightness(2.6) saturate(1.2)}40%{filter:brightness(1.6)}100%{filter:none}}
 @keyframes ring{0%{opacity:.9;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}}
 @keyframes jolt{0%{transform:translate(0,0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-1px)}100%{transform:translate(0,0)}}
 @keyframes breathe{50%{transform:scale(1.12);opacity:.7}}
@@ -191,7 +191,7 @@ footer{border-top:1px solid var(--line);padding:72px 0 40px;overflow:hidden}
 @media (max-width:960px){
   .hero-grid{grid-template-columns:1fr;min-height:0;padding:8px 0 56px;gap:8px}
   .stage{order:-1;height:44vh;min-height:300px}
-  .mark{width:min(21vh,150px)}
+  .mark{width:min(40vh,300px)}
   .rulecard,.lgrid,.fee{grid-template-columns:1fr}
   .demo{border-right:0;border-bottom:1px solid var(--line);min-height:280px}
   .sticky{position:static}
@@ -210,7 +210,7 @@ footer{border-top:1px solid var(--line);padding:72px 0 40px;overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
-  .mark .fill{opacity:1}.mark .edge{stroke-dashoffset:0}
+  .mark img{opacity:1;transform:none}
   .reveal{opacity:1;transform:none}
   html{scroll-behavior:auto}
 }
@@ -221,7 +221,7 @@ footer{border-top:1px solid var(--line);padding:72px 0 40px;overflow:hidden}
 
 <header>
   <div class="wrap bar">
-    <a class="brand" href="#top" aria-label="Spark home"><svg viewBox="0 0 100 160" aria-hidden="true"><use href="#bolt" fill="#ffd60a"/></svg>spark</a>
+    <a class="brand" href="#top" aria-label="Spark home"><img src="favicon.png" alt="" width="36" height="36">spark</a>
     <nav>
       <a class="keep" href="#rules">Rules</a>
       <a href="#fees">Fees</a>
@@ -247,7 +247,7 @@ footer{border-top:1px solid var(--line);padding:72px 0 40px;overflow:hidden}
     <div class="stage">
       <div class="mark" id="mark">
         <div class="halo"></div><div class="ring"></div>
-        <svg viewBox="0 0 100 160" role="img" aria-label="Spark lightning bolt"><use class="fill" href="#bolt"/><use class="edge" href="#bolt"/></svg>
+        <div class="floaty"><img id="boltimg" src="bolt.webp" alt="Spark gold lightning bolt" width="900" height="900"></div>
       </div>
       <p class="kicker hint">Tap anywhere to strike</p>
     </div>
@@ -301,7 +301,7 @@ footer{border-top:1px solid var(--line);padding:72px 0 40px;overflow:hidden}
           <div class="row"><div><label for="fname">Name</label><input id="fname" type="text" maxlength="32" placeholder="e.g. Thunder"></div><div><label for="ftick">Ticker</label><input id="ftick" type="text" maxlength="10" placeholder="e.g. THNDR"></div></div>
           <div class="row">
             <div><label>Decimals</label><div class="seg" id="dec"><button type="button" aria-pressed="true">9, like SOL</button><button type="button" aria-pressed="false">6, like pump.fun</button></div></div>
-            <div><label for="fimg">Image</label><label class="drop" for="fimg" style="margin:0"><span class="ph" id="dph"><svg viewBox="0 0 100 160"><use href="#bolt" fill="#ffd60a"/></svg></span><span id="dtxt">PNG, JPG, GIF or WebP, up to 4 MB</span></label><input id="fimg" type="file" accept="image/*" hidden></div>
+            <div><label for="fimg">Image</label><label class="drop" for="fimg" style="margin:0"><span class="ph" id="dph"><svg viewBox="0 0 100 160"><use href="#bolt" fill="#f0b952"/></svg></span><span id="dtxt">PNG, JPG, GIF or WebP, up to 4 MB</span></label><input id="fimg" type="file" accept="image/*" hidden></div>
           </div>
           <label for="fdesc">Description (optional)</label><textarea id="fdesc" placeholder="What is this token about?"></textarea>
           <div class="row three" style="margin-top:14px"><div><label for="fx">X</label><input id="fx" type="text" placeholder="x.com/…"></div><div><label for="ftg">Telegram</label><input id="ftg" type="text" placeholder="t.me/…"></div><div><label for="fweb">Website</label><input id="fweb" type="text" placeholder="https://…"></div></div>
@@ -328,7 +328,7 @@ footer{border-top:1px solid var(--line);padding:72px 0 40px;overflow:hidden}
 
       <div class="sticky reveal">
         <div class="panel">
-          <div class="pv"><span class="ph" id="pph"><svg viewBox="0 0 100 160"><use href="#bolt" fill="#ffd60a"/></svg></span><div><b id="pname">Your token</b><span id="ptick">$TICKER · 1,000,000,000 supply</span></div></div>
+          <div class="pv"><span class="ph" id="pph"><svg viewBox="0 0 100 160"><use href="#bolt" fill="#f0b952"/></svg></span><div><b id="pname">Your token</b><span id="ptick">$TICKER · 1,000,000,000 supply</span></div></div>
           <div id="prules"></div>
           <p class="mono" style="font-size:12px;color:var(--muted);margin-top:14px" id="pcurve"></p>
         </div>
@@ -409,19 +409,19 @@ function strike(tx,ty,onMark){
   if(onMark){mark.classList.remove("hit");void mark.offsetWidth;mark.classList.add("hit")}
   bump();
 }
-function markTip(){var m=mark.getBoundingClientRect(),h=hero.getBoundingClientRect();return [m.left-h.left+m.width*.58,m.top-h.top+2]}
+function markTip(){var m=mark.getBoundingClientRect(),h=hero.getBoundingClientRect();return [m.left-h.left+m.width*.742,m.top-h.top+m.height*.06]}
 function draw(now){
   ctx.clearRect(0,0,W,H);ctx.lineJoin="round";ctx.lineCap="round";
   strikes=strikes.filter(function(s){return now-s.born<s.life});
   strikes.forEach(function(s){
     var t=(now-s.born)/s.life,al=Math.pow(1-t,1.4)*(t<.45?(.55+Math.random()*.45):1),show=Math.min(1,(now-s.born)/90);
     s.paths.forEach(function(o){var n=Math.max(2,Math.floor(o.p.length*show));ctx.beginPath();ctx.moveTo(o.p[0][0],o.p[0][1]);for(var i=1;i<n;i++)ctx.lineTo(o.p[i][0],o.p[i][1]);
-      ctx.shadowColor="#ffd60a";ctx.shadowBlur=26;ctx.strokeStyle="rgba(255,214,10,"+(.28*al*o.w)+")";ctx.lineWidth=8*o.w;ctx.stroke();
-      ctx.shadowBlur=10;ctx.strokeStyle="rgba(255,248,200,"+al+")";ctx.lineWidth=2.4*o.w;ctx.stroke()});
+      ctx.shadowColor="#f0b952";ctx.shadowBlur=26;ctx.strokeStyle="rgba(240,185,82,"+(.28*al*o.w)+")";ctx.lineWidth=8*o.w;ctx.stroke();
+      ctx.shadowBlur=10;ctx.strokeStyle="rgba(255,240,210,"+al+")";ctx.lineWidth=2.4*o.w;ctx.stroke()});
   });
   ctx.shadowBlur=0;
   sparks=sparks.filter(function(p){return now-p.born<p.life});
-  sparks.forEach(function(p){var t=(now-p.born)/p.life;p.vy+=.16;p.vx*=.985;var ox=p.x,oy=p.y;p.x+=p.vx;p.y+=p.vy;ctx.strokeStyle="rgba(255,214,10,"+(1-t)+")";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(p.x,p.y);ctx.stroke()});
+  sparks.forEach(function(p){var t=(now-p.born)/p.life;p.vy+=.16;p.vx*=.985;var ox=p.x,oy=p.y;p.x+=p.vx;p.y+=p.vy;ctx.strokeStyle="rgba(240,185,82,"+(1-t)+")";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(p.x,p.y);ctx.stroke()});
   if(strikes.length||sparks.length)requestAnimationFrame(draw);else running=false;
 }
 var running=false;function kick(){if(!running){running=true;requestAnimationFrame(draw)}}
@@ -430,6 +430,7 @@ size();addEventListener("resize",size);
 new IntersectionObserver(function(e){heroOn=e[0].isIntersecting}).observe(hero);
 hero.addEventListener("pointerdown",function(e){if(reduce||e.target.closest("a,button"))return;var h=hero.getBoundingClientRect();strike(e.clientX-h.left,e.clientY-h.top,false);kick()});
 
+var bi=$("#boltimg");if(!reduce&&matchMedia("(hover:hover)").matches){hero.addEventListener("pointermove",function(e){var m=mark.getBoundingClientRect(),x=(e.clientX-m.left-m.width/2)/m.width,y=(e.clientY-m.top-m.height/2)/m.height;bi.style.transform="rotateY("+Math.max(-1,Math.min(1,x))*14+"deg) rotateX("+Math.max(-1,Math.min(1,y))*-10+"deg)"});hero.addEventListener("pointerleave",function(){bi.style.transform=""})}
 /* ticker (example data) */
 var c={a:1284113,b:1245912,c:38201};
 function paint(){$("#t1").textContent=c.a.toLocaleString();$("#t2").textContent=c.b.toLocaleString();$("#t3").textContent=c.c.toLocaleString()}
@@ -507,8 +508,8 @@ function gloop(){
   g.clearRect(0,0,GW,GH);var gx=GW*.5;
   if(Math.random()<.035&&dots.length<7)dots.push({x:-10,y:rand(50,GH-70),v:rand(1.6,2.6),s:0,a:1,ok:cur[2]==="—"||Math.random()<.68,buy:Math.random()<.6});
   flash*=.92;
-  g.strokeStyle="rgba(255,214,10,"+(.35+flash*.65)+")";g.lineWidth=1.5;g.shadowColor="#ffd60a";g.shadowBlur=flash*24;g.beginPath();g.moveTo(gx,24);g.lineTo(gx,GH-44);g.stroke();g.shadowBlur=0;
-  g.fillStyle="#ffd60a";g.beginPath();g.moveTo(gx+2,6);g.lineTo(gx-6,20);g.lineTo(gx,20);g.lineTo(gx-2,32);g.lineTo(gx+7,16);g.lineTo(gx+1,16);g.closePath();g.fill();
+  g.strokeStyle="rgba(240,185,82,"+(.35+flash*.65)+")";g.lineWidth=1.5;g.shadowColor="#f0b952";g.shadowBlur=flash*24;g.beginPath();g.moveTo(gx,24);g.lineTo(gx,GH-44);g.stroke();g.shadowBlur=0;
+  g.fillStyle="#f0b952";g.beginPath();g.moveTo(gx+2,6);g.lineTo(gx-6,20);g.lineTo(gx,20);g.lineTo(gx-2,32);g.lineTo(gx+7,16);g.lineTo(gx+1,16);g.closePath();g.fill();
   g.font="12px 'Geist Mono',monospace";
   dots=dots.filter(function(d){return d.a>.02&&d.x<GW+20});
   dots.forEach(function(d){
@@ -527,7 +528,7 @@ new IntersectionObserver(function(e){var on=e[0].isIntersecting&&!reduce;if(on&&
 /* ---------- launcher ---------- */
 var mode="default",one=R[1].r[0],curveG=true;
 var DEF=[R[3].r[0],R[1].r[0],R[3].r[1],R[3].r[2]];
-var chk='<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="7" fill="#ffd60a"/><path d="m7 12.5 3.2 3.2L17 9" fill="none" stroke="#0b0b05" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+var chk='<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="7" fill="#f0b952"/><path d="m7 12.5 3.2 3.2L17 9" fill="none" stroke="#0b0b05" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function paintLaunch(){
   $$(".mode").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.m===mode)});
   var s2=$("#s2"),list=[];

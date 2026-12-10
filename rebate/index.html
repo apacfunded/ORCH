@@ -71,33 +71,20 @@ h1 em path{fill:none;stroke:var(--stamp);stroke-width:5;stroke-linecap:round;str
 .ca b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ca button{min-height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-size:13px}
 
-/* receipt printer */
-.printer{position:relative;width:min(380px,100%);margin-inline:auto}
-.slot{position:relative;z-index:3;height:46px;border-radius:14px;background:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:0 16px;color:var(--card);font-family:var(--mono);font-size:12px;box-shadow:var(--shadow)}
-.slot::after{content:"";position:absolute;left:18px;right:18px;bottom:7px;height:4px;border-radius:4px;background:#000}
-.slot i{width:8px;height:8px;border-radius:50%;background:#48d38a;animation:blink 1.1s steps(2) infinite}
+/* fee engine */
+.engine{position:relative;width:min(470px,100%);margin-inline:auto;background:var(--ink);color:var(--card);border-radius:26px;padding:18px 18px 20px;box-shadow:0 30px 60px -28px rgba(23,36,28,.55);animation:feed 1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes feed{from{transform:translateY(30px);opacity:0}}
+.eng-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;color:#b9c4bc;padding:2px 4px 10px}
+.eng-top span{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.eng-top i{width:8px;height:8px;border-radius:50%;background:#48d38a;animation:blink 1.1s steps(2) infinite}
 @keyframes blink{50%{opacity:.25}}
-.receipt{position:relative;z-index:2;margin:-10px 16px 0;background:var(--card);padding:24px 18px 30px;font-family:var(--mono);font-size:13px;box-shadow:var(--shadow);
-  --z:10px;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/var(--z) 51% repeat-x,linear-gradient(#000 0 0) top/100% calc(100% - var(--z) + 1px) no-repeat;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/var(--z) 51% repeat-x,linear-gradient(#000 0 0) top/100% calc(100% - var(--z) + 1px) no-repeat;
-  animation:feed 1s cubic-bezier(.2,.8,.2,1) both}
-@keyframes feed{from{transform:translateY(-60px);opacity:0}}
-.r-head{text-align:center;padding-bottom:12px;border-bottom:1px dashed var(--line)}
-.r-head b{font-family:var(--display);font-size:22px;font-weight:600;display:block;letter-spacing:-.02em}
-.r-head small{font-size:12px;color:var(--muted)}
-.r-lines{height:196px;overflow:hidden;margin:10px 0}
-.r-line{display:flex;justify-content:space-between;gap:8px;height:28px;align-items:center;animation:printin .45s ease-out}
-@keyframes printin{from{height:0;opacity:0}to{height:28px;opacity:1}}
-.r-line span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.r-line em{font-style:normal;color:var(--green);white-space:nowrap}
-.r-total{border-top:1px dashed var(--line);padding-top:12px;display:flex;justify-content:space-between;align-items:baseline}
-.r-total b{font-size:22px;font-weight:500;color:var(--green)}
-.r-note{margin-top:10px;text-align:center;font-size:12px;color:var(--muted)}
-.barcode{height:34px;margin-top:12px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 5px,var(--ink) 5px 6px,transparent 6px 10px,var(--ink) 10px 13px,transparent 13px 15px)}
-.stamp{position:absolute;z-index:4;right:-10px;bottom:168px;padding:6px 14px;border:3px solid var(--stamp);border-radius:8px;color:var(--stamp);font-family:var(--display);font-weight:600;font-size:24px;letter-spacing:.04em;transform:rotate(-12deg) scale(3);opacity:0;pointer-events:none}
-.stamp.hit{animation:stamp .5s cubic-bezier(.3,1.4,.5,1) forwards}
-@keyframes stamp{0%{transform:rotate(-12deg) scale(3);opacity:0}60%{opacity:1}100%{transform:rotate(-12deg) scale(1);opacity:.9}}
-.printer.shake{animation:shake .25s}
-@keyframes shake{25%{transform:translate(2px,2px)}75%{transform:translate(-2px,1px)}}
+.eng-top em{font-style:normal;padding:4px 9px;border:1px solid rgba(255,255,255,.18);border-radius:999px;white-space:nowrap}
+#flow{display:block;width:100%;aspect-ratio:1/1;max-height:440px}
+.eng-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px dashed rgba(255,255,255,.2);padding:14px 4px 0;margin-top:6px}
+.eng-foot small{font-family:var(--mono);font-size:12px;color:#b9c4bc;text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:4px}
+.eng-foot .amt{font-family:var(--display);font-weight:600;font-size:clamp(30px,5vw,40px);line-height:1;letter-spacing:-.02em;color:#7fe0ab}
+.eng-foot .amt span{font-size:.45em;font-style:italic;font-weight:400;margin-left:4px;color:#b9c4bc}
+.eng-foot .trades{text-align:right;font-family:var(--mono);font-size:15px}
 
 /* ticker */
 .ticker{border-block:1.5px solid var(--ink);background:var(--ink);color:var(--card);overflow:hidden;transform:rotate(-1deg) scale(1.02);margin:36px 0 12px}
@@ -231,7 +218,6 @@ footer{padding:60px 0 28px;overflow:hidden}
   .calc .in-side,.calc .out-side,.form{padding:24px}
   .two{grid-template-columns:1fr}
   .cta .btn{flex:1}
-  .stamp{right:4px}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -271,16 +257,10 @@ footer{padding:60px 0 28px;overflow:hidden}
         <div class="ca"><span>CA</span><b id="caText">Drops at launch</b><button id="caBtn" type="button">Copy</button></div>
       </div>
 
-      <div class="printer" id="printer" aria-label="Example rebate receipt">
-        <div class="slot"><span>REBATE-01</span><span style="display:flex;align-items:center;gap:8px">printing <i></i></span></div>
-        <div class="receipt">
-          <div class="r-head"><b>rebate</b><small>fees in → holders out</small></div>
-          <div class="r-lines" id="rLines"></div>
-          <div class="r-total"><span>BACK TO HOLDERS</span><b><span id="rTotal">0.000</span> SOL</b></div>
-          <div class="barcode"></div>
-          <div class="r-note">Example data until launch</div>
-        </div>
-        <div class="stamp" id="stamp">REBATED</div>
+      <div class="engine" aria-label="Animation: trade fees flow into the pool, then out to holders">
+        <div class="eng-top"><span><i></i>Live fee flow</span><em>Example data</em></div>
+        <canvas id="flow"></canvas>
+        <div class="eng-foot"><div><small>Back to holders</small><div class="amt"><b id="sentV" style="font-weight:600">0.000</b><span>SOL</span></div></div><div class="trades"><small>Trades</small><span id="tradesV">0</span></div></div>
       </div>
     </div>
   </div>
@@ -437,16 +417,68 @@ function frame(){cx.clearRect(0,0,W,H);
 size();frame();addEventListener('resize',()=>{size();if(reduce)frame()});
 addEventListener('pointermove',e=>{mx=e.clientX/W;my=e.clientY/H},{passive:true});
 
-/* receipt printer */
+/* fee flow engine */
 const names=['PEPEBACK','CASHCAT','REFUND','COUPON','BOGO','CHANGE','TIPJAR','CENTS','SAVER','PENNY'];
-const rL=$('#rLines');let total=0,shown=0,count=0;
-function line(){const amt=rnd(.004,.09);total+=amt;count++;
-  const d=document.createElement('div');d.className='r-line';d.innerHTML=`<span>${Math.random()<.6?'BUY ':'SELL'} $${pick(names)} · 1%</span><em>+${amt.toFixed(3)}</em>`;
-  rL.prepend(d);while(rL.children.length>8)rL.lastChild.remove();
-  if(count%5===0){const s=$('#stamp'),p=$('#printer');s.classList.remove('hit');void s.offsetWidth;s.classList.add('hit');setTimeout(()=>{p.classList.add('shake');setTimeout(()=>p.classList.remove('shake'),260)},280);}}
-for(let i=0;i<6;i++)line();
-if(!reduce){setInterval(line,1500);(function up(){shown+=(total-shown)*.08;$('#rTotal').textContent=shown.toFixed(3);requestAnimationFrame(up)})();}
-else $('#rTotal').textContent=total.toFixed(3);
+const fc=$('#flow'),fx=fc.getContext('2d');let FW=0,FH=0;
+const fCoins=[['CBCAT','#48d38a'],['REFUND','#ff8a6b'],['PENNY','#f2c14e'],['TIPJAR','#7aa7ff'],['CLIP','#c39bff']].map(c=>({t:c[0],c:c[1],fl:0}));
+const hold=[['7xQe…a9Lk',.32],['F3n9…pQ2m',.24],['9bTz…Kd71',.18],['Hq4L…x0Vr',.15],['2cWm…Yt8e',.11]].map(h=>({a:h[0],w:h[1],got:0,fl:0}));
+let parts=[],floats=[],pulse=0,sent=0,shownSent=0,trades=0,last=performance.now(),nextT=0;
+const ys=i=>FH*(.14+i*.18);
+const L=()=>({cx:FW*.11,r:Math.max(14,Math.min(22,FW*.048))}),P=()=>({x:FW*.42,y:FH*.5,r:Math.max(30,Math.min(46,FW*.1))}),C=()=>({x0:FW*.64,x1:FW*.985});
+function fsize(){const r=fc.getBoundingClientRect();FW=r.width;FH=r.height;fc.width=FW*D;fc.height=FH*D;fx.setTransform(D,0,0,D,0,0)}
+const bz=(a,c,b,t)=>({x:(1-t)*(1-t)*a.x+2*(1-t)*t*c.x+t*t*b.x,y:(1-t)*(1-t)*a.y+2*(1-t)*t*c.y+t*t*b.y});
+function inPath(i){const l=L(),p=P(),a={x:l.cx+l.r,y:ys(i)},b={x:p.x-p.r*.6,y:p.y};return[a,{x:(a.x+b.x)/2,y:a.y},b]}
+function outPath(i){const p=P(),c=C(),a={x:p.x+p.r*.6,y:p.y},b={x:c.x0,y:ys(i)};return[a,{x:(a.x+b.x)/2,y:b.y},b]}
+function trade(){const i=Math.floor(Math.random()*fCoins.length),amt=rnd(.004,.06);fCoins[i].fl=1;trades++;$('#tradesV').textContent=trades;
+  parts.push({k:'in',i,amt,t:0,dur:rnd(850,1150),col:fCoins[i].c})}
+function pickHolder(){let r=Math.random(),s=0;for(let i=0;i<hold.length;i++){s+=hold[i].w;if(r<=s)return i}return 0}
+function step(now){const dt=Math.min(50,now-last);last=now;
+  if(now>nextT){trade();nextT=now+rnd(380,820)}
+  const add=[];
+  for(const q of parts){q.t+=dt/q.dur;
+    if(q.t>=1&&!q.done){q.done=1;
+      if(q.k==='in'){pulse=1;const n=Math.random()<.5?2:1;for(let j=0;j<n;j++)add.push({k:'out',i:pickHolder(),amt:q.amt/n,t:-j*.15,dur:rnd(800,1000),col:'#7fe0ab'})}
+      else{const h=hold[q.i];h.got+=q.amt;h.fl=1;sent+=q.amt;floats.push({x:C().x0-6,y:ys(q.i)-14,v:'+'+q.amt.toFixed(3),a:1})}}}
+  parts=parts.filter(q=>!q.done).concat(add);
+  pulse*=.94;fCoins.forEach(c=>c.fl*=.93);hold.forEach(h=>h.fl*=.94);
+  floats.forEach(f=>{f.y-=dt*.03;f.a-=dt*.0012});floats=floats.filter(f=>f.a>0);
+  shownSent+=(sent-shownSent)*.1;$('#sentV').textContent=shownSent.toFixed(3)}
+function rr(x,y,w,h,r){fx.beginPath();fx.moveTo(x+r,y);fx.arcTo(x+w,y,x+w,y+h,r);fx.arcTo(x+w,y+h,x,y+h,r);fx.arcTo(x,y+h,x,y,r);fx.arcTo(x,y,x+w,y,r);fx.closePath()}
+function draw(){fx.clearRect(0,0,FW,FH);const l=L(),p=P(),c=C(),t=performance.now();
+  fx.lineWidth=1.5;fx.setLineDash([3,6]);fx.lineDashOffset=-t/40;fx.strokeStyle='rgba(255,255,255,.1)';
+  for(let i=0;i<5;i++){for(const [a,k,b] of [inPath(i),outPath(i)]){fx.beginPath();fx.moveTo(a.x,a.y);fx.quadraticCurveTo(k.x,k.y,b.x,b.y);fx.stroke()}}
+  fx.setLineDash([]);
+  fx.font='500 12px "Geist Mono",monospace';fx.fillStyle='rgba(255,255,255,.45)';fx.textBaseline='middle';fx.textAlign='center';
+  fx.fillText('COINS',l.cx,FH*.035);fx.fillText('HOLDERS',(c.x0+c.x1)/2,FH*.035);
+  fCoins.forEach((co,i)=>{const y=ys(i);
+    if(co.fl>.02){fx.strokeStyle=co.c;fx.globalAlpha=co.fl;fx.lineWidth=2;fx.beginPath();fx.arc(l.cx,y,l.r+4+(1-co.fl)*10,0,7);fx.stroke();fx.globalAlpha=1}
+    fx.fillStyle=co.c;fx.beginPath();fx.arc(l.cx,y,l.r,0,7);fx.fill();
+    fx.fillStyle='#17241c';fx.font=`600 ${Math.round(l.r*.95)}px Fraunces,serif`;fx.textAlign='center';fx.fillText(co.t[0],l.cx,y+1);
+    fx.fillStyle='rgba(255,255,255,.6)';fx.font='500 12px "Geist Mono",monospace';fx.fillText('$'+co.t,l.cx,y+l.r+12)});
+  const pr=p.r*(1+pulse*.12),spin=t/1400;
+  const g=fx.createRadialGradient(p.x,p.y,0,p.x,p.y,pr*2.2);g.addColorStop(0,`rgba(72,211,138,${.22+pulse*.3})`);g.addColorStop(1,'rgba(72,211,138,0)');fx.fillStyle=g;fx.beginPath();fx.arc(p.x,p.y,pr*2.2,0,7);fx.fill();
+  fx.fillStyle='#0f7a4a';fx.beginPath();fx.arc(p.x,p.y,pr,0,7);fx.fill();
+  fx.strokeStyle='rgba(255,255,255,.85)';fx.lineWidth=2.5;fx.lineCap='round';fx.beginPath();fx.arc(p.x,p.y,pr+8,spin,spin+4.4);fx.stroke();
+  const ha=spin+4.4,hx=p.x+Math.cos(ha)*(pr+8),hy=p.y+Math.sin(ha)*(pr+8),tg=ha+Math.PI/2;
+  fx.fillStyle='rgba(255,255,255,.85)';fx.beginPath();fx.moveTo(hx+Math.cos(tg)*7,hy+Math.sin(tg)*7);fx.lineTo(hx+Math.cos(tg+2.4)*6,hy+Math.sin(tg+2.4)*6);fx.lineTo(hx+Math.cos(tg-2.4)*6,hy+Math.sin(tg-2.4)*6);fx.fill();
+  fx.fillStyle='#fffdf7';fx.font=`italic 600 ${Math.round(pr*.72)}px Fraunces,serif`;fx.textAlign='center';fx.fillText('1%',p.x,p.y-pr*.08);
+  fx.font='500 12px "Geist Mono",monospace';fx.fillStyle='rgba(255,255,255,.75)';fx.fillText('POOL',p.x,p.y+pr*.48);
+  const mx=Math.max(.0001,...hold.map(h=>h.got)),cw=c.x1-c.x0,chH=Math.max(36,Math.min(46,FH*.11));
+  hold.forEach((h,i)=>{const y=ys(i);
+    rr(c.x0,y-chH/2,cw,chH,10);fx.fillStyle=`rgba(255,255,255,${.06+h.fl*.16})`;fx.fill();
+    if(h.fl>.05){fx.strokeStyle=`rgba(127,224,171,${h.fl})`;fx.lineWidth=1.5;fx.stroke()}
+    fx.textAlign='left';fx.fillStyle='#fffdf7';fx.font='500 12px "Geist Mono",monospace';fx.fillText(h.a,c.x0+9,y-6);
+    if(cw>140){fx.textAlign='right';fx.fillStyle='rgba(255,255,255,.5)';fx.fillText(Math.round(h.w*100)+'%',c.x1-9,y-6)}
+    rr(c.x0+9,y+7,cw-18,4,2);fx.fillStyle='rgba(255,255,255,.1)';fx.fill();
+    if(h.got>0){rr(c.x0+9,y+7,Math.max(4,(cw-18)*h.got/mx),4,2);fx.fillStyle='#48d38a';fx.fill()}});
+  for(const q of parts){if(q.t<0)continue;const [a,k,b]=q.k==='in'?inPath(q.i):outPath(q.i);
+    for(let j=5;j>=0;j--){const pt=bz(a,k,b,Math.max(0,q.t-j*.025));fx.globalAlpha=(1-j/6)*.9;fx.fillStyle=q.col;fx.beginPath();fx.arc(pt.x,pt.y,j?2.2:4,0,7);fx.fill()}
+    fx.globalAlpha=1}
+  fx.font='500 12px "Geist Mono",monospace';fx.textAlign='right';
+  floats.forEach(f=>{fx.globalAlpha=Math.max(0,f.a);fx.fillStyle='#7fe0ab';fx.fillText(f.v,f.x,f.y)});fx.globalAlpha=1}
+fsize();addEventListener('resize',()=>{fsize();if(reduce)draw()});
+if(reduce){hold.forEach(h=>h.got=h.w);draw()}
+else (function loop(now){step(now);draw();requestAnimationFrame(loop)})(performance.now());
 
 /* ticker */
 const tk=$('#tick');let th='';for(let i=0;i<14;i++)th+=`<span>$${pick(names)} trade → <b>+${rnd(.01,.4).toFixed(3)} SOL</b> to holders</span><span>↺</span>`;

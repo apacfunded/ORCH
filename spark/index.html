@@ -63,6 +63,13 @@ nav a:hover{color:var(--text)}
 .hero h1 span{display:block}
 .hero .lede{margin-bottom:32px}
 .cta{display:flex;flex-wrap:wrap;gap:12px}
+.ca{display:none;align-items:center;gap:12px;margin-top:22px;min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--surface);cursor:pointer;max-width:100%;font-family:var(--mono);font-size:13px;color:var(--text)}
+.ca.on{display:inline-flex}
+.hero-grid>div{min-width:0}
+.ca span{min-width:0}
+.ca b{color:var(--volt);font-weight:500;flex:none}
+.ca span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ca i{font-style:normal;color:var(--muted);flex:none}
 .stage{position:relative;height:min(62vh,560px);display:grid;place-items:center}
 .mark{position:relative;width:min(56vh,470px);aspect-ratio:1;perspective:900px}
 .mark img{position:relative;width:100%;height:100%;display:block;opacity:0;transform:scale(.86);animation:markin 1s .15s cubic-bezier(.2,.8,.2,1) forwards;transition:transform .25s ease-out;will-change:transform,filter}
@@ -185,6 +192,7 @@ footer{border-top:1px solid var(--line);padding:72px 0 40px;overflow:hidden}
 .close{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:48px}
 .word{font-size:clamp(96px,25vw,340px);font-weight:600;letter-spacing:-.06em;line-height:.8;color:transparent;-webkit-text-stroke:1.5px #2a3147;user-select:none;margin-left:-.04em}
 .fine{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:28px}
+.fine #ca2{overflow-wrap:anywhere}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--text);color:var(--bg);padding:14px 20px;border-radius:14px;font-size:14px;font-weight:500;transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:99;max-width:calc(100vw - 32px);text-align:center}
 #toast.show{transform:translate(-50%,0)}
 
@@ -244,6 +252,7 @@ footer{border-top:1px solid var(--line);padding:72px 0 40px;overflow:hidden}
         <a class="btn" href="#launch">Launch a token <span class="arr">→</span></a>
         <a class="btn ghost" href="#rules">See the rules</a>
       </div>
+      <button class="ca" id="ca1" type="button" aria-label="Copy $SPARK contract address"><b>CA</b><span></span><i>Copy</i></button>
     </div>
     <div class="stage">
       <div class="mark" id="mark">
@@ -385,7 +394,7 @@ footer{border-top:1px solid var(--line);padding:72px 0 40px;overflow:hidden}
       <div class="cta"><a class="btn" href="#launch">Open the launcher <span class="arr">→</span></a><a class="btn ghost" href="https://x.com/Spark_solona" target="_blank" rel="noopener">Follow on X</a></div>
     </div>
     <div class="word" aria-hidden="true">spark</div>
-    <div class="fine"><span>Rules are Token-2022 transfer hooks on Solana. Spark never holds a key.</span><a class="mono" href="https://x.com/Spark_solona" target="_blank" rel="noopener" style="color:var(--volt);padding:12px 0">@Spark_solona on X</a><span class="mono">$SPARK · CA drops at launch</span></div>
+    <div class="fine"><span>Rules are Token-2022 transfer hooks on Solana. Spark never holds a key.</span><a class="mono" href="https://x.com/Spark_solona" target="_blank" rel="noopener" style="color:var(--volt);padding:12px 0">@Spark_solona on X</a><span class="mono" id="ca2">$SPARK · CA drops at launch</span></div>
   </div>
 </footer>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -397,6 +406,10 @@ var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){retu
 var reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
 var rand=function(a,b){return a+Math.random()*(b-a)};
 function toast(m){var t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove("show")},3200)}
+
+/* $SPARK contract address: paste it between the quotes and it shows in the hero and footer */
+var CA="AXrnVwbDn7VwNDbz74bLm1B8bYyMgPBuoAzKRmfEQroj";
+if(CA){var c1=$("#ca1");c1.classList.add("on");$("span",c1).textContent=CA;$("#ca2").textContent="$SPARK · "+CA;c1.onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(CA):Promise.reject()).then(function(){toast("CA copied")},function(){toast(CA)})}}
 
 /* ---------- hero lightning ---------- */
 var hero=$("#hero"),sky=$("#sky"),ctx=sky.getContext("2d"),mark=$("#mark"),W=0,H=0,dpr=1,strikes=[],sparks=[],heroOn=true;

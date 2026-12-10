@@ -1678,7 +1678,8 @@ async function cdChain(s, cd, now, add) {
   let L = await cpLedger(s, cd.mint, addrs, seen ? new Set(changed) : false, hh);
   // A bag went to (or came from) a wallet whose bag looks unchanged, e.g. gathered into an empty wallet and
   // sold from there straight away: read every wallet again so that sale is counted.
-  if (!L.failed && L.moveNet !== (cd.chainMove || 0)) L = await cpLedger(s, cd.mint, addrs, true, hh);
+  L = await cpRepair(s, cd.mint, addrs, hh, L);
+  if (!L.failed && L.moveNet !== (cd.chainMove || 0)) L = await cpRepair(s, cd.mint, addrs, hh, await cpLedger(s, cd.mint, addrs, true, hh));
   const heldRaw = addrs.reduce((t, a) => t + BigInt(h[a] || 0), 0n);
   cd.chainTryAt = now;
   if (L.failed || L.partial || BigInt(Math.round(L.qty)) !== heldRaw) {
@@ -2874,6 +2875,43 @@ function cpParse(tx, wallet, mint, ata, curve) {
   return [tx.slot || 0, tx.blockTime || 0, tok, sol, wi === 0 ? Number(meta.fee) || 0 : 0, a && a[0] === 0 && a[1] > 0 ? a[1] : 0, c ? c[1] - c[0] : 0];
   // [slot, time, token change (raw), SOL change (lamports), network fee, token-account rent, bonding-curve SOL change]
 }
+// With a Helius RPC, a wallet's trades of the coin come back parsed, 100 to a request, from the history of
+// its token account. Reading them one transaction at a time from the RPC took a request per trade, which is
+// what made a coin's PnL take so long to appear. Same rows as cpParse; cpLedger checks that they add up to
+// the bag and falls back to the RPC for any wallet where they don't.
+function cpParseFast(tx, wallet, mint, ata, curve) {
+  if (!tx || tx.transactionError) return null;
+  let sol = 0, tok = 0, rent = 0, cv = 0;
+  for (const ad of tx.accountData || []) {
+    const ch = Number(ad.nativeBalanceChange) || 0;
+    if (ad.account === wallet) sol += ch; else if (ad.account === ata) { if (ch > 0) rent = ch; } else if (ad.account === curve) cv = ch;
+    for (const tb of ad.tokenBalanceChanges || []) {
+      if (tb.userAccount !== wallet) continue;
+      const raw = Number(tb.rawTokenAmount?.tokenAmount) || 0;
+      if (tb.mint === mint) tok += raw; else if (tb.mint === WSOL_MINT) sol += raw;
+    }
+  }
+  if (!tok) return null;
+  return [tx.slot || 0, tx.timestamp || 0, tok, sol, tx.feePayer === wallet ? Number(tx.fee) || 0 : 0, rent, cv];
+}
+async function cpSyncFast(key, mint, prog, wallet, c, curve) {
+  const k = mint + ':' + wallet; let ata = cdAtaCache.get(k);
+  if (!ata) { ata = await S.getAta(wallet, mint, prog); cdAtaCache.set(k, ata); }
+  const base = `https://mainnet.helius-rpc.com/v0/addresses/${ata}/transactions?api-key=${key}&limit=100`;
+  let before = null, newest = null, stop = false; const fresh = [];
+  for (let page = 0; page < 30 && !stop; page++) {
+    const list = await heliusGet(base + (before ? `&before-signature=${before}` : ''));
+    if (!Array.isArray(list) || !list.length) break;
+    newest ||= list[0].signature;
+    for (const tx of list) { if (c.newest && tx.signature === c.newest) { stop = true; break; } fresh.push(tx); }
+    before = list[list.length - 1].signature;
+    if (list.length < 100) stop = true;
+    if (page === 29 && !stop) c.partial = true;
+  }
+  c.tr.push(...fresh.reverse().map(tx => cpParseFast(tx, wallet, mint, ata, curve)).filter(Boolean));
+  if (newest) c.newest = newest;
+  c.at = Date.now();
+}
 async function cpSync(s, mint, prog, wallet, c, curve) {
   const k = mint + ':' + wallet; let ata = cdAtaCache.get(k);
   if (!ata) { ata = await S.getAta(wallet, mint, prog); cdAtaCache.set(k, ata); }
@@ -2900,7 +2938,7 @@ const cpChain = new Map();
 // it was at the last read (every buy, sell or move changes it), instead of every 45 seconds: with 50 wallets and
 // a few coins that was hundreds of requests per refresh. A wallet that never had a token account for the coin is
 // not read at all. Everything is re-read every 10 minutes regardless, and when asked (force).
-function cpLedger(s, mint, addresses, force, h) {
+function cpLedger(s, mint, addresses, force, h, rpcOnly = false) {
   const run = async () => {
     const prog = cdMintInfo.get(mint).prog;
     const all = (await local.get(CP_KEY)) || {}, m = (all[mint] ||= { w: {} });
@@ -2913,9 +2951,16 @@ function cpLedger(s, mint, addresses, force, h) {
       if (!h) return now - (c.at || 0) > 45000;
       return c.bal !== bal(a) || (now - (c.at || 0) > 600000 && (h.exists?.[a] || c.tr.length > 0));
     });
-    await pool(stale, 6, async (a) => {
-      const c = m.w[a] ? { ...m.w[a], tr: [...m.w[a].tr] } : { tr: [], newest: null };
-      try { await cpSync(s, mint, prog, a, c, curve); c.error = null; if (h) c.bal = bal(a); else delete c.bal; m.w[a] = c; }
+    const hk = rpcOnly ? null : heliusKey(s.rpc);
+    await pool(stale, hk ? 8 : 6, async (a) => {
+      const start = () => rpcOnly === 'full' ? { tr: [], newest: null, full: true } : m.w[a] ? { ...m.w[a], tr: [...m.w[a].tr] } : { tr: [], newest: null };
+      let c = start();
+      try {
+        let done = false;
+        if (hk) { try { await cpSyncFast(hk, mint, prog, a, c, curve); done = true; } catch { c = start(); } }
+        if (!done) await cpSync(s, mint, prog, a, c, curve);
+        c.error = null; if (h) c.bal = bal(a); else delete c.bal; m.w[a] = c;
+      }
       catch (e) { m.w[a] = { ...(m.w[a] || { tr: [], newest: null }), error: e.message }; }
     });
     m.at = Date.now();
@@ -2947,11 +2992,20 @@ function cpLedger(s, mint, addresses, force, h) {
     // Tokens that moved without a trade. Between your own wallets they net to zero once both sides are read.
     const moveNet = rows.reduce((t, r) => t + (kind(r) === 1 || (kind(r) === 0 && spent(r) <= 300000) ? r[2] : 0), 0);
     if (m.move !== moveNet) { m.move = moveNet; try { await local.set(CP_KEY, all); } catch {} }
-    return { qty, cost, realized, bought, sold, buys, sells, first, last, fee, moveNet, moveWas, read: stale.length,
+    // Wallets whose rows don't add up to the bag they hold: a trade too new for the fast read, or history it cut short.
+    const off = h ? addresses.filter(a => m.w[a] && !m.w[a].error && BigInt(Math.round(m.w[a].tr.reduce((t, r) => t + r[2], 0))) !== BigInt(bal(a))) : [];
+    const offNew = off.filter(a => !m.w[a].full);
+    return { qty, cost, realized, bought, sold, buys, sells, first, last, fee, moveNet, moveWas, read: stale.length, off, offNew,
       partial: addresses.some(a => m.w[a]?.partial), failed: addresses.filter(a => m.w[a]?.error).length };
   };
   const p = (cpChain.get(mint) || Promise.resolve()).catch(() => {}).then(run);
   cpChain.set(mint, p); return p;
+}
+async function cpRepair(s, mint, addresses, h, L) {
+  if (L.failed || !L.off.length || !heliusKey(s.rpc)) return L;
+  L = await cpLedger(s, mint, addresses, new Set(L.off), h, true);
+  if (!L.failed && L.offNew.length) L = await cpLedger(s, mint, addresses, new Set(L.offNew), h, 'full');
+  return L;
 }
 function coinPnl({ mint, force }) {
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
@@ -2960,21 +3014,24 @@ function coinPnl({ mint, force }) {
     const s = await settings();
     const addresses = (await scopedWallets()).map(w => w.address);
     const h = await cdHoldings(s, mint, addresses, true);
-    let L = await cpLedger(s, mint, addresses, !!force, h);
-    // Tokens moved to or from a wallet whose bag looks unchanged (gathered into an empty wallet and sold from it
-    // straight away), or the replay doesn't add up to the bags: read every wallet once more.
-    const heldNow = Object.values(h.holdings).reduce((t, x) => t + BigInt(x || 0), 0n);
-    if (!force && !L.failed && (L.moveNet !== L.moveWas || BigInt(Math.round(L.qty)) !== heldNow)) L = await cpLedger(s, mint, addresses, true, h);
-    let { cost, realized } = L; const { bought, sold, buys, sells, first, last, fee } = L;
     const heldRaw = Object.values(h.holdings).reduce((t, x) => t + BigInt(x || 0), 0n);
-    let heldLam = 0;
-    if (heldRaw > 0n) {
+    // The bag's value and the SOL price don't depend on the history: fetch them while it is being read.
+    const valueP = (async () => {
+      if (heldRaw <= 0n) return 0;
       let v = null;
       try { v = (await exitFills(s.rpc, [{ mint, raw: heldRaw.toString() }], { fresh: true }))[mint] ?? null; } catch {}
       if (v == null) { try { const p2 = await cdPrice(s, mint); if (p2?.mcapSol) v = p2.mcapSol * Number(heldRaw) / Number(PUMP_SUPPLY_RAW); } catch {} }
-      heldLam = v == null ? null : v * 1e9;
-    } else if (cost > 0) { realized -= cost; cost = 0; }   // nothing left in the group: any cost still open is gone
-    const solUsd = (await usdPrices([WSOL_MINT]).catch(() => ({})))[WSOL_MINT] ?? null;
+      return v == null ? null : v * 1e9;
+    })();
+    const solUsdP = usdPrices([WSOL_MINT]).then(x => x[WSOL_MINT] ?? null).catch(() => null);
+    let L = await cpRepair(s, mint, addresses, h, await cpLedger(s, mint, addresses, !!force, h));
+    // Tokens moved to or from a wallet whose bag looks unchanged (gathered into an empty wallet and sold from it
+    // straight away): read every wallet once more.
+    if (!force && !L.failed && L.moveNet !== L.moveWas) L = await cpRepair(s, mint, addresses, h, await cpLedger(s, mint, addresses, true, h));
+    let { cost, realized } = L; const { bought, sold, buys, sells, first, last, fee } = L;
+    const heldLam = await valueP;
+    if (heldRaw <= 0n && cost > 0) { realized -= cost; cost = 0; }   // nothing left in the group: any cost still open is gone
+    const solUsd = await solUsdP;
     const pnl = heldLam == null ? null : sold - bought + heldLam;
     return { mint, at: Date.now(), solUsd, boughtSol: bought / 1e9, soldSol: sold / 1e9, heldSol: heldLam == null ? null : heldLam / 1e9, heldRaw: heldRaw.toString(), decimals: h.decimals,
       holders: Object.values(h.holdings).filter(x => BigInt(x || 0) > 0n).length, realizedSol: realized / 1e9, openCostSol: cost / 1e9, pnlSol: pnl == null ? null : pnl / 1e9,

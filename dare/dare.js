@@ -50,7 +50,7 @@ let queue = null;                      // buy-all: { status: { mint: 'run' | 'ok
 let shownJob = 0;                      // startedAt of the job whose rows are on screen
 let armedAll = 0, armedFund = 0;
 let unit = store.get('unit', 'sol');    // show money as sol | usd
-let pnl = {};                          // mint -> PnL across the wallet group (engine coinPnl)
+let pnl = (() => { const x = store.get('pnl', {}); return x && typeof x === 'object' ? x : {}; })();   // mint -> PnL across the wallet group (engine coinPnl); last figures kept so they show at once
 
 const solOf = (a) => Number(bal[a] || 0) / 1e9;
 const spendable = (a) => Math.max(0, solOf(a) - RESERVE);
@@ -293,13 +293,17 @@ function paintPnl() {
   const n = $('#pPn'); n.textContent = [pctTxt(d.pct), pnlNote(d)].filter(Boolean).join(' · '); n.className = pnlNote(d) ? '' : tone(d.pnlSol);
 }
 const pnlLoading = new Set();
+// The last figures for each coin are kept in the browser, so a coin's PnL is on screen the moment you open it
+// and the fresh numbers replace it when they arrive (a failed refresh keeps the old numbers).
 async function loadPnl(m = sel, force = false) {
   if (!m || pnlLoading.has(m)) return;
   pnlLoading.add(m);
-  try { pnl[m] = await send({ type: 'coinPnl', mint: m, force }); } catch (e) { pnl[m] = { error: e.message }; }
+  try { pnl[m] = await send({ type: 'coinPnl', mint: m, force }); savePnl(); }
+  catch (e) { if (!pnl[m] || pnl[m].error) pnl[m] = { error: e.message }; }
   pnlLoading.delete(m);
   paintPnl(); paintPnlPage();
 }
+function savePnl() { const keep = {}; for (const m of coins) if (pnl[m] && !pnl[m].error) keep[m] = pnl[m]; try { store.set('pnl', keep); } catch {} }
 function renderPnlPage() {
   const box = $('#pnlPage'); if (!box) return;
   if (!coins.length) { box.innerHTML = '<div class="empty tall"><b>No coins yet</b>Add a coin on the Trade page and its PnL shows here.</div>'; return; }
@@ -312,7 +316,11 @@ function renderPnlPage() {
         <span class="r" id="ptB"></span><span class="r" id="ptS"></span><span class="r" id="ptO"></span><span class="r" id="ptP"></span><span class="r" id="ptR"></span><span class="r" id="ptF"></span></div></div>`;
   wireUnit(box);
   $$('.pr[data-pm]', box).forEach(el => { const go = () => { view = 'buy'; renderView(); pickCoin(el.dataset.pm, true); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === 'Enter') go(); }; });
-  const loadAll = async (force) => { for (const m of [...coins]) { if (!$('#pnlPage')) return; if (force || !pnl[m] || pnl[m].error) await loadPnl(m, force); } };
+  const loadAll = async (force) => {
+    const todo = [...coins].filter(m => force || !pnl[m] || pnl[m].error || Date.now() - (pnl[m].at || 0) > 20000);
+    const next = async () => { while (todo.length) { if (!$('#pnlPage')) return; await loadPnl(todo.shift(), force); } };
+    await Promise.all([next(), next(), next()]);
+  };
   $('#pnlAll').onclick = () => { $$('.pr[data-pm] [data-f="p"]', box).forEach(x => { x.textContent = '…'; x.className = 'r'; }); loadAll(true); };
   $('#pnlCardAll').onclick = () => {
     const ok = coins.map(m => pnl[m]).filter(d => d && !d.error), t = (k) => ok.reduce((x, d) => x + (d[k] || 0), 0);

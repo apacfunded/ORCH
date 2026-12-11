@@ -891,7 +891,8 @@ ico(S.coin,$("mIco"));$("mName").textContent=label(S.coin)+"-USD";$("bUnit").tex
 syncLev(); rng($("pct")); syncGo(); renderAcct();
 loadMeta().then(function(){setCoin(S.coin)});
 setInterval(loadMeta,5000);
-wsOpen(); sizeChart(); requestAnimationFrame(latLoop);
+wsOpen(); sizeChart();
+if(window.ResizeObserver){new ResizeObserver(function(){if(L2.on)latSize(L2)}).observe(L2.cv.parentNode);new ResizeObserver(function(){sizeChart()}).observe($("cbox"))} requestAnimationFrame(latLoop);
 var h0=location.hash.slice(1); if(["markets","portfolio","docs"].indexOf(h0)>=0)go(h0);
 })();
 </script>

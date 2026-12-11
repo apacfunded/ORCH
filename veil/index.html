@@ -6,7 +6,11 @@
 <title>Veil — Monero privacy at Solana speed</title>
 <meta name="description" content="The first Monero-native launchpad on Solana. Trade memecoins from your Monero wallet, launch coins, cash out in XMR.">
 <meta name="theme-color" content="#0b0806">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff6a1f'/%3E%3Cpath d='M16 18h8l8 18 8-18h8L35 48h-6z' fill='%230b0806'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="logo.png">
+<meta property="og:title" content="Veil — Monero privacy at Solana speed">
+<meta property="og:description" content="The first Monero-native launchpad on Solana.">
+<meta property="og:image" content="https://httpss.lol/veil/pfp.png">
+<meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -33,7 +37,7 @@ header{position:sticky;top:0;z-index:50;background:rgba(11,8,6,.78);backdrop-fil
 header.scrolled{border-bottom-color:var(--line)}
 .nav{display:flex;align-items:center;justify-content:space-between;height:68px;gap:20px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:20px;letter-spacing:-.02em}
-.mark{width:34px;height:34px;border-radius:10px;background:var(--or);display:grid;place-items:center;flex:none}
+.mark{width:36px;height:36px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 6px 20px -6px rgba(255,106,31,.7)}
 .mark svg{width:20px;height:20px}
 .links{display:flex;gap:28px;font-size:14px;color:var(--dim)}
 .links a{transition:color .2s}.links a:hover{color:var(--text)}
@@ -230,6 +234,73 @@ footer{padding:80px 0 40px;overflow:hidden}
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,30px);background:var(--text);color:#140904;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:all .35s var(--ease);z-index:99}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
+
+/* === v2 polish === */
+body::before{content:"";position:fixed;inset:0;z-index:100;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E")}
+.aurora{position:absolute;inset:-120px -20vw auto;height:900px;z-index:0;pointer-events:none;background:radial-gradient(620px 420px at 72% 38%,rgba(255,106,31,.22),transparent 70%),radial-gradient(520px 380px at 12% 8%,rgba(255,138,76,.10),transparent 70%),radial-gradient(900px 500px at 50% 110%,rgba(217,63,0,.10),transparent 70%);animation:breathe 9s ease-in-out infinite alternate}
+@keyframes breathe{to{opacity:.65;transform:translate3d(0,14px,0) scale(1.04)}}
+.gridbg{position:absolute;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 64px;opacity:.35;-webkit-mask-image:radial-gradient(ellipse 70% 60% at 60% 40%,#000,transparent 75%);mask-image:radial-gradient(ellipse 70% 60% at 60% 40%,#000,transparent 75%)}
+h1 .o{background:linear-gradient(100deg,#ffb27a,#ff6a1f 45%,#ff8a4c);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 .w{display:inline-block;opacity:0;transform:translateY(.5em) rotate(2deg);filter:blur(8px);animation:wordin .9s var(--ease) forwards}
+@keyframes wordin{to{opacity:1;transform:none;filter:none}}
+.btn-or{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 30px -10px rgba(255,106,31,.8);position:relative;overflow:hidden}
+.btn-or::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-20deg);transition:left .7s var(--ease)}
+.btn-or:hover::after{left:130%}
+.ticker{border-bottom:1px solid var(--line);background:var(--bg2);overflow:hidden;white-space:nowrap;font-family:"Geist Mono",monospace;font-size:12px;color:var(--dim);position:relative;z-index:3}
+.ticker div{display:inline-flex;gap:38px;padding:10px 0;animation:tick 46s linear infinite}
+.ticker span b{color:var(--text);font-weight:500;margin-right:8px}
+.ticker span i{font-style:normal;color:var(--ok)}.ticker span i.d{color:var(--or2)}
+@keyframes tick{to{transform:translateX(-50%)}}
+.ring-wrap{perspective:900px}
+#ring{transition:transform .25s ease-out;will-change:transform}
+.spot{position:relative}
+.spot::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),rgba(255,106,31,.16),transparent 65%)}
+.spot:hover::before{opacity:1}
+/* flow line */
+.flow{position:relative;margin-top:50px;height:74px}
+.flow svg{width:100%;height:100%;display:block;overflow:visible}
+.flow .tag{position:absolute;top:0;transform:translateX(-50%);font-family:"Geist Mono",monospace;font-size:12px;color:var(--dim);background:var(--bg);border:1px solid var(--line2);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.flow .tag.hot{border-color:var(--or);color:var(--or2)}
+.how-grid{margin-top:18px}
+/* terminal */
+.term{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin-top:44px}
+.tpanel{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px;overflow:hidden;display:flex;flex-direction:column}
+.thead{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+.tcoin{display:flex;align-items:center;gap:12px}
+.tcoin .coin-pfp{width:44px;height:44px;border-radius:50%;font-size:17px}
+.tcoin b{font-size:18px;letter-spacing:-.02em;display:block}
+.tcoin small{font-family:"Geist Mono",monospace;font-size:12px;color:var(--mute)}
+.tprice{text-align:right}
+.tprice b{font-family:"Geist Mono",monospace;font-weight:500;font-size:24px;letter-spacing:-.03em;display:block}
+.tprice small{font-family:"Geist Mono",monospace;font-size:12px;color:var(--ok)}
+#chart{width:100%;flex:1 1 300px;min-height:300px;display:block;margin-top:6px}
+.tstats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.tstats div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--mute)}
+.tstats b{display:block;font-family:"Geist Mono",monospace;font-weight:500;font-size:15px;color:var(--text)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border:1px solid var(--line2);border-radius:12px;padding:4px;margin-bottom:16px}
+.tabs button{height:40px;border-radius:9px;font-size:14px;font-weight:600;color:var(--dim);transition:all .2s}
+.tabs button.on{background:var(--or);color:#140904}
+.tabs button.on.sell{background:var(--text)}
+.tin{background:var(--bg);border:1px solid var(--line2);border-radius:14px;padding:14px;margin-bottom:10px;transition:border-color .2s}
+.tin:focus-within{border-color:var(--or)}
+.tin small{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:6px}
+.tin div{display:flex;align-items:center;gap:10px}
+.tin input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font-family:"Geist Mono",monospace;font-size:26px;letter-spacing:-.03em}
+.tin div>span{font-family:"Geist Mono",monospace;font-size:13px;color:var(--or2);border:1px solid var(--line2);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.tquick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.tquick button{height:36px;border:1px solid var(--line2);border-radius:10px;font-family:"Geist Mono",monospace;font-size:12px;color:var(--dim)}
+.tquick button:hover{border-color:var(--or);color:var(--text)}
+.trow{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);padding:6px 0}
+.trow b{font-family:"Geist Mono",monospace;font-weight:500;color:var(--text)}
+.tpanel .btn{width:100%;height:52px;min-height:52px;font-size:15px;margin-top:12px}
+.tlog{margin-top:14px;font-family:"Geist Mono",monospace;font-size:12px;color:var(--mute);min-height:54px;display:grid;gap:4px}
+.tlog div{animation:slide .5s var(--ease)}
+.tlog i{font-style:normal;color:var(--ok)}
+.foot-word{background:linear-gradient(180deg,rgba(255,106,31,.22),transparent 80%);-webkit-background-clip:text;background-clip:text}
+.big-tick{background:linear-gradient(100deg,#ffb27a,#ff6a1f 60%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tile-pfp{width:84px;height:84px;border-radius:50%;margin-bottom:22px;box-shadow:0 20px 50px -15px rgba(255,106,31,.8)}
+@media (max-width:960px){.term{grid-template-columns:1fr}.flow{display:none}.how-grid{margin-top:44px}}
+@media (max-width:600px){#chart{min-height:220px;flex-basis:220px}.tstats{grid-template-columns:1fr 1fr}.tpanel{padding:18px;border-radius:20px}}
 @media (max-width:960px){
   .links{display:none}
   .hero{grid-template-columns:1fr;min-height:auto;padding-top:30px}
@@ -271,10 +342,11 @@ footer{padding:80px 0 40px;overflow:hidden}
 <header id="hdr">
   <div class="wrap nav">
     <a href="#" class="logo" aria-label="Veil home">
-      <span class="mark"><svg viewBox="0 0 24 24"><path d="M3 4h4.2L12 15.2 16.8 4H21l-7.2 16h-3.6z" fill="#140904"/></svg></span>
+      <img class="mark" src="logo.png" alt="" width="36" height="36">
       Veil
     </a>
     <nav class="links">
+      <a href="#trade">Trade</a>
       <a href="#how">How it works</a>
       <a href="#coins">Coins</a>
       <a href="#backing">Backing</a>
@@ -289,13 +361,15 @@ footer{padding:80px 0 40px;overflow:hidden}
   </div>
 </header>
 
+<div class="ticker" aria-hidden="true"><div id="tick"></div></div>
 <main>
+<div style="position:relative;overflow:hidden"><div class="aurora"></div><div class="gridbg"></div>
 <div class="wrap">
   <div class="hero">
     <canvas id="field" aria-hidden="true"></canvas>
     <div class="hero-copy">
       <span class="pill"><span class="dot"></span><b>Live soon</b> The first Monero-native launchpad on Solana</span>
-      <h1>Monero <span class="o">privacy</span><br>at Solana <span class="strike">speed.</span></h1>
+      <h1><span class="w" style="animation-delay:.05s">Monero</span> <span class="w" style="animation-delay:.15s"><span class="o">privacy</span></span><br><span class="w" style="animation-delay:.25s">at</span> <span class="w" style="animation-delay:.32s">Solana</span> <span class="w" style="animation-delay:.42s"><span class="strike">speed.</span></span></h1>
       <p class="lede">Trade Solana memecoins straight from your Monero wallet. Launch a coin in one click. Cash out in XMR. No bridge UI, no SOL needed, nobody watching your bags.</p>
       <div class="cta">
         <a class="btn btn-or" href="#launch">Launch a coin</a>
@@ -312,7 +386,39 @@ footer{padding:80px 0 40px;overflow:hidden}
       <div class="ring-label" id="ringLabel">Tap the ring · <b>who signed?</b></div>
     </div>
   </div>
-</div>
+</div></div>
+
+<section id="trade" style="padding-top:70px">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="kicker">Trade</div>
+      <h2>Ape in XMR.<br><em>Leave no prints.</em></h2>
+      <p class="sub">Every coin on Veil is priced in Monero. Type an amount, hit buy, done in about a second.</p>
+    </div>
+    <div class="term">
+      <div class="tpanel spot reveal">
+        <div class="thead">
+          <div class="tcoin"><div class="coin-pfp" style="background:#ff6a1f;color:#140904">G</div><div><b>Ghost Dog</b><small>$GHOST · bonding 82%</small></div></div>
+          <div class="tprice"><b id="tPrice">0.000412</b><small id="tChg">+18.4% · 1h</small></div>
+        </div>
+        <canvas id="chart" aria-label="Example price chart"></canvas>
+        <div class="tstats"><div><b>$412K</b>Market cap</div><div><b id="tVol">1,284 XMR</b>24h volume</div><div><b>3,912</b>Holders</div><div><b>16</b>Ring size</div></div>
+      </div>
+      <div class="tpanel spot reveal">
+        <div class="tabs" id="tTabs"><button class="on" data-s="buy">Buy</button><button data-s="sell">Sell</button></div>
+        <div class="tin"><small><span id="tLblA">You pay</span><span>Balance 12.40 XMR</span></small><div><input id="tAmt" inputmode="decimal" value="1.5" aria-label="Amount"><span id="tUnitA">XMR</span></div></div>
+        <div class="tquick" id="tQuick"><button data-v="0.5">0.5</button><button data-v="1">1</button><button data-v="5">5</button><button data-v="12.4">Max</button></div>
+        <div class="tin"><small><span id="tLblB">You get</span><span>est.</span></small><div><input id="tOut" readonly aria-label="Estimated output"><span id="tUnitB">GHOST</span></div></div>
+        <div class="trow"><span>Fee</span><b>1%</b></div>
+        <div class="trow"><span>Settles in</span><b>~1s on Solana</b></div>
+        <div class="trow"><span>Visible on-chain as</span><b>a fresh wallet</b></div>
+        <button class="btn btn-or" id="tGo">Buy privately</button>
+        <div class="tlog" id="tLog"></div>
+        <p class="note">Example data until launch.</p>
+      </div>
+    </div>
+  </div>
+</section>
 
 <section id="shield">
   <div class="wrap shield">
@@ -326,7 +432,7 @@ footer{padding:80px 0 40px;overflow:hidden}
         <li><span>03</span>Trade any coin on Veil. Withdraw back to XMR any time.</li>
       </ul>
     </div>
-    <div class="console reveal">
+    <div class="spot console reveal">
       <div class="amt-row">
         <div style="flex:1">
           <label for="amt">You deposit</label>
@@ -361,26 +467,30 @@ footer{padding:80px 0 40px;overflow:hidden}
       <h2>From XMR to <em>a coin</em><br>and back.</h2>
       <p class="sub">Veil handles the Solana side for you. You only ever touch Monero.</p>
     </div>
+    <div class="flow reveal" aria-hidden="true">
+      <svg viewBox="0 0 1000 74" preserveAspectRatio="none"><path id="fp" d="M0 52 H1000" stroke="#3a2b21" stroke-width="2" fill="none" stroke-dasharray="3 7"/><path d="M0 52 H1000" stroke="#ff6a1f" stroke-width="2" fill="none" stroke-dasharray="90 910" stroke-linecap="round"><animate attributeName="stroke-dashoffset" from="1000" to="0" dur="3.6s" repeatCount="indefinite"/></path><g fill="#ff6a1f"><circle cx="125" cy="52" r="5"/><circle cx="375" cy="52" r="5"/><circle cx="625" cy="52" r="5"/><circle cx="875" cy="52" r="5"/></g></svg>
+      <span class="tag hot" style="left:12.5%">XMR wallet</span><span class="tag" style="left:37.5%">Solana · ~1s</span><span class="tag" style="left:62.5%">pump.fun</span><span class="tag hot" style="left:87.5%">XMR wallet</span>
+    </div>
     <div class="how-grid">
-      <div class="step reveal">
+      <div class="spot step reveal">
         <span class="n">01</span>
         <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><circle cx="22" cy="22" r="17"/><path d="M22 12v14m-6-6 6 6 6-6M14 32h16" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <h3>Deposit XMR</h3>
         <p>Send to a one-time subaddress. Your balance lands in your Veil account.</p>
       </div>
-      <div class="step reveal">
+      <div class="spot step reveal">
         <span class="n">02</span>
         <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><path d="M24 4 10 25h11l-2 15 15-22H23z" stroke-linejoin="round"/></svg>
         <h3>Trade fast</h3>
         <p>Buy and sell Solana memecoins in about a second, priced straight in XMR.</p>
       </div>
-      <div class="step reveal">
+      <div class="spot step reveal">
         <span class="n">03</span>
         <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="28" height="28" rx="8"/><path d="M22 15v14M15 22h14" stroke-linecap="round"/></svg>
         <h3>Launch a coin</h3>
         <p>Name it, drop a picture, launch. It goes live on pump.fun from a fresh wallet.</p>
       </div>
-      <div class="step reveal">
+      <div class="spot step reveal">
         <span class="n">04</span>
         <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><circle cx="22" cy="22" r="17"/><path d="M22 32V18m-6 6 6-6 6 6M14 12h16" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <h3>Cash out in XMR</h3>
@@ -445,7 +555,7 @@ footer{padding:80px 0 40px;overflow:hidden}
         <li>Your Solana trades run from wallets that aren't yours</li>
       </ul>
     </div>
-    <div class="vault reveal">
+    <div class="spot vault reveal">
       <div class="vault-row"><span>XMR in reserve</span><b id="vRes">0</b></div>
       <div class="vault-row"><span>Balances on Veil</span><b id="vBal">0</b></div>
       <div class="ratio"><i id="vBar"></i></div>
@@ -464,12 +574,12 @@ footer{padding:80px 0 40px;overflow:hidden}
       <p class="sub">Every trade and launch on Veil pays a small fee. It buys and burns $VEIL and pays holders in XMR.</p>
     </div>
     <div class="token">
-      <div class="tile reveal">
-        <div class="big-tick">$VEIL</div>
+      <div class="spot tile reveal">
+        <img class="tile-pfp" src="logo.png" alt="Veil" width="84" height="84"><div class="big-tick">$VEIL</div>
         <p class="sub" style="margin-top:18px">Holders get XMR rewards straight to their Monero address. Hold more, earn more.</p>
         <div class="ca"><span id="caText">CA: launching soon</span><button id="caCopy">Copy</button></div>
       </div>
-      <div class="tile reveal">
+      <div class="spot tile reveal">
         <div class="split">
           <div class="split-row"><div class="top"><span>Buyback &amp; burn</span><b>40%</b></div><div class="bar"><i data-w="40" style="background:var(--or)"></i></div><small>Buys $VEIL off the market and burns it.</small></div>
           <div class="split-row"><div class="top"><span>XMR to holders</span><b>40%</b></div><div class="bar"><i data-w="40" style="background:var(--or2)"></i></div><small>Paid out in Monero, sized by your bag.</small></div>
@@ -567,6 +677,7 @@ fdraw();
 
 /* ---------- ring signature hero ---------- */
 const rc=$('#ring'),rx=rc.getContext('2d');let S=0,t0=performance.now(),hover=-1,sigT=-10,real=0,bursts=[];
+const pimg=new Image();pimg.src='logo.png';
 const N=16;const nodes=Array.from({length:N},(_,i)=>({k:rb(4),pulse:0}));
 function rsize(){const r=rc.getBoundingClientRect();S=r.width;rc.width=rc.height=S*devicePixelRatio;rx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
 rsize();addEventListener('resize',rsize);
@@ -591,9 +702,9 @@ function rdraw(now){
     if(since<2.2){const p=Math.min(1,since*2.2-(i%4)*.08);if(p>0){rx.beginPath();rx.moveTo(x,y);rx.lineTo(x+(c-x)*p,y+(c-y)*p);rx.strokeStyle=`rgba(255,138,76,${.55*(1-since/2.2)})`;rx.lineWidth=1.2;rx.stroke()}}
   });
   // center mark
-  rx.save();rx.translate(c,c);const sc=S*.0042*(1+amp*.12);rx.scale(sc,sc);
-  rx.fillStyle='#ff6a1f';rx.beginPath();rx.arc(0,0,22,0,6.283);rx.fill();
-  rx.fillStyle='#140904';rx.beginPath();rx.moveTo(-12,-10);rx.lineTo(-6.5,-10);rx.lineTo(0,5);rx.lineTo(6.5,-10);rx.lineTo(12,-10);rx.lineTo(2.4,12);rx.lineTo(-2.4,12);rx.closePath();rx.fill();rx.restore();
+  {const pr=S*.105*(1+amp*.1);rx.save();rx.shadowColor='rgba(255,106,31,.8)';rx.shadowBlur=S*.08;rx.beginPath();rx.arc(c,c,pr,0,6.283);rx.fillStyle='#ff6a1f';rx.fill();rx.shadowBlur=0;rx.clip();if(pimg.complete&&pimg.naturalWidth)rx.drawImage(pimg,c-pr,c-pr,pr*2,pr*2);rx.restore();
+  /* counter-rotating inner orbit */
+  for(let i=0;i<32;i++){const a=i/32*6.283-rot*2.2,r2=S*.2;rx.fillStyle=`rgba(255,160,100,${i%4?0.18:0.5})`;rx.beginPath();rx.arc(c+Math.cos(a)*r2,c+Math.sin(a)*r2,i%4?1:1.8,0,6.283);rx.fill()}}
   // nodes
   rx.font=`500 ${Math.max(10,S*.022)}px "Geist Mono",monospace`;rx.textAlign='center';rx.textBaseline='middle';
   nodes.forEach((n,i)=>{const a=i/N*6.283+rot,x=c+Math.cos(a)*R,y=c+Math.sin(a)*R,h=i===hover;
@@ -667,6 +778,38 @@ $$('.sw').forEach(s=>s.addEventListener('click',()=>{s.classList.toggle('on');co
   if(s.dataset.t==='fresh')$('#tagFresh').style.display=on?'':'none';else $('#tagSplit').style.display=on?'':'none'}));
 $('#lf').addEventListener('submit',e=>{e.preventDefault();toast('Launches open soon. Follow us on X.')});
 pv();
+
+
+/* ---------- v2: tilt, spotlight, ticker, terminal ---------- */
+if(!RM){const rw=$('.ring-wrap');addEventListener('pointermove',e=>{const r=rw.getBoundingClientRect();const dx=(e.clientX-(r.left+r.width/2))/innerWidth,dy=(e.clientY-(r.top+r.height/2))/innerHeight;rc.style.transform=`rotateY(${dx*16}deg) rotateX(${-dy*16}deg)`},{passive:true})}
+$$('.spot').forEach(el=>el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect();el.style.setProperty('--mx',(e.clientX-r.left)+'px');el.style.setProperty('--my',(e.clientY-r.top)+'px')}));
+{const T=[['GHOST','+18.4%'],['RING','+6.1%'],['SHADE','-2.3%'],['MASK','+41.0%'],['FOG','-7.8%'],['NOX','+12.9%'],['STEALTH','+3.2%'],['XDOG','+27.5%'],['XMR','ring 16'],['VEIL','soon']];
+ const h=T.map(([a,b])=>`<span><b>$${a}</b><i class="${b[0]==='-'?'d':''}">${b}</i></span>`).join('');$('#tick').innerHTML=h+h+h+h}
+/* chart */
+const ch=$('#chart'),cx=ch.getContext('2d');let cw=0,chh=0,series=[],price=.000412,side='buy',bump=0;
+(function seed(){let p=.00021;for(let i=0;i<140;i++){p*=1+(Math.random()-.41)*.05;series.push(p)}price=series[series.length-1]})();
+function csize(){const r=ch.getBoundingClientRect();cw=r.width;chh=r.height;ch.width=cw*devicePixelRatio;ch.height=chh*devicePixelRatio;cx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);cdraw()}
+function cdraw(){if(!cw)return;cx.clearRect(0,0,cw,chh);const mn=Math.min(...series),mx=Math.max(...series),pad=18,X=i=>i/(series.length-1)*(cw-66),Y=v=>pad+(1-(v-mn)/(mx-mn||1))*(chh-pad*2);
+  cx.strokeStyle='rgba(58,43,33,.6)';cx.lineWidth=1;cx.font='11px "Geist Mono",monospace';cx.fillStyle='#7d6e63';cx.textAlign='left';
+  for(let g=0;g<4;g++){const v=mn+(mx-mn)*g/3,y=Y(v);cx.setLineDash([2,6]);cx.beginPath();cx.moveTo(0,y);cx.lineTo(cw-66,y);cx.stroke();cx.fillText(v.toFixed(6),cw-60,y+4)}
+  cx.setLineDash([]);cx.beginPath();series.forEach((v,i)=>i?cx.lineTo(X(i),Y(v)):cx.moveTo(X(i),Y(v)));
+  cx.strokeStyle='#ff6a1f';cx.lineWidth=2.2;cx.lineJoin='round';cx.shadowColor='rgba(255,106,31,.7)';cx.shadowBlur=14;cx.stroke();cx.shadowBlur=0;
+  cx.lineTo(X(series.length-1),chh);cx.lineTo(0,chh);cx.closePath();const g=cx.createLinearGradient(0,0,0,chh);g.addColorStop(0,'rgba(255,106,31,.28)');g.addColorStop(1,'rgba(255,106,31,0)');cx.fillStyle=g;cx.fill();
+  const lx=X(series.length-1),ly=Y(series[series.length-1]);const pu=(performance.now()/600)%1;
+  cx.beginPath();cx.arc(lx,ly,4+pu*12,0,6.283);cx.fillStyle=`rgba(255,106,31,${.35*(1-pu)})`;cx.fill();cx.beginPath();cx.arc(lx,ly,4,0,6.283);cx.fillStyle='#ffb27a';cx.fill()}
+function ctick(){let d=(Math.random()-.46)*.022+bump;bump*=.5;price=series[series.length-1]*(1+d);series.push(price);series.shift();
+  $('#tPrice').textContent=price.toFixed(6);const c=(price/series[80]-1)*100;const e=$('#tChg');e.textContent=(c>=0?'+':'')+c.toFixed(1)+'% · 1h';e.style.color=c>=0?'var(--ok)':'var(--or2)';tupd()}
+addEventListener('resize',csize);new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){csize();o.disconnect()}}).observe(ch);
+if(!RM){setInterval(ctick,900);(function loop(){cdraw();requestAnimationFrame(loop)})()}
+const tAmt=$('#tAmt');
+function tupd(){const v=parseFloat(tAmt.value.replace(',','.'))||0;$('#tOut').value=side==='buy'?Math.round(v/price*.99).toLocaleString():(v*price*.99).toFixed(4)}
+tAmt.addEventListener('input',()=>{tAmt.value=tAmt.value.replace(/[^0-9.,]/g,'');tupd()});
+$('#tQuick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tAmt.value=side==='buy'?b.dataset.v:String(Math.round(b.dataset.v*2000));tupd()});
+$('#tTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;side=b.dataset.s;$$('#tTabs button').forEach(x=>x.className=x===b?'on '+(side==='sell'?'sell':''):'');
+  const buy=side==='buy';$('#tLblA').textContent=buy?'You pay':'You sell';$('#tUnitA').textContent=buy?'XMR':'GHOST';$('#tUnitB').textContent=buy?'GHOST':'XMR';tAmt.value=buy?'1.5':'5000';$('#tGo').textContent=buy?'Buy privately':'Sell to XMR';tupd()});
+$('#tGo').addEventListener('click',()=>{const buy=side==='buy';bump=buy?.05:-.04;const l=$('#tLog');const d=document.createElement('div');
+  d.innerHTML=`<i>✓</i> ${buy?'bought':'sold'} ${buy?$('#tOut').value+' GHOST':tAmt.value+' GHOST'} · via ${rb(4)}…${rb(4)} · ring 16`;l.prepend(d);while(l.children.length>3)l.lastChild.remove();toast(buy?'Example buy filled in 0.9s':'Example sell filled in 0.8s')});
+tupd();
 
 /* ---------- faq ---------- */
 $$('.q button').forEach(b=>b.addEventListener('click',()=>{const q=b.parentElement,o=q.classList.contains('open');$$('.q').forEach(x=>x.classList.remove('open'));if(!o)q.classList.add('open')}));

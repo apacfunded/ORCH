@@ -1021,7 +1021,7 @@ async function fireTogether(s, job, save, prepare, doneState) {
   await save();
   const ready = [];
   await Promise.all(rows.map(async (row) => {
-    try { ready.push({ row, p: await prepareRetry(s, prepare, row) }); }
+    try { ready.push({ row, p: await withTimeout(prepareRetry(s, prepare, row), 25000, 'Building the trade took too long (over 25s). Try again.') }); }
     catch (e) { row.state = 'failed'; row.error = e.message; }
   }));
   for (const { row } of ready) row.state = job.side === 'sell' ? 'selling' : 'buying';
@@ -1045,6 +1045,21 @@ async function fireTogether(s, job, save, prepare, doneState) {
 // Sells don't wait for each other: every wallet's sell is sent the moment it is built and checked, instead
 // of holding all of them until the slowest wallet is ready. One status check per tick covers every wallet
 // still open, and each signed sell is re-sent until it lands.
+// A trade only counts as running while this page is actually running it. The job is kept in the tab's
+// session storage, which outlives a reload; a reload (or the browser killing the tab's work) mid-trade left
+// it marked unfinished forever, so every later trade was refused with "A trade is already running". A job
+// from an earlier page load, or one stuck for 3 minutes, is now closed instead, with its unfinished wallets
+// marked to be checked on Solscan.
+const RUN_ID = crypto.randomUUID();
+async function tradeFree() {
+  const cur = await session.get('job_buy');
+  if (!cur || cur.done) return;
+  if (cur.run === RUN_ID && Date.now() - (cur.startedAt || 0) < 180000) throw new Error('A trade is already running. Wait for it to finish.');
+  for (const r of cur.rows || []) if (!['sold', 'bought', 'failed', 'skipped', 'done', 'launched'].includes(r.state)) { r.state = 'failed'; r.error = r.signature ? 'Unknown: the page was reloaded before this confirmed. Check Solscan.' : 'Not sent: the page was reloaded first'; }
+  cur.done = true; cur.stale = true;
+  await session.set('job_buy', cur);
+}
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what)), ms))]);
 async function fireEach(s, job, save, prepare, doneState) {
   const rows = job.rows.filter(r => r.state === 'waiting');
   for (const r of rows) r.state = 'preparing';
@@ -1061,7 +1076,7 @@ async function fireEach(s, job, save, prepare, doneState) {
   const fire = async (row) => {
     for (;;) {
       try {
-        const p = await prepare(row);
+        const p = await withTimeout(prepare(row), 25000, 'Building the trade took too long (over 25s). Try again.');
         row.state = job.side === 'sell' ? 'selling' : 'buying'; row.route = p.route; if (p.solChange != null) row.solChange = p.solChange;
         row.signature = await S.sendRawTx(s.rpc, p.signed, { skipPreflight: true, maxRetries: 0 });
         open.set(row.signature, { row, signed: p.signed, at: Date.now(), resent: Date.now() });
@@ -1074,7 +1089,8 @@ async function fireEach(s, job, save, prepare, doneState) {
     }
   };
   for (const row of rows) fire(row).finally(() => { pending--; saveSoon(); });
-  while (pending > 0 || open.size) {
+  const hardStop = Date.now() + 150000;
+  while ((pending > 0 || open.size) && Date.now() < hardStop) {
     await sleep(open.size ? 250 : 60);
     const sigs = [...open.keys()];
     for (let i = 0; i < sigs.length; i += 256) {
@@ -1096,6 +1112,7 @@ async function fireEach(s, job, save, prepare, doneState) {
       else if (now - e.resent >= 1500) { e.resent = now; S.sendRawTx(s.rpc, e.signed, { skipPreflight: true, maxRetries: 0 }).catch(() => {}); }
     }
   }
+  for (const r of rows) if (!['failed', 'skipped', doneState].includes(r.state)) { r.state = 'failed'; r.error ||= r.signature ? 'Unknown: not confirmed in time. Check Solscan.' : 'Timed out'; }
   if (saving) await saving;
   await save();
 }
@@ -1117,7 +1134,7 @@ async function lockedFor(s, mint) {
   return out;
 }
 async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
-  { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
+  await tradeFree();
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   if (!addresses.length) throw new Error('Pick at least one wallet');
   pct = Number(pct);
@@ -1126,7 +1143,7 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
   // Every wallet's bag in one or two batched requests (was one request per wallet).
   const fastToks = async () => { const h = await cdHoldings(s, mint, addresses, true); return Object.fromEntries(addresses.map(a => [a, { raw: h.holdings[a] || '0', decimals: h.decimals }])); };
   const [bal, toks] = await Promise.all([balances(s.rpc, addresses), fastToks().catch(() => tokenBalances(s.rpc, mint, addresses))]);
-  const job = { side: 'sell', pct, mint, startedAt: Date.now(), done: false, rows: [] };
+  const job = { side: 'sell', pct, mint, run: RUN_ID, startedAt: Date.now(), done: false, rows: [] };
   const locked = await lockedFor(s, mint);
   if (addresses.every(a => locked.has(a))) throw new Error(addresses.length === 1 ? locked.get(addresses[0]) : 'Every wallet picked is locked and never sells');
   for (const a of addresses) {
@@ -1151,12 +1168,12 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
 }
 
 async function runBuy({ mint, addresses, mode, amount, route, amounts, fast }) {
-  { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
+  await tradeFree();
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   if (!addresses.length) throw new Error('Pick at least one wallet');
   const s = { ...(await settings()), ...(route ? { buyRoute: route } : {}) };
   const bal = await balances(s.rpc, addresses);
-  const job = { side: 'buy', mint, startedAt: Date.now(), done: false, rows: [] };
+  const job = { side: 'buy', mint, run: RUN_ID, startedAt: Date.now(), done: false, rows: [] };
   for (const a of addresses) {
     const have = BigInt(bal[a]);
     let lamports;
@@ -1342,7 +1359,7 @@ async function launchShare(s, job, dev, mint, rows, gasLamports, save) {
 }
 
 async function runLaunch(msg) {
-  { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
+  await tradeFree();
   const name = String(msg.name || '').trim(), symbol = String(msg.symbol || '').trim().replace(/^\$/, '');
   if (!name) throw new Error('Give the coin a name');
   if (!symbol) throw new Error('Give the coin a ticker');
@@ -1380,7 +1397,7 @@ async function runLaunch(msg) {
   const mintSeed = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey)).slice(16);
   const mint = b58.encode(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
 
-  const job = { side: 'launch', mint, name, symbol, startedAt: Date.now(), done: false, stage: 'uploading', rows: [] };
+  const job = { side: 'launch', mint, name, symbol, run: RUN_ID, startedAt: Date.now(), done: false, stage: 'uploading', rows: [] };
   job.rows.push({ address: dev, role: 'dev', lamports: devLamports.toString(), state: 'waiting' });
   for (const x of block0) job.rows.push({ address: x.address, role: 'block0', lamports: x.lamports.toString(), state: 'waiting' });
   for (const x of after) {
@@ -1843,7 +1860,7 @@ async function cdTick(cd) {
 // that wallet sells in a single transaction. Far fewer transactions than selling from each wallet.
 async function cdConsolidate(cd, { to, addresses, sellPct }) {
   if (!b58.isAddress(to)) throw new Error('Pick the wallet to gather the coin into');
-  { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
+  await tradeFree();
   const pct = Number(sellPct) || 0;
   if (pct < 0 || pct > 100) throw new Error('Sell percent must be 0 to 100');
   const s = await settings();
@@ -1892,7 +1909,7 @@ async function cdConsolidate(cd, { to, addresses, sellPct }) {
 // wallet with the biggest bag, top it up from the others only if it doesn't hold enough, and sell the whole
 // amount from it in one transaction. Often no transfer is needed at all.
 async function cdSellVia(cd, { addresses, supplyPct, pct }) {
-  { const cur = await session.get('job_buy'); if (cur && !cur.done) throw new Error('A trade is already running. Wait for it to finish.'); }
+  await tradeFree();
   const s = await settings();
   const locked = await lockedFor(s, cd.mint);
   const addrs = [...new Set((addresses?.length ? addresses : cd.wallets).filter(a => b58.isAddress(a) && !locked.has(a)))];

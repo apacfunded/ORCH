@@ -213,7 +213,8 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
   .hd .wrap{gap:12px}
   .sec{padding:90px 0}
   .hint{left:24px;right:auto;text-align:left;bottom:30px}
-  .hero .wrap{padding-top:40px;padding-bottom:110px}
+  .hero{align-items:flex-end}.hero .wrap{padding-top:330px;padding-bottom:110px}
+  .hint b{font-size:18px}
   .mk{grid-template-columns:1fr}
   .stat{padding:22px 18px}
   .kv{grid-template-columns:1fr 1fr}.kv div:last-child{grid-column:span 2}
@@ -450,7 +451,7 @@ var H={cv:$("hc"),n:[],e:[],adj:[],p:[],shots:[],sparks:[],rx:-.45,ry:.6,tx:-.45
   for(x=0;x<N;x++)for(y=0;y<N;y++)for(z=0;z<N;z++){var a=id(x,y,z);
     [[1,0,0],[0,1,0],[0,0,1]].forEach(function(d){var X=x+d[0],Y=y+d[1],Z=z+d[2];if(X<N&&Y<N&&Z<N){var b=id(X,Y,Z);H.e.push([a,b]);H.adj[a].push(b);H.adj[b].push(a)}})}})();
 function hSize(){var r=H.cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);H.w=r.width;H.h=r.height;H.cv.width=r.width*d;H.cv.height=r.height*d;H.x=H.cv.getContext("2d");H.x.setTransform(d,0,0,d,0,0);
-  var mob=H.w<720;H.cx=mob?H.w*.5:H.w*.68;H.cy=mob?H.h*.3:H.h*.5;H.sc=Math.min(H.w,H.h)*(mob?.075:.088)}
+  var mob=H.w<720;H.cx=mob?H.w*.5:H.w*.68;H.cy=mob?Math.min(H.h*.24,200):H.h*.5;H.sc=Math.min(H.w,H.h)*(mob?.062:.088)}
 function proj(p){var cy=Math.cos(H.ry),sy=Math.sin(H.ry),cx=Math.cos(H.rx),sx=Math.sin(H.rx);
   var x=p.x*cy-p.z*sy,z=p.x*sy+p.z*cy,y=p.y*cx-z*sx;z=p.y*sx+z*cx;var f=9/(9+z);return {x:H.cx+x*H.sc*f,y:H.cy+y*H.sc*f,z:z,f:f}}
 function pulse(dir,val){if(H.p.length>40)return;var s=Math.floor(Math.random()*H.n.length);H.p.push({a:s,b:H.adj[s][Math.floor(Math.random()*H.adj[s].length)],t:0,hops:3+Math.floor(Math.min(6,Math.log10(Math.max(10,val)))),dir:dir})}

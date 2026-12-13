@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Veil — Monero privacy at Solana speed</title>
 <meta name="description" content="The first Monero-native launchpad on Solana. Trade memecoins from your Monero wallet, launch coins, cash out in XMR.">
-<meta name="theme-color" content="#0b0806">
+<meta name="theme-color" content="#050505">
 <link rel="icon" type="image/png" href="logo.png">
 <meta property="og:title" content="Veil — Monero privacy at Solana speed">
 <meta property="og:description" content="The first Monero-native launchpad on Solana.">
@@ -13,327 +13,323 @@
 <meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#0b0806; --bg2:#120d0a; --card:#17110d; --line:#2a1f18; --line2:#3a2b21;
-  --text:#f6ece4; --dim:#b3a397; --mute:#7d6e63;
+  color-scheme:dark;
+  --bg:#050505; --s1:#0b0b0b; --s2:#121212; --s3:#191919;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
+  --tx:#f4f4f2; --dim:#a6a6a1; --mute:#7d7d78;
   --or:#ff6a1f; --or2:#ff8a4c; --orsoft:rgba(255,106,31,.12);
-  --ok:#3ddc97;
-  --r:18px;
-  --ease:cubic-bezier(.2,.7,.1,1);
+  --ok:#3ecf8e; --bad:#f2705f;
+  --f:Geist,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --m:"Geist Mono",ui-monospace,Menlo,monospace;
+  --e:cubic-bezier(.2,.7,.2,1);
 }
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font-family:Sora,system-ui,sans-serif;font-weight:400;font-size:16px;line-height:1.55;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px;overflow-x:clip}
+body{background:var(--bg);color:var(--tx);font:400 16px/1.55 var(--f);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
-.mono{font-family:"Geist Mono",ui-monospace,monospace}
-.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
-::selection{background:var(--or);color:#0b0806}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--or2);outline-offset:2px;border-radius:8px}
+::selection{background:var(--or);color:#0a0502}
+.mono{font-family:var(--m)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
 
 /* header */
-header{position:sticky;top:0;z-index:50;background:rgba(11,8,6,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid transparent;transition:border-color .3s}
-header.scrolled{border-bottom-color:var(--line)}
-.nav{display:flex;align-items:center;justify-content:space-between;height:68px;gap:20px}
-.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:20px;letter-spacing:-.02em}
-.mark{width:36px;height:36px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 6px 20px -6px rgba(255,106,31,.7)}
-.mark svg{width:20px;height:20px}
-.links{display:flex;gap:28px;font-size:14px;color:var(--dim)}
-.links a{transition:color .2s}.links a:hover{color:var(--text)}
-.nav-r{display:flex;gap:10px;align-items:center}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:12px;font-size:14px;font-weight:600;transition:transform .2s var(--ease),background .2s,border-color .2s}
-.btn:active{transform:scale(.97)}
-.btn-or{background:var(--or);color:#140904}
+header{position:sticky;top:0;z-index:50;background:rgba(5,5,5,.94);border-bottom:1px solid transparent;transition:border-color .25s}
+header.on{border-bottom-color:var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;letter-spacing:-.02em;min-height:44px}
+.logo img{width:28px;height:28px;border-radius:8px}
+.links{display:flex;gap:4px;font-size:14px;color:var(--dim)}
+.links a{padding:10px 12px;border-radius:8px;transition:color .2s,background .2s}
+.links a:hover{color:var(--tx);background:var(--s2)}
+.nav-r{display:flex;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:10px;font-size:14px;font-weight:600;white-space:nowrap;transition:background .2s,border-color .2s,transform .15s var(--e)}
+.btn:active{transform:scale(.98)}
+.btn-or{background:var(--or);color:#0a0502}
 .btn-or:hover{background:var(--or2)}
-.btn-ghost{border:1px solid var(--line2);color:var(--text)}
-.btn-ghost:hover{border-color:var(--or)}
-.icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line2);display:grid;place-items:center}
-.icon-btn:hover{border-color:var(--or)}
+.btn-2{background:var(--s2);border:1px solid var(--line2)}
+.btn-2:hover{background:var(--s3)}
+.btn-lg{height:50px;padding:0 24px;font-size:15px;border-radius:12px}
+.icon{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:var(--dim);transition:color .2s,background .2s}
+.icon:hover{color:var(--tx);background:var(--s2)}
 
 /* hero */
-.hero{position:relative;min-height:calc(100vh - 68px);display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:20px;padding:40px 0 60px}
-#field{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.hero-copy{position:relative;z-index:2}
-.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:999px;padding:6px 14px 6px 8px;font-size:13px;color:var(--dim);background:rgba(23,17,13,.7)}
-.pill b{background:var(--orsoft);color:var(--or2);border-radius:999px;padding:2px 8px;font-weight:600;font-size:12px}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(61,220,151,.6);animation:ping 2s infinite}
-@keyframes ping{70%{box-shadow:0 0 0 8px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
-h1{font-size:clamp(44px,6.4vw,86px);line-height:.98;letter-spacing:-.045em;font-weight:600;margin:22px 0 22px}
-h1 .o{color:var(--or)}
-h1 .strike{position:relative;color:var(--dim);font-weight:300}
-.lede{font-size:18px;color:var(--dim);max-width:520px;margin-bottom:30px}
-.cta{display:flex;gap:12px;flex-wrap:wrap}
-.cta .btn{height:52px;padding:0 26px;font-size:15px}
-.hero-stats{display:flex;gap:34px;margin-top:44px;flex-wrap:wrap}
-.hero-stats div{font-size:13px;color:var(--mute)}
-.hero-stats b{display:block;font-family:"Geist Mono",monospace;font-weight:500;font-size:22px;color:var(--text);letter-spacing:-.02em}
+.hero{position:relative;text-align:center;padding:84px 0 56px}
+.hero::before{content:"";position:absolute;left:50%;top:-80px;width:min(900px,100%);height:520px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(255,106,31,.13),transparent);pointer-events:none}
+.hero>*{position:relative}
+.pill{white-space:nowrap;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border:1px solid var(--line2);border-radius:999px;font-size:13px;color:var(--dim);background:var(--s1)}
+.pill i{width:6px;height:6px;border-radius:50%;background:var(--or)}
+h1{font-size:clamp(40px,7vw,80px);line-height:1;letter-spacing:-.045em;font-weight:600;margin:24px auto 20px;max-width:900px}
+h1 span{color:var(--mute)}
+.lede{font-size:clamp(16px,1.6vw,19px);color:var(--dim);max-width:560px;margin:0 auto 32px}
+.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.up{opacity:0;transform:translateY(14px);animation:up .8s var(--e) forwards}
+@keyframes up{to{opacity:1;transform:none}}
 
-.ring-wrap{position:relative;z-index:2;aspect-ratio:1;width:100%;max-width:560px;justify-self:center}
-#ring{width:100%;height:100%;display:block;cursor:pointer;touch-action:manipulation}
-.ring-label{position:absolute;left:50%;bottom:-2%;transform:translateX(-50%);font-size:12px;color:var(--mute);white-space:nowrap;text-align:center}
-.ring-label b{color:var(--or2);font-weight:500}
+/* stats strip */
+.strip{display:grid;grid-template-columns:repeat(3,1fr);max-width:640px;margin:52px auto 0;border:1px solid var(--line);border-radius:14px;background:var(--s1)}
+.strip div{padding:16px 12px;font-size:13px;color:var(--mute)}
+.strip div+div{border-left:1px solid var(--line)}
+.strip b{display:block;font:500 20px/1.3 var(--m);color:var(--tx);letter-spacing:-.02em}
+
+/* desk */
+.desk{border:1px solid var(--line);border-radius:18px;background:var(--s1);overflow:hidden;display:grid;grid-template-columns:232px 1fr 320px;text-align:left}
+.dl{border-right:1px solid var(--line);display:flex;flex-direction:column}
+.dl-h,.dt-h{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mute);font-family:var(--m);letter-spacing:.06em;text-transform:uppercase}
+.crow{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;width:100%;min-height:54px;padding:0 16px;text-align:left;border-bottom:1px solid var(--line);transition:background .2s}
+.crow:hover{background:var(--s2)}
+.crow.on{background:var(--s2);box-shadow:inset 2px 0 0 var(--or)}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;color:#0a0502;flex:none}
+.crow b{display:block;font-size:14px;font-weight:600;line-height:1.2}
+.crow small{font-size:12px;color:var(--mute)}
+.chg{font:500 12px var(--m);color:var(--ok)}
+.chg.d{color:var(--bad)}
+.dc{padding:18px 20px 16px;display:flex;flex-direction:column}
+.dc-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dc-coin{display:flex;align-items:center;gap:12px}
+.dc-coin .av{width:40px;height:40px;font-size:16px}
+.dc-coin b{display:block;font-size:17px;font-weight:600;letter-spacing:-.02em;line-height:1.25}
+.dc-coin small{font:12px var(--m);color:var(--mute)}
+.dc-price{text-align:right}
+.dc-price b{display:block;font:500 22px/1.25 var(--m);letter-spacing:-.03em}
+.dc-price small{font:12px var(--m)}
+.chartbox{position:relative;margin-top:10px;flex:1;min-height:290px}
+#chart{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:pan-y}
+.dstats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);margin:12px -20px -16px}
+.dstats div{padding:12px 20px;font-size:12px;color:var(--mute)}
+.dstats div+div{border-left:1px solid var(--line)}
+.dstats b{display:block;font:500 14px var(--m);color:var(--tx)}
+.dt{border-left:1px solid var(--line);display:flex;flex-direction:column}
+.dt-b{padding:16px;display:flex;flex-direction:column;flex:1}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:12px}
+.tabs button{height:38px;border-radius:7px;font-size:14px;font-weight:600;color:var(--mute);transition:background .2s,color .2s}
+.tabs button.on{background:var(--s3);color:var(--tx)}
+.tin{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;transition:border-color .2s}
+.tin:focus-within{border-color:var(--or)}
+.tin small{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:4px}
+.tin div{display:flex;align-items:center;gap:10px}
+.tin input{flex:1;background:none;border:0;outline:0;font:500 24px var(--m);letter-spacing:-.03em;width:100%}
+.tin div span{font:500 12px var(--m);color:var(--dim);background:var(--s2);border-radius:6px;padding:4px 8px}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.quick button{height:36px;border:1px solid var(--line);border-radius:8px;font:12px var(--m);color:var(--dim);transition:border-color .2s,color .2s}
+.quick button:hover{border-color:var(--line2);color:var(--tx)}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mute);padding:5px 0}
+.kv b{font:500 13px var(--m);color:var(--tx);text-align:right}
+.dt .btn{width:100%;height:48px;margin-top:12px;font-size:15px}
+.log{margin-top:10px;font:12px/1.5 var(--m);color:var(--mute);min-height:36px}
+.log i{font-style:normal;color:var(--ok)}
+.log div{animation:up .4s var(--e) both}
+.tape{grid-column:1/-1;border-top:1px solid var(--line);height:44px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 16px;font:12px var(--m);color:var(--mute)}
+.tape span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tape #tapeTx{animation:up .4s var(--e) both}
+.tape b{font-weight:500;color:var(--tx)}
+.tape em{font-style:normal;color:var(--ok)}
+.tape em.s{color:var(--or2)}
+.ex{font:12px var(--m);color:var(--mute);margin-top:12px}
 
 /* sections */
-section{position:relative;padding:110px 0}
-.kicker{font-family:"Geist Mono",monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--or);margin-bottom:16px}
-h2{font-size:clamp(34px,4.4vw,58px);line-height:1.02;letter-spacing:-.04em;font-weight:600;margin-bottom:18px}
-h2 em{font-style:normal;color:var(--or)}
-.sub{color:var(--dim);font-size:17px;max-width:560px}
-.reveal{opacity:0;transform:translateY(26px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
-.reveal.in{opacity:1;transform:none}
-
-/* shield demo */
-.shield{display:grid;grid-template-columns:1fr 1.15fr;gap:50px;align-items:center}
-.console{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:28px;box-shadow:0 30px 80px -40px rgba(255,106,31,.25)}
-.amt-row{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line2);padding-bottom:18px}
-.amt-row label{font-size:13px;color:var(--mute);display:block;width:100%}
-#amt{width:100%;background:none;border:0;outline:0;color:var(--text);font-family:Sora;font-weight:600;font-size:64px;letter-spacing:-.04em;line-height:1}
-.amt-unit{font-family:"Geist Mono";font-size:22px;color:var(--or)}
-.chips{display:flex;gap:8px;margin:16px 0 22px;flex-wrap:wrap}
-.chip{height:36px;padding:0 14px;border:1px solid var(--line2);border-radius:999px;font-size:13px;color:var(--dim);font-family:"Geist Mono"}
-.chip:hover,.chip.on{border-color:var(--or);color:var(--text)}
-.addr-box{background:var(--bg);border:1px dashed var(--line2);border-radius:14px;padding:16px;margin-bottom:18px}
-.addr-box small{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:8px}
-#addr{font-family:"Geist Mono";font-size:13px;line-height:1.6;word-break:break-all;color:var(--dim);min-height:63px}
-#addr i{font-style:normal;color:var(--or2)}
-.meters{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
-.meter{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px}
-.meter small{display:block;font-size:12px;color:var(--mute)}
-.meter b{font-family:"Geist Mono";font-weight:500;font-size:17px}
-.console .btn{width:100%;height:52px;font-size:15px}
-.steps-mini{list-style:none;margin-top:28px;display:grid;gap:14px}
-.steps-mini li{display:flex;gap:14px;align-items:flex-start;color:var(--dim)}
-.steps-mini li span{flex:none;width:28px;height:28px;border-radius:8px;background:var(--orsoft);color:var(--or2);display:grid;place-items:center;font-family:"Geist Mono";font-size:13px}
+section{padding:104px 0 0}
+.sh{max-width:620px;margin-bottom:36px}
+.k{font:12px var(--m);letter-spacing:.1em;text-transform:uppercase;color:var(--or2);margin-bottom:14px}
+h2{font-size:clamp(28px,4vw,46px);line-height:1.05;letter-spacing:-.035em;font-weight:600;margin-bottom:14px;text-wrap:balance}
+.sub{color:var(--dim);font-size:16px;max-width:540px}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .7s var(--e),transform .7s var(--e)}
+.rv.in{opacity:1;transform:none}
+.card{border:1px solid var(--line);border-radius:18px;background:var(--s1)}
 
 /* how */
-.how-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:50px}
-.step{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:26px 22px 24px;position:relative;overflow:hidden;transition:border-color .3s,transform .4s var(--ease)}
-.step:hover{border-color:var(--line2);transform:translateY(-4px)}
-.step .n{font-family:"Geist Mono";font-size:12px;color:var(--mute)}
-.step svg{width:44px;height:44px;margin:26px 0 22px;color:var(--or)}
-.step h3{font-size:20px;font-weight:600;letter-spacing:-.02em;margin-bottom:8px}
+.how{display:grid;grid-template-columns:repeat(4,1fr)}
+.step{padding:26px 24px 28px}
+.step+.step{border-left:1px solid var(--line)}
+.step .n{font:12px var(--m);color:var(--mute)}
+.step svg{display:block;width:28px;height:28px;margin:28px 0 16px;color:var(--or)}
+.step h3{font-size:17px;font-weight:600;letter-spacing:-.02em;margin-bottom:6px}
 .step p{font-size:14px;color:var(--dim)}
+.works{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;font-size:13px;color:var(--mute)}
+.works span{height:32px;display:inline-flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:999px;color:var(--dim)}
 
-/* nosol */
-.nosol{background:var(--or);color:#160a04;border-radius:32px;padding:70px 60px;display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;overflow:hidden;position:relative}
-.nosol h2{color:#160a04}
-.nosol h2 em{color:#fff4ec}
-.nosol p{font-size:17px;max-width:470px;color:#3a1a08}
-.wallets{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.wallet{background:#160a04;color:var(--text);border-radius:16px;padding:18px;display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600}
-.wallet span{width:36px;height:36px;border-radius:10px;background:#2a160b;display:grid;place-items:center;font-family:"Geist Mono";color:var(--or2);font-size:13px;flex:none}
-.wallet small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+/* private */
+.priv{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}
+.tile{padding:26px}
+.tile h3{font-size:19px;font-weight:600;letter-spacing:-.02em;margin-bottom:6px}
+.tile>p{font-size:14px;color:var(--dim);margin-bottom:20px;max-width:440px}
+.amt{display:flex;align-items:baseline;gap:10px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.amt input{flex:1;background:none;border:0;outline:0;font:600 48px/1 var(--f);letter-spacing:-.04em;width:100%}
+.amt span{font:500 16px var(--m);color:var(--or2)}
+.chips{display:flex;gap:6px;margin:14px 0 16px;flex-wrap:wrap}
+.chip{height:36px;min-width:56px;padding:0 14px;border:1px solid var(--line);border-radius:999px;font:13px var(--m);color:var(--dim);transition:border-color .2s,color .2s,background .2s}
+.chip:hover{border-color:var(--line2);color:var(--tx)}
+.chip.on{background:var(--s3);border-color:var(--line2);color:var(--tx)}
+.addr{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.addr small{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:8px}
+#addr{font:12px/1.65 var(--m);word-break:break-all;color:var(--dim);min-height:60px}
+#addr i{font-style:normal;color:var(--or2)}
+.tile .btn{width:100%;height:48px}
+.rstack{display:grid;gap:16px;grid-template-rows:auto 1fr}
+.ringt{display:grid;grid-template-columns:132px 1fr;gap:22px;align-items:center}
+#ring{width:132px;height:132px;display:block;cursor:pointer}
+#ring circle.nd{fill:var(--s3);stroke:var(--line2);stroke-width:1;transition:fill .3s,stroke .3s}
+#ring line{stroke:var(--or);stroke-width:1;opacity:0}
+#ring.sig line{animation:spoke 1.3s var(--e) both}
+#ring.sig circle.nd{animation:nd 1.3s var(--e) both}
+@keyframes spoke{0%{opacity:0;stroke-dashoffset:40}35%{opacity:.8}100%{opacity:0;stroke-dashoffset:0}}
+@keyframes nd{35%{fill:var(--or);stroke:var(--or)}100%{fill:var(--s3)}}
+.ringt p{font-size:14px;color:var(--dim);margin:0 0 12px}
+.ringt .ghost{height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;font-size:13px;font-weight:600;transition:background .2s}
+.ringt .ghost:hover{background:var(--s2)}
+.vrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--dim)}
+.vrow b{font:500 15px var(--m);color:var(--tx)}
+.ratio{height:6px;border-radius:6px;background:var(--s3);margin:16px 0 14px;overflow:hidden}
+.ratio i{display:block;height:100%;width:0;background:var(--or);border-radius:6px;transition:width 1.6s var(--e)}
+.vk{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px 4px 4px 14px;font:12px var(--m);color:var(--mute)}
+.vk button,.ca button{flex:none;height:36px;padding:0 12px;border-radius:7px;background:var(--s3);font:600 13px var(--f);color:var(--tx);transition:background .2s}
+.vk button:hover,.ca button:hover{background:#242424}
 
-/* feed */
-.dark{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.feed-head{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;flex-wrap:wrap;margin-bottom:40px}
-.counter{font-family:"Geist Mono";font-size:clamp(40px,5vw,64px);font-weight:500;letter-spacing:-.04em;color:var(--or)}
-.counter small{display:block;font-family:Sora;font-size:13px;color:var(--mute);letter-spacing:0}
-.feed{border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--bg)}
-.feed-row{display:grid;grid-template-columns:90px 1.3fr 1fr 1fr 110px;gap:14px;align-items:center;padding:14px 22px;border-bottom:1px solid var(--line);font-size:14px;animation:slide .6s var(--ease)}
-.feed-row.h{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-family:"Geist Mono";animation:none;background:var(--bg2)}
-@keyframes slide{from{opacity:0;transform:translateY(-14px);background:var(--orsoft)}to{opacity:1;transform:none}}
-.side{font-family:"Geist Mono";font-size:12px;padding:3px 10px;border-radius:999px;justify-self:start}
-.side.b{background:rgba(61,220,151,.12);color:var(--ok)}
-.side.s{background:var(--orsoft);color:var(--or2)}
-.masked{font-family:"Geist Mono";color:var(--dim)}
-.ringsz{display:flex;gap:2px}
-.ringsz i{width:4px;height:14px;border-radius:2px;background:var(--line2)}
-.ringsz i.r{background:var(--or)}
-.note{font-size:12px;color:var(--mute);margin-top:14px;font-family:"Geist Mono"}
-
-/* coins */
-.coins{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px}
-.coin{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:16px;transition:transform .4s var(--ease),border-color .3s}
-.coin:hover{transform:translateY(-4px);border-color:var(--or)}
-.coin-top{display:flex;gap:14px;align-items:center}
-.coin-pfp{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-weight:600;font-size:20px;flex:none}
-.coin-top b{display:block;font-size:17px;letter-spacing:-.02em}
-.coin-top small{color:var(--mute);font-family:"Geist Mono";font-size:12px}
-.coin-bar{height:6px;border-radius:9px;background:var(--line);overflow:hidden}
-.coin-bar i{display:block;height:100%;background:var(--or);border-radius:9px;width:0;transition:width 1.6s var(--ease)}
-.coin-meta{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
-.coin-meta b{font-family:"Geist Mono";font-weight:500;color:var(--text)}
-
-/* backing */
-.backing{display:grid;grid-template-columns:1fr 1fr;gap:50px;align-items:center}
-.vault{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:30px}
-.vault-row{display:flex;justify-content:space-between;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--dim)}
-.vault-row:last-of-type{border-bottom:0}
-.vault-row b{font-family:"Geist Mono";font-weight:500;color:var(--text);font-size:16px}
-.ratio{height:14px;border-radius:9px;background:var(--line);margin:6px 0 22px;position:relative;overflow:hidden}
-.ratio i{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(135deg,var(--or) 0 10px,var(--or2) 10px 20px);border-radius:9px;transition:width 2s var(--ease);animation:stripes 1.2s linear infinite;background-size:28px 28px}
-@keyframes stripes{to{background-position:28px 0}}
-.viewkey{background:var(--bg);border:1px solid var(--line2);border-radius:12px;padding:14px;font-family:"Geist Mono";font-size:12px;color:var(--dim);word-break:break-all;display:flex;gap:12px;align-items:center;justify-content:space-between}
-.viewkey button{flex:none;height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:9px;font-size:12px}
-.viewkey button:hover{border-color:var(--or)}
-.checks{list-style:none;display:grid;gap:14px;margin-top:28px}
-.checks li{display:flex;gap:12px;color:var(--dim);font-size:15px}
-.checks li::before{content:"";flex:none;width:20px;height:20px;margin-top:2px;border-radius:6px;background:var(--orsoft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='%23ff8a4c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+/* board */
+.board{overflow:hidden}
+.brow{display:grid;grid-template-columns:36px 1.5fr 1fr 1.3fr 80px 84px;gap:14px;align-items:center;width:100%;min-height:62px;padding:0 20px;text-align:left;border-bottom:1px solid var(--line);font-size:14px;transition:background .2s}
+.brow:last-child{border-bottom:0}
+button.brow:hover{background:var(--s2)}
+.brow.h{min-height:44px;font:12px var(--m);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.brow .rk{font:12px var(--m);color:var(--mute)}
+.bc{display:flex;align-items:center;gap:12px}
+.bc b{display:block;font-weight:600;line-height:1.2}
+.bc small{font:12px var(--m);color:var(--mute)}
+.bmc{font:500 14px var(--m)}
+.bb{display:flex;align-items:center;gap:10px;font:12px var(--m);color:var(--dim)}
+.bb u{flex:1;height:4px;border-radius:4px;background:var(--s3);overflow:hidden;text-decoration:none}
+.bb u i{display:block;height:100%;width:0;background:var(--or);border-radius:4px;transition:width 1.4s var(--e)}
+.go{justify-self:end;height:32px;display:inline-flex;align-items:center;padding:0 12px;border:1px solid var(--line2);border-radius:8px;font-size:13px;font-weight:600}
 
 /* token */
-.token{display:grid;grid-template-columns:1fr 1.1fr;gap:20px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:32px}
-.big-tick{font-size:clamp(56px,8vw,110px);font-weight:600;letter-spacing:-.06em;line-height:.9;color:var(--or)}
-.ca{margin-top:28px;display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line2);border-radius:12px;padding:8px 8px 8px 16px}
-.ca span{flex:1;font-family:"Geist Mono";font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ca button{height:40px;padding:0 14px;border-radius:9px;background:var(--line);font-size:13px;font-weight:600}
-.ca button:hover{background:var(--line2)}
-.split{display:grid;gap:22px;margin-top:8px}
-.split-row .top{display:flex;justify-content:space-between;font-size:15px;margin-bottom:10px}
-.split-row .top b{font-family:"Geist Mono";font-weight:500}
-.split-row small{display:block;color:var(--mute);font-size:13px;margin-top:8px}
-.bar{height:10px;border-radius:9px;background:var(--line);overflow:hidden}
-.bar i{display:block;height:100%;width:0;border-radius:9px;transition:width 1.8s var(--ease)}
+.token{display:grid;grid-template-columns:1fr 1.15fr;gap:16px}
+.tk-top{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.tk-top img{width:52px;height:52px;border-radius:14px}
+.tk-top b{font-size:32px;font-weight:600;letter-spacing:-.04em;line-height:1}
+.tk-top small{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.ca{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px 4px 4px 14px;margin-top:20px}
+.ca span{flex:1;font:13px var(--m);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg{display:flex;gap:3px;height:10px;margin:4px 0 22px}
+.seg i{height:100%;width:0;border-radius:3px;transition:width 1.4s var(--e)}
+.lg{display:grid;grid-template-columns:10px 1fr auto;gap:12px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
+.lg i{width:10px;height:10px;border-radius:3px;margin-top:6px}
+.lg span{font-size:15px}
+.lg small{display:block;font-size:13px;color:var(--mute)}
+.lg b{font:500 15px var(--m)}
 
 /* launch */
-.launch{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:start}
-form{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:30px;display:grid;gap:18px}
-.field label{display:block;font-size:13px;color:var(--dim);margin-bottom:8px;font-weight:600}
-.field input,.field textarea{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:12px;padding:0 14px;height:48px;color:var(--text);font:inherit;font-size:15px;outline:0;transition:border-color .2s}
-.field textarea{height:96px;padding:12px 14px;resize:vertical}
-.field input:focus,.field textarea:focus{border-color:var(--or)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--bg);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:14px}
-.toggle small{display:block;color:var(--mute);font-size:12px}
-.sw{width:46px;height:26px;border-radius:99px;background:var(--line2);position:relative;flex:none;transition:background .25s}
-.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--text);transition:transform .25s var(--ease)}
-.sw.on{background:var(--or)}.sw.on::after{transform:translateX(20px)}
-form .btn{height:54px;font-size:15px}
-.preview{position:sticky;top:100px}
-.pcard{background:linear-gradient(160deg,#1d140e,#120c08);border:1px solid var(--line2);border-radius:24px;padding:26px;box-shadow:0 40px 90px -40px rgba(255,106,31,.35)}
-.pcard .coin-top b{font-size:22px}
-.pdesc{color:var(--dim);font-size:14px;margin:18px 0;min-height:44px}
-.ptags{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
-.ptags span{font-family:"Geist Mono";font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:4px 10px;color:var(--dim)}
-.ptags span.or{border-color:var(--or);color:var(--or2)}
+.launch{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
+form{padding:26px;display:grid;gap:16px}
+.fl label{display:block;font-size:13px;font-weight:500;color:var(--dim);margin-bottom:6px}
+.fl input,.fl textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 14px;height:46px;font-size:15px;outline:0;transition:border-color .2s}
+.fl textarea{height:88px;padding:12px 14px;resize:vertical;line-height:1.5}
+.fl input:focus,.fl textarea:focus{border-color:var(--or)}
+.fl input::placeholder,.fl textarea::placeholder{color:#5c5c58}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:14px}
+.tg small{display:block;color:var(--mute);font-size:12px}
+.sw{width:44px;height:26px;border-radius:99px;background:var(--s3);position:relative;flex:none;transition:background .2s}
+.sw::before{content:"";position:absolute;inset:-9px 0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--tx);transition:transform .2s var(--e)}
+.sw.on{background:var(--or)}.sw.on::after{transform:translateX(18px)}
+form .btn{height:50px;font-size:15px}
+.pv{position:sticky;top:88px;padding:24px}
+.pv-h{font:12px var(--m);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:18px}
+.pv .bc .av{width:48px;height:48px;font-size:19px}
+.pv .bc b{font-size:20px;letter-spacing:-.02em}
+.pdesc{color:var(--dim);font-size:14px;margin:16px 0;min-height:44px;overflow-wrap:anywhere}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.tags span{font:12px var(--m);border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--dim)}
+.tags span.o{border-color:rgba(255,106,31,.45);color:var(--or2)}
 
 /* faq */
-.faq{max-width:820px;margin:44px auto 0}
+.faq{max-width:760px;margin:0 auto}
 .q{border-bottom:1px solid var(--line)}
-.q button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:20px;text-align:left;padding:24px 0;font-size:18px;font-weight:600;letter-spacing:-.01em;min-height:44px}
-.q button i{flex:none;width:28px;height:28px;border-radius:8px;border:1px solid var(--line2);position:relative;transition:transform .3s var(--ease),background .3s}
-.q button i::before,.q button i::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:2px;background:var(--text);transform:translate(-50%,-50%)}
-.q button i::after{transform:translate(-50%,-50%) rotate(90deg);transition:transform .3s var(--ease)}
-.q.open button i{background:var(--or);border-color:var(--or)}
-.q.open button i::after{transform:translate(-50%,-50%) rotate(0)}
-.q.open button i::before,.q.open button i::after{background:#160a04}
-.a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--ease)}
+.q button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:20px;text-align:left;padding:20px 0;min-height:44px;font-size:17px;font-weight:500;letter-spacing:-.01em}
+.q button i{flex:none;width:20px;height:20px;position:relative;color:var(--mute)}
+.q button i::before,.q button i::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:1.5px;background:currentColor;transform:translate(-50%,-50%);transition:transform .3s var(--e)}
+.q button i::after{transform:translate(-50%,-50%) rotate(90deg)}
+.q.open button i::after{transform:translate(-50%,-50%)}
+.a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s var(--e)}
 .a>div{overflow:hidden;color:var(--dim);font-size:15px}
-.a p{padding-bottom:24px;max-width:700px}
+.a p{padding-bottom:20px;max-width:640px}
 .q.open .a{grid-template-rows:1fr}
 
-/* footer */
-footer{padding:80px 0 40px;overflow:hidden}
-.foot-word{font-size:clamp(110px,26vw,360px);font-weight:600;letter-spacing:-.07em;line-height:.8;color:transparent;-webkit-text-stroke:1.5px var(--line2);text-align:center;user-select:none;transition:-webkit-text-stroke-color .4s}
-.foot-word:hover{-webkit-text-stroke-color:var(--or)}
-.foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin-top:40px}
-.foot a:hover{color:var(--text)}
+/* end */
+.end{text-align:center;padding:64px 24px;margin-top:104px}
+.end h2{max-width:560px;margin:0 auto 12px}
+.end p{color:var(--dim);margin-bottom:26px}
+footer{padding:36px 0 44px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:13px}
+.foot nav{display:flex;gap:4px}
+.foot nav a{padding:12px 10px;transition:color .2s}
+.foot nav a:hover{color:var(--tx)}
 
-.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,30px);background:var(--text);color:#140904;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:all .35s var(--ease);z-index:99}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px);background:var(--tx);color:#0a0502;padding:12px 16px;border-radius:10px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s var(--e);z-index:99;max-width:calc(100vw - 32px);text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
-
-/* === v2 polish === */
-body::before{content:"";position:fixed;inset:0;z-index:100;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E")}
-.aurora{position:absolute;inset:-120px -20vw auto;height:900px;z-index:0;pointer-events:none;background:radial-gradient(620px 420px at 72% 38%,rgba(255,106,31,.22),transparent 70%),radial-gradient(520px 380px at 12% 8%,rgba(255,138,76,.10),transparent 70%),radial-gradient(900px 500px at 50% 110%,rgba(217,63,0,.10),transparent 70%);animation:breathe 9s ease-in-out infinite alternate}
-@keyframes breathe{to{opacity:.65;transform:translate3d(0,14px,0) scale(1.04)}}
-.gridbg{position:absolute;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 64px;opacity:.35;-webkit-mask-image:radial-gradient(ellipse 70% 60% at 60% 40%,#000,transparent 75%);mask-image:radial-gradient(ellipse 70% 60% at 60% 40%,#000,transparent 75%)}
-h1 .o{background:linear-gradient(100deg,#ffb27a,#ff6a1f 45%,#ff8a4c);-webkit-background-clip:text;background-clip:text;color:transparent}
-h1 .w{display:inline-block;opacity:0;transform:translateY(.5em) rotate(2deg);filter:blur(8px);animation:wordin .9s var(--ease) forwards}
-@keyframes wordin{to{opacity:1;transform:none;filter:none}}
-.btn-or{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 30px -10px rgba(255,106,31,.8);position:relative;overflow:hidden}
-.btn-or::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-20deg);transition:left .7s var(--ease)}
-.btn-or:hover::after{left:130%}
-.ticker{border-bottom:1px solid var(--line);background:var(--bg2);overflow:hidden;white-space:nowrap;font-family:"Geist Mono",monospace;font-size:12px;color:var(--dim);position:relative;z-index:3}
-.ticker div{display:inline-flex;gap:38px;padding:10px 0;animation:tick 46s linear infinite}
-.ticker span b{color:var(--text);font-weight:500;margin-right:8px}
-.ticker span i{font-style:normal;color:var(--ok)}.ticker span i.d{color:var(--or2)}
-@keyframes tick{to{transform:translateX(-50%)}}
-.ring-wrap{perspective:900px}
-#ring{transition:transform .25s ease-out;will-change:transform}
-.spot{position:relative}
-.spot::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),rgba(255,106,31,.16),transparent 65%)}
-.spot:hover::before{opacity:1}
-/* flow line */
-.flow{position:relative;margin-top:50px;height:74px}
-.flow svg{width:100%;height:100%;display:block;overflow:visible}
-.flow .tag{position:absolute;top:0;transform:translateX(-50%);font-family:"Geist Mono",monospace;font-size:12px;color:var(--dim);background:var(--bg);border:1px solid var(--line2);border-radius:999px;padding:5px 12px;white-space:nowrap}
-.flow .tag.hot{border-color:var(--or);color:var(--or2)}
-.how-grid{margin-top:18px}
-/* terminal */
-.term{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin-top:44px}
-.tpanel{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px;overflow:hidden;display:flex;flex-direction:column}
-.thead{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:8px}
-.tcoin{display:flex;align-items:center;gap:12px}
-.tcoin .coin-pfp{width:44px;height:44px;border-radius:50%;font-size:17px}
-.tcoin b{font-size:18px;letter-spacing:-.02em;display:block}
-.tcoin small{font-family:"Geist Mono",monospace;font-size:12px;color:var(--mute)}
-.tprice{text-align:right}
-.tprice b{font-family:"Geist Mono",monospace;font-weight:500;font-size:24px;letter-spacing:-.03em;display:block}
-.tprice small{font-family:"Geist Mono",monospace;font-size:12px;color:var(--ok)}
-#chart{width:100%;flex:1 1 300px;min-height:300px;display:block;margin-top:6px}
-.tstats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
-.tstats div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--mute)}
-.tstats b{display:block;font-family:"Geist Mono",monospace;font-weight:500;font-size:15px;color:var(--text)}
-.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border:1px solid var(--line2);border-radius:12px;padding:4px;margin-bottom:16px}
-.tabs button{height:40px;border-radius:9px;font-size:14px;font-weight:600;color:var(--dim);transition:all .2s}
-.tabs button.on{background:var(--or);color:#140904}
-.tabs button.on.sell{background:var(--text)}
-.tin{background:var(--bg);border:1px solid var(--line2);border-radius:14px;padding:14px;margin-bottom:10px;transition:border-color .2s}
-.tin:focus-within{border-color:var(--or)}
-.tin small{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:6px}
-.tin div{display:flex;align-items:center;gap:10px}
-.tin input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font-family:"Geist Mono",monospace;font-size:26px;letter-spacing:-.03em}
-.tin div>span{font-family:"Geist Mono",monospace;font-size:13px;color:var(--or2);border:1px solid var(--line2);border-radius:999px;padding:4px 10px;white-space:nowrap}
-.tquick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
-.tquick button{height:36px;border:1px solid var(--line2);border-radius:10px;font-family:"Geist Mono",monospace;font-size:12px;color:var(--dim)}
-.tquick button:hover{border-color:var(--or);color:var(--text)}
-.trow{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);padding:6px 0}
-.trow b{font-family:"Geist Mono",monospace;font-weight:500;color:var(--text)}
-.tpanel .btn{width:100%;height:52px;min-height:52px;font-size:15px;margin-top:12px}
-.tlog{margin-top:14px;font-family:"Geist Mono",monospace;font-size:12px;color:var(--mute);min-height:54px;display:grid;gap:4px}
-.tlog div{animation:slide .5s var(--ease)}
-.tlog i{font-style:normal;color:var(--ok)}
-.foot-word{background:linear-gradient(180deg,rgba(255,106,31,.22),transparent 80%);-webkit-background-clip:text;background-clip:text}
-.big-tick{background:linear-gradient(100deg,#ffb27a,#ff6a1f 60%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.tile-pfp{width:84px;height:84px;border-radius:50%;margin-bottom:22px;box-shadow:0 20px 50px -15px rgba(255,106,31,.8)}
-@media (max-width:960px){.term{grid-template-columns:1fr}.flow{display:none}.how-grid{margin-top:44px}}
-@media (max-width:600px){#chart{min-height:220px;flex-basis:220px}.tstats{grid-template-columns:1fr 1fr}.tpanel{padding:18px;border-radius:20px}}
-@media (max-width:960px){
+@media (max-width:980px){
   .links{display:none}
-  .hero{grid-template-columns:1fr;min-height:auto;padding-top:30px}
-  .ring-wrap{max-width:440px;order:-1;margin-bottom:-10px}
-  .shield,.backing,.token,.launch{grid-template-columns:1fr}
-  .how-grid{grid-template-columns:1fr 1fr}
-  .coins{grid-template-columns:1fr 1fr}
-  .nosol{grid-template-columns:1fr;padding:50px 36px}
-  .preview{position:static}
-  .feed-row{grid-template-columns:70px 1.3fr 1fr 90px}
-  .feed-row .hide-m{display:none}
+  .desk{grid-template-columns:1fr}
+  .dl{border-right:0;border-bottom:1px solid var(--line)}
+  .dl-h{display:none}
+  #clist{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #clist::-webkit-scrollbar{display:none}
+  .crow{width:auto;flex:none;grid-template-columns:28px auto auto;border-bottom:0;border-right:1px solid var(--line);min-height:56px;padding:0 14px}
+  .crow small{display:none}
+  .crow.on{box-shadow:inset 0 -2px 0 var(--or)}
+  .dt{border-left:0;border-top:1px solid var(--line)}
+  .dt-h{display:none}
+  .how{grid-template-columns:1fr 1fr}
+  .step:nth-child(3){border-left:0}
+  .step:nth-child(n+3){border-top:1px solid var(--line)}
+  .priv,.token,.launch{grid-template-columns:1fr}
+  .pv{position:static}
+  .brow{grid-template-columns:28px 1.6fr 1fr 1.2fr 64px}
+  .brow .go{display:none}
 }
 @media (max-width:600px){
-  .wrap{padding:0 18px}
-  section{padding:80px 0}
-  .nav-r .btn-ghost{display:none}
-  .how-grid,.coins,.wallets,.two{grid-template-columns:1fr}
-  .meters{grid-template-columns:1fr 1fr 1fr}
-  .meter{padding:10px}.meter b{font-size:14px}
-  #amt{font-size:48px}
-  .console,.vault,.tile,form,.pcard{padding:22px}
-  .nosol{padding:40px 24px;border-radius:24px}
-  .feed-row{grid-template-columns:58px 1fr 76px;padding:12px 14px;font-size:13px}
-  .feed-row .hide-s{display:none}
-  .hero-stats{gap:24px}
-  .lede{font-size:16px}
-  .pill{font-size:12px}
-  .pill b{white-space:nowrap}
-  .ring-wrap{margin-bottom:10px}
+  .wrap{padding:0 16px}
+  .nav{height:60px}
+  .nav-r .btn-2{display:none}
+  .hero{padding:52px 0 40px}
+  .strip{margin-top:40px}
+  .strip div{padding:14px 8px}
+  .strip b{font-size:17px}
+  .pill{font-size:12px;padding:0 12px}
+  section{padding-top:76px}
+  .end{margin-top:76px;padding:48px 20px}
+  .chartbox{min-height:220px}
+  .dc{padding:16px 16px 14px}
+  .dstats{grid-template-columns:1fr 1fr;margin:12px -16px -14px}
+  .dstats div{padding:10px 16px}
+  .dstats div:nth-child(3){border-left:0}
+  .dstats div:nth-child(n+3){border-top:1px solid var(--line)}
+  .dc-price b{font-size:19px}
+  .tape #tapeN{display:none}
+  .how{grid-template-columns:1fr}
+  .step{padding:20px;display:grid;grid-template-columns:28px 1fr;column-gap:16px}
+  .step+.step{border-left:0;border-top:1px solid var(--line)}
+  .step .n{display:none}
+  .step svg{margin:2px 0 0;grid-row:span 2}
+  .tile,form,.pv{padding:20px}
+  .amt input{font-size:40px}
+  .ringt{grid-template-columns:104px 1fr;gap:16px}
+  #ring{width:104px;height:104px}
+  .brow{grid-template-columns:1.5fr 1fr 60px;padding:0 16px;gap:10px}
+  .brow .rk,.brow .bmc{display:none}
+  .two{grid-template-columns:1fr}
+  .foot{flex-direction:column;align-items:flex-start;gap:4px}
+  .foot nav{margin-left:-10px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
-  .reveal{opacity:1;transform:none}
+  .rv,.up{opacity:1;transform:none}
+  html{scroll-behavior:auto}
 }
 </style>
 </head>
@@ -341,11 +337,8 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(.5em) rotate(2deg);fil
 
 <header id="hdr">
   <div class="wrap nav">
-    <a href="#" class="logo" aria-label="Veil home">
-      <img class="mark" src="logo.png" alt="" width="36" height="36">
-      Veil
-    </a>
-    <nav class="links">
+    <a href="#" class="logo" aria-label="Veil home"><img src="logo.png" alt="" width="28" height="28">Veil</a>
+    <nav class="links" aria-label="Sections">
       <a href="#trade">Trade</a>
       <a href="#how">How it works</a>
       <a href="#coins">Coins</a>
@@ -354,274 +347,200 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(.5em) rotate(2deg);fil
       <a href="#faq">FAQ</a>
     </nav>
     <div class="nav-r">
-      <a class="icon-btn" href="https://x.com" target="_blank" rel="noopener" aria-label="Veil on X"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8zm-1.1 18h1.7L6.3 3.9H4.5z"/></svg></a>
-      <a class="btn btn-ghost" href="#shield">Deposit XMR</a>
+      <a class="icon" href="https://x.com" target="_blank" rel="noopener" aria-label="Veil on X"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8zm-1.1 18h1.7L6.3 3.9H4.5z"/></svg></a>
+      <a class="btn btn-2" href="#backing">Deposit XMR</a>
       <a class="btn btn-or" href="#launch">Launch a coin</a>
     </div>
   </div>
 </header>
 
-<div class="ticker" aria-hidden="true"><div id="tick"></div></div>
 <main>
-<div style="position:relative;overflow:hidden"><div class="aurora"></div><div class="gridbg"></div>
 <div class="wrap">
   <div class="hero">
-    <canvas id="field" aria-hidden="true"></canvas>
-    <div class="hero-copy">
-      <span class="pill"><span class="dot"></span><b>Live soon</b> The first Monero-native launchpad on Solana</span>
-      <h1><span class="w" style="animation-delay:.05s">Monero</span> <span class="w" style="animation-delay:.15s"><span class="o">privacy</span></span><br><span class="w" style="animation-delay:.25s">at</span> <span class="w" style="animation-delay:.32s">Solana</span> <span class="w" style="animation-delay:.42s"><span class="strike">speed.</span></span></h1>
-      <p class="lede">Trade Solana memecoins straight from your Monero wallet. Launch a coin in one click. Cash out in XMR. No bridge UI, no SOL needed, nobody watching your bags.</p>
-      <div class="cta">
-        <a class="btn btn-or" href="#launch">Launch a coin</a>
-        <a class="btn btn-ghost" href="#shield">Try a private deposit</a>
-      </div>
-      <div class="hero-stats">
-        <div><b>~1s</b>trades on Solana</div>
-        <div><b>16</b>ring size, every buy</div>
-        <div><b>1:1</b>XMR backed</div>
-      </div>
+    <span class="pill up"><i></i>Live soon · Monero-native launchpad on Solana</span>
+    <h1 class="up" style="animation-delay:.06s">Monero privacy<br><span>at Solana speed.</span></h1>
+    <p class="lede up" style="animation-delay:.12s">Trade Solana memecoins straight from your Monero wallet. Launch a coin in one click. Cash out in XMR. No bridge, no SOL needed.</p>
+    <div class="cta up" style="animation-delay:.18s">
+      <a class="btn btn-or btn-lg" href="#launch">Launch a coin</a>
+      <a class="btn btn-2 btn-lg" href="#trade">Try a trade</a>
     </div>
-    <div class="ring-wrap">
-      <canvas id="ring" aria-label="Animated ring signature: one real signer hidden among 16"></canvas>
-      <div class="ring-label" id="ringLabel">Tap the ring · <b>who signed?</b></div>
+    <div class="strip up" style="animation-delay:.24s">
+      <div><b>~1s</b>per trade</div>
+      <div><b>16</b>ring size</div>
+      <div><b>1:1</b>XMR backed</div>
     </div>
   </div>
-</div></div>
 
-<section id="trade" style="padding-top:70px">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="kicker">Trade</div>
-      <h2>Ape in XMR.<br><em>Leave no prints.</em></h2>
-      <p class="sub">Every coin on Veil is priced in Monero. Type an amount, hit buy, done in about a second.</p>
+  <div class="desk up" id="trade" style="animation-delay:.3s">
+    <div class="dl">
+      <div class="dl-h"><span>Trending</span><span>1h</span></div>
+      <div id="clist"></div>
     </div>
-    <div class="term">
-      <div class="tpanel spot reveal">
-        <div class="thead">
-          <div class="tcoin"><div class="coin-pfp" style="background:#ff6a1f;color:#140904">G</div><div><b>Ghost Dog</b><small>$GHOST · bonding 82%</small></div></div>
-          <div class="tprice"><b id="tPrice">0.000412</b><small id="tChg">+18.4% · 1h</small></div>
-        </div>
-        <canvas id="chart" aria-label="Example price chart"></canvas>
-        <div class="tstats"><div><b>$412K</b>Market cap</div><div><b id="tVol">1,284 XMR</b>24h volume</div><div><b>3,912</b>Holders</div><div><b>16</b>Ring size</div></div>
+    <div class="dc">
+      <div class="dc-h">
+        <div class="dc-coin"><div class="av" id="dAv"></div><div><b id="dName"></b><small id="dSub"></small></div></div>
+        <div class="dc-price"><b id="dPrice"></b><small id="dChg"></small></div>
       </div>
-      <div class="tpanel spot reveal">
+      <div class="chartbox"><canvas id="chart" aria-label="Example price chart"></canvas></div>
+      <div class="dstats">
+        <div><b id="dMc"></b>Market cap</div>
+        <div><b id="dVol"></b>24h volume</div>
+        <div><b id="dHold"></b>Holders</div>
+        <div><b>16</b>Ring size</div>
+      </div>
+    </div>
+    <div class="dt">
+      <div class="dt-h"><span>Trade</span><span>Balance 12.40 XMR</span></div>
+      <div class="dt-b">
         <div class="tabs" id="tTabs"><button class="on" data-s="buy">Buy</button><button data-s="sell">Sell</button></div>
-        <div class="tin"><small><span id="tLblA">You pay</span><span>Balance 12.40 XMR</span></small><div><input id="tAmt" inputmode="decimal" value="1.5" aria-label="Amount"><span id="tUnitA">XMR</span></div></div>
-        <div class="tquick" id="tQuick"><button data-v="0.5">0.5</button><button data-v="1">1</button><button data-v="5">5</button><button data-v="12.4">Max</button></div>
-        <div class="tin"><small><span id="tLblB">You get</span><span>est.</span></small><div><input id="tOut" readonly aria-label="Estimated output"><span id="tUnitB">GHOST</span></div></div>
-        <div class="trow"><span>Fee</span><b>1%</b></div>
-        <div class="trow"><span>Settles in</span><b>~1s on Solana</b></div>
-        <div class="trow"><span>Visible on-chain as</span><b>a fresh wallet</b></div>
+        <div class="tin"><small><span id="lblA">You pay</span></small><div><input id="tAmt" inputmode="decimal" value="1.5" aria-label="Amount"><span id="unA">XMR</span></div></div>
+        <div class="quick" id="tQuick"><button data-v="0.5">0.5</button><button data-v="1">1</button><button data-v="5">5</button><button data-v="12.4">Max</button></div>
+        <div class="tin"><small><span>You get</span><span>est.</span></small><div><input id="tOut" readonly tabindex="-1" aria-label="Estimated output"><span id="unB">GHOST</span></div></div>
+        <div class="kv"><span>Fee</span><b>1%</b></div>
+        <div class="kv"><span>Settles in</span><b>~1s on Solana</b></div>
+        <div class="kv"><span>Shows on-chain as</span><b>a fresh wallet</b></div>
         <button class="btn btn-or" id="tGo">Buy privately</button>
-        <div class="tlog" id="tLog"></div>
-        <p class="note">Example data until launch.</p>
+        <div class="log" id="tLog" aria-live="polite"></div>
       </div>
     </div>
+    <div class="tape"><span id="tapeTx"></span><span id="tapeN"><b id="ctr">48,211</b> private trades</span></div>
   </div>
-</section>
-
-<section id="shield">
-  <div class="wrap shield">
-    <div class="reveal">
-      <div class="kicker">Private deposit</div>
-      <h2>Your XMR in.<br><em>No trail</em> out.</h2>
-      <p class="sub">Every deposit gets its own one-time subaddress. Send XMR from any wallet and your balance shows up ready to trade on Solana. Nothing links it back to you.</p>
-      <ul class="steps-mini">
-        <li><span>01</span>Pick an amount. We make a fresh subaddress just for it.</li>
-        <li><span>02</span>Send from Cake, Feather, Monerujo or the GUI wallet.</li>
-        <li><span>03</span>Trade any coin on Veil. Withdraw back to XMR any time.</li>
-      </ul>
-    </div>
-    <div class="spot console reveal">
-      <div class="amt-row">
-        <div style="flex:1">
-          <label for="amt">You deposit</label>
-          <input id="amt" type="text" inputmode="decimal" value="2.5" autocomplete="off" aria-label="Amount of XMR">
-        </div>
-        <span class="amt-unit">XMR</span>
-      </div>
-      <div class="chips" id="chips">
-        <button class="chip" data-v="0.5">0.5</button>
-        <button class="chip on" data-v="2.5">2.5</button>
-        <button class="chip" data-v="10">10</button>
-        <button class="chip" data-v="50">50</button>
-      </div>
-      <div class="addr-box">
-        <small><span>One-time subaddress</span><span id="addrState">ready</span></small>
-        <div id="addr"></div>
-      </div>
-      <div class="meters">
-        <div class="meter"><small>You trade with</small><b id="mSol">—</b></div>
-        <div class="meter"><small>Ring size</small><b>16</b></div>
-        <div class="meter"><small>Credited in</small><b id="mTime">~2 min</b></div>
-      </div>
-      <button class="btn btn-or" id="shieldBtn">Make my address</button>
-    </div>
-  </div>
-</section>
+  <p class="ex">Example data until launch.</p>
+</div>
 
 <section id="how">
   <div class="wrap">
-    <div class="reveal">
-      <div class="kicker">How it works</div>
-      <h2>From XMR to <em>a coin</em><br>and back.</h2>
+    <div class="sh rv">
+      <div class="k">How it works</div>
+      <h2>From XMR to a coin and back.</h2>
       <p class="sub">Veil handles the Solana side for you. You only ever touch Monero.</p>
     </div>
-    <div class="flow reveal" aria-hidden="true">
-      <svg viewBox="0 0 1000 74" preserveAspectRatio="none"><path id="fp" d="M0 52 H1000" stroke="#3a2b21" stroke-width="2" fill="none" stroke-dasharray="3 7"/><path d="M0 52 H1000" stroke="#ff6a1f" stroke-width="2" fill="none" stroke-dasharray="90 910" stroke-linecap="round"><animate attributeName="stroke-dashoffset" from="1000" to="0" dur="3.6s" repeatCount="indefinite"/></path><g fill="#ff6a1f"><circle cx="125" cy="52" r="5"/><circle cx="375" cy="52" r="5"/><circle cx="625" cy="52" r="5"/><circle cx="875" cy="52" r="5"/></g></svg>
-      <span class="tag hot" style="left:12.5%">XMR wallet</span><span class="tag" style="left:37.5%">Solana · ~1s</span><span class="tag" style="left:62.5%">pump.fun</span><span class="tag hot" style="left:87.5%">XMR wallet</span>
+    <div class="card how rv">
+      <div class="step"><span class="n">01</span>
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v14m-5-5 5 5 5-5M5 23h18"/></svg>
+        <h3>Deposit XMR</h3><p>Send to a one-time subaddress. Your balance lands in your Veil account.</p></div>
+      <div class="step"><span class="n">02</span>
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3 6 16h7l-1.5 9L21 12h-7z"/></svg>
+        <h3>Trade fast</h3><p>Buy and sell Solana memecoins in about a second, priced straight in XMR.</p></div>
+      <div class="step"><span class="n">03</span>
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="20" height="20" rx="6"/><path d="M14 9.5v9M9.5 14h9"/></svg>
+        <h3>Launch a coin</h3><p>Name it, add a picture, launch. It goes live on pump.fun from a fresh wallet.</p></div>
+      <div class="step"><span class="n">04</span>
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 24V10m-5 5 5-5 5 5M5 5h18"/></svg>
+        <h3>Cash out in XMR</h3><p>Sell, hit withdraw, and get Monero back to any address you choose.</p></div>
     </div>
-    <div class="how-grid">
-      <div class="spot step reveal">
-        <span class="n">01</span>
-        <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><circle cx="22" cy="22" r="17"/><path d="M22 12v14m-6-6 6 6 6-6M14 32h16" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <h3>Deposit XMR</h3>
-        <p>Send to a one-time subaddress. Your balance lands in your Veil account.</p>
-      </div>
-      <div class="spot step reveal">
-        <span class="n">02</span>
-        <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><path d="M24 4 10 25h11l-2 15 15-22H23z" stroke-linejoin="round"/></svg>
-        <h3>Trade fast</h3>
-        <p>Buy and sell Solana memecoins in about a second, priced straight in XMR.</p>
-      </div>
-      <div class="spot step reveal">
-        <span class="n">03</span>
-        <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="28" height="28" rx="8"/><path d="M22 15v14M15 22h14" stroke-linecap="round"/></svg>
-        <h3>Launch a coin</h3>
-        <p>Name it, drop a picture, launch. It goes live on pump.fun from a fresh wallet.</p>
-      </div>
-      <div class="spot step reveal">
-        <span class="n">04</span>
-        <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><circle cx="22" cy="22" r="17"/><path d="M22 32V18m-6 6 6-6 6 6M14 12h16" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <h3>Cash out in XMR</h3>
-        <p>Sell, hit withdraw, and get Monero back to any address you choose.</p>
-      </div>
-    </div>
+    <div class="works rv">Works with <span>Cake Wallet</span><span>Feather</span><span>Monerujo</span><span>Monero GUI</span></div>
   </div>
 </section>
 
-<div class="wrap">
-  <div class="nosol reveal">
-    <div>
-      <h2>No SOL?<br><em>No problem.</em></h2>
-      <p>You don't need a Solana wallet, seed phrase or gas. If you hold Monero, you can trade the trenches. Your Solana activity runs through fresh wallets that never touch your name.</p>
-    </div>
-    <div class="wallets">
-      <div class="wallet"><span>CK</span><div>Cake Wallet<small>iOS · Android</small></div></div>
-      <div class="wallet"><span>FE</span><div>Feather<small>Desktop</small></div></div>
-      <div class="wallet"><span>MJ</span><div>Monerujo<small>Android</small></div></div>
-      <div class="wallet"><span>GU</span><div>Monero GUI<small>Any XMR wallet</small></div></div>
-    </div>
-  </div>
-</div>
-
-<section class="dark" style="margin-top:110px">
+<section id="backing">
   <div class="wrap">
-    <div class="feed-head reveal">
-      <div>
-        <div class="kicker">Live shielded trades</div>
-        <h2>Everyone trades.<br><em>Nobody's</em> doxxed.</h2>
+    <div class="sh rv">
+      <div class="k">Private and backed</div>
+      <h2>Your XMR in. No trail out.</h2>
+      <p class="sub">Every deposit gets its own address, every trade hides in a ring of 16, and every balance is covered 1:1 by real Monero.</p>
+    </div>
+    <div class="priv">
+      <div class="card tile rv">
+        <h3>A fresh address for every deposit</h3>
+        <p>Pick an amount and Veil makes a one-time subaddress just for it. Nothing links it back to you.</p>
+        <div class="amt"><input id="amt" type="text" inputmode="decimal" value="2.5" autocomplete="off" aria-label="Amount of XMR to deposit"><span>XMR</span></div>
+        <div class="chips" id="chips">
+          <button class="chip" data-v="0.5">0.5</button><button class="chip on" data-v="2.5">2.5</button><button class="chip" data-v="10">10</button><button class="chip" data-v="50">50</button>
+        </div>
+        <div class="addr"><small><span>One-time subaddress</span><span id="addrState">not made yet</span></small><div id="addr"></div></div>
+        <div class="kv"><span>You trade with</span><b id="mSol">—</b></div>
+        <div class="kv" style="margin-bottom:14px"><span>Credited in</span><b>~2 min</b></div>
+        <button class="btn btn-or" id="shieldBtn">Make my address</button>
       </div>
-      <div class="counter"><span id="ctr">48,211</span><small>private trades so far</small></div>
+      <div class="rstack">
+        <div class="card tile ringt rv">
+          <svg id="ring" viewBox="0 0 132 132" role="img" aria-label="Ring signature: one real signer hidden among 16"></svg>
+          <div>
+            <h3>Hidden in a ring of 16</h3>
+            <p id="ringCap">One of these signed. Nobody can tell which.</p>
+            <button class="ghost" id="ringBtn">Sign again</button>
+          </div>
+        </div>
+        <div class="card tile rv" id="vault">
+          <h3>Every balance is real XMR</h3>
+          <p style="margin-bottom:8px">The reserve wallet's view key is public, so anyone can check it.</p>
+          <div class="vrow"><span>XMR in reserve</span><b id="vRes">0</b></div>
+          <div class="vrow"><span>Balances on Veil</span><b id="vBal">0</b></div>
+          <div class="vrow" style="border:0"><span>Backing</span><b style="color:var(--ok)">100.0%</b></div>
+          <div class="ratio"><i id="vBar"></i></div>
+          <div class="vk"><span>view key posted at launch</span><button id="vkCopy">Copy</button></div>
+        </div>
+      </div>
     </div>
-    <div class="feed reveal" id="feed">
-      <div class="feed-row h"><span>Side</span><span>Coin</span><span class="hide-s">Wallet</span><span class="hide-m">Amount</span><span>Ring</span></div>
-    </div>
-    <p class="note">Example data until launch.</p>
+    <p class="ex">Example data until launch.</p>
   </div>
 </section>
 
 <section id="coins">
   <div class="wrap">
-    <div class="reveal">
-      <div class="kicker">Launched on Veil</div>
-      <h2>Coins born <em>private.</em></h2>
+    <div class="sh rv">
+      <div class="k">Launched on Veil</div>
+      <h2>Coins born private.</h2>
       <p class="sub">Every coin here was bought, sold or launched with Monero.</p>
     </div>
-    <div class="coins" id="coinGrid"></div>
-    <p class="note">Example data until launch.</p>
-  </div>
-</section>
-
-<section id="backing" class="dark">
-  <div class="wrap backing">
-    <div class="reveal">
-      <div class="kicker">1:1 backing</div>
-      <h2>Every balance is<br><em>real XMR.</em></h2>
-      <p class="sub">The reserve sits in a Monero wallet with a public view key. Anyone can check that what's on Veil is fully covered, without seeing who owns what.</p>
-      <ul class="checks">
-        <li>Public view key: audit the reserve yourself</li>
-        <li>Withdrawals go out in XMR, any time</li>
-        <li>Your Solana trades run from wallets that aren't yours</li>
-      </ul>
+    <div class="card board rv" id="board">
+      <div class="brow h"><span class="rk">#</span><span>Coin</span><span class="bmc">Market cap</span><span>Bonding</span><span>1h</span><span></span></div>
     </div>
-    <div class="spot vault reveal">
-      <div class="vault-row"><span>XMR in reserve</span><b id="vRes">0</b></div>
-      <div class="vault-row"><span>Balances on Veil</span><b id="vBal">0</b></div>
-      <div class="ratio"><i id="vBar"></i></div>
-      <div class="vault-row"><span>Backing</span><b style="color:var(--ok)">100.0%</b></div>
-      <div class="viewkey"><span id="vk">view key posted at launch</span><button id="vkCopy">Copy</button></div>
-      <p class="note">Example data until launch.</p>
-    </div>
+    <p class="ex">Example data until launch.</p>
   </div>
 </section>
 
 <section id="token">
   <div class="wrap">
-    <div class="reveal" style="margin-bottom:40px">
-      <div class="kicker">The token</div>
-      <h2>Fees go to <em>$VEIL</em> holders.</h2>
-      <p class="sub">Every trade and launch on Veil pays a small fee. It buys and burns $VEIL and pays holders in XMR.</p>
+    <div class="sh rv">
+      <div class="k">The token</div>
+      <h2>Fees go to $VEIL holders.</h2>
+      <p class="sub">Every trade and launch pays a small fee. It buys and burns $VEIL and pays holders in XMR.</p>
     </div>
     <div class="token">
-      <div class="spot tile reveal">
-        <img class="tile-pfp" src="logo.png" alt="Veil" width="84" height="84"><div class="big-tick">$VEIL</div>
-        <p class="sub" style="margin-top:18px">Holders get XMR rewards straight to their Monero address. Hold more, earn more.</p>
+      <div class="card tile rv">
+        <div class="tk-top"><img src="logo.png" alt="" width="52" height="52"><div><b>$VEIL</b><small>on Solana</small></div></div>
+        <p style="margin:0">Holders get XMR rewards straight to their Monero address. Hold more, earn more.</p>
         <div class="ca"><span id="caText">CA: launching soon</span><button id="caCopy">Copy</button></div>
       </div>
-      <div class="spot tile reveal">
-        <div class="split">
-          <div class="split-row"><div class="top"><span>Buyback &amp; burn</span><b>40%</b></div><div class="bar"><i data-w="40" style="background:var(--or)"></i></div><small>Buys $VEIL off the market and burns it.</small></div>
-          <div class="split-row"><div class="top"><span>XMR to holders</span><b>40%</b></div><div class="bar"><i data-w="40" style="background:var(--or2)"></i></div><small>Paid out in Monero, sized by your bag.</small></div>
-          <div class="split-row"><div class="top"><span>Keeping Veil running</span><b>20%</b></div><div class="bar"><i data-w="20" style="background:#8a6a55"></i></div><small>Servers, liquidity and the reserve.</small></div>
-        </div>
+      <div class="card tile rv" id="split">
+        <div class="seg" aria-hidden="true"><i data-w="40" style="background:var(--or)"></i><i data-w="40" style="background:#ffb58a"></i><i data-w="20" style="background:#4a4a46"></i></div>
+        <div class="lg" style="border:0;padding-top:0"><i style="background:var(--or)"></i><span>Buyback and burn<small>Buys $VEIL off the market and burns it.</small></span><b>40%</b></div>
+        <div class="lg"><i style="background:#ffb58a"></i><span>XMR to holders<small>Paid out in Monero, sized by your bag.</small></span><b>40%</b></div>
+        <div class="lg" style="padding-bottom:0"><i style="background:#4a4a46"></i><span>Keeping Veil running<small>Servers, liquidity and the reserve.</small></span><b>20%</b></div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="launch" class="dark">
+<section id="launch">
   <div class="wrap">
-    <div class="reveal" style="margin-bottom:40px">
-      <div class="kicker">Launch</div>
-      <h2>Make your coin.<br><em>Pay in XMR.</em></h2>
+    <div class="sh rv">
+      <div class="k">Launch</div>
+      <h2>Make your coin. Pay in XMR.</h2>
     </div>
     <div class="launch">
-      <form id="lf" class="reveal" autocomplete="off">
+      <form id="lf" class="card rv" autocomplete="off">
         <div class="two">
-          <div class="field"><label for="fName">Name</label><input id="fName" maxlength="24" placeholder="Ghost Dog"></div>
-          <div class="field"><label for="fTick">Ticker</label><input id="fTick" maxlength="10" placeholder="GHOST"></div>
+          <div class="fl"><label for="fName">Name</label><input id="fName" maxlength="24" placeholder="Ghost Dog"></div>
+          <div class="fl"><label for="fTick">Ticker</label><input id="fTick" maxlength="10" placeholder="GHOST"></div>
         </div>
-        <div class="field"><label for="fDesc">Description</label><textarea id="fDesc" maxlength="160" placeholder="What's it about?"></textarea></div>
+        <div class="fl"><label for="fDesc">Description</label><textarea id="fDesc" maxlength="160" placeholder="What's it about?"></textarea></div>
         <div class="two">
-          <div class="field"><label for="fBuy">Dev buy (XMR)</label><input id="fBuy" inputmode="decimal" placeholder="1.0"></div>
-          <div class="field"><label for="fX">X link</label><input id="fX" placeholder="x.com/yourcoin"></div>
+          <div class="fl"><label for="fBuy">Dev buy (XMR)</label><input id="fBuy" inputmode="decimal" placeholder="1.0"></div>
+          <div class="fl"><label for="fX">X link</label><input id="fX" placeholder="x.com/yourcoin"></div>
         </div>
-        <div class="toggle"><div>Fresh dev wallet<small>Launch from a wallet with no history</small></div><button type="button" class="sw on" data-t="fresh" aria-label="Fresh dev wallet" aria-pressed="true"></button></div>
-        <div class="toggle"><div>Split dev buy<small>Spread your buy over 16 wallets</small></div><button type="button" class="sw" data-t="split" aria-label="Split dev buy" aria-pressed="false"></button></div>
+        <div class="tg"><div>Fresh dev wallet<small>Launch from a wallet with no history</small></div><button type="button" class="sw on" data-t="fresh" aria-label="Fresh dev wallet" aria-pressed="true"></button></div>
+        <div class="tg"><div>Split dev buy<small>Spread your buy over 16 wallets</small></div><button type="button" class="sw" data-t="split" aria-label="Split dev buy" aria-pressed="false"></button></div>
         <button class="btn btn-or" type="submit">Launch with XMR</button>
       </form>
-      <div class="preview reveal">
-        <div class="pcard">
-          <div class="coin-top">
-            <div class="coin-pfp" id="pPfp" style="background:var(--or);color:#140904">G</div>
-            <div><b id="pName">Ghost Dog</b><small id="pTick">$GHOST</small></div>
-          </div>
-          <p class="pdesc" id="pDesc">Your description shows up here.</p>
-          <div class="ptags"><span class="or" id="tagFresh">fresh wallet</span><span id="tagSplit" style="display:none">16-way split</span><span>pump.fun</span><span id="tagBuy">dev buy 1.0 XMR</span></div>
-          <div class="coin-bar"><i id="pBar" style="width:6%"></i></div>
-          <div class="coin-meta" style="margin-top:10px"><span>Bonding curve</span><b id="pPct">6%</b></div>
-        </div>
+      <div class="card pv rv">
+        <div class="pv-h">Preview</div>
+        <div class="bc"><div class="av" id="pPfp" style="background:var(--or)">G</div><div><b id="pName">Ghost Dog</b><small id="pTick">$GHOST</small></div></div>
+        <p class="pdesc" id="pDesc">Your description shows up here.</p>
+        <div class="tags"><span class="o" id="tagFresh">fresh wallet</span><span id="tagSplit" hidden>16-way split</span><span>pump.fun</span><span id="tagBuy">dev buy 1.0 XMR</span></div>
+        <div class="bb"><u><i id="pBar" style="width:6%"></i></u><span id="pPct">6%</span></div>
       </div>
     </div>
   </div>
@@ -629,190 +548,168 @@ h1 .w{display:inline-block;opacity:0;transform:translateY(.5em) rotate(2deg);fil
 
 <section id="faq">
   <div class="wrap">
-    <div class="reveal" style="text-align:center">
-      <div class="kicker">FAQ</div>
+    <div class="sh rv" style="margin-left:auto;margin-right:auto;text-align:center">
+      <div class="k">FAQ</div>
       <h2>Questions</h2>
     </div>
-    <div class="faq">
-      <div class="q"><button>What is Veil?<i></i></button><div class="a"><div><p>A launchpad that lets you trade and launch Solana memecoins using only Monero. You deposit XMR, trade at Solana speed, and cash out in XMR.</p></div></div></div>
-      <div class="q"><button>Do I need a Solana wallet?<i></i></button><div class="a"><div><p>No. Any Monero wallet works. Veil runs the Solana side for you from fresh wallets.</p></div></div></div>
-      <div class="q"><button>How fast are deposits?<i></i></button><div class="a"><div><p>Monero blocks come about every two minutes. Once your deposit confirms, it's ready to trade. Trades themselves settle on Solana in about a second.</p></div></div></div>
-      <div class="q"><button>How do I know my XMR is backed?<i></i></button><div class="a"><div><p>The reserve wallet's view key is public. Plug it into any Monero wallet to see incoming funds and check that the reserve covers every balance on Veil.</p></div></div></div>
-      <div class="q"><button>Where do coins launch?<i></i></button><div class="a"><div><p>For now, coins launch through pump.fun from a fresh dev wallet. You pay the dev buy in XMR.</p></div></div></div>
-      <div class="q"><button>What does $VEIL do?<i></i></button><div class="a"><div><p>Platform fees buy back and burn $VEIL and pay XMR rewards to holders.</p></div></div></div>
+    <div class="faq rv">
+      <div class="q"><button aria-expanded="false">What is Veil?<i></i></button><div class="a"><div><p>A launchpad that lets you trade and launch Solana memecoins using only Monero. You deposit XMR, trade at Solana speed, and cash out in XMR.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Do I need a Solana wallet?<i></i></button><div class="a"><div><p>No. Any Monero wallet works. Veil runs the Solana side for you from fresh wallets.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">How fast are deposits?<i></i></button><div class="a"><div><p>Monero blocks come about every two minutes. Once your deposit confirms, it's ready to trade. Trades themselves settle on Solana in about a second.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">How do I know my XMR is backed?<i></i></button><div class="a"><div><p>The reserve wallet's view key is public. Plug it into any Monero wallet to see incoming funds and check that the reserve covers every balance on Veil.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Where do coins launch?<i></i></button><div class="a"><div><p>For now, coins launch through pump.fun from a fresh dev wallet. You pay the dev buy in XMR.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">What does $VEIL do?<i></i></button><div class="a"><div><p>Platform fees buy back and burn $VEIL and pay XMR rewards to holders.</p></div></div></div>
     </div>
   </div>
 </section>
+
+<div class="wrap"><div class="card end rv">
+  <h2>Hold Monero? You're ready.</h2>
+  <p>No Solana wallet, no seed phrase, no gas.</p>
+  <div class="cta"><a class="btn btn-or btn-lg" href="#launch">Launch a coin</a><a class="btn btn-2 btn-lg" href="#trade">Try a trade</a></div>
+</div></div>
 </main>
 
 <footer>
-  <div class="foot-word">VEIL</div>
   <div class="wrap foot">
     <span>© 2026 Veil. Not financial advice. Example data until launch.</span>
-    <span><a href="#how">How it works</a> · <a href="#token">$VEIL</a> · <a href="https://x.com" target="_blank" rel="noopener">X</a></span>
+    <nav aria-label="Footer"><a href="#how">How it works</a><a href="#token">$VEIL</a><a href="https://x.com" target="_blank" rel="noopener">X</a></nav>
   </div>
 </footer>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 (()=>{
-const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const rb=n=>{let s='';for(let i=0;i<n;i++)s+=B58[Math.random()*58|0];return s};
-const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1800)};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1900)};
+const num=v=>parseFloat(String(v).replace(',','.'))||0;
+addEventListener('scroll',()=>$('#hdr').classList.toggle('on',scrollY>8),{passive:true});
 
-addEventListener('scroll',()=>$('#hdr').classList.toggle('scrolled',scrollY>10),{passive:true});
+/* ---------- coins (example data) ---------- */
+const COINS=[
+ {n:'Ghost Dog',t:'GHOST',c:'#ff6a1f',p:.000412,mc:412,vol:1284,h:3912,b:82},
+ {n:'Masked Frog',t:'MASK',c:'#ffb58a',p:.00121,mc:1210,vol:3940,h:9204,b:91},
+ {n:'Ring Cat',t:'RING',c:'#e8e2da',p:.000238,mc:238,vol:702,h:2130,b:64},
+ {n:'Nox',t:'NOX',c:'#c9703f',p:.00019,mc:190,vol:511,h:1688,b:58},
+ {n:'Shade',t:'SHADE',c:'#9b948b',p:.000121,mc:121,vol:340,h:1102,b:47},
+ {n:'Fog Machine',t:'FOG',c:'#6e675f',p:.000044,mc:44,vol:96,h:418,b:23}
+];
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+COINS.forEach((c,i)=>{const r=rng(i*97+11),drift=[.56,.6,.53,.55,.47,.44][i];let p=1;const s=[];for(let k=0;k<120;k++){p*=1+(r()-(1-drift))*.05;s.push(p)}
+  const f=c.p/s[s.length-1];c.s=s.map(v=>v*f)});
+const chgOf=c=>(c.s[c.s.length-1]/c.s[60]-1)*100;
+const fmtC=v=>(v>=0?'+':'')+v.toFixed(1)+'%';
+const fmtMc=k=>k>=1000?'$'+(k/1000).toFixed(2)+'M':'$'+Math.round(k)+'K';
+let cur=COINS[0],side='buy',bump=0;
 
-/* ---------- background drift field ---------- */
-const fc=$('#field'),fx=fc.getContext('2d');let fw,fh,pts=[];
-function fsize(){const r=fc.parentElement.getBoundingClientRect();fw=fc.width=r.width*devicePixelRatio;fh=fc.height=r.height*devicePixelRatio;
-  pts=Array.from({length:Math.min(90,Math.round(r.width/14))},()=>({x:Math.random()*fw,y:Math.random()*fh,v:.15+Math.random()*.4,a:Math.random()}))}
-fsize();addEventListener('resize',fsize);
-function fdraw(){fx.clearRect(0,0,fw,fh);for(const p of pts){p.y-=p.v*devicePixelRatio;if(p.y<0){p.y=fh;p.x=Math.random()*fw}
-  fx.fillStyle=`rgba(255,${120+p.a*60|0},60,${.12+p.a*.25})`;fx.fillRect(p.x,p.y,1.6*devicePixelRatio,1.6*devicePixelRatio)}
-  if(!RM)requestAnimationFrame(fdraw)}
-fdraw();
+const clist=$('#clist');
+clist.innerHTML=COINS.map((c,i)=>`<button class="crow" data-i="${i}"><span class="av" style="background:${c.c}">${c.n[0]}</span><span><b>${c.t}</b><small>${c.n}</small></span><span class="chg" data-chg="${i}"></span></button>`).join('');
+$('#board').insertAdjacentHTML('beforeend',[...COINS].sort((a,b)=>b.mc-a.mc).map((c,k)=>`<button class="brow" data-i="${COINS.indexOf(c)}"><span class="rk">${k+1}</span><span class="bc"><span class="av" style="background:${c.c}">${c.n[0]}</span><span><b>${c.n}</b><small>$${c.t}</small></span></span><span class="bmc">${fmtMc(c.mc)}</span><span class="bb"><u><i data-w="${c.b}"></i></u>${c.b}%</span><span class="chg" data-chg="${COINS.indexOf(c)}"></span><span class="go">Trade</span></button>`).join(''));
+function paintChg(){COINS.forEach((c,i)=>{const v=chgOf(c);$$(`[data-chg="${i}"]`).forEach(e=>{e.textContent=fmtC(v);e.classList.toggle('d',v<0)})})}
+function select(i){cur=COINS[i];$$('.crow').forEach((r,k)=>r.classList.toggle('on',k===i));
+  const av=$('#dAv');av.textContent=cur.n[0];av.style.background=cur.c;
+  $('#dName').textContent=cur.n;$('#dSub').textContent='$'+cur.t+' · bonding '+cur.b+'%';
+  $('#dVol').textContent=cur.vol.toLocaleString()+' XMR';$('#dHold').textContent=cur.h.toLocaleString();
+  setSide(side);head();draw()}
+function head(){const p=cur.s[cur.s.length-1],v=chgOf(cur);$('#dPrice').textContent=p.toFixed(6);
+  const e=$('#dChg');e.textContent=fmtC(v)+' · 1h';e.style.color=v>=0?'var(--ok)':'var(--bad)';
+  $('#dMc').textContent=fmtMc(cur.mc*p/cur.p);out()}
+clist.addEventListener('click',e=>{const b=e.target.closest('.crow');if(b)select(+b.dataset.i)});
+$('#board').addEventListener('click',e=>{const b=e.target.closest('button.brow');if(!b)return;select(+b.dataset.i);$('#trade').scrollIntoView({behavior:RM?'auto':'smooth',block:'center'})});
 
-/* ---------- ring signature hero ---------- */
-const rc=$('#ring'),rx=rc.getContext('2d');let S=0,t0=performance.now(),hover=-1,sigT=-10,real=0,bursts=[];
-const pimg=new Image();pimg.src='logo.png';
-const N=16;const nodes=Array.from({length:N},(_,i)=>({k:rb(4),pulse:0}));
-function rsize(){const r=rc.getBoundingClientRect();S=r.width;rc.width=rc.height=S*devicePixelRatio;rx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
-rsize();addEventListener('resize',rsize);
-function sign(){sigT=performance.now()/1000;real=Math.random()*N|0;nodes.forEach(n=>{n.k=rb(4)});
-  $('#ringLabel').innerHTML='Signed by <b>1 of 16</b> · could be any of them';
-  for(let i=0;i<40;i++)bursts.push({a:Math.random()*6.283,r:0,v:1.2+Math.random()*2.6,l:1})}
-rc.addEventListener('click',sign);
-rc.addEventListener('pointermove',e=>{const r=rc.getBoundingClientRect();const x=e.clientX-r.left-S/2,y=e.clientY-r.top-S/2;
-  const t=(performance.now()-t0)/1000*.12;let best=-1,bd=1e9;nodes.forEach((n,i)=>{const a=i/N*6.283+t,R=S*.33;const d=Math.hypot(Math.cos(a)*R-x,Math.sin(a)*R-y);if(d<bd){bd=d;best=i}});hover=bd<S*.06?best:-1});
-rc.addEventListener('pointerleave',()=>hover=-1);
-function rdraw(now){
-  const t=(now-t0)/1000, rot=RM?0:t*.12, c=S/2, R=S*.33, since=now/1000-sigT;
-  rx.clearRect(0,0,S,S);
-  // outer rings
-  for(let k=0;k<3;k++){rx.beginPath();rx.arc(c,c,R+(k-1)*S*.05,0,6.283);rx.strokeStyle=`rgba(255,106,31,${k===1?.35:.1})`;rx.lineWidth=1;rx.setLineDash(k===1?[]:[2,6]);rx.stroke()}
-  rx.setLineDash([]);
-  // glow core
-  const g=rx.createRadialGradient(c,c,0,c,c,S*.24);const amp=since<1.6?1-since/1.6:0;
-  g.addColorStop(0,`rgba(255,106,31,${.35+amp*.45})`);g.addColorStop(1,'rgba(255,106,31,0)');rx.fillStyle=g;rx.beginPath();rx.arc(c,c,S*.24,0,6.283);rx.fill();
-  // spokes when signing
-  nodes.forEach((n,i)=>{const a=i/N*6.283+rot,x=c+Math.cos(a)*R,y=c+Math.sin(a)*R;
-    if(since<2.2){const p=Math.min(1,since*2.2-(i%4)*.08);if(p>0){rx.beginPath();rx.moveTo(x,y);rx.lineTo(x+(c-x)*p,y+(c-y)*p);rx.strokeStyle=`rgba(255,138,76,${.55*(1-since/2.2)})`;rx.lineWidth=1.2;rx.stroke()}}
-  });
-  // center mark
-  {const pr=S*.105*(1+amp*.1);rx.save();rx.shadowColor='rgba(255,106,31,.8)';rx.shadowBlur=S*.08;rx.beginPath();rx.arc(c,c,pr,0,6.283);rx.fillStyle='#ff6a1f';rx.fill();rx.shadowBlur=0;rx.clip();if(pimg.complete&&pimg.naturalWidth)rx.drawImage(pimg,c-pr,c-pr,pr*2,pr*2);rx.restore();
-  /* counter-rotating inner orbit */
-  for(let i=0;i<32;i++){const a=i/32*6.283-rot*2.2,r2=S*.2;rx.fillStyle=`rgba(255,160,100,${i%4?0.18:0.5})`;rx.beginPath();rx.arc(c+Math.cos(a)*r2,c+Math.sin(a)*r2,i%4?1:1.8,0,6.283);rx.fill()}}
-  // nodes
-  rx.font=`500 ${Math.max(10,S*.022)}px "Geist Mono",monospace`;rx.textAlign='center';rx.textBaseline='middle';
-  nodes.forEach((n,i)=>{const a=i/N*6.283+rot,x=c+Math.cos(a)*R,y=c+Math.sin(a)*R,h=i===hover;
-    const flick=since<2.2?.5+.5*Math.sin(since*18+i):0;
-    const r=S*(h?.034:.026);
-    rx.beginPath();rx.arc(x,y,r,0,6.283);rx.fillStyle=h?'#ff6a1f':'#17110d';rx.fill();
-    rx.lineWidth=1.4;rx.strokeStyle=`rgba(255,${106+flick*60|0},31,${.5+flick*.5})`;rx.stroke();
-    rx.fillStyle=h?'#140904':'#b3a397';rx.fillText(h?'?':String(i+1),x,y+.5);
-    const lx=c+Math.cos(a)*(R+S*.075),ly=c+Math.sin(a)*(R+S*.075);
-    if(S>300){rx.fillStyle=h?'#ff8a4c':'rgba(125,110,99,.85)';rx.fillText(n.k+'…',lx,ly)}
-  });
-  // bursts
-  bursts=bursts.filter(b=>b.l>0);bursts.forEach(b=>{b.r+=b.v;b.l-=.018;rx.fillStyle=`rgba(255,138,76,${b.l})`;rx.beginPath();rx.arc(c+Math.cos(b.a)*b.r*S/220,c+Math.sin(b.a)*b.r*S/220,2,0,6.283);rx.fill()});
-  requestAnimationFrame(rdraw);
-}
-requestAnimationFrame(rdraw);
-if(!RM){setTimeout(sign,900);setInterval(()=>{if(hover<0)sign()},5200)}
+/* ---------- chart ---------- */
+const ch=$('#chart'),cx=ch.getContext('2d');let cw=0,chh=0,hx=-1;
+function size(){const r=ch.getBoundingClientRect();if(!r.width)return;cw=r.width;chh=r.height;const d=Math.min(devicePixelRatio||1,2);ch.width=cw*d;ch.height=chh*d;cx.setTransform(d,0,0,d,0,0);draw()}
+function draw(){if(!cw)return;const s=cur.s,mn=Math.min(...s),mx=Math.max(...s),pt=14,pb=14,ax=62,W=cw-ax;
+  const X=i=>i/(s.length-1)*W,Y=v=>pt+(1-(v-mn)/(mx-mn||1))*(chh-pt-pb);
+  cx.clearRect(0,0,cw,chh);cx.font='11px "Geist Mono",ui-monospace,monospace';cx.textBaseline='middle';cx.textAlign='left';
+  for(let g=0;g<4;g++){const v=mn+(mx-mn)*g/3,y=Math.round(Y(v))+.5;cx.strokeStyle='rgba(255,255,255,.06)';cx.lineWidth=1;cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y);cx.stroke();cx.fillStyle='#7d7d78';cx.fillText(v.toFixed(6),W+8,y)}
+  cx.beginPath();s.forEach((v,i)=>i?cx.lineTo(X(i),Y(v)):cx.moveTo(X(i),Y(v)));
+  cx.strokeStyle='#ff6a1f';cx.lineWidth=1.75;cx.lineJoin='round';cx.lineCap='round';cx.stroke();
+  cx.lineTo(W,chh);cx.lineTo(0,chh);cx.closePath();const g=cx.createLinearGradient(0,0,0,chh);g.addColorStop(0,'rgba(255,106,31,.16)');g.addColorStop(1,'rgba(255,106,31,0)');cx.fillStyle=g;cx.fill();
+  let i=s.length-1;
+  if(hx>=0){i=Math.max(0,Math.min(s.length-1,Math.round(hx/W*(s.length-1))));const x=Math.round(X(i))+.5;cx.strokeStyle='rgba(255,255,255,.18)';cx.setLineDash([3,4]);cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,chh);cx.stroke();cx.setLineDash([]);
+    const lab=s[i].toFixed(6),tw=cx.measureText(lab).width+14,lx=Math.min(Math.max(x-tw/2,0),W-tw);cx.fillStyle='#191919';cx.beginPath();cx.roundRect(lx,2,tw,20,5);cx.fill();cx.fillStyle='#f4f4f2';cx.fillText(lab,lx+7,12.5)}
+  const x=X(i),y=Y(s[i]);cx.beginPath();cx.arc(x,y,7,0,6.283);cx.fillStyle='rgba(255,106,31,.2)';cx.fill();cx.beginPath();cx.arc(x,y,3.5,0,6.283);cx.fillStyle='#ff6a1f';cx.fill()}
+ch.addEventListener('pointermove',e=>{hx=e.clientX-ch.getBoundingClientRect().left;draw()});
+ch.addEventListener('pointerleave',()=>{hx=-1;draw()});
+addEventListener('resize',size);size();document.fonts?.ready.then(draw);
+function tick(){const s=cur.s,d=(Math.random()-.47)*.02+bump;bump*=.4;s.push(s[s.length-1]*(1+d));s.shift();head();paintChg();draw()}
+if(!RM)setInterval(tick,1100);
 
-/* ---------- private deposit demo ---------- */
-const XMR_SOL=1.74; // example rate
-const amt=$('#amt'),addrEl=$('#addr');
-function fakeAddr(){return '8'+B58[(Math.random()*20|0)+20]+rb(93)}
-function showAddr(a,hl){addrEl.innerHTML=hl?`<i>${a.slice(0,6)}</i>${a.slice(6,-6)}<i>${a.slice(-6)}</i>`:a}
-function upd(){const v=parseFloat(amt.value.replace(',','.'))||0;$('#mSol').textContent=(v*XMR_SOL).toFixed(v*XMR_SOL<10?2:1)+' SOL';
-  $$('.chip').forEach(c=>c.classList.toggle('on',parseFloat(c.dataset.v)===v))}
+/* ---------- trade panel ---------- */
+const tAmt=$('#tAmt');
+function out(){const v=num(tAmt.value),p=cur.s[cur.s.length-1];$('#tOut').value=side==='buy'?Math.round(v/p*.99).toLocaleString():(v*p*.99).toFixed(4)}
+function setSide(s){const flip=s!==side;side=s;const buy=s==='buy';$$('#tTabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+  $('#lblA').textContent=buy?'You pay':'You sell';$('#unA').textContent=buy?'XMR':cur.t;$('#unB').textContent=buy?cur.t:'XMR';
+  $$('#tQuick button').forEach((b,i)=>b.textContent=buy?['0.5','1','5','Max'][i]:['25%','50%','75%','Max'][i]);
+  if(flip)tAmt.value=buy?'1.5':'5000';$('#tGo').textContent=buy?'Buy privately':'Sell to XMR';out()}
+tAmt.addEventListener('input',()=>{tAmt.value=tAmt.value.replace(/[^0-9.,]/g,'');out()});
+$('#tTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSide(b.dataset.s)});
+$('#tQuick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=[...b.parentElement.children].indexOf(b);
+  tAmt.value=side==='buy'?b.dataset.v:String(Math.round(20000*[.25,.5,.75,1][k]));out()});
+$('#tGo').addEventListener('click',()=>{const buy=side==='buy',v=num(tAmt.value);if(!v){toast('Enter an amount to trade');tAmt.focus();return}
+  bump=buy?.045:-.04;const d=document.createElement('div');
+  d.innerHTML=`<i>✓</i> ${buy?'bought '+$('#tOut').value:'sold '+v.toLocaleString()} ${cur.t} · via ${rb(4)}…${rb(4)}`;
+  const l=$('#tLog');l.prepend(d);while(l.children.length>2)l.lastChild.remove();toast(buy?'Example buy filled in 0.9s':'Example sell filled in 0.8s');tick()});
+
+/* ---------- tape ---------- */
+let ctr=48211;
+function tape(){const c=COINS[Math.random()*COINS.length|0],b=Math.random()>.4,e=$('#tapeTx');
+  e.innerHTML=`<em class="${b?'':'s'}">${b?'buy':'sell'}</em> <b>$${c.t}</b> · ${(Math.random()*8+.05).toFixed(2)} XMR · ${rb(2)}•••${rb(2)} · ring 16`;
+  e.style.animation='none';void e.offsetWidth;e.style.animation='';ctr+=1+(Math.random()*3|0);$('#ctr').textContent=ctr.toLocaleString()}
+tape();if(!RM)setInterval(tape,2200);
+
+/* ---------- deposit demo ---------- */
+const XMR_SOL=1.74,amt=$('#amt'),addrEl=$('#addr'),sb=$('#shieldBtn');let busy=false;
+function upd(){const v=num(amt.value);$('#mSol').textContent=v?(v*XMR_SOL).toFixed(v*XMR_SOL<10?2:1)+' SOL':'—';$$('.chip').forEach(c=>c.classList.toggle('on',parseFloat(c.dataset.v)===v))}
 amt.addEventListener('input',()=>{amt.value=amt.value.replace(/[^0-9.,]/g,'');upd()});
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;amt.value=b.dataset.v;upd()});
-let busy=false;
-function scramble(){if(busy)return;busy=true;const fin=fakeAddr();$('#addrState').textContent='making…';$('#shieldBtn').textContent='Shielding…';
-  let f=0;const tot=RM?1:28;const iv=setInterval(()=>{f++;const lock=Math.floor(fin.length*f/tot);addrEl.textContent=fin.slice(0,lock)+rb(fin.length-lock);
-    if(f>=tot){clearInterval(iv);showAddr(fin,true);$('#addrState').innerHTML='<span style="color:var(--ok)">ready · used once</span>';$('#shieldBtn').textContent='Copy address';busy=false;$('#shieldBtn').dataset.a=fin}},40)}
-$('#shieldBtn').addEventListener('click',()=>{const a=$('#shieldBtn').dataset.a;if(a){navigator.clipboard?.writeText(a).catch(()=>{});toast('Example address copied');delete $('#shieldBtn').dataset.a;$('#shieldBtn').textContent='Make another';return}scramble()});
-showAddr('8'+'•'.repeat(94));upd();
+function make(){if(busy)return;busy=true;const fin='8'+B58[(Math.random()*20|0)+20]+rb(93);$('#addrState').textContent='making…';sb.textContent='Making…';
+  let f=0;const tot=RM?1:26,iv=setInterval(()=>{f++;const k=Math.floor(fin.length*f/tot);addrEl.textContent=fin.slice(0,k)+rb(fin.length-k);
+    if(f>=tot){clearInterval(iv);addrEl.innerHTML=`<i>${fin.slice(0,6)}</i>${fin.slice(6,-6)}<i>${fin.slice(-6)}</i>`;$('#addrState').innerHTML='<span style="color:var(--ok)">ready · used once</span>';sb.textContent='Copy address';sb.dataset.a=fin;busy=false}},38)}
+sb.addEventListener('click',()=>{const a=sb.dataset.a;if(a){navigator.clipboard?.writeText(a).catch(()=>{});toast('Example address copied');delete sb.dataset.a;sb.textContent='Make another';return}make()});
+addrEl.textContent='8'+'•'.repeat(94);upd();
 
-/* ---------- live feed ---------- */
-const COINS=[['GHOST','#ff6a1f'],['RING','#ff8a4c'],['SHADE','#e2b38a'],['MASK','#c7542a'],['FOG','#9a7b66'],['NOX','#ffb27a'],['STEALTH','#ff6a1f'],['XDOG','#d98a5a']];
-const feed=$('#feed');let ctr=48211;
-function row(){const [tk]=COINS[Math.random()*COINS.length|0];const b=Math.random()>.38;const real=Math.random()*16|0;
-  const el=document.createElement('div');el.className='feed-row';
-  el.innerHTML=`<span class="side ${b?'b':'s'}">${b?'buy':'sell'}</span><span><b>$${tk}</b></span><span class="masked hide-s">${rb(2)}•••••${rb(2)}</span><span class="mono hide-m">${(Math.random()*8+.05).toFixed(2)} XMR</span><span class="ringsz">${Array.from({length:16},(_,i)=>`<i class="${i===real?'r':''}"></i>`).join('')}</span>`;
-  feed.children[0].after(el);while(feed.children.length>8)feed.lastChild.remove();
-  ctr+=1+(Math.random()*3|0);$('#ctr').textContent=ctr.toLocaleString()}
-for(let i=0;i<7;i++)row();
-if(!RM)setInterval(row,1700);
+/* ---------- ring ---------- */
+const ring=$('#ring');{let h='';const c=66,R=52;
+  for(let i=0;i<16;i++){const a=i/16*6.283-1.571,x=c+Math.cos(a)*R,y=c+Math.sin(a)*R;
+    h+=`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${c}" y2="${c}" stroke-dasharray="40" style="animation-delay:${i*.035}s"/><circle class="nd" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" style="animation-delay:${i*.035}s"/>`}
+  ring.innerHTML=`<circle cx="${c}" cy="${c}" r="${R}" fill="none" stroke="rgba(255,255,255,.08)"/>${h}<clipPath id="rc"><rect x="48" y="48" width="36" height="36" rx="10"/></clipPath><image href="logo.png" x="48" y="48" width="36" height="36" clip-path="url(#rc)"/>`}
+let sigN=0;function sign(){ring.classList.remove('sig');void ring.getBoundingClientRect();ring.classList.add('sig');sigN++;
+  $('#ringCap').textContent=sigN>1?`Signed ${sigN} times. Still can't tell who.`:'One of these signed. Nobody can tell which.'}
+ring.addEventListener('click',sign);$('#ringBtn').addEventListener('click',sign);
 
-/* ---------- coins grid ---------- */
-const cdata=[['Ghost Dog','GHOST','#ff6a1f',82,'412K'],['Ring Cat','RING','#ff8a4c',64,'238K'],['Shade','SHADE','#e2b38a',47,'121K'],['Masked Frog','MASK','#c7542a',91,'1.2M'],['Fog Machine','FOG','#9a7b66',23,'44K'],['Nox','NOX','#ffb27a',58,'190K']];
-$('#coinGrid').innerHTML=cdata.map(([n,t,c,p,m])=>`<div class="coin reveal"><div class="coin-top"><div class="coin-pfp" style="background:${c};color:#140904">${n[0]}</div><div><b>${n}</b><small>$${t} · paid in XMR</small></div></div><div class="coin-bar"><i data-w="${p}"></i></div><div class="coin-meta"><span>${p>=90?'Almost bonded':'Bonding curve'} · ${p}%</span><b>$${m}</b></div></div>`).join('');
-
-/* ---------- vault count ---------- */
-function countTo(el,to,dec){const st=performance.now();const d=RM?1:1800;(function f(n){const k=Math.min(1,(n-st)/d),e=1-Math.pow(1-k,3);el.textContent=(to*e).toLocaleString(undefined,{minimumFractionDigits:dec,maximumFractionDigits:dec})+' XMR';if(k<1)requestAnimationFrame(f)})(st)}
+/* ---------- reveal ---------- */
+function countTo(el,to){const st=performance.now(),d=RM?1:1500;(function f(n){const k=Math.min(1,(n-st)/d),e=1-Math.pow(1-k,3);el.textContent=(to*e).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' XMR';if(k<1)requestAnimationFrame(f)})(st)}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const t=e.target;t.classList.add('in');
+  t.querySelectorAll('[data-w]').forEach(b=>b.style.width=b.dataset.w+'%');
+  if(t.id==='vault'){countTo($('#vRes'),18452.31);countTo($('#vBal'),18452.31);$('#vBar').style.width='100%'}
+  if(t.classList.contains('ringt')&&!RM)setTimeout(sign,400);
+  io.unobserve(t)}),{threshold:.12});
+$$('.rv').forEach(el=>io.observe(el));
 $('#vkCopy').addEventListener('click',()=>toast('View key goes live at launch'));
 $('#caCopy').addEventListener('click',()=>toast('CA drops at launch'));
 
-/* ---------- reveal ---------- */
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const t=e.target;t.classList.add('in');
-  t.querySelectorAll('[data-w]').forEach(b=>b.style.width=b.dataset.w+'%');
-  if(t.classList.contains('vault')){countTo($('#vRes'),18452.31,2);countTo($('#vBal'),18452.31,2);$('#vBar').style.width='100%'}
-  io.unobserve(t)}),{threshold:.15});
-$$('.reveal').forEach((el,i)=>{el.style.transitionDelay=(el.parentElement.classList.contains('how-grid')||el.parentElement.id==='coinGrid'?(i%4)*.08:0)+'s';io.observe(el)});
-
-/* ---------- launch form preview ---------- */
-const P={name:'Ghost Dog',tick:'GHOST'};
-function pv(){const n=$('#fName').value.trim()||P.name,t=($('#fTick').value.trim()||P.tick).toUpperCase().replace(/[^A-Z0-9]/g,'');
+/* ---------- launch form ---------- */
+function pv(){const n=$('#fName').value.trim()||'Ghost Dog',t=($('#fTick').value.trim()||'GHOST').toUpperCase().replace(/[^A-Z0-9]/g,'');
   $('#pName').textContent=n;$('#pTick').textContent='$'+t;$('#pPfp').textContent=n[0].toUpperCase();
   $('#pDesc').textContent=$('#fDesc').value.trim()||'Your description shows up here.';
-  const b=parseFloat($('#fBuy').value)||1;$('#tagBuy').textContent=`dev buy ${b.toFixed(1)} XMR`;const pct=Math.min(60,Math.round(3+b*3));$('#pBar').style.width=pct+'%';$('#pPct').textContent=pct+'%'}
+  const b=num($('#fBuy').value)||1;$('#tagBuy').textContent=`dev buy ${b.toFixed(1)} XMR`;const pct=Math.min(60,Math.round(3+b*3));$('#pBar').style.width=pct+'%';$('#pPct').textContent=pct+'%'}
 ['fName','fTick','fDesc','fBuy'].forEach(id=>$('#'+id).addEventListener('input',pv));
 $('#fTick').addEventListener('input',e=>e.target.value=e.target.value.toUpperCase());
-$$('.sw').forEach(s=>s.addEventListener('click',()=>{s.classList.toggle('on');const on=s.classList.contains('on');s.setAttribute('aria-pressed',on);
-  if(s.dataset.t==='fresh')$('#tagFresh').style.display=on?'':'none';else $('#tagSplit').style.display=on?'':'none'}));
+$$('.sw').forEach(s=>s.addEventListener('click',()=>{const on=s.classList.toggle('on');s.setAttribute('aria-pressed',on);$(s.dataset.t==='fresh'?'#tagFresh':'#tagSplit').hidden=!on}));
 $('#lf').addEventListener('submit',e=>{e.preventDefault();toast('Launches open soon. Follow us on X.')});
-pv();
-
-
-/* ---------- v2: tilt, spotlight, ticker, terminal ---------- */
-if(!RM){const rw=$('.ring-wrap');addEventListener('pointermove',e=>{const r=rw.getBoundingClientRect();const dx=(e.clientX-(r.left+r.width/2))/innerWidth,dy=(e.clientY-(r.top+r.height/2))/innerHeight;rc.style.transform=`rotateY(${dx*16}deg) rotateX(${-dy*16}deg)`},{passive:true})}
-$$('.spot').forEach(el=>el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect();el.style.setProperty('--mx',(e.clientX-r.left)+'px');el.style.setProperty('--my',(e.clientY-r.top)+'px')}));
-{const T=[['GHOST','+18.4%'],['RING','+6.1%'],['SHADE','-2.3%'],['MASK','+41.0%'],['FOG','-7.8%'],['NOX','+12.9%'],['STEALTH','+3.2%'],['XDOG','+27.5%'],['XMR','ring 16'],['VEIL','soon']];
- const h=T.map(([a,b])=>`<span><b>$${a}</b><i class="${b[0]==='-'?'d':''}">${b}</i></span>`).join('');$('#tick').innerHTML=h+h+h+h}
-/* chart */
-const ch=$('#chart'),cx=ch.getContext('2d');let cw=0,chh=0,series=[],price=.000412,side='buy',bump=0;
-(function seed(){let p=.00021;for(let i=0;i<140;i++){p*=1+(Math.random()-.41)*.05;series.push(p)}price=series[series.length-1]})();
-function csize(){const r=ch.getBoundingClientRect();cw=r.width;chh=r.height;ch.width=cw*devicePixelRatio;ch.height=chh*devicePixelRatio;cx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);cdraw()}
-function cdraw(){if(!cw)return;cx.clearRect(0,0,cw,chh);const mn=Math.min(...series),mx=Math.max(...series),pad=18,X=i=>i/(series.length-1)*(cw-66),Y=v=>pad+(1-(v-mn)/(mx-mn||1))*(chh-pad*2);
-  cx.strokeStyle='rgba(58,43,33,.6)';cx.lineWidth=1;cx.font='11px "Geist Mono",monospace';cx.fillStyle='#7d6e63';cx.textAlign='left';
-  for(let g=0;g<4;g++){const v=mn+(mx-mn)*g/3,y=Y(v);cx.setLineDash([2,6]);cx.beginPath();cx.moveTo(0,y);cx.lineTo(cw-66,y);cx.stroke();cx.fillText(v.toFixed(6),cw-60,y+4)}
-  cx.setLineDash([]);cx.beginPath();series.forEach((v,i)=>i?cx.lineTo(X(i),Y(v)):cx.moveTo(X(i),Y(v)));
-  cx.strokeStyle='#ff6a1f';cx.lineWidth=2.2;cx.lineJoin='round';cx.shadowColor='rgba(255,106,31,.7)';cx.shadowBlur=14;cx.stroke();cx.shadowBlur=0;
-  cx.lineTo(X(series.length-1),chh);cx.lineTo(0,chh);cx.closePath();const g=cx.createLinearGradient(0,0,0,chh);g.addColorStop(0,'rgba(255,106,31,.28)');g.addColorStop(1,'rgba(255,106,31,0)');cx.fillStyle=g;cx.fill();
-  const lx=X(series.length-1),ly=Y(series[series.length-1]);const pu=(performance.now()/600)%1;
-  cx.beginPath();cx.arc(lx,ly,4+pu*12,0,6.283);cx.fillStyle=`rgba(255,106,31,${.35*(1-pu)})`;cx.fill();cx.beginPath();cx.arc(lx,ly,4,0,6.283);cx.fillStyle='#ffb27a';cx.fill()}
-function ctick(){let d=(Math.random()-.46)*.022+bump;bump*=.5;price=series[series.length-1]*(1+d);series.push(price);series.shift();
-  $('#tPrice').textContent=price.toFixed(6);const c=(price/series[80]-1)*100;const e=$('#tChg');e.textContent=(c>=0?'+':'')+c.toFixed(1)+'% · 1h';e.style.color=c>=0?'var(--ok)':'var(--or2)';tupd()}
-addEventListener('resize',csize);new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){csize();o.disconnect()}}).observe(ch);
-if(!RM){setInterval(ctick,900);(function loop(){cdraw();requestAnimationFrame(loop)})()}
-const tAmt=$('#tAmt');
-function tupd(){const v=parseFloat(tAmt.value.replace(',','.'))||0;$('#tOut').value=side==='buy'?Math.round(v/price*.99).toLocaleString():(v*price*.99).toFixed(4)}
-tAmt.addEventListener('input',()=>{tAmt.value=tAmt.value.replace(/[^0-9.,]/g,'');tupd()});
-$('#tQuick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tAmt.value=side==='buy'?b.dataset.v:String(Math.round(b.dataset.v*2000));tupd()});
-$('#tTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;side=b.dataset.s;$$('#tTabs button').forEach(x=>x.className=x===b?'on '+(side==='sell'?'sell':''):'');
-  const buy=side==='buy';$('#tLblA').textContent=buy?'You pay':'You sell';$('#tUnitA').textContent=buy?'XMR':'GHOST';$('#tUnitB').textContent=buy?'GHOST':'XMR';tAmt.value=buy?'1.5':'5000';$('#tGo').textContent=buy?'Buy privately':'Sell to XMR';tupd()});
-$('#tGo').addEventListener('click',()=>{const buy=side==='buy';bump=buy?.05:-.04;const l=$('#tLog');const d=document.createElement('div');
-  d.innerHTML=`<i>✓</i> ${buy?'bought':'sold'} ${buy?$('#tOut').value+' GHOST':tAmt.value+' GHOST'} · via ${rb(4)}…${rb(4)} · ring 16`;l.prepend(d);while(l.children.length>3)l.lastChild.remove();toast(buy?'Example buy filled in 0.9s':'Example sell filled in 0.8s')});
-tupd();
 
 /* ---------- faq ---------- */
-$$('.q button').forEach(b=>b.addEventListener('click',()=>{const q=b.parentElement,o=q.classList.contains('open');$$('.q').forEach(x=>x.classList.remove('open'));if(!o)q.classList.add('open')}));
+$$('.q button').forEach(b=>b.addEventListener('click',()=>{const q=b.parentElement,o=q.classList.contains('open');
+  $$('.q').forEach(x=>{x.classList.remove('open');x.firstElementChild.setAttribute('aria-expanded','false')});if(!o){q.classList.add('open');b.setAttribute('aria-expanded','true')}}));
+
+paintChg();select(0);pv();
 })();
 </script>
 </body>

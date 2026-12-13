@@ -35,7 +35,11 @@ let view = 'buy';                      // page: buy (coins, chart, ticket) | fun
 let side = 'buy';                      // ticket side: buy | sell
 let ready = null;                      // Set of wallets that will trade
 let usePct = store.get('usePct', 100); // "use this share of my wallets"
-let split = store.get('split', 'even');       // even | balance | custom
+let split = store.get('split', 'mixed');      // mixed | even | balance | custom
+// "Mixed" is the default: every wallet buys a different amount. Anyone still on the old default (Evenly) is
+// moved to it once; picking Evenly again afterwards sticks.
+if (!store.get('splitMixed', false)) { store.set('splitMixed', true); if (split === 'even') { split = 'mixed'; store.set('split', split); } }
+let mix = {};                                 // wallet -> random weight for a mixed split; re-rolled after every buy
 let custom = store.get('custom', {});         // address -> percent of the buy (custom split)
 let mode = store.get('mode', 'total');        // total = split a SOL amount · pct = each wallet spends a % of its SOL
 let total = store.get('total', '1');
@@ -74,9 +78,27 @@ function shares() {
     const sum = list.reduce((t, a) => t + spendable(a), 0);
     if (sum > 0) { for (const a of list) out[a] = spendable(a) / sum * 100; return out; }
   }
+  if (split === 'mixed') {
+    // Uneven on purpose: each wallet gets a weight between 0.45 and 1.55, so in a 10-wallet buy the smallest
+    // is roughly a third of the largest. A share is never more than the wallet can spend; what it can't take
+    // goes to the others, in proportion to their weights.
+    for (const a of list) mix[a] ??= 0.45 + Math.random() * 1.1;
+    const t = num(total), cap = (a) => bal[a] == null || !(t > 0) ? Infinity : spendable(a) / t * 100;
+    let free = list.filter(a => cap(a) > 0), left = 100;
+    for (const a of list) out[a] = 0;
+    for (let pass = 0; pass < list.length && free.length && left > 1e-9; pass++) {
+      const sum = free.reduce((x, a) => x + mix[a], 0), over = free.filter(a => left * mix[a] / sum > cap(a) - out[a] + 1e-12);
+      if (!over.length) { for (const a of free) out[a] += left * mix[a] / sum; left = 0; break; }
+      for (const a of over) { left -= cap(a) - out[a]; out[a] = cap(a); }
+      free = free.filter(a => !over.includes(a));
+    }
+    if (left > 1e-6) { const sum = list.reduce((x, a) => x + mix[a], 0); for (const a of list) out[a] += left * mix[a] / sum; }   // not enough SOL anywhere: show it, the ticket flags the short wallets
+    return out;
+  }
   for (const a of list) out[a] = 100 / list.length;
   return out;
 }
+const remix = () => { mix = {}; };
 // What each ready wallet spends with the amounts on screen, in SOL.
 function plan() {
   const out = {};
@@ -485,8 +507,8 @@ function renderWallets() {
     <div class="row"><h2 id="wTitle"></h2><span class="sp"></span>
       <button class="link" id="wAll">All</button><button class="link" id="wFund">${side === 'sell' && view !== 'fund' ? 'Holding' : 'Funded'}</button><button class="link" id="wNone">None</button></div>
     <div class="row splitbar" ${view === 'fund' || side === 'sell' ? 'hidden' : ''}><span class="muted">Split the buy</span>
-      <div class="seg small" id="segSplit">${[['even', 'Evenly'], ['balance', 'By balance'], ['custom', 'My own %']].map(([k, l]) => `<button data-s="${k}" class="${split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <button class="link" id="wRand" title="Uneven shares that still add up to 100%">Randomize</button><span class="sp"></span><span class="muted" id="shSum"></span></div>
+      <div class="seg small" id="segSplit">${[['mixed', 'Mixed'], ['even', 'Evenly'], ['balance', 'By balance'], ['custom', 'My own %']].map(([k, l]) => `<button data-s="${k}" class="${split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <button class="link" id="wRand" title="${split === 'mixed' ? 'Deal new uneven amounts' : 'Uneven shares that still add up to 100%'}">${split === 'mixed' ? 'Reshuffle' : 'Randomize'}</button><span class="sp"></span><span class="muted" id="shSum"></span></div>
     <div class="wt"><div class="wh"><span></span><span>Wallet</span><span class="r">SOL</span><span class="r">${cols[0]}</span><span class="r">${cols[1]}</span></div>
       ${st.wallets.map(w => `<label class="w" data-w="${w.address}"><input type="checkbox" class="tg" ${ready.has(w.address) ? 'checked' : ''} aria-label="Use ${esc(w.name)}"><span class="n">${dotHtml(w.address)}${esc(w.name)}<button class="lk" data-lk="${w.address}" title="Never sell from this wallet" aria-label="Never sell from ${esc(w.name)}" aria-pressed="false">${LOCK}</button><em class="lkt"></em></span><span class="b r">–</span>
         <span class="r">${view !== 'fund' && side === 'buy' && split === 'custom' ? `<span class="pin"><input class="pc" inputmode="decimal" value="${esc(custom[w.address] ?? '')}" placeholder="0" aria-label="Share for ${esc(w.name)}"><i>%</i></span>` : '<span class="sh"></span>'}</span><span class="sp2 r">–</span></label>`).join('')}</div>
@@ -508,6 +530,7 @@ function renderWallets() {
     split = b.dataset.s; store.set('split', split); renderWallets(); paintAll();
   });
   $('#wRand').onclick = () => {
+    if (split === 'mixed') { remix(); paintAll(); return; }
     const list = readyList(); if (!list.length) return;
     const w = list.map(() => 0.45 + Math.random() * 1.1), sum = w.reduce((t, x) => t + x, 0);
     custom = {}; let left = 100;
@@ -710,6 +733,7 @@ async function runBuy(mint) {
   if (!who.length) throw new Error('No picked wallet can cover its share');
   if (mode === 'pct') await send({ type: 'buyRun', mint, addresses: who, mode: 'pct', amount: String(Math.min(100, num(pctOf))), fast: true, ...routeFor(mint) });
   else await send({ type: 'buyRun', mint, addresses: who, mode: 'sol', amount: '0', amounts: Object.fromEntries(who.map(a => [a, pl[a].toFixed(6)])), fast: true, ...routeFor(mint) });
+  if (split === 'mixed') remix();
   return watchJob();
 }
 async function runSell(mint) {

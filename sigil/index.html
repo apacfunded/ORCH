@@ -480,9 +480,14 @@ function drawArt(cv,it){
     c2.fillText(it.txt,60,62);c2.fillStyle=p[1];c2.fillRect(14,96,92,3);return;
   }
   if(it.type==='sat'){
-    // concentric sat rings
-    for(let i=11;i>0;i-=2){c.fillStyle=i%4===1?p[1]:p[3];c.beginPath();c.arc(12,12,i,0,7);c.fill();c.fillStyle=p[0];c.beginPath();c.arc(12,12,i-1,0,7);c.fill()}
-    c.fillStyle=p[1];c.fillRect(11,6,2,12);c.fillRect(9,8,6,2);c.fillRect(9,14,6,2);return;
+    // smooth sat coin with rings
+    cv.width=160;cv.height=160;const s=cv.getContext('2d');
+    s.fillStyle=p[0];s.fillRect(0,0,160,160);
+    const g=s.createRadialGradient(64,60,6,80,80,58);g.addColorStop(0,p[3]);g.addColorStop(1,p[1]);
+    s.fillStyle=g;s.beginPath();s.arc(80,80,54,0,7);s.fill();
+    s.strokeStyle=p[0];s.globalAlpha=.35;s.lineWidth=2;for(let k=44;k>14;k-=10){s.beginPath();s.arc(80,80,k,0,7);s.stroke()}
+    s.globalAlpha=1;s.fillStyle=p[0];s.font='600 52px "JetBrains Mono",monospace';s.textAlign='center';s.textBaseline='middle';s.fillText('₿',80,84);
+    s.fillStyle=p[2];s.font='500 11px "JetBrains Mono",monospace';s.fillText('SAT · BLOCK 9',80,150);return;
   }
   // symmetric sprite 12x16 mirrored
   const W=8,H=12,ox=4,oy=6,g=[];

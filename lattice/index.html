@@ -78,6 +78,10 @@ h1 em{font-style:normal;color:var(--ac)}
 .ti .n{font-family:var(--f);font-weight:600;font-size:15px}
 .dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-family:var(--m);font-size:12px;font-weight:500;color:#0b0614;flex-shrink:0}
 
+.mainc{display:flex;align-items:center;gap:14px;padding:14px 24px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(60,140,255,.16),rgba(164,123,255,.10) 45%,transparent 85%);position:relative;z-index:3}
+.mainc img{border-radius:50%;box-shadow:0 0 0 1px var(--ac)}.mainc b{font-size:17px;font-weight:600}.mainc i{font-style:normal;font-family:var(--m);font-size:12px;color:var(--ac);background:var(--acs);padding:2px 8px;border-radius:5px;margin-left:6px}
+.mainc .mm{color:var(--mu);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mainc .mgo{font-family:var(--m);font-size:13px;white-space:nowrap}
+@media (max-width:720px){.mainc .mm{display:none}.mainc .mgo{margin-left:auto}}
 /* sections */
 section{position:relative}
 .sec{padding:130px 0}
@@ -249,6 +253,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 </section>
 
 <div class="tick" aria-label="Live prices"><div class="track" id="track"></div></div>
+<a class="mainc" href="#token"><img src="pfp.webp" alt="" width="34" height="34"><span><b>$LATTICE</b> <i>Main coin</i></span><span class="mm" id="mcMsg">Launching soon. The CA drops here first.</span><span class="mgo">See the coin →</span></a>
 
 <section class="sec" id="markets"><div class="wrap">
   <div class="eyebrow rv">Markets</div>
@@ -369,7 +374,7 @@ var tt;function toast(m){var t=$("toast");t.textContent=m;t.classList.add("show"
 
 /* links */
 if(XURL)["xL","xL2","xL3"].forEach(function(i){$(i).href=XURL});
-if(CA){var c=$("ca");c.classList.add("set");$("caT").textContent=CA;$("caT").className="";c.title="Copy";c.onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(CA).then(function(){toast("Contract address copied")},function(){toast("Copy didn't work here. Press and hold the address to copy it.")})}}
+if(CA){$("mcMsg").textContent=CA;$("mcMsg").style.fontFamily="var(--m)";var c=$("ca");c.classList.add("set");$("caT").textContent=CA;$("caT").className="";c.title="Copy";c.onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(CA).then(function(){toast("Contract address copied")},function(){toast("Copy didn't work here. Press and hold the address to copy it.")})}}
 
 /* header */
 function onScroll(){$("hd").classList.toggle("sc",scrollY>20)}addEventListener("scroll",onScroll,{passive:true});onScroll();

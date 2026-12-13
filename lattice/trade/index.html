@@ -253,6 +253,16 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:50%;bac
 .mord{flex-direction:column;gap:12px;padding:12px}
 .mord .side{padding:0}
 .mord .note{font-size:12px;color:var(--mu);line-height:1.45}
+.cbar{flex-shrink:0;display:flex;align-items:center;gap:14px;height:46px;padding:0 14px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(60,140,255,.16),rgba(164,123,255,.10) 45%,transparent 85%);overflow:hidden}
+.cbar img{width:28px;height:28px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 1px var(--ac)}
+.cbar b{font-size:15px;font-weight:600;white-space:nowrap}
+.cbar .mtag{font-family:var(--m);font-size:12px;padding:2px 8px;border-radius:5px;background:var(--acs);color:var(--ac);white-space:nowrap}
+.cbar .cst{display:flex;gap:16px;font-family:var(--m);font-size:12px;white-space:nowrap}
+.cbar .cst span span{color:var(--mu)}
+.cbar .cmsg{color:var(--mu);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cbar .cca{font-family:var(--m);font-size:12px;color:var(--mu);height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:6px;white-space:nowrap}.cbar .cca:hover{color:var(--tx);border-color:var(--ac)}
+.cbar .btn{height:32px;padding:0 14px;font-size:13px;display:grid;place-items:center}
+.wr.pin{background:linear-gradient(90deg,rgba(60,140,255,.14),transparent);height:54px}
 .mtabs,.mact{display:none}
 .backdrop{display:none}
 
@@ -279,7 +289,8 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:50%;bac
   .app[data-pane=book] .chartp,.app[data-pane=book] .ordp,.app[data-pane=book] .acctp,
   .app[data-pane=trade] .chartp,.app[data-pane=trade] .bookp,.app[data-pane=trade] .acctp,
   .app[data-pane=acct] .chartp,.app[data-pane=acct] .bookp,.app[data-pane=acct] .ordp{display:none}
-  .chartp{height:calc(100svh - 56px - 60px - 64px - 60px);min-height:380px}
+  .cbar{gap:10px;padding:0 10px}.cbar .cst,.cbar .cca,.cbar .cmsg{display:none}
+  .chartp{height:calc(100svh - 56px - 46px - 60px - 64px - 60px);min-height:380px}
   .bookp{height:calc(100svh - 56px - 60px - 64px);min-height:420px}
   .acctp{min-height:calc(100svh - 56px - 60px - 64px)}
   .ordp{overflow:visible}
@@ -312,6 +323,14 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:50%;bac
   <button class="btn btn-ac" id="connB">Connect</button>
 </header>
 
+<div class="cbar" id="cbar"><img src="../pfp.webp" alt=""><b id="bTick">$LATTICE</b><span class="mtag">Main coin</span>
+  <div class="cst" id="bStats" style="display:none"><span><span>Price</span> <b class="num" id="bPx">–</b></span><span><span>24h</span> <b class="num" id="bCh">–</b></span><span><span>Mkt cap</span> <b class="num" id="bMc">–</b></span></div>
+  <span class="cmsg" id="bMsg">Launching soon. The CA drops here first.</span>
+  <span class="sp"></span>
+  <button class="cca" id="bCa" style="display:none"></button>
+  <a class="btn btn-gh" id="bAlt" href="#" target="_blank" rel="noopener" style="display:none">pump.fun</a>
+  <a class="btn btn-ac" id="bGo" href="#" target="_blank" rel="noopener">Follow on X</a>
+</div>
 <main class="app view on" id="v-trade" data-pane="chart">
   <aside class="pane rail" id="rail" aria-label="Markets">
     <div class="rtop">
@@ -504,14 +523,15 @@ function save(){ls("lattice.ui2",{coin:S.coin,iv:S.iv,lev:S.lev,favs:S.favs,filt
 (function(){
   $("bName").textContent=BRAND.name;$("pillT").textContent="$"+BRAND.ticker;$("cTick").textContent="$"+BRAND.ticker;
   qa(".cwm").forEach(function(e){e.textContent=BRAND.name.toUpperCase()});qa(".coach h3").forEach(function(e){e.textContent="Welcome to "+BRAND.name});
-  var x=BRAND.x||"https://x.com/";
+  var x=BRAND.x||"https://x.com/";$("bTick").textContent="$"+BRAND.ticker;$("bGo").href=x;
+  if(BRAND.ca){$("bStats").style.display="";$("bMsg").style.display="none";$("bCa").style.display="";$("bCa").textContent=BRAND.ca.slice(0,4)+"…"+BRAND.ca.slice(-4)+"  copy";$("bCa").onclick=function(){$("caRow").click()};$("bAlt").style.display="";$("bAlt").href="https://pump.fun/coin/"+BRAND.ca;var bg=$("bGo");bg.textContent="Trade $"+BRAND.ticker;bg.removeAttribute("target");bg.href="#";bg.onclick=function(e){e.preventDefault();importCA(BRAND.ca)}}
   if(BRAND.ca){
     $("caT").textContent=BRAND.ca;$("caRow").classList.add("set");$("cLive").textContent="Live";$("cLive").classList.add("on");$("cStats").style.display="";
     $("cBuy").textContent="Buy $"+BRAND.ticker;$("cBuy").href="https://pump.fun/coin/"+BRAND.ca;
     $("cChart").textContent="Chart";$("cChart").href="https://dexscreener.com/solana/"+BRAND.ca;$("cChart").target="_blank";
     var load=function(){fetch("https://api.dexscreener.com/latest/dex/tokens/"+BRAND.ca).then(function(r){return r.json()}).then(function(d){var p=d.pairs&&d.pairs[0];if(!p)return;
       $("cPx").textContent="$"+(+p.priceUsd<0.01?(+p.priceUsd).toPrecision(3):fx(+p.priceUsd,4));var ch=p.priceChange&&+p.priceChange.h24||0;$("cCh").textContent=(ch>=0?"+":"")+ch.toFixed(1)+"%";$("cCh").className="num "+(ch>=0?"up":"dn");
-      $("cMc").textContent=big(p.marketCap||p.fdv||0);$("pillT").textContent="$"+BRAND.ticker+" "+$("cPx").textContent}).catch(function(){})};
+      $("cMc").textContent=big(p.marketCap||p.fdv||0);$("bPx").textContent=$("cPx").textContent;$("bCh").textContent=$("cCh").textContent;$("bCh").className=$("cCh").className;$("bMc").textContent=$("cMc").textContent;$("pillT").textContent="$"+BRAND.ticker+" "+$("cPx").textContent}).catch(function(){})};
     load();setInterval(load,20000);
   } else {$("cBuy").href=x;}
   $("caRow").onclick=function(){if(!BRAND.ca){toast("The contract address goes here at launch.");return}
@@ -602,16 +622,18 @@ function renderStats(){
   updEst();
 }
 function inF(m,f){return f==="all"||(f==="fav"?S.favs.indexOf(m.coin)>=0:f==="sol"?SOLANA.indexOf(m.coin)>=0:MAJ.indexOf(m.coin)>=0)}
+function pinH(){return '<div class="wr pin" data-main="1" role="button" tabindex="0"><span class="star on" aria-hidden="true">◆</span><span class="wn"><img class="wimg" src="../pfp.webp" alt=""><span><b>$'+BRAND.ticker+'</b><small>Main coin</small></span></span><span class="wp"><small class="ac">'+(BRAND.ca?"Trade":"Soon")+'</small></span></div>'}
+function openMain(){if(BRAND.ca)importCA(BRAND.ca);else{toast("$"+BRAND.ticker+" is launching soon. The CA drops here first.");closeRail()}}
 function renderWL(){
   var q=$("srch").value.trim().toUpperCase(),h="";
   if(S.filt==="meme"&&!q){S.memes.forEach(function(m){h+='<div class="wr'+(m.ca===S.meme?" sel":"")+'" data-meme="'+m.ca+'" role="button" tabindex="0"><button class="star" data-rm="'+m.ca+'" aria-label="Remove '+esc(m.sym)+'" title="Remove">×</button><span class="wn">'+micon(m)+'<span><b>'+esc(m.sym)+'</b><small>'+big(m.mc)+' mc</small></span></span><span class="wp"><span class="num">$'+mpx(m.price)+'</span><small class="'+(m.ch>=0?"up":"dn")+'">'+(m.ch>=0?"+":"")+m.ch.toFixed(1)+'%</small></span></div>'});
-    $("wl").innerHTML=h||'<div class="wempty">No memecoins yet.<br>Paste any pump.fun contract address above and hit Import.</div>';return}
+    $("wl").innerHTML=pinH()+(h||'<div class="wempty">No memecoins yet.<br>Paste any pump.fun contract address above and hit Import.</div>');return}
   var rows=S.list.filter(function(m){return q?lab(m.coin).toUpperCase().indexOf(q)>=0:inF(m,S.filt)}).slice(0,150);
   rows.forEach(function(m){var v=m.mid||m.mark,ch=m.prev?(v-m.prev)/m.prev:0,f=S.favs.indexOf(m.coin)>=0;
     h+='<div class="wr'+(m.coin===S.coin?" sel":"")+'" data-c="'+m.coin+'" role="button" tabindex="0"><button class="star'+(f?" on":"")+'" data-star="'+m.coin+'" aria-label="Favorite '+lab(m.coin)+'">'+(f?"★":"☆")+'</button><span class="wn">'+icoH(m.coin)+'<span><b>'+lab(m.coin)+'</b><small>'+m.maxLev+'x · '+big(m.vol)+'</small></span></span><span class="wp"><span class="num" data-wp="'+m.coin+'">'+px(v,m.coin)+'</span><small class="'+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+(ch*100).toFixed(2)+'%</small></span></div>'});
-  $("wl").innerHTML=h||'<div class="wempty">'+(q?'No market matches "'+q.toLowerCase()+'".':S.filt==="fav"?"No favorites yet. Tap a star to add one.":"Loading markets…")+'</div>';
+  $("wl").innerHTML=(q?"":pinH())+(h||'<div class="wempty">'+(q?'No market matches "'+q.toLowerCase()+'".':S.filt==="fav"?"No favorites yet. Tap a star to add one.":"Loading markets…")+'</div>');
 }
-$("wl").addEventListener("click",function(e){var rm=e.target.closest("[data-rm]");if(rm){rmMeme(rm.dataset.rm);return}var mr=e.target.closest("[data-meme]");if(mr){setMeme(mr.dataset.meme);closeRail();return}var s=e.target.closest("[data-star]");if(s){toggleFav(s.dataset.star);return}var r=e.target.closest("[data-c]");if(r){setCoin(r.dataset.c);closeRail()}});
+$("wl").addEventListener("click",function(e){if(e.target.closest("[data-main]")){openMain();return}var rm=e.target.closest("[data-rm]");if(rm){rmMeme(rm.dataset.rm);return}var mr=e.target.closest("[data-meme]");if(mr){setMeme(mr.dataset.meme);closeRail();return}var s=e.target.closest("[data-star]");if(s){toggleFav(s.dataset.star);return}var r=e.target.closest("[data-c]");if(r){setCoin(r.dataset.c);closeRail()}});
 $("wl").addEventListener("keydown",function(e){if(e.key==="Enter"){var r=e.target.closest("[data-c]");if(r){setCoin(r.dataset.c);closeRail()}}});
 $("srch").oninput=renderWL;
 function tabsInit(id,key,cb){qa("#"+id+" button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.f===S[key]);b.onclick=function(){S[key]=b.dataset.f;save();qa("#"+id+" button").forEach(function(x){x.setAttribute("aria-pressed",x===b)});cb()}})}

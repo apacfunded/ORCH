@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Divvy ($DIVVY) — the creator fee goes to holders</title>
+<meta name="description" content="Divvy is a pump.fun coin where the 1% creator fee goes 100% back to holders. No dev cut. Hold the coin, get paid in SOL.">
+<meta property="og:title" content="Divvy ($DIVVY)">
+<meta property="og:description" content="The 1% creator fee. 100% to holders.">
+<meta name="theme-color" content="#071615">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071615'/%3E%3Cg fill='none' stroke='%233fe0c0' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M14 32C30 32 34 14 50 14'/%3E%3Cpath d='M14 32H50'/%3E%3Cpath d='M14 32C30 32 34 50 50 50'/%3E%3C/g%3E%3Ccircle cx='14' cy='32' r='6' fill='%233fe0c0'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#071615; --bg-2:#0a1d1c; --surface:#0e2423; --surface-2:#133130; --line:#1d4442;
+  --text:#e3f6f2; --muted:#8fb5ae; --mint:#3fe0c0; --mint-deep:#12a98c; --mint-soft:#0f3a35;
+  --coral:#ff9a76; --you:#ffe08a;
+  --display:"Sora",system-ui,sans-serif; --mono:"Geist Mono",ui-monospace,Menlo,monospace;
+  --r:18px; --max:1180px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--display);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--mint);outline-offset:3px;border-radius:6px}
+.mono{font-family:var(--mono)}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+
+/* background */
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.glow{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+   radial-gradient(900px 520px at 78% -8%,rgba(63,224,192,.16),transparent 62%),
+   radial-gradient(700px 500px at -5% 45%,rgba(18,169,140,.12),transparent 60%),
+   radial-gradient(800px 600px at 100% 100%,rgba(63,224,192,.07),transparent 60%)}
+.gridlines{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(63,224,192,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(63,224,192,.045) 1px,transparent 1px);
+  background-size:64px 64px;mask-image:radial-gradient(ellipse at 50% 20%,#000 20%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 50% 20%,#000 20%,transparent 75%)}
+main,header,footer{position:relative;z-index:1}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:rgba(7,22,21,.94);border-bottom:1px solid transparent;transition:border-color .25s}
+header.scrolled{border-color:var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:68px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:20px;letter-spacing:-.02em;min-height:44px}
+.brand svg{width:30px;height:30px}
+.links{display:flex;gap:6px}
+.links a{padding:12px 14px;font-size:14px;color:var(--muted);border-radius:10px;transition:color .2s,background .2s}
+.links a:hover{color:var(--text);background:var(--surface)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:14px;font-weight:600;font-size:15px;white-space:nowrap;transition:transform .15s,background .2s,border-color .2s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--mint);color:#04211c}
+.btn-primary:hover{background:#63ecd0}
+.btn-ghost{border:1px solid var(--line);color:var(--text)}
+.btn-ghost:hover{border-color:var(--mint);background:var(--surface)}
+.btn-sm{min-height:44px;padding:0 16px;font-size:14px;border-radius:12px}
+
+/* hero */
+.hero{padding:56px 0 40px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:40px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mint);border:1px solid var(--line);background:var(--surface);padding:8px 12px;border-radius:999px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--mint);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(63,224,192,.6)}70%{box-shadow:0 0 0 9px rgba(63,224,192,0)}100%{box-shadow:0 0 0 0 rgba(63,224,192,0)}}
+h1{font-size:clamp(42px,6.3vw,84px);line-height:.98;letter-spacing:-.045em;font-weight:600;margin:22px 0 20px}
+h1 .line{display:block;overflow:hidden}
+h1 .line span{display:inline-block;transform:translateY(105%);animation:rise .9s cubic-bezier(.2,.8,.2,1) forwards}
+h1 .line:nth-child(2) span{animation-delay:.12s}
+h1 .line:nth-child(3) span{animation-delay:.24s}
+@keyframes rise{to{transform:none}}
+h1 em{font-style:normal;color:var(--mint);position:relative}
+.lede{font-size:18px;color:var(--muted);max-width:480px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.ca{margin-top:22px;display:flex;align-items:center;gap:10px;border:1px dashed var(--line);border-radius:14px;padding:6px 6px 6px 14px;max-width:480px;background:rgba(14,36,35,.7)}
+.ca span.k{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.ca code{font-family:var(--mono);font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage{position:relative;border:1px solid var(--line);border-radius:26px;background:linear-gradient(180deg,#0b201f,#081918);overflow:hidden;box-shadow:0 30px 80px -40px rgba(63,224,192,.35)}
+#flow{display:block;width:100%;height:500px;cursor:crosshair;touch-action:manipulation}
+.stage-top{position:absolute;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:10px}
+.tag{font-family:var(--mono);font-size:12px;color:var(--muted);background:rgba(7,22,21,.85);border:1px solid var(--line);border-radius:999px;padding:6px 10px}
+.stage-bot{display:grid;grid-template-columns:1fr 1fr 1.3fr;border-top:1px solid var(--line)}
+.stage-bot>div{padding:14px 16px;border-right:1px solid var(--line)}
+.stage-bot>div:last-child{border-right:0}
+.lbl{font-family:var(--mono);font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.val{font-family:var(--mono);font-size:20px;font-weight:500;margin-top:2px}
+.val.you{color:var(--you)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--mint) var(--p,30%),var(--surface-2) var(--p,30%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:var(--surface-2)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:6px;background:var(--mint)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--text);border:5px solid var(--mint);margin-top:-8px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--text);border:5px solid var(--mint)}
+input.you-range::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--you) var(--p,30%),var(--surface-2) var(--p,30%))}
+input.you-range::-webkit-slider-thumb{border-color:var(--you)}
+
+/* marquee */
+.marq{border-block:1px solid var(--line);background:var(--bg-2);overflow:hidden;margin-top:36px}
+.marq-in{display:flex;gap:44px;width:max-content;padding:14px 0;animation:slide 32s linear infinite;font-family:var(--mono);font-size:13px;color:var(--muted);white-space:nowrap}
+.marq-in b{color:var(--mint);font-weight:500}
+@keyframes slide{to{transform:translateX(-50%)}}
+
+/* sections */
+section{padding:96px 0}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mint)}
+h2{font-size:clamp(30px,4.2vw,52px);line-height:1.04;letter-spacing:-.035em;font-weight:600;margin:12px 0 14px;max-width:760px}
+.sub{color:var(--muted);max-width:560px;font-size:17px}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .7s,transform .7s cubic-bezier(.2,.8,.2,1)}
+.reveal.in{opacity:1;transform:none}
+
+/* split */
+.split{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;margin-top:44px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:28px}
+.bars{display:grid;gap:18px;margin-top:8px}
+.bar-row{display:grid;grid-template-columns:92px 1fr 62px;align-items:center;gap:14px;font-family:var(--mono);font-size:14px}
+.track{height:34px;border-radius:10px;background:var(--bg-2);border:1px solid var(--line);overflow:hidden;position:relative}
+.fill{position:absolute;inset:0;width:0;border-radius:9px;background:repeating-linear-gradient(115deg,var(--mint) 0 14px,#63ecd0 14px 28px);background-size:200% 100%;transition:width 1.6s cubic-bezier(.2,.8,.2,1);animation:stripes 3s linear infinite}
+@keyframes stripes{to{background-position:-56px 0}}
+.in .fill.full{width:100%}
+.bar-row.zero{color:var(--muted)}
+.bar-row .pct{text-align:right;font-weight:500}
+.bar-row:not(.zero) .pct{color:var(--mint)}
+.vs{display:grid;gap:14px}
+.vs .card{padding:22px}
+.vs h3{font-size:17px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.vs p{color:var(--muted);font-size:15px;margin-top:6px}
+.chip{font-family:var(--mono);font-size:12px;font-weight:400;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.chip.ok{color:var(--mint);border-color:var(--mint-deep);background:var(--mint-soft)}
+.vs .card.on{border-color:var(--mint-deep);background:linear-gradient(180deg,#113532,var(--surface))}
+.route{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin-top:14px;color:var(--muted)}
+.route i{flex:1;height:2px;background:repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 12px);background-size:24px 2px;animation:dash 1s linear infinite;opacity:.7}
+@keyframes dash{to{background-position:24px 0}}
+.vs .on .route{color:var(--mint)}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}
+.step{position:relative;overflow:hidden;transition:transform .3s,border-color .3s}
+.step:hover{transform:translateY(-5px);border-color:var(--mint-deep)}
+.step .n{font-family:var(--mono);font-size:13px;color:var(--mint)}
+.step h3{font-size:22px;letter-spacing:-.02em;font-weight:600;margin:46px 0 8px}
+.step p{color:var(--muted);font-size:15px}
+.step svg{position:absolute;right:18px;top:18px;width:64px;height:64px;opacity:.9}
+.spin{transform-origin:32px 32px;animation:spin 9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bob{animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(6px)}}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:44px}
+.field{margin-bottom:22px}
+.field-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.field-top label{font-size:15px;color:var(--muted)}
+.field-top output{font-family:var(--mono);font-size:22px;font-weight:500}
+.out{display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(160deg,#123a36,var(--surface) 70%);border-color:var(--mint-deep)}
+.big{font-family:var(--mono);font-size:clamp(44px,6vw,72px);font-weight:500;letter-spacing:-.04em;line-height:1;color:var(--mint);margin:10px 0 4px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:26px}
+.trio>div{background:rgba(7,22,21,.6);border:1px solid var(--line);border-radius:12px;padding:12px}
+.note{font-size:13px;color:var(--muted);margin-top:16px}
+
+/* payouts */
+.pay{display:grid;grid-template-columns:.8fr 1.2fr;gap:22px;margin-top:44px}
+.ring-card{display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center}
+.ring{position:relative;width:220px;height:220px;margin:8px 0 18px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:10}
+.ring .t{stroke:var(--bg-2)}
+.ring .p{stroke:var(--mint);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.ring .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .time{font-family:var(--mono);font-size:44px;font-weight:500;letter-spacing:-.03em}
+.feed-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}
+.feed{height:372px;overflow:hidden;position:relative;mask-image:linear-gradient(#000 78%,transparent);-webkit-mask-image:linear-gradient(#000 78%,transparent)}
+.row{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:13px 4px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:14px;animation:drop .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes drop{from{opacity:0;transform:translateY(-18px)}}
+.row .w{display:flex;align-items:center;gap:10px;overflow:hidden}
+.av{width:26px;height:26px;border-radius:8px;flex:none}
+.row .amt{color:var(--mint);font-weight:500}
+.row .ago{color:var(--muted);font-size:12px}
+
+/* faq */
+.faq{margin-top:36px;border-top:1px solid var(--line);max-width:860px}
+details{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 4px;font-size:19px;font-weight:500;letter-spacing:-.01em;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary .x{width:28px;height:28px;flex:none;border:1px solid var(--line);border-radius:50%;position:relative;transition:transform .3s,background .3s}
+summary .x::before,summary .x::after{content:"";position:absolute;left:50%;top:50%;width:11px;height:1.5px;background:var(--mint);transform:translate(-50%,-50%)}
+summary .x::after{transform:translate(-50%,-50%) rotate(90deg);transition:transform .3s}
+details[open] .x{background:var(--mint-soft)}
+details[open] .x::after{transform:translate(-50%,-50%) rotate(0)}
+details p{color:var(--muted);padding:0 4px 24px;max-width:680px}
+
+/* cta + footer */
+.final{text-align:center;border:1px solid var(--line);border-radius:30px;padding:64px 24px;background:radial-gradient(600px 300px at 50% 0,rgba(63,224,192,.18),transparent 70%),var(--surface);overflow:hidden;position:relative}
+.final h2{margin-inline:auto}
+.final .cta{justify-content:center}
+footer{padding:20px 0 0;overflow:hidden}
+.foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;color:var(--muted);font-size:13px;padding-bottom:10px}
+.word{font-size:clamp(110px,27vw,400px);font-weight:600;letter-spacing:-.07em;line-height:.8;text-align:center;color:transparent;-webkit-text-stroke:1.5px var(--line);margin-bottom:-.09em;user-select:none;background:linear-gradient(100deg,transparent 40%,rgba(63,224,192,.5) 50%,transparent 60%) 200% 0/250% 100% no-repeat;-webkit-background-clip:text;background-clip:text;animation:sheen 6s linear infinite}
+@keyframes sheen{to{background-position:-100% 0}}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,90px);background:var(--text);color:#04211c;font-weight:500;font-size:14px;padding:13px 20px;border-radius:12px;z-index:50;opacity:0;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .2s;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.toast.show{transform:translate(-50%,0);opacity:1}
+
+@media (max-width:960px){
+  .hero-grid,.split,.calc,.pay{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  .links{display:none}
+  section{padding:72px 0}
+  .hero{padding-top:36px}
+  #flow{height:440px}
+}
+@media (max-width:600px){
+  .wrap{padding:0 16px}
+  #flow{height:400px}
+  .stage-bot{grid-template-columns:1fr 1fr}
+  .stage-bot>div:last-child{grid-column:1/-1;border-top:1px solid var(--line)}
+  .stage-bot>div:nth-child(2){border-right:0}
+  .card{padding:20px}
+  .bar-row{grid-template-columns:74px 1fr 50px;gap:10px;font-size:13px}
+  .trio{grid-template-columns:1fr}
+  .cta .btn{flex:1;padding:0 14px}
+  .ring{width:190px;height:190px}
+  summary{font-size:17px}
+  .stage-top .tag:last-child{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  h1 .line span{transform:none}
+  .reveal{opacity:1;transform:none}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="glow" aria-hidden="true"></div>
+<div class="gridlines" aria-hidden="true"></div>
+
+<header id="hdr">
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="Divvy home">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#3fe0c0" stroke-width="4.5" stroke-linecap="round"><path d="M12 32C30 32 34 12 52 12"/><path d="M12 32H52"/><path d="M12 32C30 32 34 52 52 52"/></g><circle cx="12" cy="32" r="7" fill="#3fe0c0"/></svg>
+      divvy
+    </a>
+    <nav class="links" aria-label="Sections">
+      <a href="#split">The split</a><a href="#how">How it works</a><a href="#calc">Calculator</a><a href="#payouts">Payouts</a><a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn btn-primary btn-sm js-buy" href="#">Buy $DIVVY</a>
+  </div>
+</header>
+
+<main id="top">
+<div class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="pill"><span class="dot"></span>pump.fun coin · 0% to the dev</span>
+      <h1><span class="line"><span>The 1% fee.</span></span><span class="line"><span><em>100%</em> back</span></span><span class="line"><span>to holders.</span></span></h1>
+      <p class="lede">Every trade of $DIVVY pays a 1% creator fee. The dev keeps none of it. All of it gets divvied up between the wallets holding the coin, paid in SOL.</p>
+      <div class="cta">
+        <a class="btn btn-primary js-buy" href="#">Buy $DIVVY</a>
+        <a class="btn btn-ghost" href="#calc">Work out your cut</a>
+      </div>
+      <div class="ca">
+        <span class="k">CA</span><code id="ca">Drops at launch</code>
+        <button class="btn btn-ghost btn-sm" id="copy" type="button">Copy</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <canvas id="flow" role="img" aria-label="Animation: each trade's 1% fee enters a hub and splits out to every holder wallet. Tap to fire a trade."></canvas>
+      <div class="stage-top"><span class="tag">Tap anywhere to fire a trade</span><span class="tag">Example data until launch</span></div>
+      <div class="stage-bot">
+        <div><div class="lbl">Fees split</div><div class="val" id="hTotal">0.000 SOL</div></div>
+        <div><div class="lbl">Your cut</div><div class="val you" id="hYou">0.0000 SOL</div></div>
+        <div><div class="lbl">Your bag · <span id="hBag">1.00%</span> of supply</div><input class="you-range" id="bagHero" type="range" min="0.05" max="5" step="0.05" value="1" aria-label="Your bag as a percent of supply"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="marq" aria-hidden="true"><div class="marq-in" id="marq"></div></div>
+</div>
+
+<section id="split">
+  <div class="wrap">
+    <div class="reveal"><span class="eyebrow">The split</span><h2>One fee. One place it goes.</h2><p class="sub">On most coins the creator fee lands in the dev wallet. On Divvy it never stops there.</p></div>
+    <div class="split">
+      <div class="card reveal">
+        <div class="lbl" style="margin-bottom:18px">Where the 1% creator fee goes</div>
+        <div class="bars">
+          <div class="bar-row"><span>Holders</span><div class="track"><div class="fill full"></div></div><span class="pct" data-count="100">0%</span></div>
+          <div class="bar-row zero"><span>Dev</span><div class="track"></div><span class="pct">0%</span></div>
+          <div class="bar-row zero"><span>Team</span><div class="track"></div><span class="pct">0%</span></div>
+          <div class="bar-row zero"><span>Marketing</span><div class="track"></div><span class="pct">0%</span></div>
+        </div>
+      </div>
+      <div class="vs">
+        <div class="card reveal"><h3>A normal coin <span class="chip">dev paid</span></h3><p>You trade. The dev collects the fee and you hope they stick around.</p><div class="route"><span>trade</span><i></i><span>1%</span><i></i><span>dev wallet</span></div></div>
+        <div class="card on reveal"><h3>Divvy <span class="chip ok">you paid</span></h3><p>You trade. The fee is split across every holder by bag size.</p><div class="route"><span>trade</span><i></i><span>1%</span><i></i><span>your wallet</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how" style="padding-top:0">
+  <div class="wrap">
+    <div class="reveal"><span class="eyebrow">How it works</span><h2>Hold it. That's the whole job.</h2></div>
+    <div class="steps">
+      <div class="card step reveal"><span class="n">01</span>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="22" fill="none" stroke="#1d4442" stroke-width="2"/><g class="spin"><circle cx="32" cy="10" r="5" fill="#3fe0c0"/><circle cx="32" cy="54" r="3" fill="#ff9a76"/></g><text x="32" y="37" text-anchor="middle" font-family="Geist Mono,monospace" font-size="13" fill="#e3f6f2">1%</text></svg>
+        <h3>Someone trades</h3><p>Every buy and every sell of $DIVVY on pump.fun pays the 1% creator fee.</p></div>
+      <div class="card step reveal"><span class="n">02</span>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#3fe0c0" stroke-width="2.5" stroke-linecap="round"><path d="M10 32C28 32 32 12 52 12"/><path d="M10 32H52"/><path d="M10 32C28 32 32 52 52 52"/></g><circle cx="10" cy="32" r="6" fill="#3fe0c0"/><g class="bob"><circle cx="54" cy="12" r="3.5" fill="#e3f6f2"/><circle cx="54" cy="32" r="3.5" fill="#e3f6f2"/><circle cx="54" cy="52" r="3.5" fill="#e3f6f2"/></g></svg>
+        <h3>The fee gets divvied</h3><p>100% of it is split across holder wallets. A bigger bag gets a bigger slice.</p></div>
+      <div class="card step reveal"><span class="n">03</span>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="20" width="44" height="32" rx="8" fill="none" stroke="#3fe0c0" stroke-width="2.5"/><path d="M10 30h44" stroke="#1d4442" stroke-width="2"/><g class="bob"><circle cx="32" cy="10" r="5" fill="#ffe08a"/></g><circle cx="44" cy="42" r="3" fill="#3fe0c0"/></svg>
+        <h3>SOL lands in your wallet</h3><p>No staking, no claim page, no lockup. Hold the coin and the SOL shows up.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="calc" style="padding-top:0">
+  <div class="wrap">
+    <div class="reveal"><span class="eyebrow">Calculator</span><h2>Work out your cut.</h2><p class="sub">Slide your bag and the daily volume. The math is just volume × 1% × your share.</p></div>
+    <div class="calc">
+      <div class="card reveal">
+        <div class="field"><div class="field-top"><label for="bag">Your bag</label><output id="bagOut">1.00% of supply</output></div><input class="you-range" id="bag" type="range" min="0.05" max="5" step="0.05" value="1"></div>
+        <div class="field"><div class="field-top"><label for="vol">Daily volume</label><output id="volOut">$500K</output></div><input id="vol" type="range" min="0" max="100" step="1" value="63"></div>
+        <div class="trio" style="margin-top:6px">
+          <div><div class="lbl">Fee pool / day</div><div class="val" id="pool">$5,000</div></div>
+          <div><div class="lbl">Holders get</div><div class="val" style="color:var(--mint)">100%</div></div>
+          <div><div class="lbl">Dev gets</div><div class="val">$0</div></div>
+        </div>
+      </div>
+      <div class="card out reveal">
+        <div><div class="lbl">Your cut per day</div><div class="big" id="day">$50.00</div><div class="sub" style="font-size:15px">for doing nothing but holding.</div></div>
+        <div>
+          <div class="trio"><div><div class="lbl">Per week</div><div class="val" id="week">$350</div></div><div><div class="lbl">Per month</div><div class="val" id="month">$1,500</div></div><div><div class="lbl">Per trade $1K</div><div class="val" id="per">$0.10</div></div></div>
+          <p class="note">Estimate only. Real payouts depend on real volume and how the supply is spread, and volume can go to zero.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="payouts" style="padding-top:0">
+  <div class="wrap">
+    <div class="reveal"><span class="eyebrow">Payouts</span><h2>Paid out on a loop.</h2><p class="sub">Fees are collected and sent to holders in rounds. Watch them go out.</p></div>
+    <div class="pay">
+      <div class="card ring-card reveal">
+        <div class="lbl">Next round in</div>
+        <div class="ring"><svg viewBox="0 0 120 120"><circle class="t" cx="60" cy="60" r="52"/><circle class="p" id="ringP" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="0"/></svg><div class="mid"><div class="time" id="clock">10:00</div><div class="lbl">every 10 min</div></div></div>
+        <a class="btn btn-primary js-buy" href="#">Get in before it</a>
+      </div>
+      <div class="card reveal">
+        <div class="feed-head"><div class="lbl">Latest payouts</div><span class="chip">Example data until launch</span></div>
+        <div class="feed" id="feed" aria-live="off"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" style="padding-top:0">
+  <div class="wrap">
+    <div class="reveal"><span class="eyebrow">FAQ</span><h2>Quick answers.</h2></div>
+    <div class="faq reveal">
+      <details open><summary>What is Divvy?<span class="x"></span></summary><p>A pump.fun coin where the 1% creator fee isn't kept by the creator. 100% of it is sent back to the people holding $DIVVY.</p></details>
+      <details><summary>Does the dev take anything?<span class="x"></span></summary><p>No. The creator fee split is 100% holders, 0% dev, 0% team, 0% marketing.</p></details>
+      <details><summary>Do I need to stake or claim?<span class="x"></span></summary><p>No. Hold $DIVVY in your own wallet and payouts are sent to it in SOL each round.</p></details>
+      <details><summary>How is my share worked out?<span class="x"></span></summary><p>By bag size. If you hold 1% of the supply held by holders, you get 1% of each round's fees.</p></details>
+      <details><summary>What happens if I sell?<span class="x"></span></summary><p>Your share follows your bag. Sell half and you get half the cut; sell everything and payouts stop.</p></details>
+      <details><summary>Is this guaranteed income?<span class="x"></span></summary><p>No. Payouts come only from trading fees, so no volume means no payouts, and the coin's price can drop. Don't put in money you can't lose.</p></details>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="final reveal">
+      <span class="eyebrow">$DIVVY</span>
+      <h2>Stop paying the dev. Get paid instead.</h2>
+      <div class="cta"><a class="btn btn-primary js-buy" href="#">Buy $DIVVY</a><a class="btn btn-ghost" href="#top">Watch the split</a></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap foot"><span>© 2026 Divvy · a pump.fun coin</span><span>Not financial advice. Memecoins are risky.</span></div>
+  <div class="word" aria-hidden="true">divvy</div>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- config: paste the contract address here at launch ---------- */
+var CA = "";
+var REDUCED = matchMedia("(prefers-reduced-motion:reduce)").matches;
+var $ = function(id){return document.getElementById(id)};
+
+/* ---------- toast, CA, buy ---------- */
+var toastT;
+function toast(m){var t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove("show")},2200)}
+if(CA){$("ca").textContent=CA}
+$("copy").addEventListener("click",function(){
+  if(!CA){toast("CA drops at launch");return}
+  (navigator.clipboard?navigator.clipboard.writeText(CA):Promise.reject()).then(function(){toast("CA copied")},function(){toast("Press and hold the CA to copy")});
+});
+[].forEach.call(document.querySelectorAll(".js-buy"),function(a){
+  if(CA){a.href="https://pump.fun/coin/"+CA;a.target="_blank";a.rel="noopener"}
+  else a.addEventListener("click",function(e){e.preventDefault();toast("Not live yet. CA drops at launch")});
+});
+addEventListener("scroll",function(){$("hdr").classList.toggle("scrolled",scrollY>8)},{passive:true});
+
+/* ---------- helpers ---------- */
+var B58="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function rnd(a,b){return a+Math.random()*(b-a)}
+function wallet(){var s="";for(var i=0;i<4;i++)s+=B58[Math.random()*58|0];var e="";for(i=0;i<4;i++)e+=B58[Math.random()*58|0];return s+"…"+e}
+function usd(n){return n>=100?"$"+Math.round(n).toLocaleString("en-US"):"$"+n.toFixed(2)}
+function setP(el){el.style.setProperty("--p",((el.value-el.min)/(el.max-el.min)*100)+"%")}
+
+/* ---------- marquee ---------- */
+(function(){var items=["1% creator fee","<b>100% to holders</b>","0% to the dev","paid in SOL","no staking","no claim page","<b>hold = get paid</b>","bigger bag, bigger cut"];
+  var h=items.map(function(t){return "<span>"+t+"</span><span>◆</span>"}).join("");$("marq").innerHTML=h+h+h+h})();
+
+/* ---------- shared state ---------- */
+var bagPct=1;
+function volFrom(v){return Math.round(Math.pow(10,4+v/100*2.7)/1000)*1000} /* $10K .. $5M */
+function fmtVol(n){return n>=1e6?"$"+(n/1e6).toFixed(n%1e6?1:0)+"M":"$"+Math.round(n/1e3)+"K"}
+function calc(){
+  var v=volFrom(+$("vol").value),pool=v*.01,you=pool*bagPct/100;
+  $("bagOut").textContent=bagPct.toFixed(2)+"% of supply";$("hBag").textContent=bagPct.toFixed(2)+"%";
+  $("volOut").textContent=fmtVol(v);$("pool").textContent=usd(pool);
+  $("day").textContent=usd(you);$("week").textContent=usd(you*7);$("month").textContent=usd(you*30);
+  $("per").textContent="$"+(1000*.01*bagPct/100).toFixed(3);
+  [$("bag"),$("bagHero"),$("vol")].forEach(setP);
+}
+function setBag(v){bagPct=+v;$("bag").value=v;$("bagHero").value=v;calc()}
+$("bag").addEventListener("input",function(){setBag(this.value)});
+$("bagHero").addEventListener("input",function(){setBag(this.value)});
+$("vol").addEventListener("input",calc);calc();
+
+/* ---------- scroll reveal + count up ---------- */
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;e.target.classList.add("in");io.unobserve(e.target);
+  [].forEach.call(e.target.querySelectorAll("[data-count]"),function(el){var to=+el.dataset.count,t0=performance.now();
+    if(REDUCED){el.textContent=to+"%";return}
+    (function tick(t){var k=Math.min(1,(t-t0)/1600);el.textContent=Math.round(to*(1-Math.pow(1-k,3)))+"%";if(k<1)requestAnimationFrame(tick)})(t0)})})},{threshold:.15});
+[].forEach.call(document.querySelectorAll(".reveal"),function(el,i){el.style.transitionDelay=(i%3*70)+"ms";io.observe(el)});
+
+/* ---------- payout clock (10 min rounds) + feed ---------- */
+(function(){var R=600,C=326.7;
+  function tick(){var left=R-Math.floor(Date.now()/1000)%R;if(left===R)left=0;
+    var m=Math.floor(left/60),s=left%60;$("clock").textContent=(m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+    $("ringP").style.strokeDashoffset=C*(1-left/R)}
+  tick();setInterval(tick,1000);
+  var feed=$("feed"),hues=[168,150,185,45,20,200];
+  function add(first){var r=document.createElement("div");r.className="row";if(first)r.style.animation="none";
+    var h=hues[Math.random()*hues.length|0],amt=Math.pow(Math.random(),2.2)*1.4+.004;
+    r.innerHTML='<span class="w"><span class="av" style="background:linear-gradient(135deg,hsl('+h+' 70% 60%),hsl('+(h+40)+' 60% 30%))"></span>'+wallet()+'</span><span class="amt">+'+amt.toFixed(4)+' SOL</span><span class="ago">'+(first?(first*3)+"s ago":"now")+'</span>';
+    if(first)feed.appendChild(r);else feed.insertBefore(r,feed.firstChild);
+    while(feed.children.length>9)feed.removeChild(feed.lastChild)}
+  for(var i=1;i<=8;i++)add(i);
+  if(!REDUCED)setInterval(function(){if(!document.hidden)add(0)},2300);
+})();
+
+/* ---------- ambient background ---------- */
+(function(){var c=$("bg"),x=c.getContext("2d"),W,H,D=Math.min(devicePixelRatio||1,1.5),P=[];
+  function size(){W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D;x.setTransform(D,0,0,D,0,0)}
+  size();addEventListener("resize",size);
+  var N=innerWidth<700?34:70;
+  for(var i=0;i<N;i++)P.push({x:Math.random(),y:Math.random(),v:rnd(.012,.05),r:rnd(.7,2.1),a:rnd(.12,.5),ph:rnd(0,6.3),l:rnd(18,90)});
+  var last=0;
+  function draw(t){var dt=Math.min(.05,(t-last)/1000);last=t;x.clearRect(0,0,W,H);
+    for(var i=0;i<N;i++){var p=P[i];p.y+=p.v*dt;if(p.y>1.1){p.y=-.1;p.x=Math.random()}
+      var px=p.x*W+Math.sin(t/2600+p.ph)*16,py=p.y*H;
+      var g=x.createLinearGradient(0,py-p.l,0,py);g.addColorStop(0,"rgba(63,224,192,0)");g.addColorStop(1,"rgba(63,224,192,"+p.a*.5+")");
+      x.strokeStyle=g;x.lineWidth=p.r*.8;x.beginPath();x.moveTo(px,py-p.l);x.lineTo(px,py);x.stroke();
+      x.fillStyle="rgba(140,245,222,"+p.a+")";x.beginPath();x.arc(px,py,p.r,0,6.3);x.fill()}
+    if(!REDUCED&&!document.hidden)requestAnimationFrame(draw)}
+  requestAnimationFrame(draw);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden&&!REDUCED){last=performance.now();requestAnimationFrame(draw)}});
+})();
+
+/* ---------- hero: the split ---------- */
+(function(){
+  var c=$("flow"),x=c.getContext("2d"),W,H,D=Math.min(devicePixelRatio||1,2);
+  var hub={x:0,y:0,r:36,pulse:0},holders=[],you,coins=[],shards=[],texts=[],rings=[];
+  var total=0,mine=0,visible=true,last=0,nextAuto=600,running=false;
+  var MINT="63,224,192",YOU="255,224,138",CORAL="255,154,118";
+  function layout(){
+    var b=c.getBoundingClientRect();W=b.width;H=b.height;c.width=W*D;c.height=H*D;x.setTransform(D,0,0,D,0,0);
+    hub.x=W/2;hub.y=W<420?H*.36:H*.31;hub.r=W<420?30:36;
+    var n=W<420?13:W<620?17:23,pad=W<420?24:38,mid=(n-1)/2,keep=holders.length===n;
+    for(var i=0;i<n;i++){var t=i/(n-1),h=keep?holders[i]:{bag:Math.pow(Math.random(),2.4)*3+.15,flash:0,ph:rnd(0,6.3)};
+      h.x=pad+t*(W-pad*2);h.y=H-104+Math.sin(t*Math.PI)*34+(i%2?-20:16);h.isYou=i===Math.round(mid);holders[i]=h}
+    holders.length=n;you=holders[Math.round(mid)];
+  }
+  function rad(h){return h.isYou?6+Math.sqrt(bagPct)*6.5:3.5+Math.sqrt(h.bag)*4.2}
+  function bagOf(h){return h.isYou?bagPct:h.bag}
+  function bez(p0,p1,p2,t){var u=1-t;return{x:u*u*p0.x+2*u*t*p1.x+t*t*p2.x,y:u*u*p0.y+2*u*t*p1.y+t*t*p2.y}}
+
+  function trade(px,py){
+    var amt=Math.pow(Math.random(),2)*18+.4,sell=Math.random()<.3;
+    coins.push({x0:px==null?rnd(W*.12,W*.88):px,y0:py==null?-12:py,t:0,amt:amt,sell:sell});
+  }
+  function arrive(cn){
+    var fee=cn.amt*.01;hub.pulse=1;rings.push({t:0});
+    var sum=0,i;for(i=0;i<holders.length;i++)sum+=bagOf(holders[i]);
+    /* example pool: the visible wallets stand in for all holders, your slider sets your real share */
+    total+=fee;var yours=fee*bagPct/100;mine+=yours;
+    $("hTotal").textContent=total.toFixed(3)+" SOL";$("hYou").textContent=mine.toFixed(4)+" SOL";
+    for(i=0;i<holders.length;i++){var h=holders[i];
+      shards.push({h:h,t:-i*.012-Math.random()*.08,sp:rnd(.85,1.25),bend:rnd(-.25,.25),
+        val:h.isYou?yours:fee*bagOf(h)/sum,k:rad(h)})}
+  }
+  function step(dt,now){
+    var i;
+    if(visible&&!document.hidden){nextAuto-=dt*1000;if(nextAuto<=0){trade();nextAuto=rnd(550,1500)}}
+    for(i=coins.length-1;i>=0;i--){var cn=coins[i];cn.t+=dt/.62;if(cn.t>=1){arrive(cn);coins.splice(i,1)}}
+    for(i=shards.length-1;i>=0;i--){var s=shards[i];s.t+=dt*s.sp/.95;
+      if(s.t>=1){s.h.flash=1;if(s.h.isYou||Math.random()<.16)texts.push({x:s.h.x,y:s.h.y-rad(s.h)-6,t:0,s:"+"+s.val.toFixed(s.h.isYou?4:3),you:s.h.isYou});shards.splice(i,1)}}
+    for(i=texts.length-1;i>=0;i--){texts[i].t+=dt/1.3;if(texts[i].t>=1)texts.splice(i,1)}
+    for(i=rings.length-1;i>=0;i--){rings[i].t+=dt/.9;if(rings[i].t>=1)rings.splice(i,1)}
+    hub.pulse=Math.max(0,hub.pulse-dt*2.6);
+    for(i=0;i<holders.length;i++)holders[i].flash=Math.max(0,holders[i].flash-dt*2.2);
+  }
+  function ctrl(h,bend){return{x:hub.x+(h.x-hub.x)*(.18+(bend||0)),y:hub.y+(h.y-hub.y)*.72}}
+  function draw(now){
+    x.clearRect(0,0,W,H);var i,h,p;
+    /* rails */
+    x.lineWidth=1;
+    for(i=0;i<holders.length;i++){h=holders[i];var cp=ctrl(h);
+      x.strokeStyle=h.isYou?"rgba("+YOU+",.28)":"rgba("+MINT+","+(.07+h.flash*.18)+")";
+      x.beginPath();x.moveTo(hub.x,hub.y);x.quadraticCurveTo(cp.x,cp.y,h.x,h.y);x.stroke()}
+    /* top label */
+    x.font="500 12px 'Geist Mono',monospace";x.textAlign="center";
+    /* incoming trades */
+    for(i=0;i<coins.length;i++){var cn=coins[i],e=cn.t*cn.t*(3-2*cn.t),col=cn.sell?CORAL:MINT;
+      var cx=cn.x0+(hub.x-cn.x0)*e,cy=cn.y0+(hub.y-cn.y0)*e,r=4+Math.sqrt(cn.amt)*1.5;
+      var g=x.createRadialGradient(cx,cy,0,cx,cy,r*3.2);g.addColorStop(0,"rgba("+col+",.55)");g.addColorStop(1,"rgba("+col+",0)");
+      x.fillStyle=g;x.beginPath();x.arc(cx,cy,r*3.2,0,6.3);x.fill();
+      x.fillStyle="rgb("+col+")";x.beginPath();x.arc(cx,cy,r,0,6.3);x.fill();
+      x.globalAlpha=1-cn.t;x.fillStyle="rgba(227,246,242,.9)";x.textAlign=cx>W*.7?"right":"left";
+      x.fillText((cn.sell?"sell ":"buy ")+cn.amt.toFixed(1)+" SOL",cx+(cx>W*.7?-r-8:r+8),cy+4);x.globalAlpha=1}
+    /* shards */
+    for(i=0;i<shards.length;i++){var s=shards[i];if(s.t<0)continue;var c2=ctrl(s.h,s.bend),col2=s.h.isYou?YOU:MINT;
+      for(var k=0;k<5;k++){var tt=s.t-k*.035;if(tt<0)break;p=bez(hub,c2,s.h,tt);
+        x.fillStyle="rgba("+col2+","+(.95-k*.2)+")";x.beginPath();x.arc(p.x,p.y,Math.max(.8,(s.h.isYou?3.2:2.1)-k*.35),0,6.3);x.fill()}}
+    /* hub */
+    for(i=0;i<rings.length;i++){var rg=rings[i];x.strokeStyle="rgba("+MINT+","+(.5*(1-rg.t))+")";x.lineWidth=2;x.beginPath();x.arc(hub.x,hub.y,hub.r+rg.t*70,0,6.3);x.stroke()}
+    var hr=hub.r*(1+hub.pulse*.14);
+    var gg=x.createRadialGradient(hub.x,hub.y,hr*.2,hub.x,hub.y,hr*2.6);gg.addColorStop(0,"rgba("+MINT+","+(.3+hub.pulse*.3)+")");gg.addColorStop(1,"rgba("+MINT+",0)");
+    x.fillStyle=gg;x.beginPath();x.arc(hub.x,hub.y,hr*2.6,0,6.3);x.fill();
+    x.fillStyle="#0b2a27";x.strokeStyle="rgb("+MINT+")";x.lineWidth=2;x.beginPath();x.arc(hub.x,hub.y,hr,0,6.3);x.fill();x.stroke();
+    x.save();x.translate(hub.x,hub.y);x.rotate(now/2400);x.setLineDash([4,9]);x.strokeStyle="rgba("+MINT+",.55)";x.lineWidth=1.5;x.beginPath();x.arc(0,0,hr+10,0,6.3);x.stroke();x.restore();
+    x.fillStyle="#e3f6f2";x.textAlign="center";x.font="600 "+(hub.r>32?20:17)+"px 'Sora',sans-serif";x.fillText("1%",hub.x,hub.y+7);
+    x.font="500 12px 'Geist Mono',monospace";x.fillStyle="rgba(143,181,174,.9)";x.fillText("CREATOR FEE",hub.x,hub.y-hr-20);
+    /* holders */
+    for(i=0;i<holders.length;i++){h=holders[i];var r2=rad(h)*(1+h.flash*.22),bob=Math.sin(now/900+h.ph)*2,col3=h.isYou?YOU:MINT,hy=h.y+bob;
+      if(h.flash>0||h.isYou){var hg=x.createRadialGradient(h.x,hy,0,h.x,hy,r2*3);hg.addColorStop(0,"rgba("+col3+","+(.16+h.flash*.4)+")");hg.addColorStop(1,"rgba("+col3+",0)");x.fillStyle=hg;x.beginPath();x.arc(h.x,hy,r2*3,0,6.3);x.fill()}
+      x.fillStyle=h.isYou?"rgb("+YOU+")":"rgba("+MINT+","+(.45+h.flash*.55)+")";x.beginPath();x.arc(h.x,hy,r2,0,6.3);x.fill();
+      x.strokeStyle="rgba(7,22,21,.9)";x.lineWidth=2;x.stroke();
+      if(h.isYou){x.fillStyle="rgb("+YOU+")";x.font="500 12px 'Geist Mono',monospace";x.fillText("YOU",h.x,hy+r2+17)}}
+    x.fillStyle="rgba(143,181,174,.8)";x.font="500 12px 'Geist Mono',monospace";x.textAlign="left";x.fillText("HOLDERS",14,H-14);
+    /* floating amounts */
+    x.textAlign="center";
+    for(i=0;i<texts.length;i++){var tx=texts[i];x.globalAlpha=1-tx.t;x.fillStyle=tx.you?"rgb("+YOU+")":"rgb("+MINT+")";x.font="500 "+(tx.you?13:12)+"px 'Geist Mono',monospace";x.fillText(tx.s,tx.x,tx.y-tx.t*26)}
+    x.globalAlpha=1;
+  }
+  function frame(now){
+    if(!visible||document.hidden){running=false;return}
+    var dt=Math.min(.05,(now-last)/1000);last=now;step(dt,now);draw(now);requestAnimationFrame(frame)}
+  function start(){if(running||REDUCED)return;running=true;last=performance.now();requestAnimationFrame(frame)}
+  layout();
+  var rt;addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(function(){layout();if(REDUCED)draw(0)},120)});
+  c.addEventListener("pointerdown",function(e){var b=c.getBoundingClientRect();
+    if(REDUCED){arrive({amt:5});shards.length=0;draw(0);return}
+    trade(e.clientX-b.left,e.clientY-b.top)});
+  new IntersectionObserver(function(es){visible=es[0].isIntersecting;if(visible)start()},{threshold:.05}).observe(c);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden&&visible)start()});
+  if(REDUCED)draw(0);else{trade();trade();start()}
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){if(REDUCED)draw(0)});
+})();
+})();
+</script>
+</body>
+</html>

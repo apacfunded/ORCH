@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mend — the coin that funds mental health support</title>
+<meta name="description" content="Mend is a pump.fun coin with one job. Every creator fee is donated to mental health support, and every donation gets a public receipt.">
+<meta name="theme-color" content="#0a1412">
+<meta property="og:title" content="Mend — trade a coin, mend a mind">
+<meta property="og:description" content="100% of creator fees go to mental health support. Receipts posted for every donation.">
+<meta property="og:image" content="https://httpss.lol/mend/pfp.png">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Mend: kintsugi. Night-green hero where gold seams grow, cream paper body, one gold accent, one calm green. */
+:root{
+  --night:#0a1412; --deep:#10211d; --cream:#f5f0e6; --paper:#fffdf8; --ink:#17211e; --mute:#5b6762;
+  --line:#e2dbcc; --gold:#e3b04b; --gold-deep:#a87716; --green:#2f8f6f; --green-deep:#1d6a51;
+  --r:26px; --shadow:0 20px 50px -26px rgba(23,33,30,.35); --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:96px;-webkit-text-size-adjust:100%}
+body{font-family:"Hanken Grotesk",system-ui,sans-serif;background:var(--cream);color:var(--ink);font-size:17px;line-height:1.6;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:400;letter-spacing:-.025em;line-height:1.02;text-wrap:balance}
+h2{font-size:clamp(36px,5.2vw,68px)}
+h2 i,h1 i{font-style:italic;color:var(--gold-deep)}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.band{padding:clamp(72px,9vw,132px) 0}
+.kick{display:inline-flex;align-items:center;gap:10px;font:500 13px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--green-deep);margin-bottom:18px}
+.kick::before{content:"";width:22px;height:2px;background:var(--gold)}
+.lede{color:var(--mute);max-width:56ch;margin-top:18px;font-size:18px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:10px}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:99;background:#fff;padding:12px 16px;border-radius:12px}
+.rv{opacity:0;transform:translateY(26px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.rv.in{opacity:1;transform:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 26px;border-radius:999px;font-weight:600;font-size:16px;background:var(--gold);color:#201503;transition:transform .25s var(--ease),background .2s}
+.btn:hover{transform:translateY(-2px);background:#efc266}
+.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+.btn.ghost:hover{background:rgba(227,176,75,.14)}
+.btn.dark{background:var(--ink);color:var(--cream)}.btn.dark:hover{background:#24332e}
+
+/* nav */
+.nav{position:fixed;top:16px;left:0;right:0;z-index:50;pointer-events:none}
+.nav .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pill{pointer-events:auto;background:var(--paper);border-radius:999px;padding:7px;display:flex;align-items:center;gap:4px;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:10px;padding-right:14px;font-family:Fraunces,serif;font-size:22px;letter-spacing:-.02em}
+.brand svg{width:44px;height:44px;display:block}
+.links{display:flex}
+.links a{padding:11px 14px;border-radius:999px;font-size:15px;font-weight:500;transition:background .2s}
+.links a:hover{background:var(--cream)}
+.nav .btn{pointer-events:auto;min-height:58px;box-shadow:var(--shadow)}
+.burger{display:none;width:44px;height:44px;border-radius:50%;place-items:center}
+.burger span{display:block;width:20px;height:2px;background:var(--ink);margin:3px auto;border-radius:2px;transition:transform .25s var(--ease),opacity .2s}
+.burger[aria-expanded=true] span:nth-child(1){transform:translateY(5px) rotate(45deg)}
+.burger[aria-expanded=true] span:nth-child(2){opacity:0}
+.burger[aria-expanded=true] span:nth-child(3){transform:translateY(-5px) rotate(-45deg)}
+.menu{pointer-events:auto;position:absolute;top:70px;left:28px;background:var(--paper);border-radius:22px;padding:10px;box-shadow:var(--shadow);display:none;flex-direction:column;min-width:230px}
+.menu.open{display:flex}
+.menu a{padding:13px 16px;border-radius:12px;font-weight:500}
+
+/* hero */
+.hero{position:relative;min-height:100svh;background:radial-gradient(ellipse 80% 60% at 70% 55%,#17302a 0%,#0e1c19 50%,var(--night) 100%);color:#f6f1e4;overflow:hidden;display:flex;align-items:center}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%}
+.hero .wrap{position:relative;z-index:2;width:100%;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding-top:120px;padding-bottom:110px}
+.hero .kick{color:var(--gold)}
+.hero h1{font-size:clamp(52px,8.2vw,124px);line-height:.94}
+.hero h1 span{display:block;opacity:0;transform:translateY(30px);animation:rise 1s var(--ease) forwards}
+.hero h1 span:nth-child(2){animation-delay:.12s}
+.hero h1 i{color:var(--gold)}
+@keyframes rise{to{opacity:1;transform:none}}
+.hero p.sub{margin-top:26px;font-size:clamp(17px,1.5vw,20px);max-width:500px;color:#d5ddd6;opacity:0;animation:rise 1s .3s var(--ease) forwards}
+.hero .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px;opacity:0;animation:rise 1s .45s var(--ease) forwards}
+.hint{margin-top:22px;font-size:13px;color:#9fb0a8;opacity:0;animation:rise 1s .7s var(--ease) forwards}
+.disc{justify-self:center;width:min(440px,78vw);aspect-ratio:1;perspective:900px}
+.disc .tilt{width:100%;height:100%;transition:transform .5s var(--ease);animation:floaty 9s ease-in-out infinite}
+.disc svg{width:100%;height:100%;display:block;filter:drop-shadow(0 0 44px rgba(227,176,75,.28)) drop-shadow(0 40px 40px rgba(0,0,0,.55))}
+@keyframes floaty{0%,100%{translate:0 0;rotate:0deg}50%{translate:0 -14px;rotate:2deg}}
+.seam{fill:none;stroke:url(#gold);stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 2.2s var(--ease) forwards}
+.seam.s2{animation-delay:.9s}.seam.s3{animation-delay:1.4s}.seam.s4{animation-delay:1.9s}.seam.s5{animation-delay:2.3s}
+@keyframes draw{to{stroke-dashoffset:0}}
+.pulse{animation:pulse 4.5s 3s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.62}}
+.chips{position:absolute;left:0;right:0;bottom:26px;z-index:2}
+.chips .wrap{display:flex;flex-wrap:wrap;gap:10px;padding-top:0;padding-bottom:0;grid-template-columns:none}
+.chip{display:inline-flex;align-items:center;gap:9px;padding:9px 15px;border-radius:999px;font-size:14px;background:rgba(246,241,228,.07);box-shadow:inset 0 0 0 1px rgba(246,241,228,.16)}
+.chip b{width:7px;height:7px;border-radius:50%;background:var(--gold)}
+
+/* statement */
+.statement{background:var(--paper);border-bottom:1px solid var(--line)}
+.statement .wrap{display:grid;grid-template-columns:1.25fr .75fr;gap:56px;align-items:end}
+.statement blockquote{font-family:Fraunces,serif;font-size:clamp(30px,4.3vw,58px);line-height:1.08;letter-spacing:-.025em}
+.statement blockquote em{font-style:italic;color:var(--gold-deep)}
+.facts{display:grid;gap:22px}
+.fact{border-top:1px solid var(--line);padding-top:16px}
+.fact .n{font-family:Fraunces,serif;font-size:46px;line-height:1;letter-spacing:-.03em}
+.fact p{color:var(--mute);font-size:15px;margin-top:6px}
+.src{font-size:13px;color:var(--mute);margin-top:6px}.src a{text-decoration:underline;text-underline-offset:3px}
+
+/* how */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:52px;position:relative}
+.step{background:var(--paper);border-radius:var(--r);padding:30px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.step .num{font:500 13px "JetBrains Mono",monospace;color:var(--gold-deep);letter-spacing:.1em}
+.step h3{font-size:30px;margin:44px 0 10px}
+.step p{color:var(--mute);font-size:16px}
+.step svg{position:absolute;top:22px;right:22px;width:54px;height:54px}
+.rail{height:3px;background:var(--line);border-radius:3px;margin-top:26px;overflow:hidden}
+.rail b{display:block;height:100%;width:34%;background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:slide 3.2s linear infinite}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+
+/* calc */
+.calc{background:var(--deep);color:#f1ecdf}
+.calc h2 i{color:var(--gold)}
+.calc .kick{color:var(--gold)}
+.calc .lede{color:#b3c1ba}
+.calc .grid{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;margin-top:48px}
+.ctrl label{display:flex;justify-content:space-between;align-items:baseline;font-weight:500;margin-bottom:10px}
+.ctrl label output{font-family:"JetBrains Mono",monospace;color:var(--gold);font-size:18px}
+.ctrl+.ctrl{margin-top:34px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--gold) var(--p,50%),rgba(255,255,255,.16) var(--p,50%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:rgba(255,255,255,.16)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:6px;background:var(--gold)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff8e6;border:3px solid var(--gold);margin-top:-10px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff8e6;border:3px solid var(--gold)}
+.note{font-size:14px;color:#9fb0a8;margin-top:22px}
+.out{background:#0a1714;border-radius:var(--r);padding:34px;box-shadow:inset 0 0 0 1px rgba(227,176,75,.22)}
+.out .big{font-family:Fraunces,serif;font-size:clamp(52px,7vw,92px);line-height:1;letter-spacing:-.035em;color:var(--gold)}
+.out .cap{color:#b3c1ba;margin-top:6px}
+.out .row{display:flex;justify-content:space-between;padding:16px 0;border-top:1px solid rgba(255,255,255,.1);margin-top:22px}
+.out .row+.row{margin-top:0}
+.out .row span:last-child{font-family:"JetBrains Mono",monospace}
+
+/* breathe */
+.breathe .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.ring{position:relative;width:min(400px,80vw);aspect-ratio:1;margin:0 auto;display:grid;place-items:center}
+.ring .halo,.ring .core{position:absolute;border-radius:50%;transition:transform 4s cubic-bezier(.4,0,.4,1)}
+.ring .halo{inset:0;background:radial-gradient(circle,rgba(47,143,111,.22),rgba(47,143,111,0) 68%);transform:scale(.62)}
+.ring .core{inset:16%;background:radial-gradient(circle at 35% 30%,#3aa682,#1d6a51);box-shadow:0 30px 60px -20px rgba(29,106,81,.6),inset 0 0 0 2px rgba(227,176,75,.55);transform:scale(.76)}
+.ring.big .halo{transform:scale(1)}.ring.big .core{transform:scale(1.18)}
+.ring .txt{position:relative;z-index:2;text-align:center;color:#fff}
+.ring .txt b{display:block;font-family:Fraunces,serif;font-weight:400;font-size:30px;letter-spacing:-.02em}
+.ring .txt span{font:500 14px "JetBrains Mono",monospace;opacity:.85}
+.breathe .acts{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:28px}
+.breathe .count{color:var(--mute);font-size:15px}
+
+/* where */
+.where{background:var(--paper);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.split{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px}
+.cause{border-radius:var(--r);padding:30px;background:var(--cream);position:relative}
+.cause .pct{font-family:Fraunces,serif;font-size:64px;line-height:1;letter-spacing:-.04em}
+.cause h3{font-size:26px;margin:18px 0 8px}
+.cause p{color:var(--mute);font-size:16px}
+.bar{height:8px;border-radius:8px;background:#e6dfd0;margin-top:24px;overflow:hidden}
+.bar b{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,var(--green),var(--gold));transition:width 1.6s var(--ease) .2s}
+.in .bar b{width:var(--w)}
+.tag{display:inline-block;font:500 12px "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;padding:6px 10px;border-radius:999px;background:#efe3c4;color:#6a4a08}
+
+/* ledger */
+.ledger-head{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}
+.table{margin-top:40px;background:var(--paper);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.tr{display:grid;grid-template-columns:.8fr 1.6fr .8fr 1fr;gap:16px;padding:18px 26px;align-items:center;border-top:1px solid var(--line);font-size:16px}
+.tr.th{border-top:0;font:500 12px "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);background:#faf6ec}
+.tr .mono{font-size:14px;color:var(--mute)}
+.tr .amt{font-family:"JetBrains Mono",monospace;font-weight:500;color:var(--green-deep)}
+.tr.new{animation:flash 1.6s var(--ease)}
+@keyframes flash{from{background:#f7e7bd}to{background:transparent}}
+
+/* check in */
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:48px}
+.card{background:var(--paper);border-radius:var(--r);padding:26px;box-shadow:var(--shadow);transition:transform .35s var(--ease)}
+.card:hover{transform:translateY(-6px)}
+.card .q{font-family:Fraunces,serif;font-style:italic;font-size:24px;line-height:1.15;color:var(--green-deep);min-height:84px}
+.card h3{font-family:"Hanken Grotesk",sans-serif;font-weight:600;font-size:17px;letter-spacing:0;line-height:1.3;margin:18px 0 6px}
+.card p{color:var(--mute);font-size:15px}
+
+/* help */
+.help{background:var(--green-deep);color:#f3f7f1}
+.help .wrap{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+.help h2 i{color:#f4d58c}
+.help p{color:#d3e4da;margin-top:16px;max-width:46ch}
+.lines{display:grid;gap:12px}
+.line{display:flex;justify-content:space-between;align-items:center;gap:16px;background:rgba(255,255,255,.09);border-radius:20px;padding:18px 22px;min-height:76px;transition:background .2s}
+.line:hover{background:rgba(255,255,255,.16)}
+.line strong{display:block;font-weight:600}
+.line small{font-size:14px;color:#cfe0d6}
+.line .go{font-family:"JetBrains Mono",monospace;font-size:15px;color:#f4d58c;white-space:nowrap}
+
+/* faq */
+.faq .wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px}
+details{border-top:1px solid var(--line)}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:22px 0;font-weight:500;font-size:19px;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:Fraunces,serif;font-size:30px;line-height:1;color:var(--gold-deep);transition:transform .3s var(--ease)}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--mute);padding:0 40px 24px 0}
+
+/* footer */
+footer{background:var(--night);color:#e9e4d6;padding:84px 0 0;overflow:hidden}
+.close{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:end}
+.close h2 i{color:var(--gold)}
+.ca{background:#10211d;border-radius:20px;padding:20px 22px;box-shadow:inset 0 0 0 1px rgba(227,176,75,.25)}
+.ca small{font:500 12px "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.ca div{font-family:"JetBrains Mono",monospace;margin-top:8px;color:#b3c1ba;font-size:15px}
+.fine{font-size:13px;color:#8b9a93;margin-top:44px;max-width:80ch}
+.word{font-family:Fraunces,serif;font-size:clamp(140px,31vw,460px);line-height:.74;letter-spacing:-.06em;text-align:center;color:transparent;-webkit-text-stroke:1.5px rgba(227,176,75,.5);margin-top:50px;transform:translateY(12%);user-select:none}
+
+@media(max-width:960px){
+  .links{display:none}.burger{display:grid}
+  .hero{flex-direction:column;justify-content:center}.hero .wrap{grid-template-columns:1fr;padding-top:118px;padding-bottom:28px;gap:20px}.chips{position:static;width:100%;padding-bottom:28px}.hero .chips .wrap{padding-top:0;padding-bottom:0}
+  .disc{width:min(300px,64vw);order:-1;justify-self:start}
+  .statement .wrap,.calc .grid,.breathe .wrap,.help .wrap,.faq .wrap,.close{grid-template-columns:1fr;gap:36px}
+  .steps,.split{grid-template-columns:1fr}
+  .cards{grid-template-columns:1fr 1fr}
+  .card .q{min-height:0}
+}
+@media(max-width:600px){
+  .wrap{padding:0 18px}.menu{left:18px}
+  body{font-size:16px}
+  .nav .btn{min-height:52px;padding:0 20px}
+  .brand{font-size:20px;padding-right:6px}
+  .disc{width:min(190px,48vw)}
+  .cards{grid-template-columns:1fr}
+  .tr{grid-template-columns:1fr auto;padding:16px 18px;gap:4px 12px}
+  .tr.th{display:none}
+  .tr>:nth-child(1){order:3;font-size:13px;color:var(--mute)}.tr>:nth-child(4){order:4;text-align:right}
+  .out{padding:24px}
+  details p{padding-right:0}
+  .chip{font-size:13px;padding:8px 12px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
+  html{scroll-behavior:auto}.rv{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7dc92"/><stop offset=".5" stop-color="#e3b04b"/><stop offset="1" stop-color="#b8862a"/></linearGradient>
+    <radialGradient id="bowl" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#24493f"/><stop offset=".6" stop-color="#132a24"/><stop offset="1" stop-color="#0b1815"/></radialGradient>
+    <symbol id="mark" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="50" fill="#10211d"/>
+      <path d="M22 14 38 34 33 50 52 62 58 86M33 50 14 60M52 62 78 52 90 60M38 34 60 26" fill="none" stroke="#e3b04b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <div class="pill">
+      <button class="burger" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
+      <a class="brand" href="#top" aria-label="Mend home"><svg><use href="#mark"/></svg>Mend</a>
+      <nav class="links" aria-label="Sections">
+        <a href="#how">How it works</a><a href="#math">The math</a><a href="#where">Where it goes</a><a href="#receipts">Receipts</a><a href="#faq">Questions</a>
+      </nav>
+    </div>
+    <a class="btn" href="#token">Get $MEND</a>
+    <nav class="menu" id="menu" aria-label="Mobile">
+      <a href="#how">How it works</a><a href="#math">The math</a><a href="#minute">Take a minute</a><a href="#where">Where it goes</a><a href="#receipts">Receipts</a><a href="#faq">Questions</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <canvas id="seams" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div>
+      <div class="kick">A pump.fun coin for mental health</div>
+      <h1><span>Broken is</span><span><i>not the end.</i></span></h1>
+      <p class="sub">Mend has one job. Every creator fee goes to mental health support, and every donation gets a public receipt.</p>
+      <div class="acts">
+        <a class="btn" href="#token">Get $MEND</a>
+        <a class="btn ghost" href="#where">See where it goes</a>
+      </div>
+      <p class="hint">Move or tap anywhere up here. Every crack fills with gold.</p>
+    </div>
+    <div class="disc" aria-hidden="true">
+      <div class="tilt" id="tilt">
+        <svg viewBox="0 0 400 400">
+          <circle cx="200" cy="200" r="190" fill="url(#bowl)"/>
+          <circle cx="200" cy="200" r="189" fill="none" stroke="rgba(227,176,75,.3)" stroke-width="2"/>
+          <g class="pulse">
+            <path class="seam" pathLength="1" stroke-width="11" d="M92 44 148 128 132 198 206 246 232 352"/>
+            <path class="seam s2" pathLength="1" stroke-width="8" d="M132 198 58 236 22 222"/>
+            <path class="seam s3" pathLength="1" stroke-width="8" d="M206 246 312 206 372 244"/>
+            <path class="seam s4" pathLength="1" stroke-width="7" d="M148 128 238 98 290 36"/>
+            <path class="seam s5" pathLength="1" stroke-width="5" d="M312 206 330 150M58 236 78 300M238 98 270 130"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <div class="chips"><div class="wrap">
+    <span class="chip"><b></b>100% of creator fees donated</span>
+    <span class="chip"><b></b>A receipt for every donation</span>
+    <span class="chip"><b></b>Launching on pump.fun</span>
+  </div></div>
+</section>
+
+<section class="statement band">
+  <div class="wrap">
+    <blockquote class="rv">Kintsugi is the craft of mending broken pottery with gold. The repair is <em>the part you show.</em> That is the whole idea here.</blockquote>
+    <div class="facts rv">
+      <div class="fact"><div class="n">1 billion+</div><p>people live with a mental health condition.</p></div>
+      <div class="fact"><div class="n">2%</div><p>of government health budgets, at the median, goes to mental health.</p></div>
+      <p class="src">Source: <a href="https://www.who.int/news/item/02-09-2025-over-a-billion-people-living-with-mental-health-conditions-services-require-urgent-scale-up" target="_blank" rel="noopener">World Health Organization, 2025</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <div class="kick rv">How it works</div>
+    <h2 class="rv">Trading pays for <i>talking.</i></h2>
+    <p class="lede rv">No tax, no extra fee, nothing new to learn. Mend uses the creator fee pump.fun already pays on every trade.</p>
+    <div class="steps">
+      <article class="step rv">
+        <span class="num">01</span>
+        <svg viewBox="0 0 54 54" fill="none" stroke="#a87716" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 38 20 24l9 8 17-18"/><path d="M36 14h10v10"/></svg>
+        <h3>You trade</h3><p>Buy or sell $MEND on pump.fun like any other coin.</p>
+        <div class="rail"><b></b></div>
+      </article>
+      <article class="step rv" style="transition-delay:.1s">
+        <span class="num">02</span>
+        <svg viewBox="0 0 54 54" fill="none" stroke="#a87716" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="16" width="38" height="26" rx="6"/><path d="M8 25h38M34 33h5"/></svg>
+        <h3>Fees collect</h3><p>Every creator fee lands in one public donation wallet anyone can watch.</p>
+        <div class="rail"><b style="animation-delay:-1s"></b></div>
+      </article>
+      <article class="step rv" style="transition-delay:.2s">
+        <span class="num">03</span>
+        <svg viewBox="0 0 54 54" fill="none" stroke="#a87716" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M27 45S9 34 9 21a9.5 9.5 0 0 1 18-4 9.5 9.5 0 0 1 18 4c0 13-18 24-18 24Z"/></svg>
+        <h3>It gets donated</h3><p>The wallet is paid out to mental health nonprofits, with the receipt posted here.</p>
+        <div class="rail"><b style="animation-delay:-2s"></b></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="calc band" id="math">
+  <div class="wrap">
+    <div class="kick rv">The math</div>
+    <h2 class="rv">See what volume <i>turns into.</i></h2>
+    <p class="lede rv">Slide the numbers. This is an estimate, not a promise.</p>
+    <div class="grid">
+      <div class="rv">
+        <div class="ctrl">
+          <label for="vol">Daily trading volume <output id="volOut">$250,000</output></label>
+          <input type="range" id="vol" min="0" max="100" value="52" step="1">
+        </div>
+        <div class="ctrl">
+          <label for="rate">Creator fee rate <output id="rateOut">0.30%</output></label>
+          <input type="range" id="rate" min="5" max="95" value="30" step="5">
+        </div>
+        <p class="note">pump.fun's creator fee rate moves with a coin's market cap, so pick a rate to model.</p>
+      </div>
+      <div class="out rv" aria-live="polite">
+        <div class="big" id="day">$750</div>
+        <div class="cap">donated per day</div>
+        <div class="row"><span>Per month</span><span id="month">$22,500</span></div>
+        <div class="row"><span>Per year</span><span id="year">$273,750</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="breathe band" id="minute">
+  <div class="wrap">
+    <div>
+      <div class="kick rv">Take a minute</div>
+      <h2 class="rv">Charts can wait. <i>Breathe.</i></h2>
+      <p class="lede rv">Box breathing: in for four, hold for four, out for four, hold for four. Four rounds takes about a minute.</p>
+      <div class="acts rv">
+        <button class="btn dark" id="bStart">Start breathing</button>
+        <span class="count" id="bCount">0 of 4 rounds</span>
+      </div>
+    </div>
+    <div class="ring rv" id="ring">
+      <div class="halo"></div><div class="core"></div>
+      <div class="txt"><b id="bWord">Ready</b><span id="bSec">4 · 4 · 4 · 4</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="where band" id="where">
+  <div class="wrap">
+    <div class="kick rv">Where it goes</div>
+    <h2 class="rv">Three places the <i>gold lands.</i></h2>
+    <p class="lede rv">Recipients are registered nonprofits, named here before each payout. <span class="tag">Planned split</span></p>
+    <div class="split">
+      <article class="cause rv"><div class="pct">50%</div><h3>Crisis support</h3><p>Lines people can call or text at the worst moment, staffed around the clock.</p><div class="bar"><b style="--w:50%"></b></div></article>
+      <article class="cause rv" style="transition-delay:.1s"><div class="pct">30%</div><h3>Access to therapy</h3><p>Free and low-cost sessions for people who could not pay for them.</p><div class="bar"><b style="--w:30%"></b></div></article>
+      <article class="cause rv" style="transition-delay:.2s"><div class="pct">20%</div><h3>Awareness</h3><p>School and community programs that teach people to spot the signs early.</p><div class="bar"><b style="--w:20%"></b></div></article>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="receipts">
+  <div class="wrap">
+    <div class="ledger-head">
+      <div>
+        <div class="kick rv">Receipts</div>
+        <h2 class="rv">Every donation, <i>in the open.</i></h2>
+      </div>
+      <span class="tag rv">Example data until launch</span>
+    </div>
+    <div class="table rv" id="ledger" role="table" aria-label="Donation receipts, example data">
+      <div class="tr th" role="row"><span>Date</span><span>Sent to</span><span>Amount</span><span>Transaction</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <div class="kick rv">Awareness starts small</div>
+    <h2 class="rv">Check in on <i>someone today.</i></h2>
+    <div class="cards">
+      <article class="card rv"><p class="q">“How are you, really?”</p><h3>Ask twice</h3><p>The first answer is usually “fine.” The second question is where people open up.</p></article>
+      <article class="card rv" style="transition-delay:.08s"><p class="q">“That sounds heavy.”</p><h3>Listen before fixing</h3><p>Most people want to be heard first. Advice can wait.</p></article>
+      <article class="card rv" style="transition-delay:.16s"><p class="q">“You've seemed quiet lately.”</p><h3>Say what you noticed</h3><p>Naming a change shows you were paying attention, without judging.</p></article>
+      <article class="card rv" style="transition-delay:.24s"><p class="q">“Thinking of you. Coffee?”</p><h3>Follow up</h3><p>One good talk helps. Showing up again next week helps more.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="help band" id="help">
+  <div class="wrap">
+    <div class="rv">
+      <h2>Need to talk <i>right now?</i></h2>
+      <p>You do not have to be in crisis to reach out. These lines are free and open day and night.</p>
+    </div>
+    <div class="lines rv">
+      <a class="line" href="tel:988"><span><strong>988 Suicide &amp; Crisis Lifeline</strong><small>United States · call or text</small></span><span class="go">Call 988</span></a>
+      <a class="line" href="sms:741741?&body=HOME"><span><strong>Crisis Text Line</strong><small>United States · text HOME to 741741</small></span><span class="go">Text HOME</span></a>
+      <a class="line" href="https://findahelpline.com" target="_blank" rel="noopener"><span><strong>Find A Helpline</strong><small>Everywhere else · search by country</small></span><span class="go">Open ↗</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="faq band" id="faq">
+  <div class="wrap">
+    <div><div class="kick rv">Questions</div><h2 class="rv">Fair things <i>to ask.</i></h2></div>
+    <div class="rv">
+      <details open><summary>What is Mend?</summary><p>A memecoin on pump.fun whose creator fees are donated to mental health support. The coin is the fundraiser.</p></details>
+      <details><summary>How much of the fees get donated?</summary><p>All of the creator fees. They collect in one public wallet and are paid out from there.</p></details>
+      <details><summary>How can I check that?</summary><p>The donation wallet address is posted at launch. Each payout is listed on this page with its transaction link and the recipient's confirmation.</p></details>
+      <details><summary>Who receives the money?</summary><p>Registered mental health nonprofits. Each one is named on this page before its payout is sent.</p></details>
+      <details><summary>Is Mend a charity?</summary><p>No. Mend is a memecoin, not a registered charity, and buying it is not a tax-deductible donation. The project donates its creator fees.</p></details>
+      <details><summary>Is this an investment?</summary><p>No. Memecoins are volatile and can go to zero. Only use money you can afford to lose.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer id="token">
+  <div class="wrap">
+    <div class="close">
+      <div><h2>Trade a coin. <i>Mend a mind.</i></h2></div>
+      <div class="ca"><small>$MEND contract address</small><div>Posted at launch</div></div>
+    </div>
+    <p class="fine">Mend is a memecoin and is not a registered charity, a medical service or financial advice. Nothing on this page replaces professional care. If you or someone near you is in immediate danger, call your local emergency number.</p>
+  </div>
+  <div class="word" aria-hidden="true">mend</div>
+</footer>
+
+<script>
+(()=>{
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const $=s=>document.querySelector(s);
+
+/* menu */
+const burger=$('.burger'),menu=$('#menu');
+burger.onclick=()=>{const o=menu.classList.toggle('open');burger.setAttribute('aria-expanded',o);burger.setAttribute('aria-label',o?'Close menu':'Open menu')};
+menu.onclick=e=>{if(e.target.tagName==='A'){menu.classList.remove('open');burger.setAttribute('aria-expanded',false)}};
+
+/* reveal */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.14});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+
+/* hero seams: gold cracks that grow, branch and slowly fade */
+const cv=$('#seams'),cx=cv.getContext('2d'),hero=$('.hero');
+let W=0,H=0,D=1,walkers=[],heroOn=true;
+function size(){D=Math.min(devicePixelRatio||1,2);W=hero.clientWidth;H=hero.clientHeight;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0);cx.lineCap='round'}
+function spawn(x,y,a,w,life){if(walkers.length<90)walkers.push({x,y,a,w,life,turn:0})}
+function burst(x,y,n){for(let i=0;i<n;i++)spawn(x,y,Math.random()*6.283,1.6+Math.random()*1.6,60+Math.random()*90)}
+function step(){
+  cx.globalCompositeOperation='destination-out';cx.fillStyle='rgba(0,0,0,.012)';cx.fillRect(0,0,W,H);
+  cx.globalCompositeOperation='lighter';
+  for(let i=walkers.length-1;i>=0;i--){const k=walkers[i];
+    if(--k.turn<=0){k.a+=(Math.random()-.5)*1.5;k.turn=5+Math.random()*16}
+    const len=2.6,nx=k.x+Math.cos(k.a)*len,ny=k.y+Math.sin(k.a)*len;
+    cx.strokeStyle='rgba(227,176,75,.035)';cx.lineWidth=k.w*4;cx.beginPath();cx.moveTo(k.x,k.y);cx.lineTo(nx,ny);cx.stroke();
+    cx.strokeStyle='rgba(247,220,146,.85)';cx.lineWidth=k.w;cx.beginPath();cx.moveTo(k.x,k.y);cx.lineTo(nx,ny);cx.stroke();
+    k.x=nx;k.y=ny;k.life--;
+    if(Math.random()<.018&&k.w>.9)spawn(k.x,k.y,k.a+(Math.random()<.5?1:-1)*(.6+Math.random()*.7),k.w*.68,k.life*.7);
+    if(k.life<=0||nx<-20||ny<-20||nx>W+20||ny>H+20)walkers.splice(i,1);
+  }
+}
+let last=0,auto=0;
+function loop(t){
+  if(heroOn){ if(t-last>26){last=t;step();
+      if(++auto%70===0){const e=Math.random();burst(e<.5?Math.random()*W:(e<.75?0:W),e<.5?(Math.random()<.5?0:H):Math.random()*H,2)} } }
+  requestAnimationFrame(loop);
+}
+size();addEventListener('resize',size);
+if(reduce){for(let i=0;i<7;i++)burst(Math.random()*W,Math.random()*H,2);for(let i=0;i<150;i++)step()}
+else{
+  burst(W*.15,H*.9,3);burst(W*.9,H*.12,3);requestAnimationFrame(loop);
+  new IntersectionObserver(e=>heroOn=e[0].isIntersecting).observe(hero);
+  let lm=0;
+  hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    const tilt=$('#tilt');tilt.style.transform=`rotateY(${(x/W-.5)*16}deg) rotateX(${-(y/H-.5)*16}deg)`;
+    const n=performance.now();if(n-lm>140){lm=n;burst(x,y,1)}});
+  hero.addEventListener('pointerdown',e=>{if(e.target.closest('a,button'))return;const r=hero.getBoundingClientRect();burst(e.clientX-r.left,e.clientY-r.top,6)});
+}
+
+/* calculator */
+const vol=$('#vol'),rate=$('#rate'),usd=n=>'$'+Math.round(n).toLocaleString('en-US');
+const shown={day:750};
+function tween(el,key,to){const from=shown[key]??to;shown[key]=to;if(reduce){el.textContent=usd(to);return}
+  const t0=performance.now();(function f(t){const p=Math.min((t-t0)/350,1);el.textContent=usd(from+(to-from)*(1-Math.pow(1-p,3)));if(p<1&&shown[key]===to)requestAnimationFrame(f)})(t0)}
+function calc(){
+  const raw=10000*Math.pow(500,vol.value/100);            // $10k to $5M, log scale
+  const mag=Math.pow(10,Math.floor(Math.log10(raw))-1),v=Math.round(raw/mag)*mag,r=rate.value/100;
+  $('#volOut').textContent=usd(v);$('#rateOut').textContent=r.toFixed(2)+'%';
+  vol.style.setProperty('--p',vol.value+'%');rate.style.setProperty('--p',((rate.value-5)/90*100)+'%');
+  const d=v*r/100;tween($('#day'),'day',d);$('#month').textContent=usd(d*30);$('#year').textContent=usd(d*365);
+}
+vol.oninput=rate.oninput=calc;calc();
+
+/* breathing */
+const ring=$('#ring'),bWord=$('#bWord'),bSec=$('#bSec'),bStart=$('#bStart'),bCount=$('#bCount');
+const phases=[['Breathe in',true],['Hold',true],['Breathe out',false],['Hold',false]];
+let bt=null,tick=0;
+function stop(done){clearInterval(bt);bt=null;ring.classList.remove('big');bStart.textContent=done?'Go again':'Start breathing';bWord.textContent=done?'Nice work':'Ready';bSec.textContent=done?'One minute, done':'4 · 4 · 4 · 4'}
+function beat(){
+  const round=Math.floor(tick/16);if(round>=4){bCount.textContent='4 of 4 rounds';return stop(true)}
+  const ph=phases[Math.floor(tick%16/4)];
+  bWord.textContent=ph[0];bSec.textContent=4-tick%4;ring.classList.toggle('big',ph[1]);
+  bCount.textContent=round+' of 4 rounds';tick++;
+}
+bStart.onclick=()=>{if(bt){bCount.textContent='0 of 4 rounds';return stop(false)}tick=0;bStart.textContent='Stop';beat();bt=setInterval(beat,1000)};
+
+/* ledger: example rows */
+const rows=[['Dec 12','Crisis support nonprofit','18.40 SOL','4hGq…k2Pd'],['Dec 09','Therapy access fund','11.05 SOL','9tVx…Lm3a'],['Dec 05','School awareness program','7.36 SOL','2bNe…wQ8r'],['Dec 01','Crisis support nonprofit','14.92 SOL','7yRc…Zp5u']];
+const ledger=$('#ledger');
+function row(r,fresh){const d=document.createElement('div');d.className='tr'+(fresh?' new':'');d.setAttribute('role','row');
+  d.innerHTML=`<span>${r[0]}</span><span>${r[1]}</span><span class="amt">${r[2]}</span><span class="mono">${r[3]}</span>`;return d}
+rows.forEach(r=>ledger.appendChild(row(r)));
+})();
+</script>
+</body>
+</html>

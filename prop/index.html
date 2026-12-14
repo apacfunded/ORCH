@@ -35,7 +35,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .nav .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .pill{pointer-events:auto;background:#fff;border-radius:22px;padding:8px;display:flex;align-items:center;gap:6px;box-shadow:var(--shadow)}
 .logo{width:48px;height:48px;border-radius:14px;background:var(--blue);display:grid;place-items:center;flex:none}
-.logo svg{width:28px;height:28px}
+.logo{overflow:hidden}.logo img{width:100%;height:100%;display:block}
 .nav-links{display:flex;gap:2px;padding:0 6px}
 .nav-links a{padding:12px 13px;border-radius:12px;font-size:15px;font-weight:500;color:var(--ink);transition:background .2s}
 .nav-links a:hover{background:var(--bg)}
@@ -66,7 +66,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(5px) rotate(.35deg)}}
 .star{position:absolute;left:50%;bottom:10%;width:min(39vh,66vw);aspect-ratio:1;transform:translateX(-50%);perspective:900px;z-index:1}
 .star .tilt{width:100%;height:100%;transition:transform .5s var(--ease);animation:floaty 8s ease-in-out infinite}
-.star svg{width:100%;height:100%;display:block;filter:drop-shadow(0 34px 38px rgba(0,0,0,.65))}
+.star img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 34px 38px rgba(0,0,0,.65))}
 @keyframes floaty{0%,100%{translate:0 0;rotate:0deg}50%{translate:0 -12px;rotate:3deg}}
 .hero-copy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:15vh 24px 0;z-index:2}
 .hero h1{font-size:clamp(46px,8.4vw,112px);font-weight:500;letter-spacing:-.045em;line-height:.98}
@@ -146,7 +146,7 @@ h2{font-size:clamp(36px,5.2vw,68px);font-weight:500;letter-spacing:-.04em;line-h
 .type[aria-pressed=true]{border-color:#000;box-shadow:0 0 0 3px #fff inset}
 .type .t{font-size:22px;font-weight:500;letter-spacing:-.02em}
 .type .p{font-size:26px;font-weight:500;letter-spacing:-.03em}
-.type svg{position:absolute;right:-8px;bottom:-10px;width:92px;height:92px;opacity:.5}
+.type img{position:absolute;right:-6px;bottom:-8px;width:92px;height:auto;opacity:.38}
 .type.a{background:linear-gradient(135deg,#f1f1f1,#d0d0d0)}.type.a svg{color:#acacac}
 .type.b{background:linear-gradient(135deg,#f3f3f3,#d5d5d5)}.type.b svg{color:#b1b1b1}
 .type.c{background:linear-gradient(135deg,#e2e2e2,#a9a9a9)}.type.c svg{color:#8d8d8d}
@@ -265,7 +265,7 @@ footer{background:linear-gradient(#161616,#0a0a0a);color:#fff;border-radius:44px
 <header class="nav">
   <div class="wrap">
     <div class="pill">
-      <a class="logo" href="#top" aria-label="Prop home"><svg fill="#fff"><use href="#mark"/></svg></a>
+      <a class="logo" href="#top" aria-label="Prop home"><img src="pfp.png" alt="" width="48" height="48"></a>
       <nav class="nav-links" aria-label="Sections">
         <a href="#inside">Approach</a><a href="#onchain">On-chain</a><a href="#accounts">Accounts</a><a href="#pool">Payout pool</a><a href="#faq">Questions</a><a href="#affiliates">Affiliates</a>
       </nav>
@@ -280,7 +280,7 @@ footer{background:linear-gradient(#161616,#0a0a0a);color:#fff;border-radius:44px
 
 <main id="main">
 <div class="hero" id="top">
-  <div class="star"><div class="tilt"><svg viewBox="-104 -104 208 208" aria-hidden="true"><path fill="rgb(169,169,169)" d="M0 0 -22.5 -30.9 0.0 -100.0z"/><path fill="rgb(114,114,114)" d="M0 0 22.5 -30.9 0.0 -100.0z"/><path fill="rgb(203,203,203)" d="M0 0 22.5 -30.9 95.1 -30.9z"/><path fill="rgb(80,80,80)" d="M0 0 36.3 11.8 95.1 -30.9z"/><path fill="rgb(151,151,151)" d="M0 0 36.3 11.8 58.8 80.9z"/><path fill="rgb(132,132,132)" d="M0 0 0.0 38.2 58.8 80.9z"/><path fill="rgb(86,86,86)" d="M0 0 0.0 38.2 -58.8 80.9z"/><path fill="rgb(197,197,197)" d="M0 0 -36.3 11.8 -58.8 80.9z"/><path fill="rgb(98,98,98)" d="M0 0 -36.3 11.8 -95.1 -30.9z"/><path fill="rgb(185,185,185)" d="M0 0 -22.5 -30.9 -95.1 -30.9z"/></svg></div></div>
+  <div class="star"><div class="tilt"><img src="star.png" alt=""></div></div>
   <canvas id="sea-fx" aria-hidden="true"></canvas>
   <div class="hero-copy">
     <h1><span>Trade</span> <span>with</span> <span>Prop.</span></h1>
@@ -353,10 +353,10 @@ footer{background:linear-gradient(#161616,#0a0a0a);color:#fff;border-radius:44px
         </div>
         <div class="label">Account type</div>
         <div class="types" role="group" aria-label="Account type">
-          <button class="type a" data-type="instant" aria-pressed="true"><span class="t">Instant</span><span class="p"></span><svg fill="currentColor"><use href="#mark"/></svg></button>
-          <button class="type b" data-type="classic"><span class="t">Classic</span><span class="p"></span><svg fill="currentColor"><use href="#mark"/></svg></button>
-          <button class="type c" data-type="pro"><span class="t">Pro</span><span class="p"></span><svg fill="currentColor"><use href="#mark"/></svg></button>
-          <button class="type d" data-type="sprint"><span class="t">Sprint</span><span class="p"></span><svg fill="currentColor"><use href="#mark"/></svg></button>
+          <button class="type a" data-type="instant" aria-pressed="true"><span class="t">Instant</span><span class="p"></span><img src="star.png" alt=""></button>
+          <button class="type b" data-type="classic"><span class="t">Classic</span><span class="p"></span><img src="star.png" alt=""></button>
+          <button class="type c" data-type="pro"><span class="t">Pro</span><span class="p"></span><img src="star.png" alt=""></button>
+          <button class="type d" data-type="sprint"><span class="t">Sprint</span><span class="p"></span><img src="star.png" alt=""></button>
         </div>
       </div>
       <div class="detail reveal" aria-live="polite">

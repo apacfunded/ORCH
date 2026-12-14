@@ -180,15 +180,15 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 
 /* help */
 .help{background:var(--green-deep);color:#f3f7f1}
-.help .wrap{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
 .help h2 i{color:#f4d58c}
-.help p{color:#d3e4da;margin-top:16px;max-width:46ch}
-.lines{display:grid;gap:12px}
-.line{display:flex;justify-content:space-between;align-items:center;gap:16px;background:rgba(255,255,255,.09);border-radius:20px;padding:18px 22px;min-height:76px;transition:background .2s}
-.line:hover{background:rgba(255,255,255,.16)}
-.line strong{display:block;font-weight:600}
+.help p{color:#d3e4da;margin-top:16px;max-width:56ch}
+.grp{font:500 13px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#f4d58c;margin:44px 0 14px}
+.lines{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.line{display:flex;flex-direction:column;gap:4px;background:rgba(255,255,255,.09);border-radius:20px;padding:22px;min-height:132px;transition:background .2s,transform .25s var(--ease)}
+.line:hover{background:rgba(255,255,255,.16);transform:translateY(-3px)}
+.line .go{font-family:Fraunces,serif;font-size:34px;line-height:1.05;letter-spacing:-.02em;color:#f4d58c;margin-bottom:8px}
+.line strong{font-weight:600}
 .line small{font-size:14px;color:#cfe0d6}
-.line .go{font-family:"JetBrains Mono",monospace;font-size:15px;color:#f4d58c;white-space:nowrap}
 
 /* faq */
 .faq .wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px}
@@ -214,7 +214,8 @@ footer{background:var(--night);color:#e9e4d6;padding:84px 0 0;overflow:hidden}
   .links{display:none}.burger{display:grid}
   .hero{flex-direction:column;justify-content:center}.hero .wrap{grid-template-columns:1fr;padding-top:118px;padding-bottom:28px;gap:20px}.chips{position:static;width:100%;padding-bottom:28px}.hero .chips .wrap{padding-top:0;padding-bottom:0}
   .disc{width:min(300px,64vw);order:-1;justify-self:start}
-  .statement .wrap,.calc .grid,.breathe .wrap,.help .wrap,.faq .wrap,.close{grid-template-columns:1fr;gap:36px}
+  .statement .wrap,.calc .grid,.breathe .wrap,.faq .wrap,.close{grid-template-columns:1fr;gap:36px}
+  .lines{grid-template-columns:1fr 1fr}
   .steps,.split{grid-template-columns:1fr}
   .cards{grid-template-columns:1fr 1fr}
   .card .q{min-height:0}
@@ -225,6 +226,7 @@ footer{background:var(--night);color:#e9e4d6;padding:84px 0 0;overflow:hidden}
   .nav .btn{min-height:52px;padding:0 20px}
   .brand{font-size:20px;padding-right:6px}
   .disc{width:min(190px,48vw)}
+  .lines{grid-template-columns:1fr}.line{min-height:0}
   .cards{grid-template-columns:1fr}
   .tr{grid-template-columns:1fr auto;padding:16px 18px;gap:4px 12px}
   .tr.th{display:none}
@@ -259,12 +261,12 @@ footer{background:var(--night);color:#e9e4d6;padding:84px 0 0;overflow:hidden}
       <button class="burger" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
       <a class="brand" href="#top" aria-label="Mend home"><svg><use href="#mark"/></svg>Mend</a>
       <nav class="links" aria-label="Sections">
-        <a href="#how">How it works</a><a href="#math">The math</a><a href="#where">Where it goes</a><a href="#receipts">Receipts</a><a href="#faq">Questions</a>
+        <a href="#how">How it works</a><a href="#math">The math</a><a href="#where">Where it goes</a><a href="#receipts">Receipts</a><a href="#help">Get help</a><a href="#faq">Questions</a>
       </nav>
     </div>
     <a class="btn" href="#token">Get $MEND</a>
     <nav class="menu" id="menu" aria-label="Mobile">
-      <a href="#how">How it works</a><a href="#math">The math</a><a href="#minute">Take a minute</a><a href="#where">Where it goes</a><a href="#receipts">Receipts</a><a href="#faq">Questions</a>
+      <a href="#how">How it works</a><a href="#math">The math</a><a href="#minute">Take a minute</a><a href="#where">Where it goes</a><a href="#receipts">Receipts</a><a href="#help">Get help</a><a href="#faq">Questions</a>
     </nav>
   </div>
 </header>
@@ -303,6 +305,7 @@ footer{background:var(--night);color:#e9e4d6;padding:84px 0 0;overflow:hidden}
     <span class="chip"><b></b>100% of creator fees donated</span>
     <span class="chip"><b></b>A receipt for every donation</span>
     <span class="chip"><b></b>Launching on pump.fun</span>
+    <a class="chip" href="#help"><b></b>Need to talk? Call or text 988</a>
   </div></div>
 </section>
 
@@ -435,12 +438,22 @@ footer{background:var(--night);color:#e9e4d6;padding:84px 0 0;overflow:hidden}
   <div class="wrap">
     <div class="rv">
       <h2>Need to talk <i>right now?</i></h2>
-      <p>You do not have to be in crisis to reach out. These lines are free and open day and night.</p>
+      <p>You do not have to be in crisis to reach out. Tap a number to call or text. If someone is in immediate danger, call your local emergency number.</p>
     </div>
+    <h3 class="grp rv">United States</h3>
     <div class="lines rv">
-      <a class="line" href="tel:988"><span><strong>988 Suicide &amp; Crisis Lifeline</strong><small>United States · call or text</small></span><span class="go">Call 988</span></a>
-      <a class="line" href="sms:741741?&body=HOME"><span><strong>Crisis Text Line</strong><small>United States · text HOME to 741741</small></span><span class="go">Text HOME</span></a>
-      <a class="line" href="https://findahelpline.com" target="_blank" rel="noopener"><span><strong>Find A Helpline</strong><small>Everywhere else · search by country</small></span><span class="go">Open ↗</span></a>
+      <a class="line" href="tel:988"><span class="go">988</span><strong>988 Suicide &amp; Crisis Lifeline</strong><small>Call or text · 24/7</small></a>
+      <a class="line" href="sms:741741?&body=HOME"><span class="go">741741</span><strong>Crisis Text Line</strong><small>Text HOME · 24/7</small></a>
+      <a class="line" href="tel:988"><span class="go">988, press 1</span><strong>Veterans Crisis Line</strong><small>Or text 838255 · 24/7</small></a>
+      <a class="line" href="tel:18006624357"><span class="go">1-800-662-4357</span><strong>SAMHSA National Helpline</strong><small>Treatment referrals · 24/7</small></a>
+      <a class="line" href="tel:18009506264"><span class="go">1-800-950-6264</span><strong>NAMI HelpLine</strong><small>Mon–Fri, 10am–10pm ET · or text HELPLINE to 62640</small></a>
+    </div>
+    <h3 class="grp rv">Other countries</h3>
+    <div class="lines rv">
+      <a class="line" href="tel:988"><span class="go">9-8-8</span><strong>Canada · Suicide Crisis Helpline</strong><small>Call or text · 24/7</small></a>
+      <a class="line" href="tel:116123"><span class="go">116 123</span><strong>UK &amp; Ireland · Samaritans</strong><small>Call free · 24/7</small></a>
+      <a class="line" href="tel:131114"><span class="go">13 11 14</span><strong>Australia · Lifeline</strong><small>Call · 24/7</small></a>
+      <a class="line" href="https://findahelpline.com" target="_blank" rel="noopener"><span class="go">Find a line ↗</span><strong>Everywhere else</strong><small>Search helplines by country</small></a>
     </div>
   </div>
 </section>

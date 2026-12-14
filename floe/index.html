@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floe — The first fully decentralized prop firm. No KYC.</title>
+<meta name="description" content="Trade up to $100k of simulated capital from your wallet. Rules in a contract, payouts from an on-chain pool, no KYC. Keep 80% of the profits you generate.">
+<meta name="theme-color" content="#1c44b4">
+<meta property="og:title" content="Floe — decentralized prop firm, no KYC">
+<meta property="og:description" content="Connect a wallet. Trade simulated capital. Keep 80%.">
+<meta property="og:image" content="https://httpss.lol/floe/pfp.png">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Sora:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef3f8; --surface:#fff; --ink:#0c1626; --mute:#55657c; --line:#d9e2ee;
+  --blue:#2563eb; --blue-deep:#1c44b4; --tint:#e1ecfd; --hl:#bcd6ff; --red:#d9364a;
+  --r:28px; --shadow:0 18px 50px -22px rgba(12,22,38,.28);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:Sora,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;font-size:17px;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:10px}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:99;background:#fff;padding:12px 16px;border-radius:12px}
+
+/* nav */
+.nav{position:fixed;top:16px;left:0;right:0;z-index:50;pointer-events:none}
+.nav .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.pill{pointer-events:auto;background:#fff;border-radius:22px;padding:8px;display:flex;align-items:center;gap:6px;box-shadow:var(--shadow)}
+.logo{width:48px;height:48px;border-radius:14px;background:var(--blue);display:grid;place-items:center;flex:none}
+.logo svg{width:28px;height:28px}
+.nav-links{display:flex;gap:2px;padding:0 6px}
+.nav-links a{padding:12px 13px;border-radius:12px;font-size:15px;font-weight:500;color:var(--ink);transition:background .2s}
+.nav-links a:hover{background:var(--bg)}
+.burger{display:none;width:48px;height:48px;border-radius:14px;place-items:center}
+.burger span{display:block;width:22px;height:2px;background:var(--ink);margin:3px 0;border-radius:2px;transition:transform .25s var(--ease),opacity .2s}
+.burger[aria-expanded=true] span:nth-child(1){transform:translateY(8px) rotate(45deg)}
+.burger[aria-expanded=true] span:nth-child(2){opacity:0}
+.burger[aria-expanded=true] span:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
+.cta{pointer-events:auto;background:#fff;border-radius:22px;padding:8px 8px 8px 22px;display:inline-flex;align-items:center;gap:16px;font-weight:500;box-shadow:var(--shadow);transition:transform .25s var(--ease)}
+.cta:hover{transform:translateY(-2px)}
+.cta i{width:48px;height:48px;border-radius:14px;background:var(--blue);display:grid;place-items:center;transition:background .2s}
+.cta:hover i{background:var(--blue-deep)}
+.cta i svg{width:20px;height:20px;transition:transform .25s var(--ease)}
+.cta:hover i svg{transform:translate(2px,-2px)}
+.menu{pointer-events:auto;position:absolute;top:72px;left:28px;background:#fff;border-radius:22px;padding:10px;box-shadow:var(--shadow);display:none;flex-direction:column;min-width:230px}
+.menu.open{display:flex}
+.menu a{padding:13px 16px;border-radius:12px;font-weight:500}
+.menu a:hover{background:var(--bg)}
+
+/* hero */
+.hero{position:relative;height:100svh;min-height:640px;max-height:980px;overflow:hidden;background:linear-gradient(#1c44b4 0%,#2459d6 46%,#3a7bea 67%);color:#fff}
+.hero svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.hero canvas{position:absolute;left:0;right:0;bottom:0;width:100%;height:33%;pointer-events:none}
+.layer{transition:transform .5s var(--ease);will-change:transform}
+.bob{animation:bob 9s ease-in-out infinite;transform-origin:50% 100%}
+.bob.b2{animation-duration:11s;animation-delay:-3s}
+.bob.b3{animation-duration:7s;animation-delay:-2s}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(5px) rotate(.35deg)}}
+.hero-copy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:15vh 24px 0;z-index:2}
+.hero h1{font-size:clamp(46px,8.4vw,112px);font-weight:500;letter-spacing:-.045em;line-height:.98}
+.hero h1 span{display:inline-block;opacity:0;transform:translateY(28px);animation:rise .9s var(--ease) forwards}
+.hero h1 span:nth-child(2){animation-delay:.1s}.hero h1 span:nth-child(3){animation-delay:.2s}
+@keyframes rise{to{opacity:1;transform:none}}
+.hero p.sub{margin-top:20px;font-size:clamp(16px,1.6vw,20px);max-width:520px;color:#e4edff;opacity:0;animation:rise .9s .35s var(--ease) forwards}
+.hero .cta{margin-top:30px;color:var(--ink);opacity:0;animation:rise .9s .5s var(--ease) forwards}
+.chips{position:absolute;left:0;right:0;bottom:26px;z-index:2;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 20px}
+.chip{font-size:13px;padding:9px 14px;border-radius:999px;background:#12348f;color:#dfe9ff;display:inline-flex;gap:8px;align-items:center}
+.chip b{width:7px;height:7px;border-radius:50%;background:#7dd3fc}
+
+/* sections */
+section{padding:120px 0}
+section[id]{scroll-margin-top:20px}
+.eyebrow{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);font-weight:500;margin-bottom:18px}
+h2{font-size:clamp(36px,5.2vw,68px);font-weight:500;letter-spacing:-.04em;line-height:1.04}
+.lead{color:var(--mute);max-width:600px;margin-top:18px;font-size:18px}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+
+.statement{padding:130px 0 60px}
+.statement p{font-size:clamp(34px,5.4vw,74px);font-weight:500;letter-spacing:-.04em;line-height:1.08;max-width:1000px}
+.statement p+p{margin-top:.45em}
+.hl{background:linear-gradient(var(--hl),var(--hl)) no-repeat 0 62%/0% 80%;transition:background-size 1s .25s var(--ease);padding:0 .08em;border-radius:6px}
+.hl.blue{color:var(--blue)}
+.in .hl{background-size:100% 80%}
+.statement .cta{margin-top:44px}
+
+/* inside */
+.inside-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:28px;margin-top:56px;align-items:start}
+.acc{border-radius:var(--r);background:#e4ebf4;margin-bottom:12px;overflow:hidden;transition:background .3s}
+.acc.open{background:var(--tint)}
+.acc button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:26px 30px;text-align:left;font-size:clamp(20px,2.2vw,26px);font-weight:500;letter-spacing:-.02em;min-height:44px}
+.acc button svg{width:22px;height:22px;flex:none;transition:transform .35s var(--ease)}
+.acc.open button svg{transform:rotate(180deg)}
+.acc .body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--ease)}
+.acc.open .body{grid-template-rows:1fr}
+.acc .body>div{overflow:hidden}
+.acc .body p{padding:0 30px 28px;color:#33445c;max-width:560px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;position:sticky;top:110px}
+.stat{background:#fff;border-radius:var(--r);padding:26px;box-shadow:var(--shadow)}
+.stat .n{font-size:clamp(44px,5vw,68px);font-weight:500;letter-spacing:-.05em;line-height:1;color:var(--blue)}
+.stat .n small{font-size:.42em;letter-spacing:0}
+.stat .l{margin-top:10px;color:var(--mute);font-size:15px}
+.stat.dark{background:var(--ink);color:#fff}.stat.dark .n{color:#fff}.stat.dark .l{color:#a9b8cf}
+
+/* decentralized */
+.dec{background:var(--ink);color:#fff;border-radius:44px;margin:0 14px;padding:110px 0}
+.dec .lead{color:#a9b8cf}
+.dec .eyebrow{color:#8fb8ff}
+.vs{margin-top:56px;border-radius:var(--r);overflow:hidden;border:1px solid #24334a}
+.vs .row{display:grid;grid-template-columns:1.1fr 1fr 1fr;border-top:1px solid #24334a}
+.vs .row:first-child{border-top:0}
+.vs .row>div{padding:20px 24px;font-size:16px}
+.vs .head>div{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8fa2bf}
+.vs .row>div:nth-child(1){color:#a9b8cf}
+.vs .row>div:nth-child(2){color:#7f8ea6}
+.vs .row>div:nth-child(3){background:#12223a;font-weight:500}
+.vs .head>div:nth-child(3){color:#8fb8ff}
+.vs .tick{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5b9bff;margin-right:10px;transform:translateY(-1px)}
+.flow{margin-top:28px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;counter-reset:s}
+.step{background:#12223a;border-radius:var(--r);padding:26px;position:relative;min-height:190px}
+.step::before{counter-increment:s;content:"0" counter(s);font-family:"Geist Mono",monospace;font-size:13px;color:#8fb8ff}
+.step h3{font-size:21px;font-weight:500;letter-spacing:-.02em;margin:38px 0 8px}
+.step p{color:#a9b8cf;font-size:15px}
+
+/* accounts */
+.acct{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:56px;align-items:start}
+.label{font-size:15px;color:var(--mute);margin-bottom:12px}
+.sizes{background:#e2e8f1;border-radius:24px;padding:6px;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:22px}
+.sizes button{padding:16px 4px;border-radius:18px;font-size:17px;min-height:52px;transition:background .25s,box-shadow .25s}
+.sizes button[aria-pressed=true]{background:#fff;box-shadow:0 8px 22px -12px rgba(12,22,38,.35);font-weight:500}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.type{text-align:left;border-radius:24px;padding:22px;min-height:132px;display:flex;flex-direction:column;justify-content:space-between;border:2px solid transparent;position:relative;overflow:hidden;transition:transform .25s var(--ease),border-color .2s}
+.type:hover{transform:translateY(-3px)}
+.type[aria-pressed=true]{border-color:var(--blue-deep)}
+.type .t{font-size:22px;font-weight:500;letter-spacing:-.02em}
+.type .p{font-size:26px;font-weight:500;letter-spacing:-.03em}
+.type svg{position:absolute;right:-8px;bottom:-10px;width:92px;height:92px;opacity:.5}
+.type.a{background:linear-gradient(135deg,#eaf2fd,#bcd3f3)}.type.a svg{color:#8fb0e2}
+.type.b{background:linear-gradient(135deg,#eef6f4,#bfe0d8)}.type.b svg{color:#8cc3b6}
+.type.c{background:linear-gradient(135deg,#f1eefb,#cfc4ee)}.type.c svg{color:#a898dc}
+.type.d{background:linear-gradient(135deg,#f3f0e6,#e2d6a8)}.type.d svg{color:#c9b76e}
+.detail{background:#fff;border-radius:var(--r);padding:30px;box-shadow:var(--shadow);position:sticky;top:110px}
+.detail .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.detail h3{font-size:28px;font-weight:500;letter-spacing:-.03em}
+.detail .price{font-size:28px;font-weight:500;letter-spacing:-.03em;color:var(--blue)}
+.detail .blurb{color:var(--mute);margin-top:6px;font-size:15px;min-height:46px}
+.chart{margin:20px 0 6px;border-radius:20px;background:var(--bg);position:relative;height:210px;overflow:hidden}
+.chart canvas{width:100%;height:100%;display:block}
+.chart .note{position:absolute;left:14px;top:10px;font-size:12px;color:var(--mute)}
+.rules{list-style:none;margin-top:14px}
+.rules li{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-top:1px solid var(--line);font-size:15px}
+.rules li span:first-child{color:var(--mute)}
+.rules li span:last-child{font-weight:500;text-align:right}
+.btn{margin-top:20px;width:100%;background:var(--blue);color:#fff;border-radius:18px;padding:18px;font-weight:500;min-height:56px;transition:background .2s,transform .2s var(--ease)}
+.btn:hover{background:var(--blue-deep);transform:translateY(-2px)}
+.fine{font-size:13px;color:var(--mute);margin-top:12px;text-align:center}
+
+/* pool */
+.pool-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:56px}
+.card{background:#fff;border-radius:var(--r);padding:32px;box-shadow:var(--shadow)}
+.card h3{font-size:24px;font-weight:500;letter-spacing:-.02em}
+.card>p{color:var(--mute);margin-top:8px;font-size:15px}
+.bars{margin-top:26px;display:grid;gap:18px}
+.bar .meta{display:flex;justify-content:space-between;font-size:15px;margin-bottom:8px}
+.bar .meta b{font-weight:500}
+.track{height:14px;border-radius:999px;background:var(--bg);overflow:hidden}
+.fill{height:100%;width:0;border-radius:999px;background:var(--blue);transition:width 1.3s var(--ease)}
+.fill.soft{background:#9dbcf5}.fill.pale{background:#c9d6ea}
+.split{margin-top:26px;display:flex;height:96px;border-radius:22px;overflow:hidden;background:var(--bg)}
+.split div{display:flex;flex-direction:column;justify-content:center;padding:0 20px;width:0;overflow:hidden;white-space:nowrap;transition:width 1.4s var(--ease)}
+.split .you{background:var(--blue);color:#fff}.split .us{background:var(--tint)}
+.split b{font-size:30px;font-weight:500;letter-spacing:-.03em;line-height:1.1}
+.split span{font-size:13px}
+.chain{margin-top:22px;background:var(--bg);border-radius:18px;padding:16px 18px;display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:14px}
+.chain span:last-child{color:var(--mute)}
+
+/* affiliates */
+.aff{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:56px}
+.aff .card .up{color:var(--blue);font-size:15px}
+.aff .big{font-size:clamp(64px,8vw,104px);font-weight:500;letter-spacing:-.06em;line-height:1;color:var(--blue)}
+.aff .big small{font-size:.4em;letter-spacing:0}
+.aff h3{margin-top:14px}
+
+/* faq */
+.faq{max-width:860px;margin-top:48px}
+.q{border-top:1px solid var(--line)}
+.q:last-child{border-bottom:1px solid var(--line)}
+.q button{width:100%;display:flex;justify-content:space-between;gap:20px;align-items:center;text-align:left;padding:24px 0;font-size:19px;font-weight:500;letter-spacing:-.01em;min-height:44px}
+.q button i{width:36px;height:36px;border-radius:12px;background:#e2e8f1;display:grid;place-items:center;flex:none;transition:background .2s,transform .35s var(--ease)}
+.q.open button i{background:var(--blue);color:#fff;transform:rotate(45deg)}
+.q .a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--ease)}
+.q.open .a{grid-template-rows:1fr}
+.q .a>div{overflow:hidden}
+.q .a p{padding:0 56px 24px 0;color:#33445c}
+
+/* footer */
+footer{background:linear-gradient(#2459d6,#1c44b4);color:#fff;border-radius:44px 44px 0 0;margin-top:60px;padding:80px 0 0;overflow:hidden}
+.foot-top{display:flex;justify-content:space-between;gap:40px;flex-wrap:wrap}
+.foot-top h2{max-width:560px}
+.foot-links{display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:6px 40px}
+.foot-links a{padding:9px 0;color:#dfe9ff}.foot-links a:hover{color:#fff;text-decoration:underline}
+.ca{margin-top:44px;display:inline-flex;align-items:center;gap:14px;background:#12348f;border-radius:18px;padding:14px 18px;font-size:14px;color:#dfe9ff}
+.ca b{font-weight:500;color:#fff}
+.legal{margin-top:36px;font-size:13px;color:#c5d6fb;max-width:760px}
+.word{font-size:clamp(120px,30vw,420px);font-weight:600;letter-spacing:-.07em;line-height:.74;margin-top:50px;color:transparent;-webkit-text-stroke:1.5px #7ea5f3;user-select:none;transform:translateY(.12em);white-space:nowrap}
+
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,24px);background:var(--ink);color:#fff;padding:15px 20px;border-radius:16px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s var(--ease);z-index:80;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:960px){
+  .nav-links{display:none}.burger{display:grid}
+  .inside-grid,.acct,.pool-grid{grid-template-columns:1fr}
+  .stats,.detail{position:static}
+  .flow{grid-template-columns:1fr 1fr}
+  .aff{grid-template-columns:1fr}
+  section{padding:88px 0}
+}
+@media (max-width:600px){
+  body{font-size:16px}
+  .wrap{padding:0 18px}
+  .menu{left:18px}
+  .cta{padding-left:18px;gap:12px}
+  .hero-copy{padding-top:19vh}
+  .dec{margin:0 6px;border-radius:32px;padding:80px 0}
+  .vs .row{grid-template-columns:1fr 1fr}
+  .vs .row>div:nth-child(1){grid-column:1/-1;padding-bottom:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+  .vs .head>div:nth-child(1){display:none}
+  .vs .row>div{padding:16px 18px;font-size:15px}
+  .flow{grid-template-columns:1fr}.step{min-height:0}.step h3{margin-top:22px}
+  .sizes button{font-size:15px}
+  .type{min-height:118px;padding:18px}.type .t{font-size:19px}.type .p{font-size:22px}
+  .detail,.card{padding:22px}
+  .acc button{padding:22px}.acc .body p{padding:0 22px 24px}
+  .q .a p{padding-right:0}
+  footer{border-radius:32px 32px 0 0}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .reveal,.hero h1 span,.hero p.sub,.hero .cta{opacity:1;transform:none}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 100 100">
+    <path d="M50 6 68 16.4 53 39l9 8.5L37 62l6.5 8.5L26 81 10 71.5v-43z"/>
+    <path d="M76 21 91 29.5v43L51 95.500 34.5 86 52 75.500 45.500 67 71 52.500 62 44z"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <div class="pill">
+      <a class="logo" href="#top" aria-label="Floe home"><svg fill="#fff"><use href="#mark"/></svg></a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#inside">Approach</a><a href="#onchain">On-chain</a><a href="#accounts">Accounts</a><a href="#pool">Payout pool</a><a href="#faq">Questions</a><a href="#affiliates">Affiliates</a>
+      </nav>
+      <button class="burger" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><div><span></span><span></span><span></span></div></button>
+    </div>
+    <a class="cta" href="#accounts" data-toast="The app opens at launch. Pick an account below to see the rules.">Launch app <i><svg><use href="#arrow"/></svg></i></a>
+    <nav class="menu" id="menu" aria-label="Sections">
+      <a href="#inside">Approach</a><a href="#onchain">On-chain</a><a href="#accounts">Accounts</a><a href="#pool">Payout pool</a><a href="#faq">Questions</a><a href="#affiliates">Affiliates</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero" id="top">
+  <svg class="scene" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d7eea"/><stop offset=".25" stop-color="#2a61d3"/><stop offset="1" stop-color="#15389a"/></linearGradient>
+      <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="rm"><rect x="0" y="510" width="1200" height="250" fill="url(#fade)"/></mask>
+      <g id="far">
+        <path fill="#c9dafa" d="M40 510 95 452l40-14 52 30 60 42z"/><path fill="#a9c2f2" d="M135 438 187 468 247 510H150z"/>
+        <path fill="#d5e3fb" d="M930 510 990 430l46-30 40 52 64 58z"/><path fill="#a9c2f2" d="M1036 400 1076 452 1140 510h-96z"/>
+      </g>
+      <g id="berg">
+        <path fill="#fff" d="M330 510 420 372l58-132 60-98 22 180-40 188z"/>
+        <path fill="#e3ecfb" d="M538 142 604 252l46 64-14 194H520l40-188z"/>
+        <path fill="#bdd0f3" d="M650 316 716 274l70 110 74 126H636z"/>
+        <path fill="#d3e0f8" d="M716 274 742 300l-22 96 66-12-70-110z"/>
+        <path fill="#f4f8ff" d="M420 372 478 240l-8 150-60 120h-80z" opacity=".7"/>
+        <path fill="#cfdcf6" d="M250 510 300 470l80-8 40 48z"/>
+        <path fill="#e9f0fc" d="M800 510 846 476l70 6 34 28z"/>
+      </g>
+      <g id="near">
+        <path fill="#fff" d="M60 640 150 618l120 6 50 22-40 14H110z"/><path fill="#bdd0f3" d="M110 660 280 660 320 646 300 672H130z"/>
+        <path fill="#fff" d="M880 676 960 656l130 4 60 24-50 12H930z"/><path fill="#bdd0f3" d="M930 696 1100 696 1150 684 1124 708H950z"/>
+      </g>
+    </defs>
+    <rect y="508" width="1200" height="252" fill="url(#sea)"/>
+    <g class="layer" data-depth="6"><use href="#far"/><g mask="url(#rm)"><use href="#far" transform="translate(0 1020) scale(1 -1)"/></g></g>
+    <g class="layer" data-depth="14"><g transform="translate(600 510) scale(.56) translate(-600 -510)"><g class="bob"><use href="#berg"/></g><g mask="url(#rm)"><use href="#berg" transform="translate(0 1020) scale(1 -1)"/></g></g></g>
+    <g class="layer" data-depth="30"><g class="bob b2"><use href="#near"/></g></g>
+  </svg>
+  <canvas id="sea-fx" aria-hidden="true"></canvas>
+  <div class="hero-copy">
+    <h1><span>Trade</span> <span>with</span> <span>Floe.</span></h1>
+    <p class="sub">The first fully decentralized prop firm. No KYC, no sign-up. Your wallet is your account.</p>
+    <a class="cta" href="#accounts">View accounts <i><svg><use href="#arrow"/></svg></i></a>
+  </div>
+  <div class="chips"><span class="chip"><b></b>No KYC</span><span class="chip"><b></b>Rules in a contract</span><span class="chip"><b></b>Trades on Hyperliquid</span></div>
+</div>
+
+<section class="statement">
+  <div class="wrap reveal">
+    <p>Get up to <span class="hl">$100k</span> of simulated capital to trade.</p>
+    <p>Keep <span class="hl blue">80%</span> of the profits you generate.</p>
+    <p>Show <span class="hl">no ID</span> to anyone.</p>
+    <a class="cta" href="#accounts">View accounts <i><svg><use href="#arrow"/></svg></i></a>
+  </div>
+</section>
+
+<section id="inside">
+  <div class="wrap">
+    <h2 class="reveal">Inside Floe.</h2>
+    <div class="inside-grid">
+      <div class="reveal">
+        <div class="acc open"><button aria-expanded="true">Connect a wallet.<svg><use href="#chev"/></svg></button><div class="body"><div><p>There is no form, no email and no ID check. A wallet signature opens your account, and the same wallet receives your payouts.</p></div></div></div>
+        <div class="acc"><button aria-expanded="false">Choose your account.<svg><use href="#chev"/></svg></button><div class="body"><div><p>Instant starts funded with no evaluation. The one-step accounts ask for a single profit target first: 10% on Classic, 12% on Pro and 9% on Sprint.</p></div></div></div>
+        <div class="acc"><button aria-expanded="false">Know your limits.<svg><use href="#chev"/></svg></button><div class="body"><div><p>Every account has a 3% daily loss limit. The total loss limit is 6% on Instant and Classic, 5% on Pro and 3% on Sprint. Holding overnight and over weekends is allowed.</p></div></div></div>
+        <div class="acc"><button aria-expanded="false">Keep 80% of funded profits.<svg><use href="#chev"/></svg></button><div class="body"><div><p>Instant pays on a 5-day window. One-step accounts pay on demand once funded. The contract sends your share straight to your wallet, so nobody approves or holds it.</p></div></div></div>
+      </div>
+      <div class="stats reveal">
+        <div class="stat"><div class="n"><span data-count="3">0</span><small>%</small></div><div class="l">Daily loss limit</div></div>
+        <div class="stat"><div class="n"><span data-count="6">0</span><small>%</small></div><div class="l">Total loss limit</div></div>
+        <div class="stat dark"><div class="n"><span data-count="80">0</span><small>%</small></div><div class="l">Your share</div></div>
+        <div class="stat"><div class="n"><span data-count="0">0</span></div><div class="l">Documents asked for</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="dec" id="onchain">
+  <div class="wrap">
+    <div class="eyebrow reveal">Why decentralized</div>
+    <h2 class="reveal">A prop firm with no back office.</h2>
+    <p class="lead reveal">Most prop firms hold your identity, your account and your payout. Floe puts all three on-chain, where you can check them.</p>
+    <div class="vs reveal" role="table" aria-label="Typical prop firm compared with Floe">
+      <div class="row head" role="row"><div role="columnheader"></div><div role="columnheader">Typical prop firm</div><div role="columnheader">Floe</div></div>
+      <div class="row" role="row"><div role="cell">Opening an account</div><div role="cell">ID, selfie, proof of address</div><div role="cell"><span class="tick"></span>One wallet signature</div></div>
+      <div class="row" role="row"><div role="cell">Who enforces the rules</div><div role="cell">A risk desk you can't see</div><div role="cell"><span class="tick"></span>A public contract</div></div>
+      <div class="row" role="row"><div role="cell">Getting paid</div><div role="cell">Request, review, wait</div><div role="cell"><span class="tick"></span>Sent by the contract</div></div>
+      <div class="row" role="row"><div role="cell">Where payout money sits</div><div role="cell">The firm's bank account</div><div role="cell"><span class="tick"></span>An on-chain pool</div></div>
+      <div class="row" role="row"><div role="cell">Who can close your account</div><div role="cell">The firm, at its discretion</div><div role="cell"><span class="tick"></span>Only the published limits</div></div>
+    </div>
+    <div class="flow">
+      <div class="step reveal"><h3>Connect</h3><p>Sign with your wallet. That is the whole sign-up.</p></div>
+      <div class="step reveal"><h3>Pick an account</h3><p>Pay the access fee. It goes to the payout pool.</p></div>
+      <div class="step reveal"><h3>Trade</h3><p>Simulated capital at live Hyperliquid prices, inside your limits.</p></div>
+      <div class="step reveal"><h3>Get paid</h3><p>80% of funded profit lands in the wallet you signed with.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="accounts">
+  <div class="wrap">
+    <h2 class="reveal">Pick your account.</h2>
+    <p class="lead reveal">Choose a size and a type. The rules shown are the whole agreement.</p>
+    <div class="acct">
+      <div class="reveal">
+        <div class="label">Trading capital</div>
+        <div class="sizes" role="group" aria-label="Trading capital">
+          <button data-size="5">$5k</button><button data-size="10">$10k</button><button data-size="25" aria-pressed="true">$25k</button><button data-size="50">$50k</button><button data-size="100">$100k</button>
+        </div>
+        <div class="label">Account type</div>
+        <div class="types" role="group" aria-label="Account type">
+          <button class="type a" data-type="instant" aria-pressed="true"><span class="t">Instant</span><span class="p"></span><svg fill="currentColor"><use href="#mark"/></svg></button>
+          <button class="type b" data-type="classic"><span class="t">Classic</span><span class="p"></span><svg fill="currentColor"><use href="#mark"/></svg></button>
+          <button class="type c" data-type="pro"><span class="t">Pro</span><span class="p"></span><svg fill="currentColor"><use href="#mark"/></svg></button>
+          <button class="type d" data-type="sprint"><span class="t">Sprint</span><span class="p"></span><svg fill="currentColor"><use href="#mark"/></svg></button>
+        </div>
+      </div>
+      <div class="detail reveal" aria-live="polite">
+        <div class="top"><h3 id="d-name"></h3><div class="price" id="d-price"></div></div>
+        <p class="blurb" id="d-blurb"></p>
+        <div class="chart"><canvas id="eq"></canvas><span class="note">Example path, not a result</span></div>
+        <ul class="rules">
+          <li><span>Profit target</span><span id="d-target"></span></li>
+          <li><span>Daily loss limit</span><span>3%</span></li>
+          <li><span>Total loss limit</span><span id="d-max"></span></li>
+          <li><span>Payouts</span><span id="d-pay"></span></li>
+          <li><span>Profit share</span><span>80% to you</span></li>
+          <li><span>KYC</span><span>None</span></li>
+        </ul>
+        <button class="btn" data-toast="Accounts open at launch. Your pick is saved on this device.">Get this account</button>
+        <p class="fine">Prices shown are launch pricing and may change before the app opens.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pool">
+  <div class="wrap">
+    <h2 class="reveal">One pool. Everyone can see it.</h2>
+    <p class="lead reveal">Access fees fund the pool. The pool pays traders. Both sides happen on-chain.</p>
+    <div class="pool-grid">
+      <div class="card reveal">
+        <h3>Where an access fee goes</h3>
+        <p>One-step accounts. Instant sends 99% to the pool.</p>
+        <div class="bars">
+          <div class="bar"><div class="meta"><span>Payout pool</span><b>82%</b></div><div class="track"><div class="fill" data-w="82"></div></div></div>
+          <div class="bar"><div class="meta"><span>Referral commission, when a link is used</span><b>up to 15%</b></div><div class="track"><div class="fill soft" data-w="15"></div></div></div>
+          <div class="bar"><div class="meta"><span>Infrastructure</span><b>3%</b></div><div class="track"><div class="fill pale" data-w="3"></div></div></div>
+        </div>
+      </div>
+      <div class="card reveal">
+        <h3>Where trader profit goes</h3>
+        <p>Paid out of the pool by the contract.</p>
+        <div class="split"><div class="you" data-w="80"><b>80%</b><span>You</span></div><div class="us" data-w="20"><b>20%</b><span>Floe</span></div></div>
+        <div class="chain"><span>Pool address</span><span class="mono">Published at launch</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="affiliates">
+  <div class="wrap">
+    <h2 class="reveal">Bring traders. Get paid on-chain.</h2>
+    <p class="lead reveal">Your referral link is your wallet address. Commissions are sent by the contract, the same way payouts are.</p>
+    <div class="aff">
+      <div class="card reveal"><div class="up">Up to</div><div class="big">12<small>%</small></div><h3>On trader payouts</h3><p>Paid from Floe's share of your referred traders' payouts.</p></div>
+      <div class="card reveal"><div class="up">Up to</div><div class="big">15<small>%</small></div><h3>On account sales</h3><p>Commission on accounts bought through your link.</p></div>
+      <div class="card reveal"><div class="up">A flat</div><div class="big">5<small>%</small></div><h3>Off for your community</h3><p>A discount on their first account through your link.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2 class="reveal">Questions.</h2>
+    <div class="faq reveal">
+      <div class="q"><button aria-expanded="false">Do I need KYC?<i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></i></button><div class="a"><div><p>No. Floe never asks for ID, an email or an address. You are responsible for following the law where you live.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">What makes it decentralized?<i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></i></button><div class="a"><div><p>The rules, the payout pool and the payouts are handled by contracts instead of staff. Your account is your wallet, so there is no login for anyone to freeze.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Is the capital real?<i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></i></button><div class="a"><div><p>The trading capital is simulated and priced from live Hyperliquid markets. The payouts are real and come from the pool.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Do I need to pass a challenge?<i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></i></button><div class="a"><div><p>Not on Instant. Classic, Pro and Sprint have one step: reach the profit target without breaking a loss limit.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">When can I get paid?<i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></i></button><div class="a"><div><p>Instant accounts pay every 5 days. One-step accounts pay on demand once funded. Payouts go to the wallet that owns the account.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">What happens if I hit a loss limit?<i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></i></button><div class="a"><div><p>The account closes. The limits are published, so the same rule applies to every wallet. You can open a new account at any time.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">What if the pool runs low?<i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></i></button><div class="a"><div><p>Payouts can only come from what the pool holds. If it runs low, payouts queue in order and are paid as fees arrive. The balance is public, so check it before you buy.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">What are the risks?<i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></i></button><div class="a"><div><p>Most traders lose their account before a payout. Access fees are not refunded. Only spend what you can afford to lose.</p></div></div></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-top">
+      <h2>Trade with Floe.</h2>
+      <div class="foot-links">
+        <a href="#inside">Approach</a><a href="#onchain">On-chain</a><a href="#accounts">Accounts</a><a href="#pool">Payout pool</a><a href="#affiliates">Affiliates</a><a href="#faq">Questions</a>
+      </div>
+    </div>
+    <div class="ca mono"><span>$FLOE CA</span><b>Posted at launch</b></div>
+    <p class="legal">Floe accounts use simulated capital. Trading is risky and most accounts are lost before a payout. Access fees are not refundable. Nothing here is financial advice. Not offered where prohibited by law.</p>
+  </div>
+  <div class="word" aria-hidden="true">Floe.</div>
+</footer>
+
+<div class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+var reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+
+/* menu */
+var burger=$('.burger'),menu=$('#menu');
+burger.addEventListener('click',function(){var o=menu.classList.toggle('open');burger.setAttribute('aria-expanded',o);burger.setAttribute('aria-label',o?'Close menu':'Open menu')});
+$$('a',menu).forEach(function(a){a.addEventListener('click',function(){menu.classList.remove('open');burger.setAttribute('aria-expanded',false)})});
+
+/* toast */
+var toast=$('.toast'),tt;
+function say(m){toast.textContent=m;toast.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){toast.classList.remove('show')},3200)}
+$$('[data-toast]').forEach(function(el){el.addEventListener('click',function(){say(el.dataset.toast)})});
+
+/* accordions */
+function accordion(items,single){items.forEach(function(it){var b=$('button',it);b.addEventListener('click',function(){var open=!it.classList.contains('open');if(single)items.forEach(function(o){o.classList.remove('open');$('button',o).setAttribute('aria-expanded',false)});it.classList.toggle('open',open);b.setAttribute('aria-expanded',open)})})}
+accordion($$('.acc'),true);accordion($$('.q'),false);
+
+/* reveal + counters + bars */
+function count(el){var to=+el.dataset.count,t0=performance.now();if(reduce||!to){el.textContent=to;return}
+  (function f(t){var p=Math.min(1,(t-t0)/1100);el.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)}
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;var el=e.target;el.classList.add('in');
+  $$('[data-count]',el).forEach(count);$$('[data-w]',el).forEach(function(b){b.style.width=b.dataset.w+'%'});
+  if($('#eq',el))drawEq();io.unobserve(el)})},{threshold:.15});
+$$('.reveal').forEach(function(el,i){el.style.transitionDelay=(i%4)*60+'ms';io.observe(el)});
+
+/* hero parallax */
+var hero=$('.hero'),layers=$$('.layer');
+if(!reduce&&matchMedia('(pointer:fine)').matches){hero.addEventListener('pointermove',function(e){var r=hero.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+  layers.forEach(function(l){var d=+l.dataset.depth;l.style.transform='translate('+(-x*d)+'px,'+(-y*d*.4)+'px)'})})}
+
+/* sea shimmer */
+(function(){var c=$('#sea-fx'),x=c.getContext('2d'),W,H,dpr=Math.min(2,devicePixelRatio||1),S=[],mx=-1;
+  function size(){W=c.clientWidth;H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);S=[];
+    var n=Math.round(W/14);for(var i=0;i<n;i++){var d=Math.random();S.push({x:Math.random()*W,y:d*d*H*.95+4,w:(20+Math.random()*70)*(.4+d),s:(.12+Math.random()*.3)*(.5+d),p:Math.random()*6.28,a:.1+Math.random()*.28})}}
+  function draw(t){x.clearRect(0,0,W,H);x.lineCap='round';
+    for(var i=0;i<S.length;i++){var s=S[i];s.x+=s.s;if(s.x-s.w>W)s.x=-s.w;var a=s.a*(.55+.45*Math.sin(t/900+s.p));
+      if(mx>=0){var dx=Math.abs(s.x-mx);if(dx<140)a+=.35*(1-dx/140)}
+      x.strokeStyle='rgba(255,255,255,'+a.toFixed(3)+')';x.lineWidth=1+s.y/H*2;x.beginPath();x.moveTo(s.x-s.w/2,s.y);x.lineTo(s.x+s.w/2,s.y);x.stroke()}
+    if(!reduce)requestAnimationFrame(draw)}
+  size();addEventListener('resize',size);hero.addEventListener('pointermove',function(e){mx=e.clientX});hero.addEventListener('pointerleave',function(){mx=-1});draw(0)})();
+
+/* accounts */
+var T={
+  instant:{name:'Instant',base:690,target:null,max:6,pay:'Every 5 days',blurb:'Funded from the first trade. No evaluation.',seed:7},
+  classic:{name:'Classic',base:219,target:10,max:6,pay:'On demand once funded',blurb:'One step with the widest loss limit and no deadline.',seed:19},
+  pro:{name:'Pro',base:149,target:12,max:5,pay:'On demand once funded',blurb:'A higher target for a lower fee.',seed:31},
+  sprint:{name:'Sprint',base:109,target:9,max:3,pay:'On demand once funded',blurb:'The lowest fee and target, with the tightest limit.',seed:43}
+},K={5:.26,10:.48,25:1,50:1.85,100:3.4},size=25,type='instant';
+try{var sv=JSON.parse(localStorage.getItem('floe-pick')||'null');if(sv&&K[sv.size]&&T[sv.type]){size=sv.size;type=sv.type}}catch(e){}
+function price(t){return '$'+Math.round(T[t].base*K[size]).toLocaleString('en-US')}
+function render(){
+  $$('.sizes button').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.size===size)});
+  $$('.type').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.type===type);$('.p',b).textContent=price(b.dataset.type)});
+  var t=T[type];$('#d-name').textContent=t.name+' · $'+size+'k';$('#d-price').textContent=price(type);$('#d-blurb').textContent=t.blurb;
+  $('#d-target').textContent=t.target?t.target+'%':'None';$('#d-max').textContent=t.max+'%';$('#d-pay').textContent=t.pay;
+  try{localStorage.setItem('floe-pick',JSON.stringify({size:size,type:type}))}catch(e){}
+  drawEq()}
+$$('.sizes button').forEach(function(b){b.addEventListener('click',function(){size=+b.dataset.size;render()})});
+$$('.type').forEach(function(b){b.addEventListener('click',function(){type=b.dataset.type;render()})});
+
+/* equity path */
+var eq=$('#eq'),ex=eq.getContext('2d'),raf;
+function rng(s){return function(){s=(s*1664525+1013904223)%4294967296;return s/4294967296}}
+function path(t){var r=rng(t.seed),n=90,end=t.target||7.5,p=[0],v=0,i;
+  for(i=1;i<n;i++){v+=(r()-.5)*1.5;v*=.93;p.push(v)}
+  var lo=Math.min.apply(null,p),hi=Math.max.apply(null,p),span=Math.max(1e-6,hi-lo),k=Math.min(1,(t.max*.62)/Math.max(.01,-lo)),top=end*.55/Math.max(.01,hi);
+  return p.map(function(y,i){var q=i/(n-1),base=end*Math.pow(q,1.25);var w=y*(y<0?k:Math.min(1,top))*(1-q*.75);return i===n-1?end:base+w})}
+function drawEq(){cancelAnimationFrame(raf);var t=T[type],dpr=Math.min(2,devicePixelRatio||1),W=eq.clientWidth,H=eq.clientHeight;if(!W)return;
+  eq.width=W*dpr;eq.height=H*dpr;ex.setTransform(dpr,0,0,dpr,0,0);
+  var pts=path(t),top=(t.target||9)+2.5,bot=-(t.max+1.5),pad=14,Y=function(v){return pad+18+(top-v)/(top-bot)*(H-pad*2-18)},X=function(i){return pad+i/(pts.length-1)*(W-pad*2-46)},t0=performance.now();
+  function line(v,col,lab){ex.setLineDash([5,5]);ex.strokeStyle=col;ex.lineWidth=1.2;ex.beginPath();ex.moveTo(pad,Y(v));ex.lineTo(W-pad,Y(v));ex.stroke();ex.setLineDash([]);
+    ex.fillStyle=col;ex.font='500 12px "Geist Mono",monospace';ex.textAlign='right';ex.fillText(lab,W-pad,Y(v)-6)}
+  function frame(now){var p=reduce?1:Math.min(1,(now-t0)/1300),n=Math.max(2,Math.round(p*pts.length));ex.clearRect(0,0,W,H);
+    line(0,'#93a3ba','Start');if(t.target)line(t.target,'#2563eb','Target +'+t.target+'%');line(-t.max,'#d9364a','Limit -'+t.max+'%');
+    var g=ex.createLinearGradient(0,Y(top),0,Y(0));g.addColorStop(0,'rgba(37,99,235,.22)');g.addColorStop(1,'rgba(37,99,235,0)');
+    ex.beginPath();ex.moveTo(X(0),Y(0));for(var i=0;i<n;i++)ex.lineTo(X(i),Y(pts[i]));ex.lineTo(X(n-1),Y(0));ex.closePath();ex.fillStyle=g;ex.fill();
+    ex.beginPath();for(i=0;i<n;i++)ex[i?'lineTo':'moveTo'](X(i),Y(pts[i]));ex.strokeStyle='#0c1626';ex.lineWidth=2;ex.lineJoin='round';ex.stroke();
+    ex.beginPath();ex.arc(X(n-1),Y(pts[n-1]),5,0,6.3);ex.fillStyle='#2563eb';ex.fill();ex.lineWidth=2;ex.strokeStyle='#fff';ex.stroke();
+    if(p<1)raf=requestAnimationFrame(frame)}
+  raf=requestAnimationFrame(frame)}
+addEventListener('resize',drawEq);
+render();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawEq);
+})();
+</script>
+</body>
+</html>

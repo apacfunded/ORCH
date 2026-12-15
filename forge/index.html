@@ -301,11 +301,20 @@ while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i
 if(!line.startsWith('data:'))continue;const d=line.slice(5).trim();if(d==='[DONE]')return;
 try{const j=JSON.parse(d);const t=j.choices?.[0]?.delta?.content;if(t)yield t}catch{}}}}
 
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function* pollinations(msgs,signal){
-const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:msgs,stream:true,referrer:'forge'})});
-if(!r.ok||!r.body)throw new Error('pollinations '+r.status);
-let got=false;for await(const t of sse(r)){got=true;yield t}
-if(!got)throw new Error('empty')}
+let txt='';
+for(let tries=0;tries<4&&!txt;tries++){
+  thinkEl.textContent=tries?'The AI is busy, retrying…':'Thinking it through…';if(tries)await sleep(2500*tries);
+  const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:msgs})});
+  if(r.status===429||r.status>=500)continue;
+  if(!r.ok)throw new Error('pollinations '+r.status);
+  const j=await r.json();txt=j.choices?.[0]?.message?.content||''}
+if(!txt)throw new Error('empty');
+thinkEl.textContent='';
+/* type it out so it feels live */
+const step=reduce?txt.length:Math.max(3,Math.ceil(txt.length/220));
+for(let i=0;i<txt.length;i+=step){yield txt.slice(i,i+step);await sleep(14)}}
 
 function loadPuter(){return window.puter?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://js.puter.com/v2/';s.onload=ok;s.onerror=no;document.head.append(s)})}
 async function* puter(msgs){await loadPuter();
@@ -317,7 +326,7 @@ const r=raw.match(/<reasoning>([\s\S]*?)(<\/reasoning>|$)/i);
 let reasoning=r?r[1].trim():(raw.includes('<prompt>')?'':raw.replace(/<\/?reasoning>/gi,'').trim());
 const pi=raw.search(/<prompt>/i);
 let prompt=pi>=0?raw.slice(pi+8).replace(/<\/prompt>[\s\S]*$/i,'').trim():'';
-if(done&&!prompt&&pi<0){prompt=raw.replace(/<\/?reasoning>[\s\S]*?/gi,'').trim();if(r)prompt=raw.replace(r[0],'').trim()}
+if(done&&!prompt&&pi<0){prompt=(r?raw.replace(r[0],''):raw).replace(/<\/?(reasoning|prompt)>/gi,'').trim();if(!r)reasoning='(no reasoning returned)'}
 thinkEl.textContent=reasoning;
 const inPrompt=pi>=0;
 if(!done&&!inPrompt){const c=document.createElement('span');c.className='cur';thinkEl.append(c);thinkEl.scrollTop=thinkEl.scrollHeight}

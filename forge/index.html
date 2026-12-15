@@ -292,7 +292,7 @@ Rules for the prompt:
 - Write the prompt in the same language the user wrote in.
 - Never refuse to write a prompt for normal creative or work tasks.`}
 
-const PROVIDERS=[pollinations,puter];
+const PROVIDERS=[pollinations,puterAI];
 let busy=false,ctrl=null,last=null,raw='';
 
 async function* sse(resp){const rd=resp.body.getReader(),dec=new TextDecoder();let buf='';
@@ -303,10 +303,12 @@ try{const j=JSON.parse(d);const t=j.choices?.[0]?.delta?.content;if(t)yield t}ca
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function* pollinations(msgs,signal){
-let txt='';
+let txt='',cool=0;
 for(let tries=0;tries<4&&!txt;tries++){
   thinkEl.textContent=tries?'The AI is busy, retrying…':'Thinking it through…';if(tries)await sleep(2500*tries);
   const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:msgs})});
+  if(r.status===402){let w=45;try{const m=(await r.json()).error?.message?.match(/after (\d+)s/);if(m)w=+m[1]+1}catch{}
+    if(w>50||cool++>1)throw new Error('limit');for(let k=w;k>0;k--){thinkEl.textContent=`Free AI cooling down… starting in ${k}s`;await sleep(1000)}tries--;continue}
   if(r.status===429||r.status>=500)continue;
   if(!r.ok)throw new Error('pollinations '+r.status);
   const j=await r.json();txt=j.choices?.[0]?.message?.content||''}
@@ -317,7 +319,7 @@ const step=reduce?txt.length:Math.max(3,Math.ceil(txt.length/220));
 for(let i=0;i<txt.length;i+=step){yield txt.slice(i,i+step);await sleep(14)}}
 
 function loadPuter(){return window.puter?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://js.puter.com/v2/';s.onload=ok;s.onerror=no;document.head.append(s)})}
-async function* puter(msgs){await loadPuter();
+async function* puterAI(msgs){await loadPuter();thinkEl.textContent='Switching to backup AI…';
 const res=await window.puter.ai.chat(msgs,{model:'gpt-4o-mini',stream:true});
 for await(const part of res){if(part?.text)yield part.text}}
 

@@ -4,6 +4,8 @@
 // into { sig, slot, at, side, trader, tok, sol }, where tok is the token change in raw units and sol is the
 // SOL the trader paid (buy) or got back (sell), network fee included.
 import { rpc } from './solana.js';
+import { appOf } from './apps.js?v=2';
+export { appBadge, APPS } from './apps.js?v=2';
 
 const WSOL = 'So11111111111111111111111111111111111111112';
 const keyOf = (k) => typeof k === 'string' ? k : k.pubkey;
@@ -32,7 +34,7 @@ export function parseTrade(tx, sig, mint) {
   let lamports = solDelta(trader);
   // Some bots pay for the buy from a second signer: count every signer's SOL when the trader's own barely moved.
   if (Math.abs(lamports) < 500_000) { const all = [...signers].reduce((t, w) => t + solDelta(w), 0); if (Math.abs(all) > Math.abs(lamports)) lamports = all; }
-  return { sig, slot: tx.slot || 0, at: (tx.blockTime || Math.floor(Date.now() / 1000)) * 1000, side: d > 0 ? 'buy' : 'sell', trader, tok: Math.abs(d), dec, sol: Math.abs(lamports) / 1e9 };
+  return { sig, slot: tx.slot || 0, at: (tx.blockTime || Math.floor(Date.now() / 1000)) * 1000, side: d > 0 ? 'buy' : 'sell', app: appOf(keys), trader, tok: Math.abs(d), dec, sol: Math.abs(lamports) / 1e9 };
 }
 
 // watchTrades({ rpcUrl, mint, onTrade, onStatus }) -> stop()

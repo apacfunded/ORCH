@@ -1,7 +1,7 @@
 import { toRaw, fromRaw, ATA_RENT_LAMPORTS } from './lib/solana.js';
 import { isAddress } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
-import { watchTrades, fmtTok, agoShort } from './lib/trades.js';
+import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=2';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
 const WEB_COIN_KEY = 'truthweb.coin';
@@ -2143,7 +2143,7 @@ function paintCoinTrades(headOnly) {
   if (headOnly || !box) return;
   const rows = ct.list.filter(t => !ct.mine || isMine(t.trader)).slice(0, 80), usd = cd?.solUsd;
   box.innerHTML = rows.length ? rows.map(t => `<a class="ct-r ${t.side}${isMine(t.trader) ? ' me' : ''}" href="https://solscan.io/tx/${esc(t.sig)}" target="_blank" rel="noopener">
-      <span class="sub ago" data-at="${t.at}">${agoShort(t.at)}</span><b class="ct-sd">${t.side === 'buy' ? 'Buy' : 'Sell'}</b>
+      <span class="sub ago" data-at="${t.at}">${agoShort(t.at)}</span><b class="ct-sd">${t.side === 'buy' ? 'Buy' : 'Sell'}</b>${appBadge(t.app, esc)}
       <span class="trunc ct-who">${isMine(t.trader) ? `<b>${esc(nameOf(t.trader))}</b>` : `<span class="mono">${esc(short(t.trader))}</span>`}</span>
       <span class="num">${t.sol.toFixed(3)} SOL</span><span class="num sub">${usd ? fmtUsd(t.sol * usd) : ''}</span><span class="num sub">${fmtTok(t.tok, t.dec)}</span></a>`).join('')
     : `<div class="ct-empty sub">${ct.list.length ? 'None of your wallets in the trades loaded so far.' : ct.status.startsWith('error') ? 'Couldn\'t read trades. Check the RPC in Settings.' : 'Waiting for trades…'}</div>`;

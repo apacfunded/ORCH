@@ -2,7 +2,7 @@
 // button. Adding a coin never buys it. Runs on Truth's engine (../truth/background.js) and reads the same
 // encrypted vault, so the wallets you already have in Truth are here after one unlock.
 import { isAddress } from '../truth/lib/base58.js';
-import { watchTrades, fmtTok, agoShort } from '../truth/lib/trades.js';
+import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=2';
 
 const send = (m) => new Promise((res, rej) => chrome.runtime.sendMessage(m, r => r?.ok ? res(r.result) : rej(new Error(r?.error || 'No response from the engine'))));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -952,7 +952,7 @@ function paintTrades() {
   if (!rows.length) { box.innerHTML = `<div class="trempty">${tw.list.length ? 'None of your wallets traded this coin in the trades loaded so far.' : tw.status.startsWith('error') ? 'Couldn\'t read trades from your RPC. Check the RPC in Truth Settings.' : 'Waiting for trades…'}</div>`; return; }
   const ref = usdRef();
   box.innerHTML = rows.map(t => { const me = mine.has(t.trader); return `<a class="trr ${t.side}${me ? ' me' : ''}" href="https://solscan.io/tx/${esc(t.sig)}" target="_blank" rel="noopener">
-    <span class="ago" data-at="${t.at}">${agoShort(t.at)}</span><b class="sd">${t.side === 'buy' ? 'Buy' : 'Sell'}</b>
+    <span class="ago" data-at="${t.at}">${agoShort(t.at)}</span><b class="sd">${t.side === 'buy' ? 'Buy' : 'Sell'}</b>${appBadge(t.app, esc)}
     <span class="who">${me ? dotHtml(t.trader) + esc(nameOf(t.trader)) : esc(short(t.trader))}</span>
     <span class="r">${money(t.sol, ref)}</span><span class="r muted">${fmtTok(t.tok, t.dec)}</span></a>`; }).join('');
 }

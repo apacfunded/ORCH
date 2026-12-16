@@ -269,11 +269,83 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:110px}
 .rv{opacity:0;transform:translateY(22px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
 .rv.in{opacity:1;transform:none}
 
+
+/* spotlight + fills */
+.spot{position:absolute;inset:0;pointer-events:none;background:radial-gradient(500px circle at var(--mx,50%) var(--my,20%),rgba(200,241,105,.07),transparent 60%);transition:opacity .4s}
+.fills{position:absolute;right:300px;bottom:56px;z-index:5;display:flex;flex-direction:column;gap:8px;pointer-events:none;width:260px}
+.fill-n{display:flex;align-items:center;gap:10px;background:rgba(17,20,24,.96);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 18px 40px -18px rgba(0,0,0,.8);animation:fin .45s var(--ease) both}
+.fill-n.out{animation:fout .4s var(--ease) both}
+.fill-n .ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:12px;flex:none}
+.fill-n div{line-height:1.3}.fill-n small{display:block;color:var(--dim);font-size:12px}
+@keyframes fin{from{opacity:0;transform:translateX(24px)}}
+@keyframes fout{to{opacity:0;transform:translateX(24px)}}
+
+/* stats strip */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--bg2)}
+.stat{padding:30px 26px;border-right:1px solid var(--line);position:relative}
+.stat:last-child{border-right:0}
+.stat .v{font-size:clamp(30px,3.4vw,44px);letter-spacing:-.03em;line-height:1}
+.stat .k{color:var(--mute);font-size:15px;margin-top:10px}
+.stat .d{position:absolute;top:22px;right:22px;font-size:12px}
+
+/* heatmap */
+.heat{display:grid;grid-auto-flow:dense;grid-template-columns:repeat(6,1fr);grid-auto-rows:92px;gap:6px}
+.tile{text-align:left;align-items:stretch;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;transition:background .6s,transform .2s var(--ease);cursor:pointer;position:relative;overflow:hidden;min-height:44px}
+.tile:hover{transform:scale(1.02);z-index:2}
+.tile b{font-weight:500;font-size:15px;display:flex;justify-content:space-between;gap:6px}
+.tile b span{font-size:12px;opacity:.75;font-weight:400}
+.tile .ch{font-size:20px;letter-spacing:-.02em}
+.tile.big{grid-column:span 2;grid-row:span 2}.tile.big .ch{font-size:34px}
+.tile.wide{grid-column:span 2}
+.heat-legend{display:flex;gap:18px;margin-top:16px;font-size:13px;color:var(--mute);flex-wrap:wrap;align-items:center}
+.heat-legend .scale{width:180px;height:8px;border-radius:4px;background:linear-gradient(90deg,#7a1f2b,#2a1418,#15181c,#123222,#1d7a4c)}
+
+/* holders */
+.hold{display:grid;grid-template-columns:.95fr 1.05fr;gap:16px;align-items:stretch}
+.calc{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:30px;display:flex;flex-direction:column;gap:22px}
+.calc-in{display:flex;align-items:center;gap:12px;border:1px solid var(--line2);border-radius:14px;padding:6px 6px 6px 18px;background:var(--bg2)}
+.hold>*{min-width:0}
+.calc-in input{flex:1;min-width:0;width:100%;background:none;border:0;color:var(--text);font:500 26px "IBM Plex Mono",monospace;outline:none;letter-spacing:-.02em}
+.calc-in span{padding:10px 14px;border-radius:10px;background:var(--raise);font-size:14px}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.ladder{position:relative;height:10px;border-radius:6px;background:var(--raise);overflow:visible;margin:8px 0 28px}
+.ladder .lf{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#8a9a5c,var(--accent));transition:width .4s var(--ease)}
+.ladder i{position:absolute;top:-5px;width:2px;height:20px;background:var(--line2)}
+.ladder i em{position:absolute;top:24px;left:50%;transform:translateX(-50%);font-style:normal;font-size:12px;color:var(--dim);white-space:nowrap}
+.ladder i.hit{background:var(--accent)}.ladder i.hit em{color:var(--text)}
+.result{border:1px solid var(--line2);border-radius:14px;padding:18px;display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:center}
+.result .t{font-size:22px;letter-spacing:-.01em}
+.result .n{color:var(--mute);font-size:14px;grid-column:1/-1}
+.tiers{display:grid;grid-template-columns:1fr 1fr;gap:12px;perspective:1200px}
+.tier{position:relative;border-radius:20px;padding:22px;min-height:210px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;border:1px solid var(--line2);transform-style:preserve-3d;transition:transform .25s var(--ease),border-color .3s,box-shadow .3s;background:linear-gradient(145deg,#15191e,#0d1013)}
+.tier::before{content:"";position:absolute;inset:0;background:radial-gradient(300px circle at var(--tx,30%) var(--ty,0%),rgba(255,255,255,.08),transparent 55%);pointer-events:none}
+.tier::after{content:"";position:absolute;inset:-1px;border-radius:20px;padding:1px;background:linear-gradient(135deg,var(--tc),transparent 45%,transparent 60%,var(--tc));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.55;pointer-events:none}
+.tier.on{box-shadow:0 0 0 1px var(--tc),0 30px 70px -30px var(--tc)}
+.tier .top{display:flex;justify-content:space-between;align-items:flex-start}
+.tier .nm{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--tc)}
+.tier .chip{width:34px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--tc),rgba(255,255,255,.15));opacity:.85}
+.tier .amt{font-size:32px;letter-spacing:-.03em;line-height:1}
+.tier .amt small{font-size:14px;color:var(--mute);letter-spacing:0}
+.tier ul{list-style:none;font-size:13px;color:var(--mute);display:grid;gap:3px}
+.tier ul li::before{content:"→ ";color:var(--tc)}
+.tier .req{font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+.snap{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+.snap>div{flex:1;min-width:200px;border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg2)}
+.snap small{display:block;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+.snap strong{font-size:20px;font-weight:500;letter-spacing:-.01em}
+.cd span{display:inline-block;min-width:2ch}
+
 @media (max-width:1100px){
+  .fills{right:18px;top:64px;bottom:auto}
   .term-body{grid-template-columns:230px 1fr}
   .order{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:16px}
 }
 @media (max-width:960px){
+  .stats{grid-template-columns:1fr 1fr}.stat:nth-child(2){border-right:0}.stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  .hold{grid-template-columns:1fr}
+  .heat{grid-template-columns:repeat(4,1fr)}
+  .fills{display:none}
+
   .links,.bar-r .ghost{display:none}
   .burger{display:grid}
   .hero-top,.sec-h,.pool{grid-template-columns:1fr}
@@ -306,6 +378,13 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:110px}
   .final{padding:52px 22px}
   .bar-r .primary{padding:0 14px}
   .q button{font-size:17px}
+  .tiers{grid-template-columns:1fr}
+  .calc-in input{font-size:20px}
+  .ladder i em{font-size:12px}
+  .heat{grid-template-columns:repeat(2,1fr);grid-auto-rows:84px}
+  .tile.big{grid-column:span 2;grid-row:span 1}.tile.big .ch{font-size:24px}
+  .stat{padding:22px 18px}
+  .calc{padding:22px}
   .eyebrow b{display:none}
   .chart-top{padding:12px 14px 4px}
   .chart-top h3 .pill{display:none}
@@ -328,7 +407,7 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:110px}
       Desk
     </a>
     <nav class="links" aria-label="Primary">
-      <a href="#markets">Markets</a><a href="#how">How it works</a><a href="#accounts">Accounts</a><a href="#rules">Rules</a><a href="#pool">Payout pool</a><a href="#faq">FAQ</a>
+      <a href="#markets">Markets</a><a href="#how">How it works</a><a href="#accounts">Accounts</a><a href="#holders">Holders</a><a href="#rules">Rules</a><a href="#pool">Payout pool</a><a href="#faq">FAQ</a>
     </nav>
     <div class="bar-r">
       <a class="btn ghost" href="#leaders">Leaderboard</a>
@@ -337,21 +416,21 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:110px}
     </div>
   </div>
   <nav class="mmenu" id="mmenu" aria-label="Mobile">
-    <a href="#markets">Markets</a><a href="#how">How it works</a><a href="#accounts">Accounts</a><a href="#rules">Rules</a><a href="#pool">Payout pool</a><a href="#leaders">Leaderboard</a><a href="#faq">FAQ</a>
+    <a href="#markets">Markets</a><a href="#how">How it works</a><a href="#accounts">Accounts</a><a href="#holders">Holders</a><a href="#rules">Rules</a><a href="#pool">Payout pool</a><a href="#leaders">Leaderboard</a><a href="#faq">FAQ</a>
   </nav>
 </header>
 
 <main id="main">
 <section class="hero" style="padding-bottom:0">
-  <div class="grid-bg"></div><div class="glow"></div>
+  <div class="grid-bg"></div><div class="glow"></div><div class="spot" id="spot"></div>
   <div class="wrap">
     <div class="hero-top">
       <div>
-        <div class="eyebrow"><b>Onchain prop firm</b><span class="live-dot"></span> Stocks, crypto and memecoins on one account</div>
+        <div class="eyebrow"><b>Hold $DESK, get funded free</b><span class="live-dot"></span> Stocks, crypto and memecoins on one account</div>
         <h1>Get funded to trade <span class="rot" id="rot"><span>everything.</span></span></h1>
       </div>
       <div>
-        <p class="lede">One funded account for tokenized stocks, crypto majors and memecoins. Connect a wallet, pass one set of rules, keep up to 90% of what you make. No KYC.</p>
+        <p class="lede">One funded account for tokenized stocks, crypto majors and memecoins. Connect a wallet, pass one set of rules, keep up to 90% of what you make. Hold $DESK and your account is free. No KYC.</p>
         <div class="hero-cta">
           <a class="btn primary" href="#accounts">Pick an account <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
           <a class="btn ghost" href="#how">See how it works</a>
@@ -365,6 +444,7 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:110px}
     </div>
 
     <div class="term rv" id="terminal">
+      <div class="fills" id="fills" aria-hidden="true"></div>
       <div class="term-head">
         <div class="tabs" role="tablist" aria-label="Asset class">
           <button role="tab" aria-selected="true" data-f="all">All markets</button>
@@ -410,6 +490,19 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:110px}
   <div class="tape" aria-hidden="true"><div class="tape-in mono" id="tape"></div></div>
 </section>
 
+
+<section style="padding:56px 0 0">
+  <div class="wrap">
+    <div class="stats rv mono">
+      <div class="stat"><span class="d up">+12.4%</span><div class="v" data-count="2481900" data-pre="$">$0</div><div class="k">Paid out to traders</div></div>
+      <div class="stat"><span class="d up">live</span><div class="v" data-count="1874">0</div><div class="k">Funded accounts</div></div>
+      <div class="stat"><div class="v" data-count="63">0</div><div class="k">Markets across 3 classes</div></div>
+      <div class="stat"><div class="v" data-count="0.4" data-dec="1" data-suf="s">0s</div><div class="k">Avg payout settle time</div></div>
+    </div>
+    <p class="fine">Example data until launch.</p>
+  </div>
+</section>
+
 <section id="markets">
   <div class="wrap">
     <div class="sec-h rv">
@@ -439,6 +532,18 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:110px}
         <dl class="mono"><div><dt>Max leverage</dt><dd>2x</dd></div><div><dt>Min liquidity</dt><dd>$500K</dd></div><div><dt>Price feed</dt><dd>Onchain pools</dd></div><div><dt>Max per coin</dt><dd>25%</dd></div></dl>
       </article>
     </div>
+  </div>
+</section>
+
+
+<section id="heatmap" style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-h rv">
+      <div><div class="kicker mono">Live heatmap</div><h2>The whole board,<br>one glance.</h2></div>
+      <p>Every market you can trade on a funded account, colored by its move. Tap any tile to load it in the terminal.</p>
+    </div>
+    <div class="heat mono rv" id="heat"></div>
+    <div class="heat-legend mono rv"><span>-6%</span><span class="scale"></span><span>+6%</span><span style="margin-left:auto"><span class="cls" style="background:var(--stock)"></span>Stocks <span class="cls" style="background:var(--crypto);margin-left:10px"></span>Crypto <span class="cls" style="background:var(--meme);margin-left:10px"></span>Memecoins</span></div>
   </div>
 </section>
 
@@ -491,6 +596,37 @@ footer{border-top:1px solid var(--line);padding:56px 0 40px;margin-top:110px}
       </article>
     </div>
     <p class="fine">Launch pricing. Capital is simulated; payouts are real and come from the onchain payout pool. Access fees are non-refundable.</p>
+  </div>
+</section>
+
+
+<section id="holders" style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-h rv">
+      <div><div class="kicker mono">Holder accounts</div><h2>Hold $DESK.<br>Get funded free.</h2></div>
+      <p>Hold enough $DESK through a monthly snapshot and you get a funded account for free. The bigger your bag, the bigger the account. No access fee, same rules, real payouts.</p>
+    </div>
+    <div class="hold">
+      <div class="calc rv">
+        <div>
+          <div class="lbl" style="margin-bottom:10px">How much $DESK do you hold?</div>
+          <label class="calc-in"><input id="bag" inputmode="numeric" value="2,500,000" aria-label="$DESK amount"><span class="mono">$DESK</span></label>
+        </div>
+        <input type="range" id="bagR" min="0" max="12000000" step="50000" value="2500000" aria-label="$DESK amount slider">
+        <div>
+          <div class="ladder" id="ladder"><div class="lf" id="lf"></div></div>
+        </div>
+        <div class="result" id="res"></div>
+        <div class="mono" style="font-size:13px;color:var(--dim)">1B total supply. Tiers based on % of supply held at snapshot.</div>
+      </div>
+      <div class="tiers" id="tiers"></div>
+    </div>
+    <div class="snap mono rv">
+      <div><small>Next snapshot</small><strong class="cd" id="cd">—</strong></div>
+      <div><small>Accounts issued last snapshot</small><strong>412</strong></div>
+      <div><small>Rule</small><strong>Sell below tier = no account</strong></div>
+    </div>
+    <p class="fine">Free accounts are issued per wallet, once per snapshot. Holder accounts follow the same loss limits as paid accounts and close if a limit is hit. Tiers may change at launch.</p>
   </div>
 </section>
 
@@ -632,7 +768,7 @@ const words=['everything.','stocks.','crypto.','memecoins.'];let wi=0;
 if(!reduce)setInterval(()=>{const s=$('#rot span');s.classList.add('out');setTimeout(()=>{wi=(wi+1)%words.length;s.textContent=words[wi];s.classList.remove('out')},350)},2600);
 
 /* markets data (demo) */
-const CLS={stock:{name:'Tokenized stock',lev:'5x',src:'Pyth',col:'#7aa7ff',vol:.0009},crypto:{name:'Crypto',lev:'10x',src:'Pyth',col:'#f5b84a',vol:.0014},meme:{name:'Memecoin',lev:'2x',src:'Onchain pool',col:'#c58bff',vol:.0045}};
+const CLS={stock:{name:'Tokenized stock',lev:'5x',src:'Pyth',col:'#7aa7ff',vol:.0009},crypto:{name:'Crypto',lev:'10x',src:'Pyth',col:'#f5b84a',vol:.0014},meme:{name:'Memecoin',lev:'2x',src:'Onchain pool',col:'#c58bff',vol:.003}};
 const M=[
  ['NVDAx','NVIDIA','stock',182.4],['TSLAx','Tesla','stock',428.9],['AAPLx','Apple','stock',236.1],['MSTRx','Strategy','stock',341.7],['COINx','Coinbase','stock',298.3],
  ['BTC','Bitcoin','crypto',104250],['ETH','Ethereum','crypto',3920],['SOL','Solana','crypto',212.6],['HYPE','Hyperliquid','crypto',38.4],
@@ -695,7 +831,7 @@ function acct(){const eq=bal+pnl(),d=eq-START,pct=d/START*100;
 let tickN=0;
 function tick(){
   tickN++;
-  M.forEach(m=>{const v=CLS[m.c].vol*(m.c==='meme'&&Math.random()<.04?4:1);const drift=(Math.random()-.5)*2*v*1.6;const prev=m.p;m.p*=1+drift;const c=m.candles[m.candles.length-1];c.c=m.p;c.h=Math.max(c.h,m.p);c.l=Math.min(c.l,m.p);m._d=m.p>prev?1:-1;if(tickN%4===0){m.candles.push({o:m.p,h:m.p,l:m.p,c:m.p});if(m.candles.length>220)m.candles.shift();m.hist.push(m.p);m.hist.shift()}});
+  M.forEach(m=>{const v=CLS[m.c].vol*(m.c==='meme'&&Math.random()<.04?4:1);const drift=(Math.random()-.5)*2*v*1.6-Math.log(m.p/m.open)*.01;const prev=m.p;m.p*=1+drift;const c=m.candles[m.candles.length-1];c.c=m.p;c.h=Math.max(c.h,m.p);c.l=Math.min(c.l,m.p);m._d=m.p>prev?1:-1;if(tickN%4===0){m.candles.push({o:m.p,h:m.p,l:m.p,c:m.p});if(m.candles.length>220)m.candles.shift();m.hist.push(m.p);m.hist.shift()}});
   // update rows in place
   $$('#rows .row').forEach(r=>{const m=M.find(x=>x.s===r.dataset.s);const ch=(m.p/m.open-1)*100;r.querySelector('.v').textContent=fmt(m.p);const em=r.querySelector('em');em.textContent=`${ch>=0?'+':''}${ch.toFixed(2)}%`;em.className=ch>=0?'up':'down';if(tickN%4===0)r.querySelector('.sp').innerHTML=spark(m.hist,ch>=0?'#2fd38a':'#ff5468');if(Math.random()<.25){r.classList.remove('flash-up','flash-dn');void r.offsetWidth;r.classList.add(m._d>0?'flash-up':'flash-dn')}});
   head();draw();if(pos)renderPosLive();acct();
@@ -733,6 +869,7 @@ $('#lb').innerHTML=`<div class="lb-row h"><span>#</span><span>Trader</span><span
 
 /* faq */
 const qs=[
+ ['How do free holder accounts work?','Hold at least 1M $DESK (0.1% of supply) in one wallet at the monthly snapshot. The contract reads balances at a random block in the snapshot window and issues a free account sized to your tier. Sell below your tier before the snapshot and you drop down or out.'],
  ['Do I need KYC?','No. Your wallet is your account. There is no email, phone number or ID check at any point, including payouts.'],
  ['Is the capital real?','No. You trade simulated capital at live market prices. The payouts are real: when you request one, the contract sends USDC from the onchain payout pool to your wallet.'],
  ['What can I trade?','Tokenized stocks (NVDA, TSLA, AAPL and more), crypto majors (BTC, ETH, SOL and other large caps) and Solana memecoins with at least $500K in liquidity. All on one account, all 24/7.'],
@@ -746,6 +883,57 @@ $('#faqList').innerHTML=qs.map((q,i)=>`<div class="q"><button aria-expanded="fal
 $$('.q button').forEach(b=>b.onclick=()=>b.setAttribute('aria-expanded',b.getAttribute('aria-expanded')!=='true'));
 
 $('#copyCa').onclick=()=>toast('Contract address is published at launch.');
+
+
+/* spotlight */
+const hero=$('.hero'),spot=$('#spot');
+if(!reduce)hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect();spot.style.setProperty('--mx',(e.clientX-r.left)+'px');spot.style.setProperty('--my',(e.clientY-r.top)+'px')});
+
+/* fill popups */
+const fills=$('#fills');const wl=['7Fk2…Qe9d','HkL9…2wZp','Cq8m…7tXe','Ax41…mT8c','EvN2…aa9K','Gm5s…LpQ2'];
+function popFill(){if(!running||document.hidden)return;const m=M[Math.floor(Math.random()*M.length)],long=Math.random()>.45,amt=[5,10,25,50][Math.floor(Math.random()*4)];const d=document.createElement('div');d.className='fill-n mono';d.innerHTML=`<span class="ic" style="background:${long?'rgba(47,211,138,.15)':'rgba(255,84,104,.15)'};color:${long?'var(--up)':'var(--down)'}">${long?'▲':'▼'}</span><div>${long?'Long':'Short'} ${m.s} $${amt}K<small>${wl[Math.floor(Math.random()*wl.length)]} · filled</small></div>`;fills.prepend(d);setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),400)},3600);while(fills.children.length>3)fills.lastChild.remove()}
+if(!reduce)setInterval(popFill,2300);
+
+/* count up */
+const cio=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;cio.unobserve(e.target);const el=e.target,to=+el.dataset.count,dec=+(el.dataset.dec||0),pre=el.dataset.pre||'',suf=el.dataset.suf||'';const t0=performance.now(),dur=reduce?0:1600;(function f(t){const k=dur?Math.min(1,(t-t0)/dur):1,v=to*(1-Math.pow(1-k,3));el.textContent=pre+v.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf;if(k<1)requestAnimationFrame(f)})(t0)}),{threshold:.4});
+$$('[data-count]').forEach(el=>cio.observe(el));
+
+/* heatmap */
+const heat=$('#heat');const sizes={NVDAx:'big',BTC:'big',SOL:'wide',TSLAx:'wide',BONK:'wide',ETH:'wide',HYPE:'wide'};
+function heatCol(ch){const k=Math.max(-1,Math.min(1,ch/6));return k>=0?`rgba(${Math.round(18+11*k)},${Math.round(30+120*k)},${Math.round(28+50*k)},1)`:`rgba(${Math.round(30+110*-k)},${Math.round(24+6*k)},${Math.round(30+14*k)},1)`}
+heat.innerHTML=M.map(m=>`<button class="tile ${sizes[m.s]||''}" data-s="${m.s}"><b>${m.s}<span><span class="cls" style="background:${CLS[m.c].col};margin:0"></span></span></b><span class="ch">—</span></button>`).join('');
+function heatUpd(){$$('#heat .tile').forEach(t=>{const m=M.find(x=>x.s===t.dataset.s),ch=(m.p/m.open-1)*100;t.style.background=heatCol(ch);t.querySelector('.ch').textContent=`${ch>=0?'+':''}${ch.toFixed(2)}%`})}
+heatUpd();setInterval(heatUpd,1500);
+heat.addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;sel=M.find(m=>m.s===t.dataset.s);filt='all';$$('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.f==='all'));renderRows();head();draw();$('#terminal').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})});
+
+/* holder tiers */
+const TIERS=[
+ {n:'Access',min:1e6,acc:'$10K',type:'Instant',col:'#9aa6b2',perks:['Free $10K Instant account','80% profit split']},
+ {n:'Desk',min:2.5e6,acc:'$25K',type:'One-Step',col:'#7aa7ff',perks:['Free $25K One-Step account','85% profit split']},
+ {n:'Floor',min:5e6,acc:'$50K',type:'Funded',col:'#c58bff',perks:['Free $50K, skip the challenge','85% split, priority payouts']},
+ {n:'Partner',min:1e7,acc:'$100K',type:'Funded',col:'#c8f169',perks:['Free $100K, skip the challenge','90% split + 2 accounts']}
+];
+$('#tiers').innerHTML=TIERS.map((t,i)=>`<article class="tier" style="--tc:${t.col}" data-i="${i}"><div class="top"><span class="nm mono">${t.n}</span><span class="chip"></span></div><div><div class="amt mono">${t.acc}<small> ${t.type}</small></div></div><div><ul class="mono">${t.perks.map(p=>`<li>${p}</li>`).join('')}</ul><div class="req mono">Hold ${(t.min/1e6).toLocaleString()}M+ $DESK · ${(t.min/1e7).toFixed(2)}% supply</div></div></article>`).join('');
+const MAXB=12e6;
+$('#ladder').insertAdjacentHTML('beforeend',TIERS.map(t=>`<i style="left:${t.min/MAXB*100}%"><em>${t.min/1e6}M</em></i>`).join(''));
+const bag=$('#bag'),bagR=$('#bagR');
+function setBag(v,from){v=Math.max(0,Math.min(1e12,Math.round(v||0)));if(from!=='in')bag.value=v.toLocaleString('en-US');if(from!=='r')bagR.value=Math.min(MAXB,v);
+  let ti=-1;TIERS.forEach((t,i)=>{if(v>=t.min)ti=i});
+  $('#lf').style.width=Math.min(100,v/MAXB*100)+'%';
+  $$('#ladder i').forEach((el,i)=>el.classList.toggle('hit',i<=ti));
+  $$('.tier').forEach((el,i)=>el.classList.toggle('on',i===ti));
+  const nx=TIERS[ti+1];const cur=TIERS[ti];
+  $('#res').innerHTML=cur?`<span class="t">${cur.acc} ${cur.type} <span class="mono" style="font-size:14px;color:${cur.col}">${cur.n}</span></span><span class="btn primary" style="pointer-events:none;min-height:36px;padding:0 14px">Free</span><span class="n mono">${nx?`${(nx.min-v).toLocaleString()} more $DESK to reach ${nx.n} (${nx.acc})`:'Top tier. You get two free accounts each snapshot.'}</span>`
+   :`<span class="t" style="color:var(--mute)">No free account yet</span><span></span><span class="n mono">${(TIERS[0].min-v).toLocaleString()} more $DESK to unlock a free $10K account</span>`}
+bag.addEventListener('input',()=>setBag(+bag.value.replace(/[^0-9]/g,''),'in'));
+bag.addEventListener('blur',()=>setBag(+bag.value.replace(/[^0-9]/g,'')));
+bagR.addEventListener('input',()=>setBag(+bagR.value,'r'));
+setBag(2500000);
+$$('.tier').forEach(t=>{t.addEventListener('click',()=>setBag(TIERS[+t.dataset.i].min));if(reduce)return;t.addEventListener('pointermove',e=>{const r=t.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;t.style.transform=`rotateY(${(x-.5)*10}deg) rotateX(${(.5-y)*10}deg)`;t.style.setProperty('--tx',x*100+'%');t.style.setProperty('--ty',y*100+'%')});t.addEventListener('pointerleave',()=>t.style.transform='')});
+
+/* snapshot countdown: 1st of next month 00:00 UTC */
+function cd(){const n=new Date(),t=Date.UTC(n.getUTCFullYear(),n.getUTCMonth()+1,1),d=t-n,D=Math.floor(d/864e5),H=Math.floor(d/36e5)%24,Mi=Math.floor(d/6e4)%60,S=Math.floor(d/1e3)%60;$('#cd').innerHTML=`<span>${D}</span>d <span>${String(H).padStart(2,'0')}</span>h <span>${String(Mi).padStart(2,'0')}</span>m <span>${String(S).padStart(2,'0')}</span>s`}
+cd();setInterval(cd,1000);
 
 /* reveal */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');if(e.target.id==='split'||e.target.closest('.card'))animSplit();io.unobserve(e.target)}}),{threshold:.15});

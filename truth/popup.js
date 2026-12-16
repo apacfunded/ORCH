@@ -89,7 +89,7 @@ const TABS = [
 ];
 const TAB_IDS = TABS.flatMap(([, items]) => items.map(([id]) => id));
 const TAB_TITLE = Object.fromEntries(TABS.flatMap(([, items]) => items.map(([id, l]) => [id, l])));
-const TAB_SUB = { home: 'Balances and coins across your wallets', wallets: 'Add, rename, group and remove wallets', receive: 'Addresses to fund your wallets', send: 'Send SOL or a coin to one wallet or many', swap: 'Buy or sell a coin from the active wallet', sweep: 'Pull SOL or a coin from many wallets into one', bbuy: 'Buy one coin from every wallet at once', bsell: 'Sell a share of the bag from every wallet', blaunch: 'Plan a launch: dev buy, wallets and what happens after', bcoin: 'Live chart, profit and selling for your coin', callouts: 'Post a different callout from each wallet', reply: 'Post one callout from the active wallet', templates: 'Saved callout text', follow: 'Have your wallets follow each other', like: 'Like a callout from every wallet', accounts: 'Edit the pump.fun username, bio and picture of each wallet', activity: 'Trades, sends and callouts', pnl: 'Profit and loss across your wallets', settings: 'RPC, trading defaults and look' };
+const TAB_SUB = { home: 'Balances and coins across your wallets', wallets: 'Add, rename, group and remove wallets', receive: 'Addresses to fund your wallets, or pay with another coin through Husher', send: 'Send SOL or a coin to one wallet or many', swap: 'Buy or sell a coin from the active wallet', sweep: 'Pull SOL or a coin from many wallets into one', bbuy: 'Buy one coin from every wallet at once', bsell: 'Sell a share of the bag from every wallet', blaunch: 'Plan a launch: dev buy, wallets and what happens after', bcoin: 'Live chart, profit and selling for your coin', callouts: 'Post a different callout from each wallet', reply: 'Post one callout from the active wallet', templates: 'Saved callout text', follow: 'Have your wallets follow each other', like: 'Like a callout from every wallet', accounts: 'Edit the pump.fun username, bio and picture of each wallet', activity: 'Trades, sends and callouts', pnl: 'Profit and loss across your wallets', settings: 'RPC, trading defaults and look' };
 const DOCKS = ['receive', 'send', 'swap', 'sweep'];
 let navOpen = false;
 let tab = store.get('tab', 'home');
@@ -626,6 +626,41 @@ function sheetAccounts(b) {
   on('#sGrpCreate', 'click', mk); enterTo('#sGrpName', mk);
 }
 
+// ---------------- fund with Husher ----------------
+// Opens husher.io with the swap filled in: pay with BTC, ETH, USDT and more, and SOL lands in the picked Truth wallet.
+const HUSH_PAY = [
+  ['USDT', 'TRX', 'USDT · Tron (TRC20)'], ['USDT', 'ETH', 'USDT · Ethereum'], ['USDT', 'BSC', 'USDT · BNB Chain'],
+  ['USDC', 'ETH', 'USDC · Ethereum'], ['USDC', 'BASE', 'USDC · Base'],
+  ['BTC', 'BTC', 'Bitcoin'], ['ETH', 'ETH', 'ETH · Ethereum'], ['ETH', 'BASE', 'ETH · Base'], ['ETH', 'ARBITRUM', 'ETH · Arbitrum'],
+  ['LTC', 'LTC', 'Litecoin'], ['XMR', 'XMR', 'Monero'], ['BNB', 'BSC', 'BNB'], ['DOGE', 'DOGE', 'Dogecoin'], ['XRP', 'XRP', 'XRP'],
+];
+const hushUrl = (pay, amount, address) => {
+  const [c, n] = pay.split('|');
+  const q = new URLSearchParams({ sendCurrency: c, sendNetwork: n, receiveCurrency: 'SOL', receiveNetwork: 'SOL', receiveAddress: address });
+  if (Number(amount) > 0) q.set('sendAmount', String(Number(amount)));
+  return 'https://www.husher.io/?' + q;
+};
+const hushHtml = (defAddr) => {
+  const pay = store.get('hushPay', 'USDT|TRX'), unit = pay.split('|')[0];
+  return `<div class="hush">
+    <div class="row"><b class="grow">Fund with Husher</b><a class="link muted" href="https://www.husher.io/" target="_blank" rel="noopener">husher.io ${I.ext}</a></div>
+    <p class="hint" style="margin:4px 0 0">Pay with BTC, ETH, USDT or another coin and get SOL straight into a Truth wallet. Husher opens with everything filled in, you press Exchange now and send to the address it gives you.</p>
+    <div class="hush-grid">
+      <label class="field"><span class="lbl">Pay with</span><select id="hPay">${HUSH_PAY.map(([c, n, l]) => `<option value="${c}|${n}"${pay === c + '|' + n ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label class="field"><span class="lbl">Amount (optional)</span><div class="with"><input id="hAmt" class="amount" inputmode="decimal" placeholder="0" autocomplete="off"><span class="unit" id="hUnit">${esc(unit)}</span></div></label>
+      <label class="field"><span class="lbl">SOL goes to</span><select id="hTo">${st.wallets.map(w => `<option value="${w.address}"${w.address === defAddr ? ' selected' : ''}>${esc(w.name)} · ${short(w.address)}</option>`).join('')}</select></label>
+    </div>
+    <div class="actions"><button class="btn primary" id="hGo">Open Husher ${I.ext}</button><button class="btn" id="hCopy">${I.copy} Copy link</button></div>
+  </div>`;
+};
+function wireHush() {
+  const url = () => hushUrl($('#hPay').value, $('#hAmt').value.replace(',', '.'), $('#hTo').value);
+  on('#hPay', 'change', () => { store.set('hushPay', $('#hPay').value); $('#hUnit').textContent = $('#hPay').value.split('|')[0]; });
+  on('#hAmt', 'input', (e) => { e.target.value = e.target.value.replace(/[^0-9.,]/g, ''); });
+  on('#hGo', 'click', () => { window.open(url(), '_blank', 'noopener'); toast(`Husher opened for ${nameOf($('#hTo').value)}`); });
+  on('#hCopy', 'click', () => copy(url(), 'Husher link copied'));
+}
+
 // ---------------- sheet: receive ----------------
 function sheetReceive(b) {
   const w = selectedWallet();
@@ -636,9 +671,11 @@ function sheetReceive(b) {
       <div class="mono addr">${esc(w.address)}</div>
       <p class="hint center" style="margin:0">Send SOL or any Solana token to this address.${st.wallets.length > 1 ? ' To receive into another wallet, switch wallets at the top first.' : ''}</p>
     </div>
-    <div class="actions"><button class="btn primary" id="sCopy">${I.copy} Copy address</button><a class="btn" href="https://solscan.io/account/${w.address}" target="_blank" rel="noopener">Solscan ${I.ext}</a></div>`;
+    <div class="actions"><button class="btn primary" id="sCopy">${I.copy} Copy address</button><a class="btn" href="https://solscan.io/account/${w.address}" target="_blank" rel="noopener">Solscan ${I.ext}</a></div>
+    ${hushHtml(w.address)}`;
   wireHead();
   on('#sCopy', 'click', () => copy(w.address, 'Address copied'));
+  wireHush();
 }
 
 // ---------------- sheet: token detail ----------------
@@ -3144,7 +3181,9 @@ function viewReceive() {
       <div class="mono addr">${esc(w.address)}</div>
       <a class="link muted" href="https://solscan.io/account/${w.address}" target="_blank" rel="noopener">View on Solscan ${I.ext}</a>
     </div>`).join('')}</div>
-    <p class="hint">Send SOL or any Solana token to an address above.${!isAll() && st.wallets.length > 1 ? ' Switch to All wallets in the sidebar to see every address.' : ''}</p>`;
+    <p class="hint">Send SOL or any Solana token to an address above.${!isAll() && st.wallets.length > 1 ? ' Switch to All wallets in the sidebar to see every address.' : ''}</p>
+    ${hushHtml(selectedWallet().address)}`;
+  wireHush();
   $$('[data-rcopy]').forEach(b => b.onclick = () => copy(b.dataset.rcopy, `${nameOf(b.dataset.rcopy)}'s address copied`));
 }
 // ---------------- pump.fun accounts ----------------

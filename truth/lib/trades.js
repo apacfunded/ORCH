@@ -28,8 +28,10 @@ export function parseTrade(tx, sig, mint) {
   for (const [owner, d] of tok) if (signers.has(owner) && Math.abs(d) > best) { best = Math.abs(d); trader = owner; }
   if (!trader) return null;
   const d = tok.get(trader); if (!d) return null;
-  const i = keys.indexOf(trader);
-  const lamports = (i >= 0 ? Number(meta.postBalances[i]) - Number(meta.preBalances[i]) : 0) + (wsol.get(trader) || 0);
+  const solDelta = (w) => { const i = keys.indexOf(w); return (i >= 0 ? Number(meta.postBalances[i]) - Number(meta.preBalances[i]) : 0) + (wsol.get(w) || 0); };
+  let lamports = solDelta(trader);
+  // Some bots pay for the buy from a second signer: count every signer's SOL when the trader's own barely moved.
+  if (Math.abs(lamports) < 500_000) { const all = [...signers].reduce((t, w) => t + solDelta(w), 0); if (Math.abs(all) > Math.abs(lamports)) lamports = all; }
   return { sig, slot: tx.slot || 0, at: (tx.blockTime || Math.floor(Date.now() / 1000)) * 1000, side: d > 0 ? 'buy' : 'sell', trader, tok: Math.abs(d), dec, sol: Math.abs(lamports) / 1e9 };
 }
 

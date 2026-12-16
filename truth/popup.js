@@ -53,6 +53,7 @@ const I = {
   activity: '<svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
   send: '<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
   receive: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+  fund: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5c0-1 1.1-1.5 2.5-1.5s2.5.6 2.5 1.7c0 2.6-5 1.4-5 4.1 0 1.1 1.1 1.7 2.5 1.7s2.5-.5 2.5-1.5"/></svg>',
   swap: '<svg viewBox="0 0 24 24"><path d="M7 4v15M3 15l4 4 4-4"/><path d="M17 20V5M13 9l4-4 4 4"/></svg>',
   wallets: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1"/></svg>',
   settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -81,7 +82,7 @@ const avatarAll = (size = '') => `<span class="av all ${size}" aria-hidden="true
 // ---------------- state ----------------
 let st = null;
 const TABS = [
-  ['Wallet', [['home', 'Portfolio', 'home'], ['wallets', 'Wallets', 'wallets'], ['receive', 'Receive', 'receive'], ['send', 'Send', 'send'], ['swap', 'Swap', 'swap'], ['sweep', 'Sweep', 'sweep']]],
+  ['Wallet', [['home', 'Portfolio', 'home'], ['wallets', 'Wallets', 'wallets'], ['receive', 'Receive', 'receive'], ['fund', 'Fund with Husher', 'fund'], ['send', 'Send', 'send'], ['swap', 'Swap', 'swap'], ['sweep', 'Sweep', 'sweep']]],
   ['Bundle', [['bbuy', 'Bundle buy', 'receive'], ['bsell', 'Bundle sell', 'send'], ['blaunch', 'Launch plan', 'bundle'], ['bcoin', 'Coin dashboard', 'activity']]],
   ['pump.fun', [['callouts', 'Callouts', 'callouts'], ['reply', 'Quick reply', 'edit'], ['templates', 'Templates', 'copy'], ['follow', 'Follow', 'stack'], ['like', 'Like', 'like'], ['accounts', 'Accounts', 'wallets']]],
   ['Insights', [['activity', 'Activity', 'activity'], ['pnl', 'PnL', 'bundle']]],
@@ -89,7 +90,7 @@ const TABS = [
 ];
 const TAB_IDS = TABS.flatMap(([, items]) => items.map(([id]) => id));
 const TAB_TITLE = Object.fromEntries(TABS.flatMap(([, items]) => items.map(([id, l]) => [id, l])));
-const TAB_SUB = { home: 'Balances and coins across your wallets', wallets: 'Add, rename, group and remove wallets', receive: 'Addresses to fund your wallets, or pay with another coin through Husher', send: 'Send SOL or a coin to one wallet or many', swap: 'Buy or sell a coin from the active wallet', sweep: 'Pull SOL or a coin from many wallets into one', bbuy: 'Buy one coin from every wallet at once', bsell: 'Sell a share of the bag from every wallet', blaunch: 'Plan a launch: dev buy, wallets and what happens after', bcoin: 'Live chart, profit and selling for your coin', callouts: 'Post a different callout from each wallet', reply: 'Post one callout from the active wallet', templates: 'Saved callout text', follow: 'Have your wallets follow each other', like: 'Like a callout from every wallet', accounts: 'Edit the pump.fun username, bio and picture of each wallet', activity: 'Trades, sends and callouts', pnl: 'Profit and loss across your wallets', settings: 'RPC, trading defaults and look' };
+const TAB_SUB = { home: 'Balances and coins across your wallets', wallets: 'Add, rename, group and remove wallets', receive: 'Addresses to fund your wallets', fund: 'Pay with BTC, ETH, USDT and more, get SOL in any wallet', send: 'Send SOL or a coin to one wallet or many', swap: 'Buy or sell a coin from the active wallet', sweep: 'Pull SOL or a coin from many wallets into one', bbuy: 'Buy one coin from every wallet at once', bsell: 'Sell a share of the bag from every wallet', blaunch: 'Plan a launch: dev buy, wallets and what happens after', bcoin: 'Live chart, profit and selling for your coin', callouts: 'Post a different callout from each wallet', reply: 'Post one callout from the active wallet', templates: 'Saved callout text', follow: 'Have your wallets follow each other', like: 'Like a callout from every wallet', accounts: 'Edit the pump.fun username, bio and picture of each wallet', activity: 'Trades, sends and callouts', pnl: 'Profit and loss across your wallets', settings: 'RPC, trading defaults and look' };
 const DOCKS = ['receive', 'send', 'swap', 'sweep'];
 let navOpen = false;
 let tab = store.get('tab', 'home');
@@ -644,7 +645,7 @@ const HUSH_API = 'https://truth-husher.vercel.app/api/husher';
 const HUSH_DONE = ['completed', 'expired', 'failed', 'refund'];
 const HUSH_LABEL = { pending: 'Waiting for your deposit', confirmed: 'Deposit seen, confirming', exchanging: 'Swapping to SOL', withdraw: 'Sending SOL to your wallet', completed: 'Done, SOL is in the wallet', expired: 'Expired, nothing was sent', failed: 'Failed', refund: 'Refunded' };
 const HUSH_TONE = { completed: 'pos', failed: 'neg', pending: 'wait', confirmed: 'wait', exchanging: 'wait', withdraw: 'wait' };
-const hush = { quote: null, qErr: '', qKey: '', qT: 0, busy: false, err: '', open: null, poll: 0 };
+const hush = { amt: '', to: '', quote: null, qErr: '', qKey: '', qT: 0, busy: false, err: '', open: null, poll: 0 };
 const hushOrders = () => store.get('hushOrders', []);
 const hushSave = (o) => { const l = hushOrders().filter(x => x.id !== o.id); l.unshift(o); store.set('hushOrders', l.slice(0, 15)); };
 async function hushCall(op, params = {}, body) {
@@ -705,7 +706,7 @@ async function hushRefresh() {
 function hushPoll() {
   clearTimeout(hush.poll);
   hush.poll = setTimeout(async () => {
-    if (tab !== 'receive' && sheet?.kind !== 'receive') return;
+    if (tab !== 'fund') return;
     if (!document.hidden) { const n = await hushRefresh(); if (!n) return; }
     hushPoll();
   }, 10000);
@@ -727,13 +728,14 @@ function hushOrderHtml(o) {
   </div>`;
 }
 function hushHtml(defAddr) {
-  const pay = store.get('hushPay', 'USDT|TRX'), unit = pay.split('|')[0], orders = hushOrders();
+  const pay = store.get('hushPay', 'USDT|TRX'), unit = pay.split('|')[0];
+  if (hush.to && st.wallets.some(w => w.address === hush.to)) defAddr = hush.to;
   return `<div class="hush" id="hushBox">
-    <div class="row"><b class="grow">Fund with Husher</b><a class="link muted" id="hWeb" href="https://www.husher.io/" target="_blank" rel="noopener">husher.io ${I.ext}</a></div>
+    <div class="row"><b class="grow">New order</b><a class="link muted" id="hWeb" href="https://www.husher.io/" target="_blank" rel="noopener">husher.io ${I.ext}</a></div>
     <p class="hint" style="margin:4px 0 0">Pay with BTC, ETH, USDT or another coin. Truth gets you a deposit address, and Husher swaps it to SOL and sends it to the wallet you pick.</p>
     <div class="hush-grid">
       <label class="field"><span class="lbl">Pay with</span><select id="hPay">${HUSH_PAY.map(([c, n, l]) => `<option value="${c}|${n}"${pay === c + '|' + n ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-      <label class="field"><span class="lbl">Amount</span><div class="with"><input id="hAmt" class="amount" inputmode="decimal" placeholder="0" autocomplete="off"><span class="unit" id="hUnit">${esc(unit)}</span></div></label>
+      <label class="field"><span class="lbl">Amount</span><div class="with"><input id="hAmt" class="amount" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(hush.amt)}"><span class="unit" id="hUnit">${esc(unit)}</span></div></label>
       <label class="field"><span class="lbl">SOL goes to</span><select id="hTo">${st.wallets.map(w => `<option value="${w.address}"${w.address === defAddr ? ' selected' : ''}>${esc(w.name)} · ${short(w.address)}</option>`).join('')}</select></label>
     </div>
     <div class="hush-quote" id="hQuote"></div>
@@ -756,7 +758,8 @@ function hushPaint() {
 }
 function wireHush() {
   on('#hPay', 'change', () => { store.set('hushPay', $('#hPay').value); $('#hUnit').textContent = $('#hPay').value.split('|')[0]; hushQuote(); });
-  on('#hAmt', 'input', (e) => { e.target.value = e.target.value.replace(/[^0-9.,]/g, ''); hushQuote(); });
+  on('#hAmt', 'input', (e) => { e.target.value = e.target.value.replace(/[^0-9.,]/g, ''); hush.amt = e.target.value; hushQuote(); });
+  on('#hTo', 'change', (e) => { hush.to = e.target.value; });
   hushPaint();
   if (hushOrders().some(o => !HUSH_DONE.includes(o.status))) { hushRefresh(); hushPoll(); }
 }
@@ -772,10 +775,10 @@ function sheetReceive(b) {
       <p class="hint center" style="margin:0">Send SOL or any Solana token to this address.${st.wallets.length > 1 ? ' To receive into another wallet, switch wallets at the top first.' : ''}</p>
     </div>
     <div class="actions"><button class="btn primary" id="sCopy">${I.copy} Copy address</button><a class="btn" href="https://solscan.io/account/${w.address}" target="_blank" rel="noopener">Solscan ${I.ext}</a></div>
-    ${hushHtml(w.address)}`;
+    <button class="hush-row" id="toFund" style="margin-top:var(--s3)">${I.fund}<span class="grow"><b>Fund with Husher</b><span class="d">Pay with another coin, get SOL here</span></span>${I.right}</button>`;
   wireHead();
   on('#sCopy', 'click', () => copy(w.address, 'Address copied'));
-  wireHush();
+  on('#toFund', 'click', () => { closeSheet(); go({ tab: 'fund' }); });
 }
 
 // ---------------- sheet: token detail ----------------
@@ -3282,8 +3285,8 @@ function viewReceive() {
       <a class="link muted" href="https://solscan.io/account/${w.address}" target="_blank" rel="noopener">View on Solscan ${I.ext}</a>
     </div>`).join('')}</div>
     <p class="hint">Send SOL or any Solana token to an address above.${!isAll() && st.wallets.length > 1 ? ' Switch to All wallets in the sidebar to see every address.' : ''}</p>
-    ${hushHtml(selectedWallet().address)}`;
-  wireHush();
+    <button class="hush-row" id="toFund" style="margin-top:var(--s3)">${I.fund}<span class="grow"><b>Fund with Husher</b><span class="d">Pay with BTC, ETH, USDT or another coin and get SOL here</span></span>${I.right}</button>`;
+  on('#toFund', 'click', () => go({ tab: 'fund' }));
   $$('[data-rcopy]').forEach(b => b.onclick = () => copy(b.dataset.rcopy, `${nameOf(b.dataset.rcopy)}'s address copied`));
 }
 // ---------------- pump.fun accounts ----------------
@@ -3399,7 +3402,7 @@ function viewAccountBulk(v) {
 
 const VIEWS = {
   home: viewHome, wallets: viewWallets, settings: viewSettings, reply: viewReply, templates: viewTemplates, callouts: viewCallouts, like: viewLike,
-  receive: viewReceive, send: viewDock('send'), swap: viewDock('swap'), sweep: viewDock('sweep'),
+  receive: viewReceive, fund: () => { $('#view').innerHTML = hushHtml(selectedWallet().address); wireHush(); }, send: viewDock('send'), swap: viewDock('swap'), sweep: viewDock('sweep'),
   bbuy: () => { if (bundle.action !== 'buy') { bundle.action = 'buy'; trade.side = 'buy'; trade.stage = 'form'; } viewBundle(); },
   bsell: () => { if (bundle.action !== 'sell') { bundle.action = 'sell'; trade.side = 'sell'; trade.stage = 'form'; } viewBundle(); },
   blaunch: () => { bundle.action = 'launch'; viewBundle(); },

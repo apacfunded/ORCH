@@ -3134,17 +3134,18 @@ function wireFollow() {
 
 // ---------------- groups ----------------
 function renderEmptyGroup() {
-  const g = activeGroup();
-  root.innerHTML = header() + `<main id="view" class="view">
-    <div class="empty" style="margin-top:24px"><b>${esc(g.name)} has no wallets yet</b>Add wallets to this group, or move some in from another group on the Wallets page.
+  const g = activeGroup(), others = (st.groups || []).filter(x => x.id !== g.id);
+  root.innerHTML = `<main id="view" class="view" style="max-width:560px;margin:0 auto">
+    <div class="empty" style="margin-top:48px"><b>${esc(g.name)} has no wallets yet</b>Switch to a group that has wallets, or add wallets to this one.
+      ${others.length ? `<div class="list" style="margin-top:16px;text-align:left">${others.map(x => `<button class="row-btn" data-eg="${esc(x.id)}"><span class="grow"><span class="name">${esc(x.name)}</span><span class="sub">${plural(x.count || 0, 'wallet')}</span></span>${I.right || ''}</button>`).join('')}</div>` : ''}
       <div class="actions col" style="margin-top:16px">
         <button class="btn primary" id="egAdd">${I.plus} Add wallet</button>
-        <button class="btn" id="egSwitch">Switch group</button>
-        ${st.groups?.length > 1 ? '<button class="btn danger" id="egDel">Delete this group</button>' : ''}
+        ${others.length ? '<button class="btn danger" id="egDel">Delete this group</button>' : ''}
+        <button class="btn ghost" id="egLock">Lock</button>
       </div></div></main>`;
-  wireShell();
+  $$('[data-eg]').forEach(b => b.onclick = async () => { b.disabled = true; try { st = await send({ type: 'groupSwitch', id: b.dataset.eg }); afterGroupChange(); render(); } catch (e) { b.disabled = false; toast(e.message); } });
   on('#egAdd', 'click', () => openAdd());
-  on('#egSwitch', 'click', () => openSheet('accounts'));
+  on('#egLock', 'click', async () => { await send({ type: 'lock' }); refresh(); });
   on('#egDel', 'click', async () => { try { st = await send({ type: 'groupDelete', id: g.id }); afterGroupChange(); toast(`Deleted ${g.name}`); render(); } catch (e) { toast(e.message); } });
 }
 function groupBar() {

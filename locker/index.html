@@ -328,6 +328,8 @@ const LG=[
 const SPORTS=[['all','All'],['football','Football'],['basketball','Basketball'],['hockey','Hockey'],['baseball','Baseball'],['soccer','Soccer']];
 // model constants per sport: periods, score spread, home edge, average team score, scoring type
 const M={football:{p:4,sd:13,h:2,avg:23,t:'n'},basketball:{p:4,sd:12,h:2.5,avg:113,t:'n'},hockey:{p:3,sd:1.9,h:.2,avg:3.1,t:'p'},baseball:{p:9,sd:3.2,h:.2,avg:4.5,t:'p'},soccer:{p:2,sd:1.4,h:.3,avg:1.4,t:'p'}};
+const MX={'mens-college-basketball':{p:2,sd:10,h:3,avg:73,t:'n'},'womens-college-basketball':{p:4,sd:10,h:3,avg:66,t:'n'},wnba:{p:4,sd:10,h:2,avg:82,t:'n'},'college-football':{p:4,sd:14,h:2.5,avg:27,t:'n'}};
+const mod=g=>MX[g.l]||M[g.k];
 const S={ev:[],tab:'live',sport:'all',q:'',prev:{},day:0,dayEv:null,news:null,newsF:'All',loaded:false,cmp:[null,null],chat:[]};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let fav=new Set(store.get('lr_fav',[]));
@@ -376,7 +378,7 @@ const dayLbl=d=>{const t=new Date();t.setHours(0,0,0,0);const n=Math.round((new 
 // win chance: live from score + time left, pregame from records
 const recPct=r=>{const m=(r||'').match(/(\d+)-(\d+)(?:-(\d+))?/);if(!m)return .5;const w=+m[1],l=+m[2],t=+(m[3]||0),n=w+l+t;return n?(w+.5*t+3)/(n+6):.5};
 function homeProb(g){
-  const m=M[g.k];
+  const m=mod(g);
   if(g.state==='in'){
     if(g.prob!=null)return g.prob;
     const left=Math.max(.03,1-Math.min(.97,(g.period-.5)/m.p));
@@ -416,7 +418,7 @@ function vLive(){
   const next=L.filter(g=>g.state==='pre'&&g.date-now<36*36e5).sort((a,b)=>a.date-b.date);
   const done=L.filter(g=>g.state==='post').sort((a,b)=>b.date-a.date);
   const mine=L.filter(g=>fav.has(g.home.full)||fav.has(g.away.full));
-  const feat=[...live].sort((a,b)=>(b.period/M[b.k].p-Math.abs(b.home.score-b.away.score)/M[b.k].sd)-(a.period/M[a.k].p-Math.abs(a.home.score-a.away.score)/M[a.k].sd))[0]||next[0]||done[0];
+  const feat=[...live].sort((a,b)=>(b.period/mod(b).p-Math.abs(b.home.score-b.away.score)/mod(b).sd)-(a.period/mod(a).p-Math.abs(a.home.score-a.away.score)/mod(a).sd))[0]||next[0]||done[0];
   if(!L.length)return`<div class="empty" style="margin-top:24px"><b>Nothing on the board</b>${S.q?'No team matches that search. Clear it to see every game.':'No games in this sport right now. Pick another sport or open Scores to browse other days.'}</div>`;
   return (feat?`<div class="sh"><h2>Featured</h2><span>Refreshes every 20s</span></div>${jumbo(feat)}`:'')
    +(mine.length?`<div class="sh"><h2>Your teams</h2><span>${mine.length} on the board</span></div><div class="grid">${mine.map(card).join('')}</div>`:'')
@@ -444,7 +446,7 @@ const pois=l=>{let L=Math.exp(-l),k=0,p=1;do{k++;p*=Math.random()}while(p>L);ret
 const simCache={};
 function sim(g){
   if(simCache[g.id])return simCache[g.id];
-  const m=M[g.k],edge=(recPct(g.home.rec)-recPct(g.away.rec))*m.sd*1.6+m.h,mh=m.avg+edge/2,ma=m.avg-edge/2,runs=[];
+  const m=mod(g),edge=(recPct(g.home.rec)-recPct(g.away.rec))*m.sd*1.6+m.h,mh=m.avg+edge/2,ma=m.avg-edge/2,runs=[];
   let hw=0,dr=0,sh=0,sa=0;
   for(let i=0;i<1000;i++){
     let h,a;
@@ -472,10 +474,10 @@ function vSims(){
 function split(total,n){const a=Array(n).fill(0);for(let i=0;i<total;i++)a[Math.floor(Math.random()*n)]++;return a}
 function splitN(total,n){const w=Array.from({length:n},()=>.8+Math.random()*.4),s=w.reduce((x,y)=>x+y),a=w.map(x=>Math.floor(total*x/s));let r=total-a.reduce((x,y)=>x+y);while(r-->0)a[Math.floor(Math.random()*n)]++;return a}
 function openSim(id,skip){
-  const g=S.ev.find(x=>x.id===id);if(!g)return;const r=sim(g),m=M[g.k],[h,a,ot]=r.typ,n=m.p;
+  const g=S.ev.find(x=>x.id===id);if(!g)return;const r=sim(g),m=mod(g),[h,a,ot]=r.typ,n=m.p;
   const add=g.k==='football'?3:g.k==='basketball'?5:1,bh=ot&&h>a?h-add:h,ba=ot&&a>h?a-add:a;
   const f=m.t==='n'?splitN:split,ph=f(bh,n),pa=f(ba,n);if(ot){ph.push(h-bh);pa.push(a-ba)}
-  const cols=ph.map((_,i)=>ot&&i===n?'OT':g.k==='soccer'?['1H','2H'][i]:i+1);
+  const cols=ph.map((_,i)=>ot&&i===n?'OT':m.p===2?['1H','2H'][i]:i+1);
   const bins=Array(21).fill(0);r.runs.forEach(x=>{const d=Math.max(-10,Math.min(10,Math.round((x[0]-x[1])/(m.sd/4))));bins[d+10]++});const mx=Math.max(...bins);
   const el=document.createElement('div');el.className='modal';
   el.innerHTML=`<div class="sheet" role="dialog" aria-label="Simulated game"><h3><span>${esc(g.away.ab)} at ${esc(g.home.ab)} · typical sim</span><button class="ibtn" data-close aria-label="Close">✕</button></h3>

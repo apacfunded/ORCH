@@ -3223,11 +3223,12 @@ function viewWallets() {
   }).join('');
   const T = pnlReady() ? pnl.totals : null;
   v.innerHTML = groupBar() + `
-    <div class="row" style="margin-bottom:8px"><span class="muted small">${plural(st.wallets.length, 'wallet')}</span><span class="inline">${T ? `<span class="badge ${T.pnl > 0 ? 'good' : T.pnl < 0 ? 'bad' : ''} num">${signed(T.pnl)} total</span>` : ''}${st.wallets.length > 1 ? `<button class="btn sm ghost" id="sweepBtn">${I.sweep} Sweep SOL</button>` : ''}<button class="btn sm ghost" id="selMode">Select</button><button class="btn icon ghost" id="pnlrf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
+    <div class="row" style="margin-bottom:8px"><span class="muted small">${plural(st.wallets.length, 'wallet')}</span><span class="inline">${T ? `<span class="badge ${T.pnl > 0 ? 'good' : T.pnl < 0 ? 'bad' : ''} num">${signed(T.pnl)} total</span>` : ''}${st.wallets.length > 1 ? `<button class="btn sm ghost" id="sweepBtn">${I.sweep} Sweep SOL</button>` : ''}<button class="btn sm ghost" id="copyAddrs" title="Copy every wallet address in this group, one per line">${I.copy} Copy addresses</button><button class="btn sm ghost" id="selMode">Select</button><button class="btn icon ghost" id="pnlrf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
     <div class="list">${rows}</div>
     <p class="hint">Friends' addresses (for sending) are in Settings. Only add wallets whose owners agreed. Keys are encrypted with your password and never leave this browser.</p>`;
   on('#pnlrf', 'click', () => { loadPnl(true); loadPort(true); });
   wireGroupBar();
+  on('#copyAddrs', 'click', () => { const g = st.groups?.find(x => x.id === st.activeGroup)?.name; copy(st.wallets.map(w => w.address).join('\n'), `Copied ${plural(st.wallets.length, 'address', 'addresses')}${g ? ' from ' + g : ''}`); });
   $$('[data-move]').forEach(b => b.onclick = () => { wal.moving = b.dataset.move; wal.renaming = wal.removing = null; render(); });
   on('#mvCancel', 'click', () => { wal.moving = null; render(); });
   on('#mvGo', 'click', async () => {

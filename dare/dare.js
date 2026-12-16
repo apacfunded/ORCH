@@ -18,7 +18,7 @@ const store = {
 const fmtUsd = (x) => x == null || !isFinite(x) ? '–' : '$' + (x >= 1e9 ? (x / 1e9).toFixed(2) + 'B' : x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(x >= 1e5 ? 0 : 1) + 'K' : x.toFixed(0));
 const fmtCap = (i) => i?.mcapUsd != null ? fmtUsd(i.mcapUsd) : i?.mcapSol != null ? i.mcapSol.toFixed(1) + ' SOL' : '–';
 const f3 = (x) => (Math.round(x * 1000) / 1000).toFixed(3);
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const plural = (n, w, many) => `${n} ${n === 1 ? w : many || w + 's'}`;
 const num = (s) => { const n = Number(s); return n > 0 && isFinite(n) ? n : 0; };
 const app = $('#app');
 let toastT;
@@ -523,7 +523,7 @@ function renderWallets() {
   const cols = view === 'fund' ? ['', 'Gets'] : side === 'sell' ? ['Bag', 'Sells'] : ['Share', 'Spends'];
   box.innerHTML = `
     <div class="row"><h2 id="wTitle"></h2><span class="sp"></span>
-      <button class="link" id="wAll">All</button><button class="link" id="wFund">${side === 'sell' && view !== 'fund' ? 'Holding' : 'Funded'}</button><button class="link" id="wNone">None</button></div>
+      <button class="link" id="wCopy" title="Copy every wallet address in this group, one per line">Copy addresses</button><button class="link" id="wAll">All</button><button class="link" id="wFund">${side === 'sell' && view !== 'fund' ? 'Holding' : 'Funded'}</button><button class="link" id="wNone">None</button></div>
     <div class="row splitbar" ${view === 'fund' || side === 'sell' ? 'hidden' : ''}><span class="muted">Split the buy</span>
       <div class="seg small" id="segSplit">${[['mixed', 'Mixed'], ['even', 'Evenly'], ['balance', 'By balance'], ['custom', 'My own %']].map(([k, l]) => `<button data-s="${k}" class="${split === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <button class="link" id="wRand" title="${split === 'mixed' ? 'Deal new uneven amounts' : 'Uneven shares that still add up to 100%'}">${split === 'mixed' ? 'Reshuffle' : 'Randomize'}</button><span class="sp"></span><span class="muted" id="shSum"></span></div>
@@ -540,6 +540,11 @@ function renderWallets() {
   });
   $('#lkAuto').onchange = (e) => setLocks({ auto: e.target.checked });
   const setReady = (fn) => { ready = new Set(st.wallets.filter(fn).map(w => w.address)); saveReady(); $$('.w', box).forEach(l => { $('.tg', l).checked = ready.has(l.dataset.w); }); paintAll(); };
+  $('#wCopy').onclick = async () => {
+    const list = st.wallets.map(w => w.address), g = st.groups?.find(x => x.id === st.activeGroup)?.name;
+    try { await navigator.clipboard.writeText(list.join('\n')); toast(`Copied ${plural(list.length, 'address', 'addresses')}${g ? ' from ' + g : ''}`); }
+    catch { toast('Couldn\'t copy. Allow clipboard access and try again.'); }
+  };
   $('#wAll').onclick = () => setReady(() => true);
   $('#wNone').onclick = () => setReady(() => false);
   $('#wFund').onclick = () => setReady(w => side === 'sell' && view !== 'fund' ? bagOf(w.address) > 0n : spendable(w.address) >= MIN_BUY);

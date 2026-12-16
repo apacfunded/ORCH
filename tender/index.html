@@ -107,6 +107,7 @@ h1 em,h2 em{font-family:var(--serif);font-style:italic;font-weight:400;letter-sp
 .hero .wrap{display:flex;flex-direction:column;align-items:center}
 .orbit{mix-blend-mode:screen;position:relative;width:min(340px,42vh,72vw);aspect-ratio:1;margin:-20px auto -10px;}
 .orbit .star{position:absolute;inset:6%;animation:float 7s ease-in-out infinite}
+.cut .orbit .star{filter:drop-shadow(0 0 30px rgba(214,113,62,.45))}
 .orbit .star img{width:100%;height:100%;animation:turn 16s ease-in-out infinite}
 .orbit .glow{position:absolute;inset:22%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,170,110,.35),rgba(214,113,62,.08) 60%,transparent);filter:blur(20px);animation:pulse 5s ease-in-out infinite}
 .orbit .ring{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(214,113,62,.25);transform:rotateX(74deg);animation:ringspin 22s linear infinite}
@@ -642,6 +643,30 @@ const STAR_IMG = "https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQ
   });
 })();
 
+
+/* cut the black background out of the star so it floats in space */
+(async () => {
+  try {
+    const blob = await fetch(STAR_IMG, {mode:'cors'}).then(r => r.blob());
+    const bmp = await createImageBitmap(blob);
+    const N = 640, c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'); g.drawImage(bmp, 0, 0, N, N);
+    const d = g.getImageData(0, 0, N, N), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const m = Math.max(px[i], px[i+1], px[i+2]) / 255;
+      let a = (m - .035) / .30; a = a < 0 ? 0 : a > 1 ? 1 : a; a = a * a * (3 - 2 * a);
+      if (a > 0) { const k = Math.min(1, m) / Math.max(a, .001) ; px[i] = Math.min(255, px[i] / Math.max(m,.001) * Math.min(1, m / a)); px[i+1] = Math.min(255, px[i+1] / Math.max(m,.001) * Math.min(1, m / a)); px[i+2] = Math.min(255, px[i+2] / Math.max(m,.001) * Math.min(1, m / a)); }
+      px[i+3] = Math.round(a * 255);
+    }
+    g.putImageData(d, 0, 0);
+    const url = c.toDataURL('image/png');
+    window.STAR_CUT = url;
+    document.querySelectorAll('img').forEach(im => { if (im.src === STAR_IMG) { im.src = url; im.style.mixBlendMode = 'normal'; } });
+    document.querySelectorAll('.drift,.orbit,.brand img,.tape-item img,.coin img').forEach(el => el.style.mixBlendMode = 'normal');
+    document.documentElement.classList.add('cut');
+  } catch (e) {}
+})();
+
 /* ---------- space: stars, planets, drifting PFPs ---------- */
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -723,7 +748,7 @@ const STAR_IMG = "https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQ
     const d = document.createElement('div'); d.className = 'drift';
     const s = 18 + Math.pow(Math.random(), 2.2) * 110;
     d.style.width = d.style.height = s + 'px';
-    const im = new Image(); im.src = STAR_IMG; im.alt = ''; d.appendChild(im); cosmos.appendChild(d);
+    const im = new Image(); im.src = window.STAR_CUT || STAR_IMG; im.alt = ''; d.appendChild(im); cosmos.appendChild(d);
     drifts.push({el:d, x:Math.random(), y:Math.random() * 5.2, depth:.15 + Math.random() * .85, rot:Math.random() * 360, vr:(Math.random() - .5) * 18, bob:Math.random() * 6.28, s});
     setTimeout(() => d.classList.add('on'), 300 + i * 120);
   }

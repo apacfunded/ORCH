@@ -1,7 +1,7 @@
 import { toRaw, fromRaw, ATA_RENT_LAMPORTS } from './lib/solana.js';
 import { isAddress } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
-import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=2';
+import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=3';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
 const WEB_COIN_KEY = 'truthweb.coin';

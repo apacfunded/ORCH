@@ -4,8 +4,8 @@
 // into { sig, slot, at, side, trader, tok, sol }, where tok is the token change in raw units and sol is the
 // SOL the trader paid (buy) or got back (sell), network fee included.
 import { rpc } from './solana.js';
-import { appOf } from './apps.js?v=2';
-export { appBadge, APPS } from './apps.js?v=2';
+import { appOf } from './apps.js?v=3';
+export { appBadge, APPS } from './apps.js?v=3';
 
 const WSOL = 'So11111111111111111111111111111111111111112';
 const keyOf = (k) => typeof k === 'string' ? k : k.pubkey;
@@ -43,7 +43,7 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
   let stopped = false, ws = null, pollT = 0, newest = null, working = 0, wsOk = false, retry = 0;
   const seen = new Set(), queue = [];
   const read = async (sig) => {
-    const tx = await rpc(rpcUrl, 'getTransaction', [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }], 4);
+    const tx = await rpc(rpcUrl, 'getTransaction', [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }], 4);
     return tx ? parseTrade(tx, sig, mint) : null;
   };
   const pump = () => {

@@ -2998,7 +2998,7 @@ async function cpSync(s, mint, prog, wallet, c, curve) {
     before = r[r.length - 1].signature; if (page === 2) c.partial = true;
   }
   const rows = await pool(sigs.filter(x => !x.err).reverse(), 6, async (x) => {
-    const tx = await S.rpc(s.rpc, 'getTransaction', [x.signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }], 4);
+    const tx = await S.rpc(s.rpc, 'getTransaction', [x.signature, { encoding: 'json', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }], 4);
     if (!tx) throw new Error('A transaction is not readable yet');   // nothing is saved for this wallet: it is read again next time
     return cpParse(tx, wallet, mint, ata, curve);
   });

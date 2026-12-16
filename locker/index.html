@@ -72,7 +72,7 @@ main{min-width:0;padding:0 20px 60px;max-width:1240px;margin:0 auto}
 .chip b{font-weight:700;font-size:11px;background:var(--live);color:#fff;border-radius:99px;padding:1px 6px}
 .chip.on,.chips.flat .chip.on{background:var(--grad);color:var(--on-acc);box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 38%,transparent)}
 .pill{display:flex;align-items:center;gap:7px;height:47px;padding:0 16px;border-radius:999px;background:linear-gradient(180deg,var(--card2),var(--card));box-shadow:var(--raise);font-weight:600;font-size:13px;white-space:nowrap;flex:none;color:var(--muted)}
-.pill.coin{color:var(--text)}
+.pill.tok{color:var(--text)}
 .ibtn{width:47px;height:47px;border-radius:50%;background:linear-gradient(180deg,var(--card2),var(--card));box-shadow:var(--raise);display:grid;place-items:center;flex:none;font-size:16px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--live);animation:pulse 1.4s infinite;flex:none}
 @keyframes pulse{50%{opacity:.25}}
@@ -262,7 +262,7 @@ img.lgo{object-fit:contain;flex:none}
   .top{flex-wrap:wrap;gap:8px;padding:10px 12px;margin:0 -12px}
   .brand{flex:1;min-width:0}
   .chips{order:3;flex:0 0 100%}
-  .pill.coin{display:none}
+  .pill.tok{display:none}
   .pill .t{display:none}
   .grid,.news{grid-template-columns:minmax(0,1fr)}
   .plate{font-size:28px;padding:10px 20px;gap:8px}
@@ -318,7 +318,7 @@ img.lgo{object-fit:contain;flex:none}
       <div class="brand"><svg><use href="#mark"/></svg><div><b>Locker Room</b><small>Live · every game · one room</small></div></div>
       <div class="chips" id="chips"></div>
       <div class="pill"><i class="dot"></i><span id="livecount">0</span><span class="t">&nbsp;live</span></div>
-      <button class="pill coin" data-tab="coin">$LOCKER</button>
+      <button class="pill tok" data-tab="coin">$LOCKER</button>
       <button class="ibtn" id="theme" aria-label="Switch theme" title="Switch theme">◐</button>
     </div>
     <div class="ticker" id="ticker" hidden><i>BREAKING</i><div class="tw"><div class="tt" id="tt"></div></div></div>
@@ -353,10 +353,9 @@ const LG=[
  {k:'soccer',s:'soccer',l:'tur.1',n:'Süper Lig'},{k:'soccer',s:'soccer',l:'esp.copa_del_rey',n:'Copa del Rey'},{k:'soccer',s:'soccer',l:'ita.coppa_italia',n:'Coppa Italia'},
  {k:'soccer',s:'soccer',l:'eng.w.1',n:"Women's Super League"},{k:'soccer',s:'soccer',l:'fifa.world',n:'World Cup'},
  {k:'hockey',s:'hockey',l:'mens-college-hockey',n:'NCAA Hockey'},
- {k:'baseball',s:'baseball',l:'college-baseball',n:'College Baseball'},
- {k:'rugby',s:'rugby',l:'267979',n:'Premiership Rugby'},{k:'rugby',s:'rugby',l:'270557',n:'United Rugby Championship'},{k:'rugby',s:'rugby',l:'271937',n:'Champions Cup'},{k:'rugby',s:'rugby-league',l:'3',n:'NRL'}
+ {k:'baseball',s:'baseball',l:'college-baseball',n:'College Baseball'}
 ];
-const SPORTS=[['all','🔥 All'],['soccer','⚽ Soccer'],['basketball','🏀 Basketball'],['football','🏈 Football'],['baseball','⚾ Baseball'],['hockey','🏒 Hockey'],['rugby','🏉 Rugby']];
+const SPORTS=[['all','🔥 All'],['soccer','⚽ Soccer'],['basketball','🏀 Basketball'],['football','🏈 Football'],['baseball','⚾ Baseball'],['hockey','🏒 Hockey']];
 // model constants per sport: periods, score spread, home edge, average team score, scoring type
 const M={football:{p:4,sd:13,h:2,avg:23,t:'n'},basketball:{p:4,sd:12,h:2.5,avg:113,t:'n'},hockey:{p:3,sd:1.9,h:.2,avg:3.1,t:'p'},baseball:{p:9,sd:3.2,h:.2,avg:4.5,t:'p'},soccer:{p:2,sd:1.4,h:.3,avg:1.4,t:'p'},rugby:{p:2,sd:12,h:3,avg:24,t:'n'}};
 const MX={'mens-college-basketball':{p:2,sd:10,h:3,avg:73,t:'n'},'womens-college-basketball':{p:4,sd:10,h:3,avg:66,t:'n'},wnba:{p:4,sd:10,h:2,avg:82,t:'n'},'college-football':{p:4,sd:14,h:2.5,avg:27,t:'n'}};
@@ -369,7 +368,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
 const hex=c=>/^[0-9a-f]{6}$/i.test(c||'')?'#'+c:'#24524d';
 const ink=c=>{const n=parseInt(c.slice(1),16),l=(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255));return l>150?'#0a1514':'#fff'};
-const logo=(t,z)=>t.logo?`<img class="lgo" src="${esc(t.logo)}" width="${z}" height="${z}" style="width:${z}px;height:${z}px" loading="lazy" alt="" onerror="this.style.visibility='hidden'">`:tag(t,z>30);
+const logo=(t,z)=>t.logo?`<img class="lgo" src="${esc(t.logo)}" width="${z}" height="${z}" style="width:${z}px;height:${z}px" loading="${z>30?'eager':'lazy'}" alt="" onerror="this.style.visibility='hidden'">`:tag(t,z>30);
 const tag=(t,x)=>`<span class="tag${x?' xl':''}" style="--c:${t.c};--ct:${ink(t.c)}">${esc(t.ab)}</span>`;
 
 function norm(e,L){

@@ -640,25 +640,125 @@ const hushUrl = (pay, amount, address) => {
   if (Number(amount) > 0) q.set('sendAmount', String(Number(amount)));
   return 'https://www.husher.io/?' + q;
 };
-const hushHtml = (defAddr) => {
-  const pay = store.get('hushPay', 'USDT|TRX'), unit = pay.split('|')[0];
-  return `<div class="hush">
-    <div class="row"><b class="grow">Fund with Husher</b><a class="link muted" href="https://www.husher.io/" target="_blank" rel="noopener">husher.io ${I.ext}</a></div>
-    <p class="hint" style="margin:4px 0 0">Pay with BTC, ETH, USDT or another coin and get SOL straight into a Truth wallet. Husher opens with everything filled in, you press Exchange now and send to the address it gives you.</p>
+const HUSH_API = 'https://truth-husher.vercel.app/api/husher';
+const HUSH_DONE = ['completed', 'expired', 'failed', 'refund'];
+const HUSH_LABEL = { pending: 'Waiting for your deposit', confirmed: 'Deposit seen, confirming', exchanging: 'Swapping to SOL', withdraw: 'Sending SOL to your wallet', completed: 'Done, SOL is in the wallet', expired: 'Expired, nothing was sent', failed: 'Failed', refund: 'Refunded' };
+const HUSH_TONE = { completed: 'pos', failed: 'neg', pending: 'wait', confirmed: 'wait', exchanging: 'wait', withdraw: 'wait' };
+const hush = { quote: null, qErr: '', qKey: '', qT: 0, busy: false, err: '', open: null, poll: 0 };
+const hushOrders = () => store.get('hushOrders', []);
+const hushSave = (o) => { const l = hushOrders().filter(x => x.id !== o.id); l.unshift(o); store.set('hushOrders', l.slice(0, 15)); };
+async function hushCall(op, params = {}, body) {
+  const u = HUSH_API + '?' + new URLSearchParams({ op, ...params });
+  const r = await fetch(u, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok || j.success === false) throw new Error(j.message || j.data?.message || `Husher error ${r.status}`);
+  let d = j.data || j; if (d && d.data && typeof d.data === 'object') d = d.data;
+  return d;
+}
+const hushVals = () => ({ pay: $('#hPay')?.value || store.get('hushPay', 'USDT|TRX'), amt: Number(($('#hAmt')?.value || '').replace(',', '.')), to: $('#hTo')?.value });
+function hushQuote() {
+  clearTimeout(hush.qT);
+  const { pay, amt } = hushVals(), key = pay + ':' + amt;
+  if (!(amt > 0)) { hush.quote = null; hush.qErr = ''; hush.qKey = ''; hushPaintQuote(); return; }
+  hush.qT = setTimeout(async () => {
+    hush.qKey = key; hushPaintQuote(true);
+    const [c, n] = pay.split('|');
+    try { const q = await hushCall('rate', { sendToken: c, sendNetwork: n, sendAmount: amt }); if (hush.qKey !== key) return; hush.quote = q; hush.qErr = ''; }
+    catch (e) { if (hush.qKey !== key) return; hush.quote = null; hush.qErr = e.message; }
+    hushPaintQuote();
+  }, 400);
+}
+function hushPaintQuote(loading) {
+  const el = $('#hQuote'); if (!el) return;
+  const q = hush.quote, unit = hushVals().pay.split('|')[0];
+  el.innerHTML = loading ? '<span class="dim">Getting a quote…</span>'
+    : hush.qErr ? `<span style="color:var(--loss)">${esc(hush.qErr)}</span>`
+    : q ? `You get about <b class="num">${fmtNum(q.receiveAmount, 4)} SOL</b>${q.usdtEquivalents?.receiveAmountUSDT ? ` <span class="dim">(${fmtUsd(Number(q.usdtEquivalents.receiveAmountUSDT))})</span>` : ''} · min ${fmtNum(q.minimumSendAmount, 8)} ${esc(unit)}${q.estimatedTimeSeconds ? ` · ~${Math.max(1, Math.round(q.estimatedTimeSeconds / 60))} min` : ''}`
+    : '<span class="dim">Enter an amount to see how much SOL you get.</span>';
+  const go = $('#hCreate'); if (go) go.disabled = hush.busy || !(hushVals().amt > 0) || !!hush.qErr;
+}
+async function hushCreate() {
+  const { pay, amt, to } = hushVals(); const [c, n] = pay.split('|');
+  if (!(amt > 0)) return;
+  hush.busy = true; hush.err = ''; hushPaint();
+  try {
+    const d = await hushCall('create', {}, { send: c, sendNetwork: n, amount: amt, receiveAddress: to });
+    const o = { id: d.id, sendAddress: d.sendAddress, sendTag: d.sendTag || '', sendAmount: d.sendAmount || String(amt), sendToken: d.sendToken || c, sendNetwork: d.sendNetwork || n, to, toName: nameOf(to), estSol: d.receiveAmount || hush.quote?.receiveAmount || '', track: d.trackPageLink || '', status: d.status || 'pending', deadline: d.depositDeadline || '', at: Date.now() };
+    hushSave(o); hush.open = o.id; toast('Deposit address ready');
+  } catch (e) { hush.err = e.message; }
+  hush.busy = false; hushPaint(); hushPoll();
+}
+async function hushRefresh() {
+  const live = hushOrders().filter(o => !HUSH_DONE.includes(o.status) && Date.now() - o.at < 6 * 3600e3);
+  let changed = false;
+  for (const o of live) {
+    try {
+      const d = await hushCall('status', { id: o.id });
+      const n = { ...o, status: d.status || o.status, receiveAmount: d.receiveAmount || o.receiveAmount, deadline: d.depositDeadline || o.deadline, track: d.trackPageLink || o.track || '', hashOut: d.hashOut || o.hashOut || '' };
+      if (n.status !== o.status || n.track !== o.track) { changed = true; if (n.status === 'completed') toast(`Husher: SOL landed in ${o.toName}`); }
+      hushSave(n);
+    } catch {}
+  }
+  if (changed) hushPaint();
+  return live.length;
+}
+function hushPoll() {
+  clearTimeout(hush.poll);
+  hush.poll = setTimeout(async () => {
+    if (tab !== 'receive' && sheet?.kind !== 'receive') return;
+    if (!document.hidden) { const n = await hushRefresh(); if (!n) return; }
+    hushPoll();
+  }, 10000);
+}
+const hushLeft = (iso) => { const s = Math.floor((new Date(iso) - Date.now()) / 1000); if (!(s > 0)) return ''; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${m}m left` : `${m}m left`; };
+function hushOrderHtml(o) {
+  const done = HUSH_DONE.includes(o.status), open = hush.open === o.id && !done;
+  const pill = `<span class="pill ${HUSH_TONE[o.status] || ''}">${esc(HUSH_LABEL[o.status] || o.status)}</span>`;
+  if (!open) return `<button class="hush-row" data-hopen="${esc(o.id)}"><span class="grow"><b class="num">${esc(fmtNum(o.sendAmount, 8))} ${esc(o.sendToken)}</b> <span class="dim">→ ${esc(o.toName)}</span><span class="d mono">#${esc(o.id)} · ${new Date(o.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></span>${pill}</button>`;
+  return `<div class="hush-order">
+    <div class="row">${pill}<span class="grow"></span><span class="dim mono">#${esc(o.id)}</span><button class="btn icon ghost sm" data-hclose aria-label="Close">${I.x}</button></div>
+    <p style="margin:var(--s2) 0 0">Send exactly <b class="num">${esc(fmtNum(o.sendAmount, 8))} ${esc(o.sendToken)}</b> on <b>${esc(o.sendNetwork)}</b> to this address. About ${o.estSol ? `<b class="num">${esc(fmtNum(o.estSol, 4))} SOL</b>` : 'the SOL'} lands in <b>${esc(o.toName)}</b>.</p>
+    <div class="hush-dep"><div class="qr">${qrSvg(o.sendAddress)}</div><div class="grow">
+      <div class="mono addr" style="word-break:break-all">${esc(o.sendAddress)}</div>
+      ${o.sendTag ? `<div class="note warn">Include memo/tag <b class="mono">${esc(o.sendTag)}</b> or the deposit is lost.</div>` : ''}
+      <div class="actions" style="margin-top:var(--s2)"><button class="btn sm primary" data-hcopy="${esc(o.sendAddress)}">${I.copy} Copy address</button><button class="btn sm" data-hcopy="${esc(String(o.sendAmount))}">${I.copy} Copy amount</button>${o.sendTag ? `<button class="btn sm" data-hcopy="${esc(o.sendTag)}">${I.copy} Copy tag</button>` : ''}</div>
+      <p class="hint" style="margin:var(--s2) 0 0">${o.deadline && hushLeft(o.deadline) ? esc(hushLeft(o.deadline)) + ' to send. ' : ''}Truth checks the order every 10 seconds. You can close this and come back.${o.track ? ` <a class="link muted" href="${esc(o.track)}" target="_blank" rel="noopener">Track on Husher ${I.ext}</a>` : ''}</p>
+    </div></div>
+  </div>`;
+}
+function hushHtml(defAddr) {
+  const pay = store.get('hushPay', 'USDT|TRX'), unit = pay.split('|')[0], orders = hushOrders();
+  return `<div class="hush" id="hushBox">
+    <div class="row"><b class="grow">Fund with Husher</b><a class="link muted" id="hWeb" href="https://www.husher.io/" target="_blank" rel="noopener">husher.io ${I.ext}</a></div>
+    <p class="hint" style="margin:4px 0 0">Pay with BTC, ETH, USDT or another coin. Truth gets you a deposit address, and Husher swaps it to SOL and sends it to the wallet you pick.</p>
     <div class="hush-grid">
       <label class="field"><span class="lbl">Pay with</span><select id="hPay">${HUSH_PAY.map(([c, n, l]) => `<option value="${c}|${n}"${pay === c + '|' + n ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-      <label class="field"><span class="lbl">Amount (optional)</span><div class="with"><input id="hAmt" class="amount" inputmode="decimal" placeholder="0" autocomplete="off"><span class="unit" id="hUnit">${esc(unit)}</span></div></label>
+      <label class="field"><span class="lbl">Amount</span><div class="with"><input id="hAmt" class="amount" inputmode="decimal" placeholder="0" autocomplete="off"><span class="unit" id="hUnit">${esc(unit)}</span></div></label>
       <label class="field"><span class="lbl">SOL goes to</span><select id="hTo">${st.wallets.map(w => `<option value="${w.address}"${w.address === defAddr ? ' selected' : ''}>${esc(w.name)} · ${short(w.address)}</option>`).join('')}</select></label>
     </div>
-    <div class="actions"><button class="btn primary" id="hGo">Open Husher ${I.ext}</button><button class="btn" id="hCopy">${I.copy} Copy link</button></div>
+    <div class="hush-quote" id="hQuote"></div>
+    <div id="hBody"></div>
   </div>`;
-};
+}
+function hushPaint() {
+  const b = $('#hBody'); if (!b) return;
+  const orders = hushOrders(), cur = orders.find(o => o.id === hush.open && !HUSH_DONE.includes(o.status));
+  b.innerHTML = `${hush.err ? `<div class="note bad">${esc(hush.err)}</div>` : ''}
+    <div class="actions"><button class="btn primary" id="hCreate"${hush.busy ? ' disabled' : ''}>${hush.busy ? 'Creating order…' : 'Get deposit address'}</button><button class="btn" id="hGo">Open on husher.io ${I.ext}</button></div>
+    ${cur ? hushOrderHtml(cur) : ''}
+    ${orders.filter(o => o !== cur).length ? `<h3 class="sec" style="margin-top:var(--s4)">Husher orders</h3><div class="hush-list">${orders.filter(o => o !== cur).slice(0, 8).map(hushOrderHtml).join('')}</div>` : ''}`;
+  on('#hCreate', 'click', hushCreate);
+  on('#hGo', 'click', () => { const { pay, amt, to } = hushVals(); window.open(hushUrl(pay, amt, to), '_blank', 'noopener'); });
+  b.querySelectorAll('[data-hcopy]').forEach(x => x.onclick = () => copy(x.dataset.hcopy, 'Copied'));
+  b.querySelectorAll('[data-hopen]').forEach(x => x.onclick = () => { const o = hushOrders().find(y => y.id === x.dataset.hopen); if (o && !HUSH_DONE.includes(o.status)) { hush.open = o.id; hushPaint(); } else window.open(o?.track || 'https://www.husher.io/track-order', '_blank', 'noopener'); });
+  on('[data-hclose]', 'click', () => { hush.open = null; hushPaint(); });
+  hushPaintQuote();
+}
 function wireHush() {
-  const url = () => hushUrl($('#hPay').value, $('#hAmt').value.replace(',', '.'), $('#hTo').value);
-  on('#hPay', 'change', () => { store.set('hushPay', $('#hPay').value); $('#hUnit').textContent = $('#hPay').value.split('|')[0]; });
-  on('#hAmt', 'input', (e) => { e.target.value = e.target.value.replace(/[^0-9.,]/g, ''); });
-  on('#hGo', 'click', () => { window.open(url(), '_blank', 'noopener'); toast(`Husher opened for ${nameOf($('#hTo').value)}`); });
-  on('#hCopy', 'click', () => copy(url(), 'Husher link copied'));
+  on('#hPay', 'change', () => { store.set('hushPay', $('#hPay').value); $('#hUnit').textContent = $('#hPay').value.split('|')[0]; hushQuote(); });
+  on('#hAmt', 'input', (e) => { e.target.value = e.target.value.replace(/[^0-9.,]/g, ''); hushQuote(); });
+  hushPaint();
+  if (hushOrders().some(o => !HUSH_DONE.includes(o.status))) { hushRefresh(); hushPoll(); }
 }
 
 // ---------------- sheet: receive ----------------

@@ -77,7 +77,7 @@ const readyList = () => st.wallets.map(w => w.address).filter(a => ready.has(a))
 const nameOf = (a) => st.wallets.find(w => w.address === a)?.name || short(a);
 const label = (m) => info[m]?.symbol ? '$' + info[m].symbol : short(m);
 const icoHtml = (m) => `<span class="ico">${info[m]?.icon ? `<img src="${esc(info[m].icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc((info[m]?.symbol || m).slice(0, 2).toUpperCase())}</span>`;
-const saveReady = () => store.set('ready', [...ready]);
+const saveReady = () => store.set('ready.' + (st?.activeGroup || 'main'), [...ready]);
 // A steady colour per wallet, so the same wallet is easy to spot in every list.
 const hue = (a) => { let h = 0; for (let i = 0; i < 8; i++) h = (h * 31 + a.charCodeAt(i)) % 360; return h; };
 const dotHtml = (a) => `<i class="wdot" style="background:hsl(${hue(a)} 70% 62%)"></i>`;
@@ -186,11 +186,12 @@ function renderShell() {
   app.innerHTML = `
     <header class="top">${MARK}<b class="word">Dare</b>
       <nav id="nav" aria-label="Pages">${[['buy', 'Trade'], ['pnl', 'PnL'], ['fund', 'Fund wallets']].map(([k, l]) => `<button data-v="${k}">${l}</button>`).join('')}</nav><span class="sp"></span>
-      <span class="pill" id="pillSet"></span><a class="pill" href="../truth/">Truth</a><button class="pill" id="lock">Lock</button></header>
+      ${groupPicker()}<span class="pill" id="pillSet"></span><a class="pill" href="../truth/">Truth</a><button class="pill" id="lock">Lock</button></header>
     <div id="page"></div>`;
   $('#pillSet').textContent = `${st.settings.slippagePct}% slippage, ${({ auto: 'auto route', jupiter: 'Jupiter', pumpportal: 'PumpPortal' })[st.settings.buyRoute] || 'auto route'}`;
   $('#pillSet').title = 'Slippage and route come from Truth, in Settings';
   $('#lock').onclick = async () => { st = await send({ type: 'lock' }); renderGate(); };
+  wireGroupPicker();
   $$('[data-v]').forEach(b => b.onclick = () => { if (view === b.dataset.v) return; view = b.dataset.v; renderView(); });
   renderView();
 }
@@ -216,10 +217,12 @@ function renderView() {
       </section>
       <div class="col-mid">
         <section class="card" id="chart"></section>
-        <section class="card" id="trades"></section>
         <section class="card" id="wallets"></section>
       </div>
-      <aside class="card ticket" id="side"></aside>
+      <div class="col-right">
+        <section class="card trades" id="trades"></section>
+        <aside class="card ticket" id="side"></aside>
+      </div>
     </div>`;
   $('#impGo').onclick = importCoins;
   $('#imp').onkeydown = (e) => { if (e.key === 'Enter') importCoins(); };
@@ -958,12 +961,30 @@ function paintTrades() {
 }
 setInterval(() => { if (document.hidden) return; $$('#trList .ago').forEach(el => { el.textContent = agoShort(Number(el.dataset.at)); }); paintTradesHead(); }, 3000);
 
+// ---------------- wallet groups: the same groups as Truth, switchable here ----------------
+function groupPicker() {
+  const gs = st?.groups || []; if (gs.length < 2) return '';
+  return `<label class="grp" title="Wallet group"><span>Group</span><select id="grpSel">${gs.map(g => `<option value="${esc(g.id)}" ${g.id === st.activeGroup ? 'selected' : ''}>${esc(g.name)} · ${g.count}</option>`).join('')}</select></label>`;
+}
+function wireGroupPicker() {
+  const sel_ = $('#grpSel'); if (!sel_) return;
+  sel_.onchange = async () => {
+    sel_.disabled = true;
+    try {
+      st = await send({ type: 'groupSwitch', id: sel_.value });
+      bal = {}; bags = null; for (const k in bagCache) delete bagCache[k]; stopTrades(); shownJob = 0;
+      toast(`Switched to ${st.groups.find(g => g.id === st.activeGroup)?.name || 'that group'}`);
+      await boot();
+    } catch (e) { toast(e.message); sel_.disabled = false; }
+  };
+}
+
 let ticking = false;
 async function boot() {
   st = await send({ type: 'getState' });
   if (!st.hasVault || !st.unlocked) return renderGate();
-  if (!st.wallets.length) { app.innerHTML = `<div class="gate">${MARK}<h1>This wallet group is empty</h1><p>Dare uses the wallet group that is active in Truth. Switch to a group with wallets there, then reload.</p><a class="btn brand" href="../truth/">Open Truth</a></div>`; return; }
-  const saved = store.get('ready', null), all = st.wallets.map(w => w.address);
+  if (!st.wallets.length) { app.innerHTML = `<div class="gate">${MARK}<h1>This wallet group is empty</h1><p>Pick a group that has wallets.</p>${groupPicker()}<a class="btn" href="../truth/" style="margin-top:14px">Open Truth</a></div>`; wireGroupPicker(); return; }
+  const saved = store.get('ready.' + st.activeGroup, null) || store.get('ready', null), all = st.wallets.map(w => w.address);
   ready = new Set(saved ? saved.filter(a => all.includes(a)) : all);
   renderShell();
   if (sel) loadInfo([sel]); loadInfo(); loadBal(); loadBags(); loadLocks().then(() => { renderWallets(); paintAll(); });

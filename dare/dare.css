@@ -63,7 +63,9 @@ input[type="password"]:focus, input[type="text"]:focus, select:focus { outline: 
 a.pill:hover, button.pill:hover { border-color: var(--muted); color: var(--text); }
 
 /* layout */
-.grid { display: grid; grid-template-columns: 290px minmax(0, 1fr) 372px; gap: 18px; padding: 18px 22px 48px; max-width: 1560px; margin: 0 auto; align-items: start; }
+.grid { display: grid; grid-template-columns: 236px minmax(0, 1fr) 360px; gap: 16px; padding: 16px 16px 48px 12px; align-items: start; }
+.col-right { display: grid; gap: 16px; min-width: 0; position: sticky; top: 74px; max-height: calc(100vh - 90px); grid-template-rows: auto minmax(0, 1fr); }
+.col-right .ticket { position: static; max-height: none; min-height: 0; }
 .card { background: linear-gradient(180deg, rgba(255, 255, 255, .035), transparent 120px), var(--plum); border: 1px solid var(--line-soft); border-radius: var(--r); padding: 18px; box-shadow: 0 24px 50px -34px rgba(0, 0, 0, .9); }
 .col-mid { min-width: 0; display: grid; gap: 18px; }
 .col-coins { position: sticky; top: 78px; max-height: calc(100vh - 96px); overflow: auto; }
@@ -109,7 +111,7 @@ a.pill:hover, button.pill:hover { border-color: var(--muted); color: var(--text)
 @keyframes down { 0% { color: var(--sell); } 100% { color: var(--text); } }
 .bar { height: 4px; width: 96px; background: var(--plum-3); border-radius: 99px; margin-top: 4px; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--flame), var(--flame-2)); transition: width .4s; }
-.chartbox { position: relative; height: clamp(380px, 52vh, 560px); background: #100c16; border-top: 1px solid var(--line-soft); }
+.chartbox { position: relative; height: clamp(520px, 72vh, 900px); background: #100c16; border-top: 1px solid var(--line-soft); }
 .chartbox iframe { width: 100%; height: 100%; border: 0; display: block; }
 .chartmsg { position: absolute; left: 12px; bottom: 8px; margin: 0; font-size: 11.5px; color: var(--muted); pointer-events: none; }
 
@@ -218,13 +220,13 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .fundgrid #segFund { margin-top: 4px; }
 
 @media (max-width: 1240px) {
-  .grid { grid-template-columns: 270px minmax(0, 1fr); }
-  .grid > .ticket { grid-column: 1 / -1; grid-row: 1; position: static; max-height: none; }
+  .grid { grid-template-columns: 220px minmax(0, 1fr); }
+  .grid > .col-right { grid-column: 1 / -1; grid-row: 1; position: static; max-height: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: auto; }
   .fundgrid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
   .grid { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 36px; gap: 12px; }
-  .col-mid { gap: 12px; grid-row: 2; } .grid > .ticket { grid-row: 3; } .col-coins { position: static; max-height: none; grid-row: 1; }
+  .col-mid { gap: 12px; grid-row: 2; } .grid > .col-right { grid-row: 3; grid-template-columns: minmax(0, 1fr); } .col-coins { position: static; max-height: none; grid-row: 1; }
   .fundgrid > .ticket { grid-row: 1; }
   .top { padding: 10px 12px; gap: 8px; } #pillSet { display: none; } #nav { margin-left: 4px; } #nav button { padding: 8px 8px; font-size: 13px; }
   .chartbox { height: 360px; } .coinbar { gap: 12px; padding: 12px; } .coinbar .seg { order: 9; }
@@ -277,3 +279,21 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .appb { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .appb img { width: 16px; height: 16px; border-radius: 4px; flex: 0 0 auto; background: var(--plum-3); }
 .appb.venue, .appb.none { color: var(--muted); }
+
+/* small live-trades box, top right */
+.card.trades { padding: 12px 12px 10px; container-type: inline-size; }
+.trades h2 { font-size: 14px; }
+.trades .row { flex-wrap: wrap; gap: 6px 8px; }
+.trades .trsum { display: none; }
+.trades .seg.small button { padding: 4px 8px; font-size: 11.5px; }
+.trades .trt { max-height: 236px; margin-top: 8px; }
+.trades .trr { grid-template-columns: 26px 30px 20px minmax(0, 1fr) 78px; gap: 6px; padding: 6px 8px; font-size: 12px; }
+.trades .trr > :last-child { display: none; }
+.trades .trr .appb { font-size: 0; gap: 0; }
+.trades .trr .appb img { width: 15px; height: 15px; }
+@container (min-width: 520px) { .trades .trr { grid-template-columns: 34px 36px 110px minmax(0, 1fr) 96px 70px; font-size: 12.5px; } .trades .trr > :last-child { display: block; } .trades .trr .appb { font-size: 12px; gap: 6px; } .trades .trsum { display: inline; } }
+/* wallet group picker */
+.grp { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.grp select { width: auto; padding: 6px 28px 6px 10px; border-radius: 99px; font-size: 12.5px; background-color: var(--ink); }
+.gate .grp { margin-top: 10px; }
+@media (max-width: 860px) { .grp span { display: none; } }

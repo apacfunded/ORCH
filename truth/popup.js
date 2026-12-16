@@ -1716,7 +1716,7 @@ function wireTp() {
 // Only the dev wallet buys in block 0, inside the create. After the coin exists, Truth can (a) send shares of
 // the dev's bag to other wallets and (b) have other wallets buy right after. The plan is saved in this browser.
 const LAUNCH_KEEP = ['dev', 'name', 'symbol', 'desc', 'twitter', 'telegram', 'website', 'devBuy', 'tip', 'tp', 'gas', 'rows', 'order', 'qN', 'qPct', 'qSpread', 'toAddr', 'toPct'];
-const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '0.003', tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', toAddr: '', toPct: '100', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
+const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '0.003', tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', toAddr: '', toPct: '50', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
 const saveLaunch = () => store.set('launchPlan', Object.fromEntries(LAUNCH_KEEP.map(k => [k, launch[k]])));
 const solOk = (x) => /^\d*\.?\d+$/.test(String(x || '').trim()) && Number(x) > 0;
 // Share of supply a first buy of `sol` gets on a fresh pump.fun curve (30 SOL / 1.073B virtual reserves, ~1% fee).
@@ -1748,15 +1748,25 @@ function launchPlan() {
     else if (!(Number(r.amt) > 0 && Number(r.amt) <= 100)) err = 'Enter % of bag';
     return { address: a, mode: r.mode, amt: r.amt, err, supply: r.mode === 'share' && !err ? bagPct * Number(r.amt) / 100 : null };
   });
-  // Optional: send (part of) the dev buy to a pasted address once the coin exists.
-  const toAddr = String(launch.toAddr || '').trim();
+  // Optional: send part of the dev buy to pasted addresses once the coin exists. One address per line; a line can
+  // end with its own % ("Addr 10"). The rest split the total % evenly, and the dev keeps whatever isn't sent.
+  const pasted = String(launch.toAddr || '').split(/[\n,;]+/).map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^([1-9A-HJ-NP-Za-km-z]{32,44})(?:\s+(\d*\.?\d+)\s*%?)?$/); return m ? { address: m[1], pct: m[2] != null ? Number(m[2]) : null, line: l } : { address: l, bad: true, line: l }; });
   let toErr = '';
-  if (toAddr) {
-    if (!isAddress(toAddr)) toErr = 'The pasted address isn\'t a valid Solana address';
-    else if (toAddr === launch.dev) toErr = 'The pasted address is the dev wallet itself';
-    else if (rows.some(r => r.address === toAddr)) toErr = 'The pasted address is already ticked in the wallet list';
-    else if (!(Number(launch.toPct) > 0 && Number(launch.toPct) <= 100)) toErr = 'Enter how much of the dev bag to send (1 to 100%)';
-    else rows.push({ address: toAddr, mode: 'share', amt: String(Number(launch.toPct)), err: '', ext: !st.wallets.some(w => w.address === toAddr), pasted: true, supply: bagPct * Number(launch.toPct) / 100 });
+  if (pasted.length) {
+    const bad = pasted.find(x => x.bad || !isAddress(x.address));
+    const fixed = pasted.filter(x => x.pct != null), flex = pasted.filter(x => x.pct == null);
+    const total = Number(launch.toPct), fixedSum = fixed.reduce((t, x) => t + x.pct, 0);
+    if (bad) toErr = `Not a valid address: ${bad.line.slice(0, 20)}${bad.line.length > 20 ? '…' : ''}`;
+    else if (pasted.some(x => x.address === launch.dev)) toErr = 'One of the pasted addresses is the dev wallet itself';
+    else if (new Set(pasted.map(x => x.address)).size !== pasted.length) toErr = 'An address is pasted twice';
+    else if (pasted.some(x => rows.some(r => r.address === x.address))) toErr = 'A pasted address is already ticked in the wallet list';
+    else if (fixed.some(x => !(x.pct > 0 && x.pct <= 100))) toErr = 'A % after an address must be between 0 and 100';
+    else if (flex.length && !(total > 0 && total <= 100)) toErr = 'Enter how much of the dev bag to send (1 to 100%)';
+    else if (flex.length && fixedSum >= total) toErr = `The addresses with their own % already use ${fixedSum}% of the ${total}% to send`;
+    else {
+      const each = flex.length ? Math.floor((total - fixedSum) / flex.length * 100) / 100 : 0;
+      for (const x of pasted) { const amt = x.pct ?? each; rows.push({ address: x.address, mode: 'share', amt: String(amt), err: '', ext: !st.wallets.some(w => w.address === x.address), pasted: true, supply: bagPct * amt / 100 }); }
+    }
   }
   const shares = rows.filter(r => r.mode === 'share' && !r.err), buys = rows.filter(r => r.mode === 'buy' && !r.err);
   const sharePct = shares.reduce((t, r) => t + Number(r.amt), 0);
@@ -1791,7 +1801,7 @@ function viewBundleLaunch(v) {
       <div class="lp-steps">
         ${step(1, `Create $${esc(sym)} + dev buy`, `${esc(nameOf(launch.dev))} buys ${p.devBuy} SOL ≈ ${pc(p.bagPct)} of supply. Block 0, only the dev.`)}
         ${p.buys.length ? step(2, p.buys.length === 1 ? '1 wallet buys right after' : `${p.buys.length} wallets buy right after`, `${p.buyTotal.toFixed(3)} SOL total, sent the moment the create lands.`) : ''}
-        ${p.shares.length ? step(p.buys.length ? 3 : 2, `Send ${p.sharePct.toFixed(1)}% of the dev bag to ${plural(p.shares.length, 'wallet')}`, `≈ ${pc(p.bagPct * p.sharePct / 100)} of supply moves out. Dev keeps ≈ ${pc(p.bagPct * (100 - p.sharePct) / 100)}. ${p.shares.some(r => !r.ext) ? `Each of your wallets is topped up to ${p.gas} SOL for fees.` : ''}${p.shares.some(r => r.ext) ? ` ${p.shares.find(r => r.ext).amt}% goes to ${short(p.shares.find(r => r.ext).address)}, tokens only.` : ''}`) : ''}
+        ${p.shares.length ? step(p.buys.length ? 3 : 2, `Send ${p.sharePct.toFixed(1)}% of the dev bag to ${plural(p.shares.length, 'wallet')}`, `≈ ${pc(p.bagPct * p.sharePct / 100)} of supply moves out. Dev keeps ≈ ${pc(p.bagPct * (100 - p.sharePct) / 100)}. ${p.shares.some(r => !r.ext) ? `Each of your wallets is topped up to ${p.gas} SOL for fees.` : ''}${p.shares.some(r => r.ext) ? ` ${plural(p.shares.filter(r => r.ext).length, 'pasted address', 'pasted addresses')} get tokens only.` : ''}`) : ''}
         ${step(1 + (p.buys.length ? 1 : 0) + (p.shares.length ? 1 : 0) + 1, 'Coin dashboard opens', `Live chart, profit and sell buttons for every wallet.${String(launch.tp || '').trim() ? ` Take profit sells everything at +${esc(launch.tp)}%.` : ''}`)}
       </div>
       <div class="lp-table"><div class="lp-tr lp-th"><span>Wallet</span><span>Action</span><span>Amount</span><span>Supply</span></div>
@@ -1850,10 +1860,11 @@ function viewBundleLaunch(v) {
     </div>
     <p class="hint" id="lBag">Dev bag ≈ ${pc(p.bagPct)} of supply.</p>
     <div class="grid2 lp-to">
-      <label class="field"><span class="lbl">Send the dev buy to (optional)</span><input id="lTo" class="mono" value="${esc(launch.toAddr)}" placeholder="Paste a wallet address" spellcheck="false" autocomplete="off"></label>
-      <label class="field"><span class="lbl">How much of the dev bag</span><div class="with"><input id="lToPct" inputmode="decimal" value="${esc(launch.toPct)}" autocomplete="off"><span class="unit">%</span></div></label>
+      <label class="field" style="grid-column:1 / -1"><span class="lbl">Send the dev buy to (optional) · one address per line</span><textarea id="lTo" class="mono" rows="4" placeholder="Paste wallet addresses, one per line&#10;Add a % after an address to give it its own share, e.g. 7xKp…3fQa 10" spellcheck="false" autocomplete="off">${esc(launch.toAddr)}</textarea></label>
+      <label class="field"><span class="lbl">Total to send to them</span><div class="with"><input id="lToPct" inputmode="decimal" value="${esc(launch.toPct)}" autocomplete="off"><span class="unit">% of bag</span></div></label>
+      <div class="field lp-tosum">${(() => { const ps = p.rows.filter(r => r.pasted); return ps.length ? `<span class="lbl">Split</span><div class="sub num">${ps.length === 1 ? `1 address gets ${ps[0].amt}%` : `${ps.length} addresses · ${[...new Set(ps.map(r => r.amt + '%'))].slice(0, 3).join(', ')} each`}<br>Dev keeps ${Math.max(0, 100 - p.sharePct).toFixed(1)}% of its bag ≈ ${pc(p.bagPct * Math.max(0, 100 - p.sharePct) / 100)} of supply</div>` : ''; })()}</div>
     </div>
-    <p class="hint" style="margin-top:4px">Once the coin exists, the dev wallet sends that share of its bag to the pasted address, in the same step as the wallets below. ${String(launch.toAddr || '').trim() && isAddress(String(launch.toAddr).trim()) && !st.wallets.some(w => w.address === String(launch.toAddr).trim()) ? 'It isn\'t one of your Truth wallets, so it gets tokens only (no SOL for fees) and Truth can\'t sell from it.' : 'Leave it empty to keep the bag in the dev wallet.'}</p>
+    <p class="hint" style="margin-top:4px">Once the coin exists, the dev wallet sends each pasted address its share and keeps the rest. Addresses without their own % split the total evenly. ${p.rows.some(r => r.pasted && r.ext) ? 'Addresses that aren\'t your Truth wallets get tokens only (no SOL for fees), and Truth can\'t sell from them.' : 'Leave it empty to keep the whole bag in the dev wallet.'}</p>
 
     <div class="row sec-row" style="margin-top:20px"><h3 class="sec">3 · Wallets · ${picked.size} picked</h3><span class="inline"><button class="link muted" id="lOnly">${launch.onlyPicked ? 'Show all' : 'Show picked'}</button><button class="link muted" id="lNone">Clear</button><button class="btn icon ghost" id="rl" title="Refresh balances" aria-label="Refresh balances">${I.refresh}</button></span></div>
     <p class="hint" style="margin-top:0">Tick a wallet, then choose: it <b>gets a % of the dev bag</b> (tokens sent from the dev wallet, no buy), or it <b>buys with its own SOL</b> right after launch.</p>

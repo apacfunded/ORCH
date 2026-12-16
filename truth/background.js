@@ -1331,7 +1331,7 @@ async function launchShare(s, job, dev, mint, rows, gasLamports, save) {
   if (bag === 0n || !info) throw new Error('The dev wallet holds none of the coin, so there is nothing to send');
   const devAta = await S.getAta(dev, mint, info.prog);
   const bal = await balances(s.rpc, rows.map(r => r.address));
-  for (const r of rows) { r.tokenRaw = (bag * BigInt(r.bps) / 10000n).toString(); r.decimals = info.decimals; r.topup = (gasLamports > BigInt(bal[r.address] || 0) ? gasLamports - BigInt(bal[r.address] || 0) : 0n).toString(); r.state = 'buying'; }
+  for (const r of rows) { r.tokenRaw = (bag * BigInt(r.bps) / 10000n).toString(); r.decimals = info.decimals; r.topup = (r.ext ? 0n : gasLamports > BigInt(bal[r.address] || 0) ? gasLamports - BigInt(bal[r.address] || 0) : 0n).toString(); r.state = 'buying'; }
   await save();
   const seed = await seedFor(dev);
   const { value } = await S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }]);
@@ -1375,7 +1375,9 @@ async function runLaunch(msg) {
   for (const x of snipers) if (x.lamports < 1_000_000n) throw new Error('Each sniper wallet needs at least 0.001 SOL to spend');
   const block0 = snipers.slice(0, BLOCK0_MAX), after = snipers.slice(BLOCK0_MAX);
   // Wallets that get a share of the dev's bag (tokens sent from the dev wallet once the coin exists).
-  const shares = (msg.shares || []).filter(x => x.address !== dev && b58.isAddress(x.address)).map(x => ({ address: x.address, bps: Math.round(Number(x.pct) * 100) })).filter(x => x.bps > 0);
+  // ext: an address that isn't one of your wallets (pasted on the launch plan). It gets tokens only: no SOL for fees,
+  // and it stays off the coin dashboard and take profit, since Truth can't sell from it.
+  const shares = (msg.shares || []).filter(x => x.address !== dev && b58.isAddress(x.address)).map(x => ({ address: x.address, bps: Math.round(Number(x.pct) * 100), ext: !!x.ext })).filter(x => x.bps > 0);
   if (new Set(shares.map(x => x.address)).size !== shares.length) throw new Error('A wallet is listed twice');
   if (shares.some(x => snipers.some(y => y.address === x.address))) throw new Error('A wallet can either get a share of the dev bag or buy, not both');
   if (shares.reduce((t, x) => t + x.bps, 0) > 10000) throw new Error('The shares add up to more than 100% of the dev bag');
@@ -1388,7 +1390,7 @@ async function runLaunch(msg) {
 
   const s = await settings();
   const bal = await balances(s.rpc, [dev, ...snipers.map(x => x.address)]);
-  const devNeed = devLamports + tipLamports + DEV_CREATE_RESERVE + BigInt(shares.length) * (SHARE_ATA_RENT + gasLamports);
+  const devNeed = devLamports + tipLamports + DEV_CREATE_RESERVE + BigInt(shares.length) * SHARE_ATA_RENT + BigInt(shares.filter(x => !x.ext).length) * gasLamports;
   if (BigInt(bal[dev]) < devNeed) throw new Error(`The dev wallet needs about ${S.fromRaw(devNeed, 9)} SOL (has ${S.fromRaw(BigInt(bal[dev]), 9)})`);
   for (const x of block0) if (BigInt(bal[x.address]) < x.lamports + RESERVE_LAMPORTS) throw new Error(`${x.address.slice(0, 4)}… needs ${S.fromRaw(x.lamports + RESERVE_LAMPORTS, 9)} SOL for its snipe (has ${S.fromRaw(BigInt(bal[x.address]), 9)}). Block 0 is all-or-nothing, so fix it or untick it.`);
 
@@ -1405,7 +1407,7 @@ async function runLaunch(msg) {
     if (BigInt(bal[x.address]) < x.lamports + RESERVE_LAMPORTS) { row.state = 'skipped'; row.error = `Not enough SOL (has ${S.fromRaw(BigInt(bal[x.address]), 9)})`; }
     job.rows.push(row);
   }
-  for (const x of shares) job.rows.push({ address: x.address, role: 'share', bps: x.bps, lamports: '0', state: 'queued' });
+  for (const x of shares) job.rows.push({ address: x.address, role: 'share', bps: x.bps, lamports: '0', state: 'queued', ...(x.ext ? { ext: true } : {}) });
   const save = () => session.set('job_buy', job);
   await save();
 
@@ -1480,13 +1482,13 @@ async function runLaunch(msg) {
     // Start the coin dashboard before the job is marked done, so the screen (which stops refreshing once the
     // job is done) sees it and opens it.
     if (job.rows[0]?.state === 'bought') {
-      const got = job.rows.filter(r => r.state === 'bought');
+      const got = job.rows.filter(r => r.state === 'bought' && !r.ext);
       try { await cdStart({ mint, symbol, dev, wallets: got.map(r => r.address), costLamports: got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports }); job.dash = true; }
       catch (e) { job.dashError = e.message; }
     }
     job.stage = 'done'; job.done = true; await save(); await logTrade(job);
     if (tpPct > 0 && job.rows[0]?.state === 'bought') {
-      const got = job.rows.filter(r => r.state === 'bought');
+      const got = job.rows.filter(r => r.state === 'bought' && !r.ext);
       const cost = got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports;
       try { await tpStart({ mint, symbol, wallets: got.map(r => r.address), costLamports: cost, targetPct: tpPct }); job.tp = true; await save(); }
       catch (e) { job.tpError = e.message; await save(); }

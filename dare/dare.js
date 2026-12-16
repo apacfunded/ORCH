@@ -46,7 +46,9 @@ let mode = store.get('mode', 'total');        // total = split a SOL amount · p
 let total = store.get('total', '1');
 let pctOf = store.get('pctOf', '50');
 let sellPct = store.get('sellPct', '100');
-let sellMode = store.get('sellMode', 'each');   // each = every wallet sells its own bag · gather = move the bags into one wallet, then one sell
+// "Gather, then one sell" is switched off for now: set GATHER_ON to true to bring the button back.
+const GATHER_ON = false;
+let sellMode = GATHER_ON ? store.get('sellMode', 'each') : 'each';   // each = every wallet sells its own bag · gather = move the bags into one wallet, then one sell
 let gatherTo = store.get('gatherTo', '');
 let fund = store.get('fund', { from: '', kind: 'each', amt: '0.1' });
 let bal = store.get('bal', {});        // address -> lamports (last figures kept so balances show at once)
@@ -638,8 +640,8 @@ function renderSide() {
       <div class="seg" id="segMode">${[['total', 'Split a total'], ['pct', '% of each wallet']].map(([k, l]) => `<button data-m2="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="with"><input id="amt" class="big" type="text" inputmode="decimal" autocomplete="off" value="${esc(mode === 'total' ? total : pctOf)}" aria-label="${mode === 'total' ? 'Total SOL to spend' : 'Percent of each wallet'}"><span class="unit">${mode === 'total' ? 'SOL' : '%'}</span></div>
       <div class="chips">${(mode === 'total' ? ['0.5', '1', '2', '5', '10'] : ['10', '25', '50', '75', '100']).map(x => `<button data-a="${x}">${x}${mode === 'pct' ? '%' : ''}</button>`).join('')}</div>` : `
-      <div class="seg" id="segSell">${[['each', 'Each wallet sells'], ['gather', 'Gather, then one sell']].map(([k, l]) => `<button data-sm="${k}" class="${sellMode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <p class="tlabel" style="margin-top:14px">${sellMode === 'gather' ? 'Sell this much once it is gathered (0 to only gather)' : 'Sell this much of each bag'}</p>
+      ${GATHER_ON ? `<div class="seg" id="segSell">${[['each', 'Each wallet sells'], ['gather', 'Gather, then one sell']].map(([k, l]) => `<button data-sm="${k}" class="${sellMode === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+      <p class="tlabel" style="margin-top:${GATHER_ON ? 14 : 4}px">${sellMode === 'gather' ? 'Sell this much once it is gathered (0 to only gather)' : 'Sell this much of each bag'}</p>
       <div class="with"><input id="amt" class="big" type="text" inputmode="decimal" autocomplete="off" value="${esc(sellPct)}" aria-label="Percent of each bag to sell"><span class="unit">%</span></div>
       <div class="chips">${['10', '25', '50', '75', '100'].map(x => `<button data-a="${x}">${x}%</button>`).join('')}</div>
       ${sellMode === 'gather' ? `<label class="field" style="margin:14px 0 0"><span>Gather into</span><select id="gTo">${[...st.wallets].sort((a, b) => solOf(b.address) - solOf(a.address)).map(w => `<option value="${w.address}" ${w.address === gatherTarget() ? 'selected' : ''}>${esc(w.name)} (${bal[w.address] != null ? f3(solOf(w.address)) : '–'} SOL${bagOf(w.address) > 0n ? ', holds it' : ''})</option>`).join('')}</select></label>` : ''}`}

@@ -1394,10 +1394,20 @@ async function runLaunch(msg) {
   if (BigInt(bal[dev]) < devNeed) throw new Error(`The dev wallet needs about ${S.fromRaw(devNeed, 9)} SOL (has ${S.fromRaw(BigInt(bal[dev]), 9)})`);
   for (const x of block0) if (BigInt(bal[x.address]) < x.lamports + RESERVE_LAMPORTS) throw new Error(`${x.address.slice(0, 4)}… needs ${S.fromRaw(x.lamports + RESERVE_LAMPORTS, 9)} SOL for its snipe (has ${S.fromRaw(BigInt(bal[x.address]), 9)}). Block 0 is all-or-nothing, so fix it or untick it.`);
 
-  // Fresh mint address for the coin.
-  const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
-  const mintSeed = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey)).slice(16);
-  const mint = b58.encode(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
+  // The coin's address: a pasted one (e.g. a vanity CA made on Etch) or a fresh random one.
+  let mintSeed, mint;
+  if (String(msg.mintKey || '').trim()) {
+    let kp;
+    try { kp = await K.keypairFromSecret(msg.mintKey); } catch (e) { throw new Error('Custom CA: ' + e.message); }
+    mintSeed = kp.seed; mint = kp.address;
+    // pump.fun creates the coin at this address, so nothing can live there yet.
+    const used = await S.rpc(s.rpc, 'getAccountInfo', [mint, { encoding: 'base64', commitment: 'confirmed' }]).catch(() => null);
+    if (used?.value) throw new Error(`Custom CA ${mint.slice(0, 4)}…${mint.slice(-4)} is already in use on-chain, so a coin can't be made there. Get a fresh one.`);
+  } else {
+    const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+    mintSeed = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey)).slice(16);
+    mint = b58.encode(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
+  }
 
   const job = { side: 'launch', mint, name, symbol, run: RUN_ID, startedAt: Date.now(), done: false, stage: 'uploading', rows: [] };
   job.rows.push({ address: dev, role: 'dev', lamports: devLamports.toString(), state: 'waiting' });

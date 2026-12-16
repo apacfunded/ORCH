@@ -1,6 +1,7 @@
 import { toRaw, fromRaw, ATA_RENT_LAMPORTS } from './lib/solana.js';
 import { isAddress } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
+import { keypairFromSecret } from './lib/keys.js';
 import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=3';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
@@ -1716,7 +1717,7 @@ function wireTp() {
 // Only the dev wallet buys in block 0, inside the create. After the coin exists, Truth can (a) send shares of
 // the dev's bag to other wallets and (b) have other wallets buy right after. The plan is saved in this browser.
 const LAUNCH_KEEP = ['dev', 'name', 'symbol', 'desc', 'twitter', 'telegram', 'website', 'devBuy', 'tip', 'tp', 'gas', 'rows', 'order', 'qN', 'qPct', 'qSpread', 'toAddr', 'toPct'];
-const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '0.003', tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', toAddr: '', toPct: '50', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
+const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '0.003', tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', toAddr: '', toPct: '50', mintKey: '', mintAddr: '', mintErr: '', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
 const saveLaunch = () => store.set('launchPlan', Object.fromEntries(LAUNCH_KEEP.map(k => [k, launch[k]])));
 const solOk = (x) => /^\d*\.?\d+$/.test(String(x || '').trim()) && Number(x) > 0;
 // Share of supply a first buy of `sol` gets on a fresh pump.fun curve (30 SOL / 1.073B virtual reserves, ~1% fee).
@@ -1774,6 +1775,8 @@ function launchPlan() {
   const devNeed = devBuy + (solOk(launch.tip) ? Number(launch.tip) : 0) + 0.03 + shares.length * 0.0022 + shares.filter(r => !r.ext).length * gas;
   const devHas = have(launch.dev) != null ? Number(have(launch.dev)) / 1e9 : null;
   const formErr = !launch.image ? 'Add an image' : !launch.name.trim() ? 'Add a name' : !launch.symbol.trim() ? 'Add a ticker'
+    : launch.mintKey.trim() && launch.mintErr ? launch.mintErr
+    : launch.mintKey.trim() && !launch.mintAddr ? 'Checking the custom CA…'
     : !launch.dev ? 'Pick a dev wallet' : !/^\d*\.?\d*$/.test(launch.devBuy || '0') ? 'Dev buy must be a number'
     : !(Number(launch.tip) >= 0.001) ? 'Jito tip must be at least 0.001 SOL'
     : String(launch.tp || '').trim() && !(Number(launch.tp) > 0) ? 'Take profit must be a percent above 0'
@@ -1799,7 +1802,7 @@ function viewBundleLaunch(v) {
       ${bundleHead('Launch plan')}
       <div class="coinline" style="margin-top:4px"><img src="${esc(launch.image)}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover"><b>${esc(launch.name)}</b><span class="muted">$${esc(sym)}</span></div>
       <div class="lp-steps">
-        ${step(1, `Create $${esc(sym)} + dev buy`, `${esc(nameOf(launch.dev))} buys ${p.devBuy} SOL ≈ ${pc(p.bagPct)} of supply. Block 0, only the dev.`)}
+        ${step(1, `Create $${esc(sym)} + dev buy`, `${esc(nameOf(launch.dev))} buys ${p.devBuy} SOL ≈ ${pc(p.bagPct)} of supply. Block 0, only the dev.${launch.mintAddr ? ` Coin address: <span class="mono">${esc(launch.mintAddr)}</span>` : ''}`)}
         ${p.buys.length ? step(2, p.buys.length === 1 ? '1 wallet buys right after' : `${p.buys.length} wallets buy right after`, `${p.buyTotal.toFixed(3)} SOL total, sent the moment the create lands.`) : ''}
         ${p.shares.length ? step(p.buys.length ? 3 : 2, `Send ${p.sharePct.toFixed(1)}% of the dev bag to ${plural(p.shares.length, 'wallet')}`, `≈ ${pc(p.bagPct * p.sharePct / 100)} of supply moves out. Dev keeps ≈ ${pc(p.bagPct * (100 - p.sharePct) / 100)}. ${p.shares.some(r => !r.ext) ? `Each of your wallets is topped up to ${p.gas} SOL for fees.` : ''}${p.shares.some(r => r.ext) ? ` ${plural(p.shares.filter(r => r.ext).length, 'pasted address', 'pasted addresses')} get tokens only.` : ''}`) : ''}
         ${step(1 + (p.buys.length ? 1 : 0) + (p.shares.length ? 1 : 0) + 1, 'Coin dashboard opens', `Live chart, profit and sell buttons for every wallet.${String(launch.tp || '').trim() ? ` Take profit sells everything at +${esc(launch.tp)}%.` : ''}`)}
@@ -1823,9 +1826,9 @@ function viewBundleLaunch(v) {
       if (launch.busy) return;
       launch.busy = true; $('#go').disabled = true; $('#go').textContent = 'Uploading…';
       try {
-        await send({ type: 'launchRun', dev: launch.dev, name: launch.name.trim(), symbol: launch.symbol.trim(), description: launch.desc, twitter: launch.twitter.trim(), telegram: launch.telegram.trim(), website: launch.website.trim(), image: launch.image, devBuySol: launch.devBuy || '0', tipSol: launch.tip, takeProfitPct: String(launch.tp || '').trim(), gasSol: launch.gas || '0',
+        await send({ type: 'launchRun', mintKey: launch.mintKey.trim() || undefined, dev: launch.dev, name: launch.name.trim(), symbol: launch.symbol.trim(), description: launch.desc, twitter: launch.twitter.trim(), telegram: launch.telegram.trim(), website: launch.website.trim(), image: launch.image, devBuySol: launch.devBuy || '0', tipSol: launch.tip, takeProfitPct: String(launch.tp || '').trim(), gasSol: launch.gas || '0',
           snipers: p.buys.map(r => ({ address: r.address, sol: r.amt })), shares: p.shares.map(r => ({ address: r.address, pct: r.amt, ...(r.ext ? { ext: true } : {}) })) });
-        launch.busy = false; launch.stage = 'form'; await refresh();
+        launch.busy = false; launch.stage = 'form'; launch.mintKey = launch.mintAddr = ''; await refresh();
       } catch (e) { launch.busy = false; render(); const el = $('#err'); if (el) el.textContent = e.message; }
     });
     return;
@@ -1850,6 +1853,8 @@ function viewBundleLaunch(v) {
       <label class="field"><span class="lbl">Website</span><input id="lWeb" value="${esc(launch.website)}" placeholder="Optional" autocomplete="off"></label>
     </div>
     <label class="field"><span class="lbl">Telegram</span><input id="lTg" value="${esc(launch.telegram)}" placeholder="Optional" autocomplete="off"></label>
+    <label class="field"><span class="lbl">Custom CA (optional) · paste its private key, e.g. from Etch</span><input id="lMint" type="password" class="mono" value="${esc(launch.mintKey)}" placeholder="Leave empty for a random address" spellcheck="false" autocomplete="off"></label>
+    <p class="hint" id="lMintMsg" style="margin-top:4px">${launch.mintKey.trim() ? (launch.mintErr ? `<span style="color:var(--loss)">${esc(launch.mintErr)}</span>` : launch.mintAddr ? `The coin will be at <b class="mono">${esc(launch.mintAddr)}</b>` : 'Checking…') : 'The coin gets the address of this key instead of a random one. The key is only used to create the coin and isn\'t saved.'}</p>
 
     <h3 class="sec" style="margin-top:20px">2 · Dev wallet</h3>
     <label class="field"><span class="lbl">Launches the coin and makes the only block 0 buy</span>
@@ -1906,6 +1911,12 @@ function viewBundleLaunch(v) {
   for (const k of ['qN', 'qPct', 'qSpread', 'newN', 'newPw']) on('#' + k, 'input', (e) => { launch[k] = e.target.value.trim(); if (k !== 'newPw') saveLaunch(); });
   wireTp();
   on('#lDev', 'change', (e) => { launch.dev = e.target.value; delete launch.rows[launch.dev]; saveLaunch(); render(); });
+  // Custom CA: read the address from the pasted key right away. Kept in memory only, never saved to storage.
+  on('#lMint', 'input', async (e) => {
+    const v = e.target.value.trim(); launch.mintKey = v; launch.mintAddr = ''; launch.mintErr = '';
+    if (v) { try { launch.mintAddr = (await keypairFromSecret(v)).address; } catch (err) { launch.mintErr = 'Custom CA: ' + (/JSON|base58|character/i.test(err.message) ? 'that isn\'t a private key' : err.message); } }
+    if (launch.mintKey === v) soon();
+  });
   on('#lImg', 'change', (e) => {
     const f = e.target.files?.[0]; if (!f) return;
     if (f.size > 3_000_000) { toast('Image is too big (keep it under 3 MB)'); return; }

@@ -775,7 +775,7 @@ function hushOrderHtml(o) {
       <span class="grow trunc">${esc(o.names?.[r.address] || nameOf(r.address) || short(r.address))}</span>
       <b class="num">${r.sol ? '~' + fmtNum(r.sol, 4) + ' SOL' : ''}</b>
       <span class="hush-when">${hk(r.status) === 'scheduled' && r.at && hushLeft(r.at) ? 'in ' + hushLeft(r.at) : fmtDelay(r.delay)}</span>
-      ${hushPill(r.status)}
+      ${waiting ? '<span class="pill">Waits for deposit</span>' : hushPill(r.status)}
       ${funded && hk(r.status) === 'scheduled' ? `<button class="btn sm" data-hnow="${esc(r.id)}" ${hush.sending[r.id] ? 'disabled' : ''}>${hush.sending[r.id] ? '…' : 'Send now'}</button>` : ''}
       ${r.hash ? `<a class="link muted" href="${esc(r.hash)}" target="_blank" rel="noopener">${I.ext}</a>` : ''}</div>`).join('')}</div>` : ''}
     ${o.track ? `<p class="hint" style="margin:var(--s2) 0 0"><a class="link muted" href="${esc(o.track)}" target="_blank" rel="noopener">Track on Husher ${I.ext}</a></p>` : ''}

@@ -106,6 +106,24 @@ h2{font-size:clamp(30px,4.6vw,52px);margin:10px 0 14px}
 .empty h3{font-size:24px;margin-bottom:8px}
 .empty p{color:var(--mute);margin-bottom:20px}
 
+
+/* discover */
+.games{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:28px}
+.game{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;text-align:left;display:flex;flex-direction:column;transition:transform .2s,border-color .2s}
+.game:hover{transform:translateY(-5px);border-color:var(--gold)}
+.art{height:112px;position:relative;overflow:hidden;background:var(--c)}
+.art i{position:absolute;border-radius:6px;background:rgba(11,11,30,.28)}
+.art i:nth-child(1){width:44px;height:44px;left:14px;bottom:-10px}
+.art i:nth-child(2){width:30px;height:30px;left:66px;bottom:22px;background:rgba(255,255,255,.3)}
+.art i:nth-child(3){width:56px;height:56px;right:-12px;top:-14px}
+.art b{position:absolute;right:12px;bottom:8px;font-family:"Chakra Petch";font-weight:600;font-size:40px;line-height:1;color:rgba(11,11,30,.55)}
+.game:hover .art i:nth-child(2){animation:bob 1s infinite}
+.ginfo{padding:14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.ginfo strong{font-family:"Chakra Petch";font-weight:600;font-size:17px}
+.ginfo span{font-size:13px;color:var(--mute)}
+.ginfo em{font-style:normal;margin-top:10px;font-size:14px;font-weight:500;color:var(--gold)}
+@media(max-width:960px){.games{grid-template-columns:repeat(2,1fr)}}
+
 /* claim */
 .claim{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
 .list{list-style:none;margin-top:24px;display:grid;gap:12px}
@@ -164,7 +182,7 @@ footer{border-top:1px solid var(--line);padding:48px 0 0;overflow:hidden}
     <a class="logo" href="#top" aria-label="RobloxAi home"><span class="mark"><i></i><i></i></span>RobloxAi</a>
     <nav aria-label="Main">
       <a href="#how">How it works</a>
-      <a href="#explore">Explore</a>
+      <a href="#explore">Discover</a>
       <a href="#claim">Claim fees</a>
       <a href="#faq">FAQ</a>
     </nav>
@@ -232,8 +250,12 @@ footer{border-top:1px solid var(--line);padding:48px 0 0;overflow:hidden}
 
 <section id="explore">
   <div class="wrap">
-    <p class="eyebrow rv">Explore</p>
-    <h2 class="rv">Game coins</h2>
+    <p class="eyebrow rv">Discover</p>
+    <h2 class="rv">Pick a game. Launch its coin.</h2>
+    <p class="sub rv">Popular games with no coin yet. Tap one to draft its coin, or paste any other game link.</p>
+    <div class="games" id="games"></div>
+
+    <h2 class="rv" style="margin-top:72px">Game coins</h2>
     <div class="tabs rv" role="tablist">
       <button class="tab" role="tab" aria-selected="true">New</button>
       <button class="tab" role="tab" aria-selected="false">Top fees paid</button>
@@ -336,6 +358,31 @@ $('#launch').onclick=()=>toast('Launching opens when RobloxAi goes live.');
 $('#navLaunch').onclick=()=>setTimeout(()=>$('#link').focus(),300);
 $('#claimForm').onsubmit=e=>{e.preventDefault();toast(parse($('#claimLink').value)?'No coin exists for that game yet.':'Add a game link with its ID to check.')};
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===t))});
+
+
+/* discover: example games (no coins exist yet) */
+const GAMES=[
+ ['Adopt Me','920587237','Pets and trading','#ff3dd0'],
+ ['Brookhaven RP','4924922222','Town roleplay','#5dfc9b'],
+ ['Blox Fruits','2753915549','Pirate adventure','#ffd23f'],
+ ['Tower of Hell','1962086868','Obstacle tower','#ff7a3d'],
+ ['Murder Mystery 2','142823291','Social deduction','#e0344a'],
+ ['Jailbreak','606849621','Cops and robbers','#4d9bff'],
+ ['Royale High','735030788','Fantasy school','#b98cff'],
+ ['Bee Swarm Simulator','1537690962','Honey grinding','#ffb52e']
+];
+const gw=$('#games');
+GAMES.forEach(([n,id,tag,c])=>{
+  const b=document.createElement('button');b.className='game rv';b.type='button';
+  const art=document.createElement('div');art.className='art';art.style.setProperty('--c',c);
+  art.innerHTML='<i></i><i></i><i></i>';
+  const ini=document.createElement('b');ini.textContent=n.split(' ').map(w=>w[0]).join('').slice(0,3);art.appendChild(ini);
+  const info=document.createElement('div');info.className='ginfo';
+  [['strong',n],['span',tag+' · no coin yet'],['em','Launch its coin →']].forEach(([t,x])=>{const e=document.createElement(t);e.textContent=x;info.appendChild(e)});
+  b.append(art,info);
+  b.onclick=()=>{$('#link').value='https://www.roblox.com/games/'+id+'/'+n.replace(/ /g,'-');scrollTo({top:0,behavior:reduce?'auto':'smooth'});build()};
+  gw.appendChild(b);
+});
 
 /* hourly clock */
 function tick(){

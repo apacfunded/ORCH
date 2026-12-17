@@ -63,7 +63,7 @@ section{padding:110px 0;border-top:1px solid var(--line)}
 section.first{border-top:0;padding:70px 0 90px}
 .eyebrow{font-family:var(--mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:500;margin-bottom:14px}
 h1,h2,h3{font-family:var(--mono);letter-spacing:-.02em}
-h1{font-size:clamp(34px,3.9vw,50px);line-height:1.04;font-weight:800}
+h1{font-size:clamp(32px,3.5vw,46px);line-height:1.04;font-weight:800}
 h2{font-size:clamp(32px,4vw,48px);line-height:1.05;font-weight:800;max-width:720px}
 h3{font-size:18px;font-weight:700}
 .lead{color:var(--ink2);font-size:17px;max-width:620px;margin-top:14px}
@@ -879,7 +879,7 @@ const secs=$$('main section');
 const onScroll=()=>{const h=document.documentElement,max=h.scrollHeight-h.clientHeight,p=max>0?h.scrollTop/max:0;$('#prog').style.width=(p*100)+'%';
   const tag=$('#progTag');let name='Start';secs.forEach(s=>{if(s.getBoundingClientRect().top<140)name=s.dataset.name||name});
   tag.innerHTML=`${name}<span>${Math.round(p*100)}%</span>`;tag.style.left=Math.min(Math.max(p*100,4),96)+'%';
-  const id=[...secs].filter(s=>s.id&&s.getBoundingClientRect().top<160).pop();$$('nav.primary a').forEach(a=>a.classList.toggle('on',id&&a.dataset.s===id.id))};
+  const id=[...secs].filter(s=>s.id&&s.getBoundingClientRect().top<160).pop();$$('nav.primary a').forEach(a=>a.classList.toggle('on',!!(id&&a.dataset.s===id.id)))};
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 $('#menuBtn').onclick=()=>$('#mnav').classList.toggle('open');$$('#mnav a').forEach(a=>a.onclick=()=>$('#mnav').classList.remove('open'));
 </script>

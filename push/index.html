@@ -146,6 +146,7 @@
 
   const $ = (id) => document.getElementById(id);
   const WINDOW = 60000;
+  const TEST = /[?&]test\b/.test(location.search);   // private sandbox clock for trying it out
 
   // links
   if (CA) {
@@ -258,7 +259,7 @@
     cid = Array.from(a, (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
     store.set('push_cid', cid);
   }
-  try { me = JSON.parse(store.get('push_me') || 'null'); } catch (e) { me = null; }
+  try { me = JSON.parse(store.get(TEST ? 'push_me_t' : 'push_me') || 'null'); } catch (e) { me = null; }
   $('name').value = store.get('push_name') || '';
 
   let S = null, offset = 0, lastOk = 0, busy = false, polls = 0, topN = -1, flashUntil = 0;
@@ -268,7 +269,7 @@
     if (!s || typeof s.count !== 'number') return;
     lastOk = Date.now();
     if (S && s.round === S.round && (s.count < S.count || (S.dead && !s.dead))) { if (personal) S.online = Math.max(1, s.online || 0); return; }
-    if ('you' in s) { me = s.you || null; store.set('push_me', JSON.stringify(me)); }
+    if ('you' in s) { me = s.you || null; store.set(TEST ? 'push_me_t' : 'push_me', JSON.stringify(me)); }
     const online = Math.max(1, s.online || 0);
     S = s; S.online = online;
     renderFeed();
@@ -279,7 +280,7 @@
     const personal = polls++ % 4 === 0;
     const t0 = Date.now();
     try {
-      const r = await fetch(API + (personal ? '?c=' + cid : ''), { cache: 'no-store' });
+      const r = await fetch(API + (TEST ? '?test=1' : '') + (personal ? (TEST ? '&' : '?') + 'c=' + cid : ''), { cache: 'no-store' });
       const j = await r.json();
       const t1 = Date.now();
       if (personal && j.now) offset = j.now - (t0 + t1) / 2;
@@ -288,12 +289,12 @@
   }
 
   async function push() {
-    if (busy || me || !S || S.dead) return;
+    if (busy || me || !S || S.dead || !S.live) return;
     busy = true; $('btn').disabled = true;
     drawButton(true); flashUntil = Date.now() + 260;
     const name = $('name').value.trim().slice(0, 16); store.set('push_name', name);
     try {
-      const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ c: cid, name }) });
+      const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ c: cid, name, test: TEST }) });
       const j = await r.json();
       if (r.ok) apply(j, true);
       else { if (j.state) apply(j.state, true); note = j.error === 'limit' ? 'too many pushes from this network.' : j.error === 'over' ? '' : j.error === 'already' ? '' : 'that did not go through. try again.'; noteUntil = Date.now() + 5000; }
@@ -324,12 +325,13 @@
     const t = Date.now();
     const liveOn = lastOk && t - lastOk < 9000;
     $('live').classList.toggle('off', !liveOn);
-    $('liveText').textContent = liveOn ? (S && S.dead ? 'ENDED' : 'LIVE') : (lastOk ? 'RECONNECTING' : 'CONNECTING');
+    $('liveText').textContent = liveOn ? (S && !S.live ? 'PRE-LAUNCH' : S && S.dead ? 'ENDED' : TEST ? 'TEST' : 'LIVE') : (lastOk ? 'RECONNECTING' : 'CONNECTING');
     document.querySelectorAll('#feed [data-t]').forEach((el) => { el.textContent = ago(+el.dataset.t); });
 
     let secs = 60, status = '> connecting...', sub = 'everyone can push once.', canPush = false, over = false;
     if (S) {
-      if (S.dead) { secs = 0; over = true; status = '> the clock hit zero.'; sub = `it lasted ${dur(S.deadAt - S.startedAt)} and ${S.count} push${S.count === 1 ? '' : 'es'}.`; }
+      if (!S.live) { secs = 60; status = '> status: not live yet'; sub = 'the clock starts at launch.'; }
+      else if (S.dead) { secs = 0; over = true; status = '> the clock hit zero.'; sub = `it lasted ${dur(S.deadAt - S.startedAt)} and ${S.count} push${S.count === 1 ? '' : 'es'}.`; }
       else if (!S.lastPress) { secs = 60; status = me ? '> status: pushed' : '> status: not pushed'; sub = 'the clock starts on the first push.'; canPush = !me; }
       else {
         const rem = WINDOW - (now() - S.lastPress);
@@ -338,7 +340,7 @@
         else if (me) { status = `> status: pushed at ${me.at}s`; sub = `you were push #${me.n}. that was your one.`; }
         else { status = '> status: not pushed'; canPush = true; }
       }
-      if (me && S.dead) status = '> the clock hit zero.';
+      if (TEST) sub = 'test mode. ' + (S.dead ? 'resets itself in a few seconds.' : sub);
       $('sCount').textContent = S.count;
       $('sOnline').textContent = S.online;
       $('sLow').textContent = S.lowest == null ? '\u2014' : S.lowest + 's';
@@ -353,9 +355,9 @@
     if ($('sub').textContent !== sub) $('sub').textContent = sub;
     const btn = $('btn');
     btn.disabled = !canPush || busy;
-    btn.classList.toggle('done', !!me || over);
-    $('name').hidden = !!me || over;
-    const wantDown = !!me || over || t < flashUntil;
+    btn.classList.toggle('done', !!me || over || (!!S && !S.live));
+    $('name').hidden = !!me || over || (!!S && !S.live);
+    const wantDown = (!!me && !!S && S.live) || over || t < flashUntil;
     if (wantDown !== artDown) { artDown = wantDown; drawButton(wantDown); }
   }
 

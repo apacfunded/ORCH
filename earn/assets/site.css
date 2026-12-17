@@ -244,12 +244,18 @@ input[type=text]:focus,textarea:focus{outline:2px solid var(--violet);outline-of
 .pcard:hover{transform:translateY(-3px);border-color:var(--violet)}
 .pcard:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
 .pimg{aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--bg2);transition:border-radius .3s}
-.pimg img{width:100%;height:100%;object-fit:cover}
+.pimg{position:relative}
+.pimg::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(154,125,255,.14) 50%,transparent 70%) var(--bg2);background-size:200% 100%;animation:shim 1.4s linear infinite}
+.pimg.ok::before{display:none}
+.pimg.bad::before{animation:none;content:"Image didn't load";display:grid;place-items:center;font:400 12px var(--mono);color:var(--dim)}
+@keyframes shim{to{background-position:-200% 0}}
+.pimg img{position:relative;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}
+.pimg.ok img{opacity:1}
 .pgrid.round .pimg{border-radius:50%}
 .pmeta{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--mute);min-height:24px}
 .pmeta b{font:500 13px/1 var(--mono);color:var(--ink);background:var(--raise);border:1px solid var(--line2);border-radius:8px;padding:6px 8px}
 .pmeta span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pmeta i{font-style:normal;color:var(--green-t)}
+.pmeta i{font:500 11px/1 var(--mono);font-style:normal;color:#06150e;background:var(--green-t);border-radius:6px;padding:4px 6px}
 .lb{position:fixed;inset:5vh 5vw;z-index:80;background:var(--bg2);border:1px solid var(--line2);border-radius:20px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;padding:24px;opacity:0;pointer-events:none;transform:scale(.98);transition:opacity .2s,transform .2s;overflow:auto}
 .lb.on{opacity:1;pointer-events:auto;transform:none}
 .lb .x{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);cursor:pointer;font-size:18px;z-index:2}

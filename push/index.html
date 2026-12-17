@@ -268,6 +268,7 @@
   function apply(s, personal) {
     if (!s || typeof s.count !== 'number') return;
     lastOk = Date.now();
+    if (!s.live) Object.assign(s, { count: 0, recent: [], lowest: null, startedAt: 0, lastPress: 0, dead: false, deadAt: 0 });   // nothing counts before launch
     if (S && s.round === S.round && (s.count < S.count || (S.dead && !s.dead))) { if (personal) S.online = Math.max(1, s.online || 0); return; }
     if ('you' in s) { me = s.you || null; store.set(TEST ? 'push_me_t' : 'push_me', JSON.stringify(me)); }
     const online = Math.max(1, s.online || 0);

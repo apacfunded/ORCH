@@ -14,7 +14,7 @@ const prov=()=>window.phantom&&window.phantom.solana||window.solana||window.back
 const tierOf=b=>{let t=null;T.forEach(x=>{if(b>=x.min)t=x});return t};
 async function balance(w){
   if(!CFG.TOKEN_CA)return null;
-  try{const r=await fetch(CFG.RPC_URL||'https://api.mainnet-beta.solana.com',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTokenAccountsByOwner',params:[w,{mint:CFG.TOKEN_CA},{encoding:'jsonParsed'}]})}).then(r=>r.json());
+  try{const r=await fetch(CFG.RPC_URL||'https://api.mainnet-beta.solana.com',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTokenAccountsByOwner',params:[w,{mint:CFG.TOKEN_CA},{encoding:'jsonParsed'}]})}).then(r=>r.json());
     return r.result.value.reduce((a,x)=>a+(x.account.data.parsed.info.tokenAmount.uiAmount||0),0)}catch(_){return null}}
 const msg=()=>`Capital free funded account claim\nWallet: ${st.wallet}\nSnapshot: ${snapTxt()}\nTier at signing: ${st.tier?st.tier.n:'set at snapshot'}\n\nSigning is free. It moves no funds and approves no transaction.`;
 function steps(){$$('.cl-step',root).forEach((el,i)=>{el.classList.toggle('on',i+1===Math.min(st.step,3));el.classList.toggle('done',i+1<st.step)})}
@@ -45,10 +45,17 @@ async function connect(){const p=prov();if(!p){toast('No Solana wallet found. In
   try{const btn=$('#cl-connect');btn.textContent='Connecting…';const r=await p.connect();st.wallet=(r&&r.publicKey||p.publicKey).toString();
     st.bal=await balance(st.wallet);st.tier=st.bal==null?null:tierOf(st.bal);st.step=2;view()}
   catch(_){toast('Wallet connection was cancelled.');view()}}
+const API='https://capital-claims-aislopv1-8230.vercel.app/api/claim';
+function save(){try{localStorage.setItem(KEY,JSON.stringify({wallet:st.wallet,bal:st.bal,tier:st.tier,sig:st.sig,m:st.m,sent:!!st.sent,snap:snapTxt()}))}catch(_){}}
+async function submit(){if(!st.sig||!st.m||st.sent)return true;
+  try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({wallet:st.wallet,message:st.m,signature:st.sig})});const j=await r.json();if(j&&j.ok){st.sent=true;save();return true}}catch(_){}
+  return false}
 async function sign(){const p=prov();if(!p||!p.signMessage){toast('This wallet cannot sign messages. Try Phantom or Solflare.');return}
-  try{$('#cl-sign').textContent='Check your wallet…';const r=await p.signMessage(new TextEncoder().encode(msg()),'utf8');st.sig=b58(r.signature||r);st.step=4;
-    try{localStorage.setItem(KEY,JSON.stringify({wallet:st.wallet,bal:st.bal,tier:st.tier,sig:st.sig,snap:snapTxt()}))}catch(_){}
-    view();toast('Claim signed.')}
-  catch(_){toast('Signing was cancelled. Nothing was claimed.');view()}}
+  let r;const m=msg();
+  try{$('#cl-sign').textContent='Check your wallet…';r=await p.signMessage(new TextEncoder().encode(m),'utf8')}
+  catch(_){toast('Signing was cancelled. Nothing was claimed.');view();return}
+  st.sig=b58(r.signature||r);st.m=m;st.sent=false;st.step=4;save();view();
+  toast(await submit()?'Claim signed and recorded.':'Claim signed. We could not record it yet, so it will retry when you reopen this page.')}
+if(st.step===4&&!st.sent)submit();
 view();
 })();

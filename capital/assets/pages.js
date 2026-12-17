@@ -33,14 +33,14 @@ if($('#bag')){
 // ---- pool
 if($('#feed')){
   let pool=1284500;const pb=$('#poolBal'),paint=()=>pb.textContent='$'+Math.round(pool).toLocaleString('en-US');paint();
-  CapAPI.listCoins({limit:40}).then(({items})=>{
+  CapAPI.listMarkets({limit:40}).then(({items})=>{const W=CapAPI.helpers.wallets;
     const add=init=>{const c=items[Math.floor(Math.random()*items.length)],amt=Math.round(400+Math.random()*Math.random()*9000),li=document.createElement('li');
-      li.innerHTML=`<span class="mono" style="color:var(--mute)">${short(c.creator)}</span><span class="tag" style="display:inline-flex;gap:6px;align-items:center">${Cap.icon(c,16)}${c.ticker}</span><span class="up mono">+$${amt.toLocaleString('en-US')}</span>`;
+      li.innerHTML=`<span class="mono" style="color:var(--mute)">${short(W[Math.floor(Math.random()*W.length)])}</span><span class="tag" style="display:inline-flex;gap:6px;align-items:center">${Cap.icon(c,16)}${c.ticker}</span><span class="up mono">+$${amt.toLocaleString('en-US')}</span>`;
       $('#feed').prepend(li);while($('#feed').children.length>7)$('#feed').lastChild.remove();if(!init){pool-=amt;paint()}};
     for(let i=0;i<7;i++)add(true);
     if(!reduce){setInterval(()=>add(false),3400);setInterval(()=>{pool+=Math.round(60+Math.random()*900);paint()},1500)}
     const mixes=[[20,25,55],[70,20,10],[10,30,60],[40,50,10],[55,35,10],[0,40,60]],paid=[61240,48910,39505,31870,27330,22145],acct=['Two-Step','One-Step','Instant','Two-Step','One-Step','One-Step'],wr=[61.2,57.8,54.1,59.6,52.3,49.9];
-    $('#lb').innerHTML=`<div class="lb-row h"><span>#</span><span>Trader</span><span>Paid out</span><span>Mix</span><span class="hs">Account</span><span class="hs">Win rate</span></div>`+paid.map((p,i)=>`<div class="lb-row"><span style="color:var(--dim)">${i+1}</span><span>${short(items[i].creator)}</span><span class="up">$${p.toLocaleString('en-US')}</span><span><span class="mix"><i style="width:${mixes[i][0]}%;background:var(--stock)"></i><i style="width:${mixes[i][1]}%;background:var(--crypto)"></i><i style="width:${mixes[i][2]}%;background:var(--meme)"></i></span></span><span class="hs" style="color:var(--mute)">${acct[i]}</span><span class="hs">${wr[i]}%</span></div>`).join('');
+    $('#lb').innerHTML=`<div class="lb-row h"><span>#</span><span>Trader</span><span>Paid out</span><span>Mix</span><span class="hs">Account</span><span class="hs">Win rate</span></div>`+paid.map((p,i)=>`<div class="lb-row"><span style="color:var(--dim)">${i+1}</span><span>${short(W[i])}</span><span class="up">$${p.toLocaleString('en-US')}</span><span><span class="mix"><i style="width:${mixes[i][0]}%;background:var(--stock)"></i><i style="width:${mixes[i][1]}%;background:var(--crypto)"></i><i style="width:${mixes[i][2]}%;background:var(--meme)"></i></span></span><span class="hs" style="color:var(--mute)">${acct[i]}</span><span class="hs">${wr[i]}%</span></div>`).join('');
   });
 }
 })();

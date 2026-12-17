@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDLE: earn with your AI plan, or pay less for one</title>
+<meta name="description" content="IDLE is the idle inference network. Get paid for the hours your ChatGPT plan sits unused, or buy official AI plans below list.">
+<meta name="theme-color" content="#F4F5F9">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F5F9;--card:#fff;--ink:#0d0f14;--ink2:#4b5163;--ink3:#8a90a2;--line:#e3e5ee;--line2:#d4d7e3;
+  --blue:#3044F5;--blue2:#5566ff;--blueSoft:#eceefe;--green:#0c9a55;--greenSoft:#ddf3e7;--amber:#b5650b;--amberSoft:#fbeedd;
+  --mono:"JetBrains Mono",ui-monospace,monospace;--sans:"Rubik",system-ui,sans-serif;
+  --r:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+.wrap{max-width:1140px;margin:0 auto;padding:0 24px}
+.mono{font-family:var(--mono)}
+/* grid bg */
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background-image:linear-gradient(#e9ebf2 1px,transparent 1px),linear-gradient(90deg,#e9ebf2 1px,transparent 1px);background-size:64px 64px;opacity:.55;mask-image:linear-gradient(#000,transparent 70%)}
+/* top banner */
+.topbar{background:var(--blue);color:#fff;text-align:center;font-size:14px;font-weight:600;padding:8px 12px;display:flex;justify-content:center;align-items:center;gap:10px}
+.topbar .pill{border:1.5px solid #fff;border-radius:99px;padding:0 8px;font-family:var(--mono);font-size:11px;font-weight:800;letter-spacing:.06em}
+.topbar:hover .arr{transform:translate(2px,-2px)}
+.arr{display:inline-block;transition:transform .2s}
+/* header */
+header{position:sticky;top:0;z-index:50;background:rgba(244,245,249,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px dashed var(--line2)}
+header .wrap{display:flex;align-items:center;height:64px;gap:28px}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-weight:800;font-size:18px;letter-spacing:.02em}
+.logo svg{width:28px;height:28px}
+nav.primary{display:flex;gap:22px;font-size:15px;color:var(--ink2)}
+nav.primary a{position:relative;padding:4px 0;transition:color .2s}
+nav.primary a:hover,nav.primary a.on{color:var(--ink)}
+nav.primary a.on:after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:2px;background:var(--blue);border-radius:2px}
+.hdr-cta{margin-left:auto;display:flex;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;font-weight:600;font-size:15px;padding:10px 16px;transition:transform .15s,box-shadow .2s,background .2s;white-space:nowrap}
+.btn:active{transform:translateY(1px)}
+.btn-blue{background:var(--blue);color:#fff;box-shadow:0 8px 22px -8px rgba(48,68,245,.65),inset 0 -2px 0 rgba(0,0,0,.15)}
+.btn-blue:hover{background:#2537e8;box-shadow:0 12px 28px -8px rgba(48,68,245,.75)}
+.btn-ghost{background:#fff;border:1px solid var(--line2);color:var(--ink)}
+.btn-ghost:hover{border-color:#b9bdcc}
+.btn-lg{padding:16px 24px;font-size:17px;border-radius:12px}
+.btn .arr{transition:transform .2s}.btn:hover .arr{transform:translateX(3px)}
+.menu-btn{display:none;margin-left:auto;width:40px;height:40px;border:1px solid var(--line2);border-radius:10px;background:#fff;align-items:center;justify-content:center}
+/* progress */
+.prog{position:absolute;left:0;bottom:-2px;height:3px;background:var(--blue);width:0;transition:width .1s linear}
+.prog-tag{position:absolute;top:calc(100% + 4px);transform:translateX(-50%);background:var(--blue);color:#fff;font-family:var(--mono);font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:6px;white-space:nowrap;transition:left .1s linear}
+.prog-tag span{opacity:.75;font-weight:500;margin-left:6px}
+/* mobile nav */
+.mnav{display:none;position:fixed;inset:64px 0 auto 0;background:#fff;border-bottom:1px solid var(--line);padding:12px 24px 20px;z-index:49;flex-direction:column;gap:4px}
+.mnav a{padding:10px 0;border-bottom:1px solid var(--line);font-weight:500}
+.mnav.open{display:flex}
+/* sections */
+section{padding:110px 0;border-top:1px solid var(--line)}
+section.first{border-top:0;padding:70px 0 90px}
+.eyebrow{font-family:var(--mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:500;margin-bottom:14px}
+h1,h2,h3{font-family:var(--mono);letter-spacing:-.02em}
+h1{font-size:clamp(34px,3.9vw,50px);line-height:1.04;font-weight:800}
+h2{font-size:clamp(32px,4vw,48px);line-height:1.05;font-weight:800;max-width:720px}
+h3{font-size:18px;font-weight:700}
+.lead{color:var(--ink2);font-size:17px;max-width:620px;margin-top:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.sec-head{margin-bottom:44px}
+/* word reveal */
+.words .w{display:inline-block;opacity:0;transform:translateY(.45em);filter:blur(4px);transition:opacity .55s,transform .55s cubic-bezier(.2,.8,.2,1),filter .55s}
+.words.in .w{opacity:1;transform:none;filter:none}
+.rv{opacity:0;transform:translateY(22px);transition:opacity .7s,transform .7s cubic-bezier(.2,.8,.2,1)}
+.rv.in{opacity:1;transform:none}
+/* hero */
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line2);border-radius:99px;padding:4px 14px 4px 4px;font-size:14px;color:var(--ink2)}
+.chip b{background:var(--green);color:#fff;font-family:var(--mono);font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;letter-spacing:.04em}
+.tabs{display:inline-flex;background:#fff;border:1px solid var(--line2);border-radius:14px;padding:5px;margin:22px 0 24px}
+.tabs button{padding:10px 18px;border-radius:10px;font-weight:500;font-size:15px;color:var(--ink2);transition:background .25s,color .25s}
+.tabs button.on{background:var(--ink);color:#fff}
+.hl{color:var(--blue);background:var(--blueSoft);border-bottom:3px solid var(--blue);padding:0 4px;border-radius:4px;display:inline-block;min-width:2.6ch;text-align:center}
+.hero p.sub{font-size:19px;color:var(--ink2);margin:20px 0 28px;max-width:540px}
+.hero .ctas{display:flex;gap:12px;flex-wrap:wrap}
+.soon{margin-top:22px;font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.soon b{font-family:var(--mono);font-size:10.5px;font-weight:800;letter-spacing:.1em;color:var(--amber);background:var(--amberSoft);border:1px dashed var(--amber);border-radius:99px;padding:2px 8px}
+.pane{display:none}.pane.on{display:block;animation:fadeUp .5s}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.calc{position:relative;padding:28px;box-shadow:0 30px 70px -30px rgba(48,68,245,.35),0 0 0 6px rgba(255,255,255,.6);border:1.5px solid var(--line2)}
+.calc .tag{position:absolute;top:-14px;right:-8px;background:var(--green);color:#fff;font-family:var(--mono);font-weight:700;font-size:13px;padding:6px 12px;border-radius:99px;box-shadow:0 8px 20px -6px rgba(12,154,85,.6);transform:rotate(1deg)}
+.calc .k{font-size:14px;color:var(--ink2)}
+.big{font-family:var(--mono);font-weight:800;font-size:54px;line-height:1.1;letter-spacing:-.03em}
+.big small{font-size:20px;font-weight:500;color:var(--ink2);margin-left:14px}
+.calc-hd{display:flex;justify-content:space-between;align-items:center;margin:18px 0 14px;font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--ink2);text-transform:uppercase}
+.legend{display:flex;gap:14px;font-family:var(--sans);letter-spacing:0;text-transform:none;font-size:13px}
+.legend i{display:inline-block;width:12px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.i-used{background:#2b2f3a}.i-idle{border:1.5px solid var(--blue);background:repeating-linear-gradient(-45deg,var(--blue) 0 1.5px,transparent 1.5px 4px)}
+.plan{margin-bottom:16px;transition:opacity .3s}
+.plan.off{opacity:.45}
+.plan .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.plan label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:15px}
+.plan input{width:17px;height:17px;accent-color:var(--blue);cursor:pointer}
+.plan .pr{font-family:var(--mono);font-size:14px;color:var(--ink2)}
+.bar{display:flex;height:12px;border-radius:3px;overflow:hidden;background:#fff}
+.bar .u{background:#2b2f3a;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.plan.off .bar .u{background:#9da1ad}
+.bar .i{flex:1;background:repeating-linear-gradient(-45deg,var(--blue) 0 1.5px,#fff 1.5px 6px);background-size:200% 100%;animation:hatch 6s linear infinite}
+.plan.off .bar .i{background:repeating-linear-gradient(-45deg,#a9b0f5 0 1.5px,#fff 1.5px 6px)}
+@keyframes hatch{to{background-position:-60px 0}}
+.plan .pct{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12.5px;color:var(--ink2);margin-top:5px}
+.calc .foot{border-top:1px solid var(--line);margin-top:6px;padding-top:18px;display:flex;justify-content:space-between;align-items:center;gap:14px}
+.calc .foot .g{font-family:var(--mono);font-weight:800;font-size:24px;color:var(--green)}
+.calc .note{font-size:12.5px;color:var(--ink2);margin-top:16px}
+/* overpay */
+.over{padding:44px 48px;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;background:linear-gradient(120deg,#f0faf4 0%,#fff 30%);border-radius:24px}
+.over h2 .gr{color:var(--green);display:block}
+.checks{display:flex;gap:18px;flex-wrap:wrap;margin-top:20px;font-size:14px;color:var(--ink2);list-style:none}
+.checks li:before{content:"✓";color:var(--green);margin-right:6px;font-weight:700}
+.price-card{padding:22px;transform:rotate(1.2deg);box-shadow:0 30px 60px -30px rgba(12,154,85,.35);transition:transform .4s}
+.price-card:hover{transform:rotate(0)}
+.pc-hd{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--ink2);text-transform:uppercase;padding-bottom:10px;border-bottom:1px dashed var(--line2)}
+.pc-row{display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px dashed var(--line2);font-weight:500;transition:background .2s;border-radius:8px}
+.pc-row:hover{background:#f7f8fc}
+.pc-row .p{font-family:var(--mono);display:flex;gap:12px;align-items:baseline}
+.pc-row s{color:var(--ink3);font-size:14px}
+.pc-row b{font-size:18px}
+.pc-row .sv{color:var(--green);font-weight:800;font-size:18px}.pc-row .sv small{font-size:12px}
+.seats{margin-top:16px;background:var(--greenSoft);border-radius:14px;padding:16px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.seats .k{font-size:13px;color:var(--ink2);margin-bottom:6px}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper button{width:30px;height:30px;border-radius:8px;background:#fff;border:1px solid var(--line2);font-weight:700;font-size:16px}
+.stepper b{font-family:var(--mono);font-size:22px;min-width:2ch;text-align:center}
+.stepper span{font-size:14px;color:var(--ink2)}
+.seats .tot{font-family:var(--mono);font-weight:800;font-size:38px;color:var(--green);line-height:1}
+/* market */
+.mk-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.mk-head .eyebrow{margin:0}
+.solchip{border:1px solid var(--line2);background:#fff;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:500}
+.book{padding:26px;margin-top:40px}
+.book-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.book-hd h3 span{color:var(--ink3);font-weight:500}
+.dash{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--amber);border:1px dashed var(--amber);border-radius:99px;padding:2px 10px;text-transform:uppercase}
+.book-grid{display:grid;grid-template-columns:1fr 160px;gap:18px}
+.colhd{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--ink2);text-transform:uppercase;margin-bottom:8px}
+.lvl{position:relative;height:30px;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;padding:0 10px;font-family:var(--mono);font-size:14px}
+.lvl .fill{position:absolute;right:0;top:0;bottom:0;border-radius:4px;transition:width .9s cubic-bezier(.2,.8,.2,1);z-index:0}
+.lvl span{position:relative;z-index:1}
+.ask .fill{background:repeating-linear-gradient(-45deg,rgba(48,68,245,.35) 0 1.5px,rgba(48,68,245,.08) 1.5px 6px)}
+.ask .px{color:var(--blue)}
+.bid .fill{background:#d6efe1}
+.bid .px{color:var(--green)}
+.mid{display:flex;align-items:center;gap:12px;padding:14px 10px;border-top:1px dashed var(--line2);border-bottom:1px dashed var(--line2);margin:12px 0}
+.mid b{font-family:var(--mono);font-size:26px;font-weight:800}
+.mid span{color:var(--ink2);font-size:14px}
+.mid em{margin-left:auto;font-style:normal;background:var(--greenSoft);color:var(--green);font-family:var(--mono);font-weight:700;font-size:13px;padding:4px 10px;border-radius:99px}
+.trades{border-left:1px dashed var(--line2);padding-left:16px;height:360px;overflow:hidden;mask-image:linear-gradient(#000 82%,transparent)}
+.tr{padding:8px 0;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12.5px;animation:slideIn .5s}
+.tr .t{display:flex;justify-content:space-between}
+.tr .t b{color:var(--blue)}
+.tr small{color:var(--ink2);font-size:11.5px}
+@keyframes slideIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+.leg2{display:flex;gap:16px;font-size:12.5px;color:var(--ink2);margin-top:10px}
+.leg2 i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.sb{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.sb .card{padding:26px}
+.sb .lbl{font-family:var(--mono);font-weight:800;font-size:13px;color:var(--blue);letter-spacing:.06em;margin-bottom:8px}
+.sb p{color:var(--ink2);margin-top:8px;font-size:15px}
+/* plans table */
+.plans-hd{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:30px}
+table{width:100%;border-collapse:collapse}
+.tbl{overflow:hidden}
+.tbl th{text-align:left;font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;color:var(--ink2);font-weight:500;text-transform:uppercase;padding:14px 18px;border-bottom:1px solid var(--line)}
+.tbl td{padding:16px 18px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr{transition:background .2s}
+.tbl tbody tr:hover{background:#f8f9fd}
+.tbl .nm{font-family:var(--mono);font-size:15px}
+.tbl .nm small{display:block;font-family:var(--sans);font-size:12.5px;color:var(--ink2)}
+.tbl s{color:var(--ink3);font-family:var(--mono)}
+.tbl .q{font-family:var(--mono);font-weight:800;font-size:16px}
+.save{background:var(--greenSoft);color:var(--green);font-family:var(--mono);font-weight:700;font-size:13px;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.buy{background:var(--blue);color:#fff;font-weight:600;font-size:14px;padding:8px 14px;border-radius:9px;box-shadow:0 6px 16px -6px rgba(48,68,245,.6)}
+.trust{font-size:14px;color:var(--ink2);margin:14px 0;display:flex;gap:10px;flex-wrap:wrap}
+.trust a{text-decoration:underline}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.three .card{padding:26px}
+.three p{color:var(--ink2);margin:10px 0 16px;font-size:15.5px}
+.code{background:#f3f4f8;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-family:var(--mono);font-size:12.5px;color:var(--ink2)}
+.code b{color:var(--green)}
+/* proof */
+.livepill{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-top:16px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(12,154,85,.5);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(12,154,85,0)}100%{box-shadow:0 0 0 0 rgba(12,154,85,0)}}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:40px}
+.stat{padding:22px}
+.stat .k{font-size:14px;color:var(--ink2)}
+.stat .v{font-family:var(--mono);font-weight:800;font-size:32px;margin:8px 0 6px;letter-spacing:-.02em}
+.stat .s{font-family:var(--mono);font-size:13px;color:var(--green)}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin-top:12px}
+.two .card{padding:26px}
+.ch-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.ch-hd .u{font-family:var(--mono);font-size:12px;letter-spacing:.1em;color:var(--ink2);text-transform:uppercase}
+#chart{width:100%;height:220px;display:block}
+.req{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:13px;animation:slideIn .5s}
+.req .tm{color:var(--ink2);margin-right:12px}
+.req .md{color:var(--ink)}
+.req .md small{color:var(--ink2)}
+.req .n{color:var(--green)}
+.apps{padding:26px;margin-top:12px}
+.apps-hd{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.apps-hd small{font-family:var(--mono);font-size:12px;color:var(--ink2);letter-spacing:.06em;text-transform:uppercase;margin-left:8px}
+.seg{display:inline-flex;background:#f1f2f6;border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{padding:5px 11px;border-radius:7px;font-family:var(--mono);font-weight:700;font-size:13px;color:var(--ink2)}
+.seg button.on{background:var(--ink);color:#fff}
+.lnk{font-family:var(--mono);font-size:13px;letter-spacing:.08em;color:var(--blue);text-transform:uppercase;font-weight:600}
+.app{display:grid;grid-template-columns:40px 36px 1fr 1fr 80px 150px;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
+.app:last-child{border-bottom:0}
+.app .rk{font-family:var(--mono);font-weight:800;color:var(--ink2)}
+.app:nth-child(-n+2) .rk{color:var(--blue)}
+.app .ic{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:800;font-size:13px}
+.app .nm b{font-weight:600}
+.app .nm em{font-style:normal;font-family:var(--mono);font-size:10.5px;font-weight:700;border:1px solid var(--line2);border-radius:99px;padding:1px 7px;margin-left:6px;color:var(--ink2)}
+.app .nm small{display:block;font-size:12.5px;color:var(--ink2)}
+.share .tr2{height:7px;background:#eceef3;border-radius:99px;overflow:hidden}
+.share .tr2 i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--blue),#1a7f78 70%,var(--green));transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.share small{font-family:var(--mono);font-size:12px;color:var(--ink2)}
+.app .tk{text-align:right;font-family:var(--mono);font-weight:800;font-size:16px;line-height:1.1}
+.app .tk small{display:block;font-weight:500;font-size:12px;color:var(--ink2)}
+.app .rq{font-family:var(--mono);font-size:13px;color:var(--green);text-align:right}
+.app .rq small{font-size:11px}
+.jsonlinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.jsonlinks a{font-family:var(--mono);font-size:13px;border:1px solid var(--line2);border-radius:99px;padding:6px 12px;background:#fff;color:var(--ink2)}
+.jsonlinks a:hover{color:var(--blue);border-color:var(--blue)}
+/* topology */
+.topo-hd{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.okpill{display:inline-flex;align-items:center;gap:8px;background:var(--greenSoft);border:1px solid #b6e3c9;border-radius:99px;padding:6px 14px;font-family:var(--mono);font-weight:700;font-size:13.5px;color:var(--green);margin-top:16px}
+.okpill b{color:var(--ink)}
+.topo{display:grid;grid-template-columns:1.45fr 1fr;gap:12px;margin-top:40px}
+.mesh{padding:22px}
+.mesh-hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.mesh-hd small{font-size:12.5px;color:var(--ink2);margin-left:8px}
+#map{width:100%;aspect-ratio:2/1;background:#f7f8fb;border:1px solid var(--line);border-radius:14px;display:block}
+.route{margin-top:12px;border:1px dashed var(--line2);border-radius:10px;padding:8px 12px;display:flex;justify-content:space-between;font-family:var(--mono);font-size:13px;gap:10px;transition:background .4s}
+.route.flash{background:var(--blueSoft)}
+.route .g{color:var(--green);font-weight:700}
+.node{margin-top:10px;background:#f6f7fa;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.node .tt{font-weight:600}
+.node .id{font-family:var(--mono);font-size:12.5px;background:var(--blueSoft);color:var(--blue);border-radius:6px;padding:2px 7px;margin-left:6px}
+.node .pl{font-family:var(--mono);font-size:12px;border:1px solid var(--line2);border-radius:99px;padding:1px 8px;margin-left:4px;color:var(--ink2)}
+.node small{display:block;font-size:12.5px;color:var(--ink2);margin-top:3px}
+.node .ms{text-align:right;font-family:var(--mono);font-weight:800;font-size:20px;color:var(--green)}
+.node .ms small{font-size:11px;letter-spacing:.1em;color:var(--ink2);font-weight:500}
+.ctry{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ctry button{border:1px solid var(--line2);border-radius:99px;padding:5px 11px;font-family:var(--mono);font-size:12.5px;font-weight:700;background:#fff}
+.ctry button small{font-weight:400;color:var(--ink2);margin-left:4px}
+.ctry button.on{border-color:var(--blue);background:var(--blueSoft)}
+.side{display:flex;flex-direction:column;gap:12px}
+.side .card{padding:22px}
+.upt{display:flex;gap:3px;margin:14px 0 8px}
+.upt i{flex:1;height:30px;border-radius:3px;background:#27a065;transition:transform .2s}
+.upt i.pre{background:#e2e4eb}
+.upt i:hover{transform:scaleY(1.15)}
+.mini{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--ink2)}
+.mdl{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);gap:10px}
+.mdl:last-child{border-bottom:0}
+.mdl .a{font-family:var(--mono);font-size:14px}
+.mdl .a small{display:block;font-family:var(--sans);font-size:12px;color:var(--ink2)}
+.mdl .bb{width:70px;height:6px;border-radius:99px;background:#eceef3;overflow:hidden;margin-left:auto}
+.mdl .bb i{display:block;height:100%;background:linear-gradient(90deg,#1a7f78,var(--blue));border-radius:99px}
+.mdl .r{text-align:right;font-family:var(--mono);font-weight:800;font-size:14px;min-width:80px}
+.mdl .r small{display:block;font-weight:500;font-size:12px;color:var(--green)}
+/* burns */
+.burns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:40px}
+.bc{padding:26px;position:relative;overflow:hidden}
+.bc:before{content:"";position:absolute;left:-40px;top:-60px;width:300px;height:200px;border-radius:50%;filter:blur(40px);opacity:.5}
+.bc.b:before{background:#fde7cc}.bc.p:before{background:#d6f2e2}
+.bc>*{position:relative}
+.bc .hd{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--ink2)}
+.bc .bd{font-family:var(--mono);font-size:11px;font-weight:800;letter-spacing:.08em;padding:3px 10px;border-radius:99px}
+.bc.b .bd{background:var(--amberSoft);color:var(--amber);border:1px solid #f0d2a8}
+.bc.p .bd{background:var(--greenSoft);color:var(--green);border:1px solid #b6e3c9}
+.bc .v{font-family:var(--mono);font-weight:800;font-size:44px;letter-spacing:-.03em;margin:6px 0}
+.bc.b .v{color:var(--amber)}.bc.p .v{color:var(--green)}
+.bc .v small{font-size:18px;color:var(--ink2)}
+.bc .s{font-family:var(--mono);font-size:13px;color:var(--ink2)}
+/* how */
+.how{padding:38px}
+.how .tg{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12.5px;letter-spacing:.12em;color:var(--ink2)}
+.how .tg i{width:26px;height:14px;border-radius:4px;background:#2b2f3a}
+.how h3{font-size:22px;margin:16px 0 22px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;list-style:none;margin-bottom:28px}
+.steps li{background:#f6f7fa;border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;gap:22px;color:var(--ink2);font-size:15px;min-height:200px;transition:transform .3s,box-shadow .3s}
+.steps li:hover{transform:translateY(-3px);box-shadow:0 14px 30px -18px rgba(0,0,0,.25)}
+.steps .n{font-family:var(--mono);color:var(--blue);font-weight:500}
+.steps b{display:block;color:var(--ink);font-weight:600;font-size:16px;margin-bottom:4px}
+/* token */
+.tok{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;margin-top:40px}
+.flow{padding:28px}
+.flow .k{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--ink2);text-transform:uppercase;margin-bottom:18px}
+.fl{display:flex;align-items:center}
+.fl .bx{flex:1;text-align:center;background:#f1f2f6;border:1px solid var(--line2);border-radius:12px;padding:14px 6px}
+.fl .bx.mid2{background:var(--blueSoft);border-color:var(--blue)}
+.fl .bx b{font-family:var(--mono);font-size:15px;display:block}
+.fl .bx small{font-size:12.5px;color:var(--ink2)}
+.fl .ln{width:54px;height:2px;position:relative;background:repeating-linear-gradient(90deg,var(--line2) 0 5px,transparent 5px 9px)}
+.fl .ln:after{content:"";position:absolute;top:-4px;left:0;width:10px;height:10px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 4px rgba(48,68,245,.15);animation:travel 1.6s ease-in-out infinite}
+.fl .ln.l2:after{animation-delay:.8s}
+@keyframes travel{0%{left:0;opacity:0}20%{opacity:1}80%{opacity:1}100%{left:calc(100% - 10px);opacity:0}}
+.fbox{margin-top:16px;border:1px dashed var(--line2);border-radius:12px;padding:14px;display:flex;gap:14px;align-items:center;font-size:15px}
+.fbox .p50{font-family:var(--mono);font-weight:800;color:var(--amber);background:var(--amberSoft);border-radius:6px;padding:2px 6px}
+.fbox a{color:var(--blue);text-decoration:underline}
+.fbox .x{color:var(--amber);font-weight:700;width:30px;text-align:center}
+.roles .rl{display:flex;gap:28px;padding:22px 24px;border-bottom:1px solid var(--line)}
+.roles .rl:last-child{border-bottom:0}
+.roles .rl b{font-family:var(--mono);font-weight:800;color:var(--blue);font-size:13px;min-width:60px;letter-spacing:.04em}
+.roles h3{font-size:16px}
+.roles p{color:var(--ink2);font-size:15px;margin-top:4px}
+.tk4{display:grid;grid-template-columns:1fr 1.1fr 1.5fr 1fr;gap:12px;margin-top:12px}
+.tk4 .card{padding:18px 18px}
+.tk4 .k{font-size:13px;color:var(--ink2);display:flex;justify-content:space-between;align-items:center}
+.tk4 .v{font-family:var(--mono);font-weight:800;font-size:19px;margin-top:14px;display:flex;align-items:center;gap:10px}
+.sol{width:24px;height:24px;border-radius:7px;background:#0d0f14;display:inline-flex;align-items:center;justify-content:center}
+.ca{background:#f4f5ff;border-color:#c9cdf8}
+.ca .box{display:flex;align-items:center;gap:8px;margin-top:10px;background:#fff;border:1px solid var(--line2);border-radius:10px;padding:6px 6px 6px 10px}
+.ca code{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--ink2);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ca .cp{background:#eef0f5;border:1px solid var(--line2);border-radius:8px;padding:5px 10px;font-size:13px}
+.ca .pf{font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--blue);border:1px dashed var(--blue);border-radius:99px;padding:1px 8px}
+.lp a{color:var(--blue)}
+/* roadmap */
+.road{display:grid;grid-template-columns:repeat(5,1fr);overflow:hidden}
+.st{padding:24px 18px;border-right:1px solid var(--line);position:relative}
+.st:last-child{border-right:0}
+.st.live{background:#f1f2fd}
+.st .n{font-family:var(--mono);font-size:13px;color:var(--ink2);display:flex;gap:8px;align-items:center}
+.st.live .n{color:var(--blue)}
+.st .bdg{font-family:var(--mono);font-size:10.5px;font-weight:800;letter-spacing:.08em;padding:1px 8px;border-radius:99px}
+.bdg.l{background:var(--green);color:#fff}.bdg.x{background:var(--blue);color:#fff}.bdg.s{color:var(--amber);border:1px dashed var(--amber);background:var(--amberSoft)}
+.st h4{font-weight:600;font-size:16px;margin:8px 0}
+.st p{font-size:14px;color:var(--ink2);margin-bottom:18px}
+.st .pb{position:absolute;left:18px;right:18px;bottom:18px;height:4px;border-radius:99px;background:#eceef3;overflow:hidden}
+.st .pb i{display:block;height:100%;width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.st.live .pb i{background:var(--blue)}
+.st:not(.live) .pb i{background:repeating-linear-gradient(-45deg,var(--blue) 0 2px,transparent 2px 6px)}
+/* compare */
+.cmp{overflow:hidden}
+.cmp th,.cmp td{padding:16px 18px;border-bottom:1px solid var(--line);text-align:left}
+.cmp tr:last-child td{border-bottom:0}
+.cmp th{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;color:var(--ink2);font-weight:500;text-transform:uppercase}
+.cmp td:first-child{color:var(--ink2);font-size:14.5px}
+.cmp .us{background:#f1f2fd;font-weight:500}
+.cmp td.us:before{content:"✓";color:var(--green);margin-right:8px}
+/* faq */
+.faq{display:grid;grid-template-columns:.8fr 1.2fr;gap:50px}
+details{border-bottom:1px solid var(--line);padding:20px 0}
+details summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;font-family:var(--mono);font-weight:700;font-size:17px;gap:20px}
+details summary::-webkit-details-marker{display:none}
+details summary:after{content:"+";color:var(--blue);font-size:22px;line-height:1;transition:transform .3s}
+details[open] summary:after{transform:rotate(45deg)}
+details p{color:var(--ink2);margin-top:12px;font-size:15.5px}
+/* final */
+.final{position:relative;text-align:center;padding:140px 0;overflow:hidden}
+.final:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,rgba(48,68,245,.06) 0 1px,transparent 1px 14px);z-index:-1}
+.final:after{content:"";position:absolute;left:50%;top:50%;width:900px;height:520px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(48,68,245,.14),transparent);z-index:-1}
+.final h2{margin:0 auto;max-width:900px}
+.final .lead{margin:18px auto 30px}
+.final .ctas{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.scan{position:absolute;top:0;bottom:0;width:1px;background:linear-gradient(transparent,var(--blue),transparent);animation:scan 7s linear infinite;opacity:.7}
+@keyframes scan{from{left:0}to{left:100%}}
+/* footer */
+footer{border-top:1px solid var(--line);padding:56px 0 30px}
+.fgrid{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:30px}
+footer h4{font-family:var(--mono);font-size:12.5px;letter-spacing:.14em;color:var(--ink2);font-weight:600;margin-bottom:14px;text-transform:uppercase}
+footer a{display:block;padding:4px 0;font-size:15px}
+footer a:hover{color:var(--blue)}
+.fb{border-top:1px solid var(--line);margin-top:40px;padding-top:22px;display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);gap:20px;flex-wrap:wrap}
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,80px);opacity:0;background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;transition:transform .35s;z-index:99}
+.toast.on{transform:translate(-50%,0);opacity:1}
+.sticky-cta{display:none}
+/* responsive */
+@media(max-width:1000px){
+  nav.primary,.hdr-cta{display:none}.menu-btn{display:flex}
+  .hero,.over,.two,.topo,.tok,.faq{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}
+  .road{grid-template-columns:1fr}.st{border-right:0;border-bottom:1px solid var(--line)}
+  .tk4{grid-template-columns:1fr 1fr}
+  .app{grid-template-columns:30px 32px 1fr 90px}.app .share,.app .rq{display:none}
+  .prog-tag{display:none}
+}
+@media(max-width:640px){
+  section{padding:80px 0}
+  .three,.sb,.burns,.steps{grid-template-columns:1fr}
+  .over{padding:26px}
+  .book-grid{grid-template-columns:1fr}.trades{border-left:0;padding-left:0;height:220px}
+  .big{font-size:44px}.hero .ctas .btn{width:100%}
+  .tbl th:nth-child(4),.tbl td:nth-child(4){display:none}
+  .bc .v{font-size:32px}
+  .fgrid{grid-template-columns:1fr 1fr}
+  .cmp td,.cmp th{padding:12px 10px;font-size:13px}
+  .sticky-cta{display:flex;position:fixed;left:16px;right:16px;bottom:16px;z-index:60}
+  .fl .ln{width:24px}
+}
+.hero>*,.over>*,.two>*,.topo>*,.tok>*,.faq>*,.book-grid>*{min-width:0}
+html{overflow-x:hidden}
+@media(max-width:640px){.price-card{transform:none}.pc-row{font-size:14px;gap:8px}.pc-row .p{gap:7px}.pc-row b,.pc-row .sv{font-size:15px}.seats{flex-direction:column;align-items:flex-start}.seats>div:last-child{text-align:left!important}.calc .foot{flex-direction:column;align-items:flex-start}.calc .foot .g{font-size:20px}.calc{padding:22px}.calc-hd{flex-direction:column;align-items:flex-start;gap:8px}.over{padding:22px}.tk4{grid-template-columns:1fr}.fl .bx b{font-size:13px}.fl .bx small{font-size:11px}.mesh-hd{flex-direction:column;align-items:flex-start}.route{flex-direction:column}.roles .rl{gap:14px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.words .w,.rv{opacity:1;transform:none;filter:none}}
+</style>
+</head>
+<body id="top">
+
+<a class="topbar" href="#token"><span class="pill">LIVE</span><span>$IDLE is live on pump.fun</span><span class="arr">↗</span></a>
+
+<header>
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="IDLE home">
+      <svg viewBox="0 0 28 28" fill="none"><rect x="1.5" y="1.5" width="25" height="25" rx="6" stroke="#0d0f14" stroke-width="2.4"/><rect x="5.5" y="6" width="17" height="5" rx="1.2" fill="#0d0f14"/><rect x="5.5" y="14" width="4" height="8" rx="1" fill="#0d0f14"/><path d="M12 22l4.5-8M15.5 22l4.5-8M19 22l3-5.3" stroke="#3044F5" stroke-width="1.8" stroke-linecap="round"/></svg>
+      IDLE
+    </a>
+    <nav class="primary" aria-label="Primary">
+      <a href="#market" data-s="market">Market</a><a href="#plans" data-s="plans">Plans</a><a href="#how" data-s="how">Earn</a><a href="#proof" data-s="proof">Proof of supply</a><a href="#apps" data-s="apps">Rankings</a><a href="#topology" data-s="topology">Status</a><a href="#burns" data-s="burns">Burns</a><a href="#token" data-s="token">$IDLE</a><a href="#faq" data-s="faq">FAQ</a>
+    </nav>
+    <div class="hdr-cta"><a class="btn btn-ghost" href="#how">Account</a><a class="btn btn-blue" href="#plans">Cheaper plans</a></div>
+    <button class="menu-btn" aria-label="Menu" id="menuBtn"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 4h14M2 9h14M2 14h14" stroke="#0d0f14" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="prog" id="prog"></div>
+  <div class="prog-tag" id="progTag">Start<span>0%</span></div>
+</header>
+<div class="mnav" id="mnav"><a href="#market">Market</a><a href="#plans">Plans</a><a href="#how">Earn</a><a href="#proof">Proof of supply</a><a href="#topology">Status</a><a href="#burns">Burns</a><a href="#token">$IDLE</a><a href="#faq">FAQ</a></div>
+
+<main>
+<!-- HERO -->
+<section class="first" data-name="Start">
+  <div class="wrap hero">
+    <div>
+      <a class="chip" href="#token"><b>$IDLE</b>Live on pump.fun ↗</a><br>
+      <div class="tabs" role="tablist" aria-label="I am here to">
+        <button class="on" data-pane="earn" role="tab">Earn with my plan</button>
+        <button data-pane="buy" role="tab">Cheaper plans</button>
+      </div>
+      <div class="pane on" id="pane-earn">
+        <h1>Your ChatGPT plan<br>idles <span class="hl" id="idlePct">80%</span> of the time.<br>Get paid for it.</h1>
+        <p class="sub">You already pay for it. Put it to work: while you are not using it, your ChatGPT plan serves the IDLE network and you earn on every token it serves. Bonus: your own plan as an OpenAI API key.</p>
+        <div class="ctas"><a class="btn btn-blue btn-lg" href="#how">Start earning <span class="arr">→</span></a><a class="btn btn-ghost btn-lg" href="#how">How it works</a></div>
+      </div>
+      <div class="pane" id="pane-buy">
+        <h1>Official AI plans,<br><span class="hl">$25</span> a month<br>below list.</h1>
+        <p class="sub">ChatGPT Plus, Pro and the $500 plan, activated on your own account through the official site. Pay in SOL with Phantom. Nothing to install.</p>
+        <div class="ctas"><a class="btn btn-blue btn-lg" href="#plans">Cheaper plans <span class="arr">→</span></a><a class="btn btn-ghost btn-lg" href="#plans">All prices</a></div>
+      </div>
+      <p class="soon"><b>COMING SOON</b>$IDLE payouts start at the token launch · Phantom sign-in</p>
+    </div>
+    <div class="card calc rv">
+      <span class="tag">earn while it idles</span>
+      <div class="k">Paid for, sitting idle this month</div>
+      <div class="big"><span id="idleTotal">$154</span><small>/ mo</small></div>
+      <div class="calc-hd"><span>Tick the plans you have</span><span class="legend"><span><i class="i-used"></i>used</span><span><i class="i-idle"></i>idle</span></span></div>
+      <div id="plansCalc"></div>
+      <div class="foot">
+        <div><div class="k">Put it to work</div><div class="g">Earn on idle hours</div></div>
+        <a class="btn btn-blue" href="#how">Start earning <span class="arr">→</span></a>
+      </div>
+      <p class="note">Typical share of a plan that goes unused. Your numbers will differ.</p>
+    </div>
+  </div>
+</section>
+
+<!-- OVERPAY -->
+<section style="border-top:0;padding-top:0" data-name="Start">
+  <div class="wrap">
+    <div class="card over rv">
+      <div>
+        <p class="eyebrow">Stop overpaying</p>
+        <h2 class="words">Paying $200 for ChatGPT Pro? <span class="gr">You're overpaying $300 a year.</span></h2>
+        <p class="lead">The official plan on your own account, for $175 instead of $200.</p>
+        <div class="ctas" style="display:flex;gap:10px;margin-top:24px;flex-wrap:wrap"><a class="btn btn-blue btn-lg" href="#plans">Get Pro for $175 <span class="arr">→</span></a><a class="btn btn-ghost btn-lg" href="#plans">All prices</a></div>
+        <ul class="checks"><li>Activated on the official site</li><li>Your own account</li><li>Nothing to install</li></ul>
+      </div>
+      <div class="card price-card">
+        <div class="pc-hd"><span>Per month · list → IDLE</span><span>You keep</span></div>
+        <a class="pc-row" href="#plans"><span>ChatGPT Plus</span><span class="p"><s>$20</s><b>$18</b><span class="sv">−$24<small>/yr</small></span></span></a>
+        <a class="pc-row" href="#plans"><span>ChatGPT Pro</span><span class="p"><s>$200</s><b>$175</b><span class="sv">−$300<small>/yr</small></span></span></a>
+        <a class="pc-row" href="#plans"><span>ChatGPT $500 plan</span><span class="p"><s>$500</s><b>$494</b><span class="sv">−$72<small>/yr</small></span></span></a>
+        <div class="seats">
+          <div><div class="k">Your team on ChatGPT Pro</div><div class="stepper"><button id="seatDn" aria-label="Fewer seats">−</button><b id="seatN">5</b><button id="seatUp" aria-label="More seats">+</button><span>seats</span></div></div>
+          <div style="text-align:right"><div class="k">You keep every year</div><div class="tot" id="seatTot">$1,500</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MARKET -->
+<section id="market" data-name="Market">
+  <div class="wrap">
+    <div class="mk-head"><p class="eyebrow">Next · AI Credit Marketplace</p><span class="solchip">on Solana</span></div>
+    <h2 class="words">Buy $1 of Claude credits for $0.43</h2>
+    <p class="lead">Sell the AI credits you won't use this month and buy them from others below list price. Every trade settles on Solana.</p>
+    <div class="card book rv">
+      <div class="book-hd"><h3>Claude credits <span>/ USDC</span></h3><span class="dash">Preview</span></div>
+      <div class="book-grid">
+        <div>
+          <div class="colhd"><span>Price per $1 of credit</span><span>Size</span></div>
+          <div id="asks"></div>
+          <div class="mid"><b>$0.43</b><span>you pay for $1 of Claude inference</span><em>−57%</em></div>
+          <div id="bids"></div>
+          <div class="leg2"><span><i style="border:1px solid var(--blue);background:repeating-linear-gradient(-45deg,var(--blue) 0 1px,transparent 1px 3px)"></i>idle credits for sale</span><span><i style="background:var(--blue)"></i>just sold</span><span><i style="background:#a6dcbd"></i>buyers</span></div>
+        </div>
+        <div><div class="colhd"><span>Last trades</span></div><div class="trades" id="trades"></div></div>
+      </div>
+    </div>
+    <div class="sb">
+      <div class="card rv"><div class="lbl">SELL</div><h3>Sell credits before they expire</h3><p>List what you won't use this month and get USDC for it.</p></div>
+      <div class="card rv"><div class="lbl">BUY</div><h3>Buy inference below list</h3><p>You get the cheapest offer on the book. The models are the same ones you get at list price.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- PLANS -->
+<section id="plans" data-name="Plans">
+  <div class="wrap">
+    <div class="plans-hd">
+      <div><p class="eyebrow">Plans · per month</p><h2 class="words">Official AI plans, $2 to $25 a month below list</h2></div>
+      <a class="btn btn-blue btn-lg" href="#how">Buy now <span class="arr">→</span></a>
+    </div>
+    <div class="card tbl rv">
+      <table>
+        <thead><tr><th>Plan</th><th>List</th><th>IDLE</th><th>You save</th><th></th></tr></thead>
+        <tbody>
+          <tr><td class="nm">ChatGPT Plus<small>OpenAI</small></td><td><s>$20</s></td><td class="q">$18</td><td><span class="save">−$2 · 10%</span></td><td style="text-align:right"><a class="buy" href="#how">Buy</a></td></tr>
+          <tr><td class="nm">ChatGPT Pro<small>OpenAI</small></td><td><s>$200</s></td><td class="q">$175</td><td><span class="save">−$25 · 12%</span></td><td style="text-align:right"><a class="buy" href="#how">Buy</a></td></tr>
+          <tr><td class="nm">ChatGPT $500 plan<small>OpenAI</small></td><td><s>$500</s></td><td class="q">$494</td><td><span class="save">−$6 · 1.2%</span></td><td style="text-align:right"><a class="buy" href="#how">Buy</a></td></tr>
+          <tr><td class="nm">Claude Pro<small>Anthropic</small></td><td><s>$20</s></td><td class="q">$18</td><td><span class="save">−$2 · 10%</span></td><td style="text-align:right"><span class="dash">Soon</span></td></tr>
+          <tr><td class="nm">Claude Max<small>Anthropic</small></td><td><s>$200</s></td><td class="q">$175</td><td><span class="save">−$25 · 12%</span></td><td style="text-align:right"><span class="dash">Soon</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="trust"><span>Official activation on openai.com</span>·<span>Nothing to download</span>·<span>Pay in SOL with Phantom</span>·<a href="#faq">How does it work?</a></div>
+    <div class="three">
+      <div class="card rv"><h3>Activated on your account</h3><p>An operator activates the plan on your own account through the provider's official site. You don't share a login with anyone.</p><div class="code">chatgpt.com → <b>your account</b> → Pro</div></div>
+      <div class="card rv"><h3>Nothing to install</h3><p>Pay on the site and send your order number to our Telegram bot. An operator activates the plan and stays in the chat until it works.</p><div class="code">files to install: <b>0</b></div></div>
+      <div class="card rv"><h3>Then earn with it</h3><p>Connect the plan to IDLE and it earns while you're not using it.</p><div class="code">idle hours → <b>earned</b></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- PROOF -->
+<section id="proof" data-name="Proof">
+  <div class="wrap">
+    <p class="eyebrow">Proof of supply</p>
+    <h2 class="words">Don't trust us. Watch the network.</h2>
+    <p class="lead">Every connected plan, every request served, every payout: live numbers straight from the network. The same numbers are served as JSON for people, bots and agents.</p>
+    <div class="livepill"><span class="dot"></span>live · updates every 20 s</div>
+    <div class="stats">
+      <div class="card stat rv"><div class="k">Connected plans</div><div class="v" data-count="261" id="sPlans">0</div><div class="s">ChatGPT plans serving the network</div></div>
+      <div class="card stat rv"><div class="k">Online now</div><div class="v" data-count="192" id="sOnline">0</div><div class="s">1 resting at their limit · 68 offline</div></div>
+      <div class="card stat rv"><div class="k">Requests served</div><div class="v" data-count="4262" id="sReq">0</div><div class="s">+397 in 24h · 7.6M tokens</div></div>
+      <div class="card stat rv"><div class="k">$IDLE paid out</div><div class="v" data-count="3176697" id="sPaid">0</div><div class="s">paid on-chain to suppliers</div></div>
+    </div>
+    <div class="two">
+      <div class="card rv"><div class="ch-hd"><h3>Tokens served, 24h</h3><span class="u">tokens / hour</span></div><svg id="chart" viewBox="0 0 560 220" preserveAspectRatio="none" role="img" aria-label="Tokens served over the last 24 hours"></svg></div>
+      <div class="card rv"><div class="ch-hd"><h3>Latest requests</h3><span style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2)"><span class="dot"></span>live</span></div><div id="reqs"></div></div>
+    </div>
+    <div class="card apps rv" id="apps">
+      <div class="apps-hd">
+        <h3>Top apps &amp; harnesses<small id="appsTot">7.61M tokens · 4,262 req</small></h3>
+        <div style="display:flex;gap:14px;align-items:center"><div class="seg" id="appSeg"><button class="on" data-t="all">All time</button><button data-t="24">24h</button></div><a class="lnk" href="#apps">Full rankings →</a></div>
+      </div>
+      <div id="appList"></div>
+    </div>
+    <div class="jsonlinks"><a href="#proof">/api/stats.json</a><a href="#proof">/apps.json</a><a href="#proof">/status.json</a><a href="#proof">/llms.txt</a></div>
+  </div>
+</section>
+
+<!-- TOPOLOGY -->
+<section id="topology" data-name="Topology">
+  <div class="wrap">
+    <div class="topo-hd">
+      <div>
+        <p class="eyebrow">Under the hood · live topology</p>
+        <h2 class="words">7 countries, sticky ISP nodes, real latency</h2>
+        <p class="lead">Every connected plan runs on a dedicated residential/ISP egress IP inside isolated pools — never shared datacenter proxies. Live roundtrip pings every 60 seconds and real per-model speed benchmarks.</p>
+        <div class="okpill"><span class="dot"></span>All systems operational · <b>100% uptime</b></div>
+      </div>
+      <a class="btn btn-ghost btn-lg" href="#topology">Full status &amp; benchmarks <span class="arr">→</span></a>
+    </div>
+    <div class="topo">
+      <div class="card mesh rv">
+        <div class="mesh-hd"><h3 style="display:flex;align-items:center;gap:8px">Global ISP mesh <span class="dot"></span><small>live · 8 nodes · ~23 req/h</small></h3><div class="seg" id="poolSeg"><button class="on" data-p="all">All (8)</button><button data-p="1">Pool 1</button><button data-p="2">Pool 2</button></div></div>
+        <svg id="map" viewBox="0 0 600 300" role="img" aria-label="Map of IDLE ISP edge nodes across 7 countries"></svg>
+        <div class="route" id="route"></div>
+        <div class="node" id="nodeCard"></div>
+        <div class="ctry" id="ctry"></div>
+      </div>
+      <div class="side">
+        <div class="card rv"><div class="ch-hd" style="margin:0"><h3>30-day uptime</h3><span class="mono" style="color:var(--green);font-weight:700">100%</span></div><div class="upt" id="upt"></div><div class="mini"><span>30 days ago</span><span>Today</span></div><p class="mono" style="font-size:13px;color:var(--ink2);margin-top:14px" id="uptTip">Hover a bar to inspect daily probes</p></div>
+        <div class="card rv"><div class="ch-hd" style="margin-bottom:6px"><h3>Model speed (TTFT)</h3><a class="lnk" href="#topology">All 10 models →</a></div><div id="models"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BURNS -->
+<section id="burns" data-name="Burns & payouts">
+  <div class="wrap">
+    <p class="eyebrow">On-chain · Solana</p>
+    <h2 class="words">Burns &amp; supplier payouts</h2>
+    <p class="lead">Live on-chain totals of $IDLE permanently removed from supply and paid out to network suppliers on Solana.</p>
+    <div class="livepill"><span class="dot"></span>on-chain · <span id="synced">synced</span></div>
+    <div class="burns">
+      <div class="card bc b rv"><div class="hd"><span>$IDLE burned</span><span class="bd">BURN</span></div><div class="v"><span data-count="2209190">0</span><small> $IDLE</small></div><div class="s">5 burn txs · permanently removed from supply</div></div>
+      <div class="card bc p rv"><div class="hd"><span>$IDLE paid to suppliers</span><span class="bd">PAYOUTS</span></div><div class="v"><span data-count="3176697">0</span><small> $IDLE</small></div><div class="s">255 payouts · 423 wallets on chain</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW -->
+<section id="how" data-name="How it works">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2 class="words" style="margin-bottom:40px">Start earning in 3 steps</h2>
+    <div class="card how rv">
+      <div class="tg"><i></i>EARN</div>
+      <h3>Earn with your ChatGPT plan</h3>
+      <ol class="steps">
+        <li><span class="n">01</span><div><b>Sign in with Phantom</b>Your wallet is your account, so you don't need an email or a password.</div></li>
+        <li><span class="n">02</span><div><b>Connect ChatGPT</b>Sign in on openai.com and paste back the address you land on.</div></li>
+        <li><span class="n">03</span><div><b>Earn</b>When you're not using your plan, it serves requests on the network. Every token served is counted, and $IDLE payouts start at the token launch. You also get your plan as an OpenAI API key.</div></li>
+      </ol>
+      <a class="btn btn-blue btn-lg" href="#token">Start earning <span class="arr">→</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- TOKEN -->
+<section id="token" data-name="$IDLE">
+  <div class="wrap">
+    <p class="eyebrow">Token</p>
+    <h2 class="words">Half of our margin buys back $IDLE every week</h2>
+    <p class="lead">Buyers pay in $IDLE and suppliers are paid in it. Suppliers stake it to list capacity. Bought-back tokens are burned on chain. Live on <a href="https://pump.fun" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:underline">pump.fun ↗</a>, paired SOL / IDLE.</p>
+    <div class="tok">
+      <div class="card flow rv">
+        <div class="k">One request, end to end</div>
+        <div class="fl"><div class="bx"><b>Buyer</b><small>pays in $IDLE</small></div><div class="ln"></div><div class="bx mid2"><b>Protocol</b><small>routes + margin</small></div><div class="ln l2"></div><div class="bx"><b>Supplier</b><small>earns $IDLE</small></div></div>
+        <div class="fbox"><span class="p50">50%</span><span>of protocol margin → weekly public buyback &amp; burn · <a href="#burns">view burn &amp; payout totals ↑</a></span></div>
+        <div class="fbox"><span class="x">✕</span><span>Supplier stake is slashed for failed requests</span></div>
+      </div>
+      <div class="card roles rv">
+        <div class="rl"><b>SETTLE</b><div><h3>Payment currency</h3><p>Buyers pay in $IDLE. Suppliers are paid in $IDLE.</p></div></div>
+        <div class="rl"><b>STAKE</b><div><h3>Supplier collateral</h3><p>Suppliers stake $IDLE to list capacity. A failed request costs them part of the stake.</p></div></div>
+        <div class="rl"><b>BURN</b><div><h3>Buyback from revenue</h3><p>Half of the margin buys back $IDLE and burns it weekly, on chain.</p></div></div>
+      </div>
+    </div>
+    <div class="tk4">
+      <div class="card rv"><div class="k">Chain</div><div class="v"><span class="sol"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M3 1h10l-2 2H1zM1 5h10l2 2H3zM3 9h10l-2 2H1z" fill="#3ee6b0"/></svg></span>SOL</div></div>
+      <div class="card rv"><div class="k">Pair</div><div class="v"><span class="sol"><svg width="14" height="12" viewBox="0 0 14 12"><path d="M3 1h10l-2 2H1zM1 5h10l2 2H3zM3 9h10l-2 2H1z" fill="#3ee6b0"/></svg></span>SOL / IDLE</div></div>
+      <div class="card ca rv"><div class="k">CA <span class="pf">PUMP.FUN ↗</span></div><div class="box"><code id="caTxt">Coming soon</code><button class="cp" id="caCopy">Copy</button></div></div>
+      <div class="card lp rv"><div class="k">Launchpad</div><div class="v"><a href="https://pump.fun" target="_blank" rel="noopener">pump.fun ↗</a></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ROADMAP -->
+<section id="roadmap" data-name="Roadmap">
+  <div class="wrap">
+    <p class="eyebrow">Roadmap</p>
+    <h2 class="words" style="margin-bottom:40px">Roadmap</h2>
+    <div class="card road rv">
+      <div class="st live"><div class="n">01 <span class="bdg l">LIVE</span></div><h4>Cheaper plans</h4><p>Official ChatGPT Plus, Pro and $500 plans below list, activated on your own account. Pay in SOL.</p><div class="pb"><i data-w="88"></i></div></div>
+      <div class="st live"><div class="n">02 <span class="bdg l">LIVE</span></div><h4>Earn + gateway</h4><p>Connected ChatGPT plans serve the network and earn. One OpenAI-compatible key, original models.</p><div class="pb"><i data-w="88"></i></div></div>
+      <div class="st"><div class="n">03 <span class="bdg x">NEXT</span></div><h4>$IDLE launch</h4><p>On pump.fun, paired SOL / IDLE. Payouts for served tokens start here.</p><div class="pb"><i data-w="85"></i></div></div>
+      <div class="st"><div class="n">04 <span class="bdg s">SOON</span></div><h4>Claude plans</h4><p>Claude Pro and Max below list, the same way: official, on your own account.</p><div class="pb"><i data-w="85"></i></div></div>
+      <div class="st"><div class="n">05</div><h4>More providers</h4><p>Gemini, Grok and other AI plans and APIs, in the same account and the same key.</p><div class="pb"><i data-w="85"></i></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- COMPARED -->
+<section id="compared" data-name="Compared">
+  <div class="wrap">
+    <p class="eyebrow">Compared</p>
+    <h2 class="words" style="margin-bottom:40px">Our supply is plans people already pay for</h2>
+    <div class="card cmp rv">
+      <table>
+        <thead><tr><th></th><th>Credit resellers</th><th class="us" style="font-weight:500">IDLE</th></tr></thead>
+        <tbody>
+          <tr><td>Where supply comes from</td><td>Provider credits bought in bulk</td><td class="us">Idle capacity from people</td></tr>
+          <tr><td>Who earns</td><td>The platform and holders</td><td class="us">Suppliers, holders and the protocol</td></tr>
+          <tr><td>The token's job</td><td>Staking reward voucher</td><td class="us">Settlement + collateral with slashing</td></tr>
+          <tr><td>Public proof</td><td>A feed of recent buys</td><td class="us">Live capacity, requests and payouts</td></tr>
+          <tr><td>Agent-readable</td><td>—</td><td class="us">llms.txt · .md docs · JSON</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq" data-name="FAQ">
+  <div class="wrap faq">
+    <div><p class="eyebrow">FAQ</p><h2 class="words">FAQ</h2><p class="lead">Everything here is also in the docs as plain .md.</p></div>
+    <div>
+      <details open><summary>How do the cheaper plans work?</summary><p>Pick one or several plans and pay in SOL with Phantom. Then send your order number to our Telegram bot: an operator activates the official plan on your own account through the official site and stays in the chat until it works.</p><p>You never download files or install anything. If someone sends you a file or a link to an app "to activate", it is not us.</p></details>
+      <details><summary>How do I earn with my ChatGPT plan?</summary><p>Sign in with Phantom, connect your ChatGPT plan, and leave it. When you're not using it, it serves requests on the network and every token served is counted toward your $IDLE payouts.</p></details>
+      <details><summary>Is reselling my subscription allowed?</summary><p>Check your provider's terms before connecting a plan. IDLE never asks for your password and you can disconnect at any time from your account.</p></details>
+      <details><summary>Do I get the real model?</summary><p>Yes. Requests are served by the same official models you'd get at list price. Speeds and benchmarks are public on the status section.</p></details>
+      <details><summary>What happens to my prompts?</summary><p>Prompts are routed, not stored. Each plan runs on its own isolated egress so traffic never mixes between suppliers.</p></details>
+      <details><summary>What if a supplier fails a request?</summary><p>The request fails over to the next healthy supplier, and the failing supplier's $IDLE stake is slashed.</p></details>
+      <details><summary>Are credits an investment?</summary><p>No. Credits are promotional access, not an investment return, and not redeemable for cash.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL -->
+<section class="final" data-name="Get started">
+  <div class="scan"></div>
+  <div class="wrap">
+    <p class="eyebrow">The idle inference network</p>
+    <h2 class="words">Pay less for your AI plan, or get paid for the one you already have</h2>
+    <p class="lead">Pay in SOL with Phantom. The plan is activated on your own account.</p>
+    <div class="ctas"><a class="btn btn-blue btn-lg" href="#plans">Cheaper plans <span class="arr">→</span></a><a class="btn btn-ghost btn-lg" href="#how">Start earning</a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div><a class="logo" href="#top" style="padding:0">IDLE</a><p style="color:var(--ink2);margin-top:10px;font-size:15px">The idle inference network.</p></div>
+      <div><h4>Product</h4><a href="#market">Credit marketplace</a><a href="#plans">Plans</a><a href="#how">Earn</a><a href="#proof">Proof of supply</a><a href="#apps">Rankings</a><a href="#topology">Network status</a><a href="#burns">Burns &amp; payouts</a></div>
+      <div><h4>For agents</h4><a href="#proof">llms.txt</a><a href="#proof">/apps.json</a><a href="#proof">/status.json</a><a href="#proof">/api/stats.json</a></div>
+      <div><h4>Community</h4><a href="#top">X / Twitter</a><a href="https://pump.fun" target="_blank" rel="noopener">$IDLE on pump.fun ↗</a></div>
+    </div>
+    <div class="fb"><span>Credits are promotional access, not an investment return, and not redeemable for cash.</span><span>© 2026 IDLE</span></div>
+  </div>
+</footer>
+<a class="btn btn-blue btn-lg sticky-cta" href="#how">Start earning <span class="arr">→</span></a>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1800)};
+const CA=''; // set when live
+if(CA){$('#caTxt').textContent=CA}
+$('#caCopy').onclick=()=>{if(!CA)return toast('CA drops at launch');navigator.clipboard.writeText(CA).then(()=>toast('CA copied'))};
+
+/* word split */
+$$('.words').forEach(h=>{
+  const walk=n=>{[...n.childNodes].forEach(c=>{
+    if(c.nodeType===3){const f=document.createDocumentFragment();c.textContent.split(/(\s+)/).forEach(p=>{if(!p)return;if(/^\s+$/.test(p))f.appendChild(document.createTextNode(p));else{const s=document.createElement('span');s.className='w';s.textContent=p;f.appendChild(s)}});c.replaceWith(f)}
+    else if(c.nodeType===1)walk(c)})};
+  walk(h);h.querySelectorAll('.w').forEach((w,i)=>w.style.transitionDelay=(i*45)+'ms');
+});
+
+/* reveal + counters */
+const countUp=el=>{const end=+el.dataset.count,d=1600,t0=performance.now();const step=t=>{const p=Math.min(1,(t-t0)/d),e=1-Math.pow(1-p,4);el.textContent=fmt(end*e);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const el=e.target;el.classList.add('in');
+  el.querySelectorAll('[data-count]').forEach(c=>{if(!c._done){c._done=1;countUp(c)}});
+  if(el.dataset.count&&!el._done){el._done=1;countUp(el)}
+  el.querySelectorAll('.pb i').forEach(i=>i.style.width=i.dataset.w+'%');
+  el.querySelectorAll('.share i').forEach(i=>i.style.width=i.dataset.w+'%');
+  io.unobserve(el)}),{threshold:.18});
+$$('.words,.rv').forEach(el=>io.observe(el));
+
+/* tabs */
+$$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+b.dataset.pane))});
+
+/* hero % cycler */
+const pcts=[80,77,82,69,54,80];let pi=0;setInterval(()=>{pi=(pi+1)%pcts.length;const el=$('#idlePct');let cur=parseInt(el.textContent),tgt=pcts[pi];const iv=setInterval(()=>{cur+=cur<tgt?1:-1;el.textContent=cur+'%';if(cur===tgt)clearInterval(iv)},28)},3200);
+
+/* idle calculator */
+const PL=[{n:'ChatGPT Pro',p:200,u:23,on:1},{n:'ChatGPT Plus',p:20,u:31,on:0},{n:'ChatGPT $500 plan',p:500,u:18,on:0}];
+$('#plansCalc').innerHTML=PL.map((p,i)=>`<div class="plan ${p.on?'':'off'}" data-i="${i}"><div class="row"><label><input type="checkbox" ${p.on?'checked':''}>${p.n}</label><span class="pr">$${p.p}/mo</span></div><div class="bar"><div class="u" style="width:${p.u}%"></div><div class="i"></div></div><div class="pct"><span>${p.u}% used</span><span>${100-p.u}% idle</span></div></div>`).join('');
+let shown=154;
+const recalc=()=>{const tot=PL.reduce((s,p)=>s+(p.on?p.p*(100-p.u)/100:0),0);const el=$('#idleTotal'),from=shown,t0=performance.now();const st=t=>{const k=Math.min(1,(t-t0)/600);shown=from+(tot-from)*(1-Math.pow(1-k,3));el.textContent='$'+fmt(shown);if(k<1)requestAnimationFrame(st)};requestAnimationFrame(st)};
+$$('#plansCalc .plan').forEach(d=>d.querySelector('input').onchange=e=>{const p=PL[d.dataset.i];p.on=e.target.checked;d.classList.toggle('off',!p.on);recalc()});
+recalc();
+setInterval(()=>{$$('#plansCalc .plan').forEach((d,i)=>{const p=PL[i];p.u=Math.max(10,Math.min(40,p.u+Math.round(Math.random()*6-3)));d.querySelector('.u').style.width=p.u+'%';d.querySelector('.pct').innerHTML=`<span>${p.u}% used</span><span>${100-p.u}% idle</span>`});recalc()},4000);
+
+/* seats */
+let seats=5;const upd=()=>{$('#seatN').textContent=seats;$('#seatTot').textContent='$'+fmt(seats*300)};
+$('#seatUp').onclick=()=>{seats=Math.min(99,seats+1);upd()};$('#seatDn').onclick=()=>{seats=Math.max(1,seats-1);upd()};
+
+/* order book */
+const asks=[[.460,18400],[.450,9200],[.440,12750],[.435,6100]],bids=[[.425,8800],[.420,14300],[.410,7600],[.400,21000]];
+const drawBook=()=>{const mx=Math.max(...asks.concat(bids).map(x=>x[1]));
+  $('#asks').innerHTML=asks.map(a=>`<div class="lvl ask"><div class="fill" style="width:${a[1]/mx*100}%"></div><span class="px">$${a[0].toFixed(3)}</span><span>$${fmt(a[1])}</span></div>`).join('');
+  $('#bids').innerHTML=bids.map(a=>`<div class="lvl bid"><div class="fill" style="width:${a[1]/mx*100}%"></div><span class="px">$${a[0].toFixed(3)}</span><span>$${fmt(a[1])}</span></div>`).join('')};
+drawBook();
+const trades=[];const addTrade=()=>{const px=[.435,.440,.435,.430][Math.floor(Math.random()*4)],sz=Math.round((Math.random()*40+5))*100,dir=Math.random()<.65?'USDC → Claude':'Claude → USDC';
+  const d=document.createElement('div');d.className='tr';d.innerHTML=`<div class="t"><b>${px.toFixed(3)}</b><span>$${fmt(sz)}</span></div><small>${dir}</small>`;$('#trades').prepend(d);while($('#trades').children.length>9)$('#trades').lastChild.remove()};
+for(let i=0;i<7;i++)addTrade();
+setInterval(()=>{const L=Math.random()<.5?asks:bids,i=Math.floor(Math.random()*4);L[i][1]=Math.max(1500,L[i][1]+Math.round((Math.random()*6000-3000)/50)*50);drawBook();if(Math.random()<.6)addTrade()},2200);
+
+/* chart */
+const pts=[];for(let i=0;i<24;i++){pts.push(i<15?Math.random()*8000:i<17?60000+Math.random()*90000:[260000,640000,380000,1160000,590000,720000,353000][i-17]||400000)}
+const drawChart=()=>{const W=560,H=220,L=50,B=190,T=14,mx=2000000;let g='';
+  [0,500000,1000000,1500000,2000000].forEach(v=>{const y=B-(v/mx)*(B-T);g+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="#e8eaf0"/><text x="${L-8}" y="${y+4}" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#8a90a2">${v?(v>=1e6?(v/1e6).toFixed(1)+'M':fmt(v)):0}</text>`});
+  ['-23h','-17h','-12h','-6h','-1h'].forEach((s,i)=>g+=`<text x="${L+i*(W-L-10)/4}" y="${B+20}" font-family="JetBrains Mono" font-size="10" fill="#8a90a2" text-anchor="middle">${s}</text>`);
+  const xy=pts.map((v,i)=>[L+i*(W-L-10)/23,B-(v/mx)*(B-T)]);const d=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  g+=`<defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3044F5" stop-opacity=".18"/><stop offset="1" stop-color="#3044F5" stop-opacity="0"/></linearGradient></defs>`;
+  g+=`<path d="${d} L${xy[23][0]} ${B} L${L} ${B}Z" fill="url(#ga)"/><path id="cl" d="${d}" fill="none" stroke="#3044F5" stroke-width="2" stroke-linejoin="round"/><circle cx="${xy[23][0]}" cy="${xy[23][1]}" r="4" fill="#3044F5"><animate attributeName="r" values="4;7;4" dur="1.6s" repeatCount="indefinite"/></circle>`;
+  $('#chart').innerHTML=g;const p=$('#cl'),len=p.getTotalLength();p.style.strokeDasharray=len;p.style.strokeDashoffset=len;p.getBoundingClientRect();p.style.transition='stroke-dashoffset 1.8s ease';};
+drawChart();
+new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){$('#cl').style.strokeDashoffset=0;o.disconnect()}},{threshold:.3}).observe($('#chart'));
+
+/* latest requests */
+const models=['gpt-6.2-sol','gpt-5.6-terra','gpt-6-astra','gpt-6-sol','gpt-6.2-astra','gpt-6.1-terra','gpt-6-luna'];
+const hex=()=>Math.floor(Math.random()*65535).toString(16).padStart(4,'0');
+const tstr=(d)=>d.toTimeString().slice(0,8);
+let rt=Date.now()-40*60000;const addReq=(t)=>{const d=document.createElement('div');d.className='req';d.innerHTML=`<span><span class="tm">${tstr(new Date(t))}</span><span class="md">${models[Math.floor(Math.random()*models.length)]} <small>· sup_${hex()}</small></span></span><span class="n">${fmt(300+Math.random()*6000)}</span>`;$('#reqs').prepend(d);while($('#reqs').children.length>6)$('#reqs').lastChild.remove()};
+for(let i=0;i<6;i++){rt+=Math.random()*6*60000;addReq(rt)}
+setInterval(()=>addReq(Date.now()),5000);
+
+/* apps */
+const APPS={all:[['OpenClaw','Agent','Autonomous agent & messaging harness',28.5,'2.17M',797,'2,721','#fde3e3','#c0392b','OC'],['pi','CLI','Minimal coding & personal assistant harness',23.7,'1.81M',1835,'985','#e2f6ea','#0d0f14','π'],['OpenCode','CLI','Open-source terminal coding agent',12.5,'952K',459,'2,074','#0d0f14','#fff','▣'],['Codex CLI','CLI','Local engineering agent CLI',11.1,'843K',338,'2,493','#fff','#0d0f14','✲'],['Kilo Code','IDE','Autonomous IDE coding extension',7.5,'568K',321,'1,770','#f9dd2f','#0d0f14','KC'],['Roo Code','IDE','Multi-mode IDE coding agent',6.0,'454K',191,'2,379','#d7f75b','#0d0f14','R']],
+  '24':[['pi','CLI','Minimal coding & personal assistant harness',31.2,'412K',212,'1,943','#e2f6ea','#0d0f14','π'],['OpenClaw','Agent','Autonomous agent & messaging harness',26.0,'343K',61,'5,623','#fde3e3','#c0392b','OC'],['Codex CLI','CLI','Local engineering agent CLI',14.8,'195K',44,'4,431','#fff','#0d0f14','✲'],['OpenCode','CLI','Open-source terminal coding agent',12.1,'160K',38,'4,210','#0d0f14','#fff','▣'],['Roo Code','IDE','Multi-mode IDE coding agent',8.4,'111K',25,'4,440','#d7f75b','#0d0f14','R'],['Kilo Code','IDE','Autonomous IDE coding extension',7.5,'99K',17,'5,823','#f9dd2f','#0d0f14','KC']]};
+const drawApps=k=>{$('#appsTot').textContent=k==='all'?'7.61M tokens · 4,262 req':'1.32M tokens · 397 req';
+  $('#appList').innerHTML=APPS[k].map((a,i)=>`<div class="app"><span class="rk">#${i+1}</span><span class="ic" style="background:${a[7]};color:${a[8]};border:1px solid var(--line)">${a[9]}</span><span class="nm"><b>${a[0]}</b><em>${a[1].toUpperCase()}</em><small>${a[2]}</small></span><span class="share"><span class="tr2" style="display:block"><i data-w="${a[3]/31.2*100}"></i></span><small>${a[3].toFixed(1)}% share</small></span><span class="tk">${a[4]}<small>tokens</small></span><span class="rq">${fmt(a[5])} req · <small>~${a[6]}/req</small></span></div>`).join('');
+  requestAnimationFrame(()=>setTimeout(()=>$$('#appList .share i').forEach(i=>i.style.width=i.dataset.w+'%'),60))};
+drawApps('all');
+$$('#appSeg button').forEach(b=>b.onclick=()=>{$$('#appSeg button').forEach(x=>x.classList.toggle('on',x===b));drawApps(b.dataset.t)});
+
+/* map */
+const NODES=[{c:'CA',n:'Canada',city:'Toronto',id:'sh-ca-03',p:1,x:178,y:96,ms:82,f:'🇨🇦',isp:'Level 3 Parent, LLC · AS10753'},{c:'DE',n:'Germany',city:'Frankfurt',id:'sh-de-01',p:1,x:312,y:84,ms:155,f:'🇩🇪',isp:'Deutsche Telekom AG · AS3320'},{c:'CH',n:'Switzerland',city:'Zurich',id:'sh-ch-02',p:2,x:308,y:94,ms:151,f:'🇨🇭',isp:'Swisscom AG · AS3303'},{c:'RO',n:'Romania',city:'Bucharest',id:'sh-ro-04',p:2,x:342,y:96,ms:249,f:'🇷🇴',isp:'RCS & RDS · AS8708'},{c:'CZ',n:'Czechia',city:'Prague',id:'sh-cz-06',p:1,x:322,y:84,ms:153,f:'🇨🇿',isp:'O2 Czech Republic · AS5610'},{c:'DE',n:'Germany',city:'Düsseldorf',id:'sh-de-05',p:2,x:306,y:80,ms:155,f:'🇩🇪',isp:'Vodafone GmbH · AS3209'},{c:'MD',n:'Moldova',city:'Chișinău',id:'sh-md-07',p:2,x:350,y:90,ms:276,f:'🇲🇩',isp:'Moldtelecom · AS8926'},{c:'BR',n:'Brazil',city:'São Paulo',id:'sh-br-08',p:1,x:236,y:206,ms:307,f:'🇧🇷',isp:'Claro S.A. · AS28573'}];
+const LANDS=[
+[[-168,66],[-140,70],[-95,72],[-80,63],[-62,58],[-55,50],[-66,44],[-75,35],[-81,25],[-90,29],[-97,26],[-105,20],[-92,15],[-83,9],[-78,8],[-88,13],[-105,22],[-117,32],[-124,40],[-125,49],[-135,58],[-150,60],[-165,62]],
+[[-55,60],[-42,60],[-20,70],[-20,80],[-50,82],[-70,78],[-58,70]],
+[[-80,9],[-60,10],[-50,0],[-35,-6],[-40,-22],[-48,-28],[-58,-38],[-65,-55],[-72,-50],[-72,-30],[-70,-18],[-81,-5]],
+[[-10,36],[-9,43],[-2,44],[-5,48],[2,51],[8,54],[5,58],[10,63],[18,70],[30,71],[40,67],[45,45],[28,41],[22,36],[12,38],[3,42],[-5,36]],
+[[-17,15],[-17,22],[-10,30],[-5,36],[10,37],[20,32],[32,31],[35,28],[43,12],[51,12],[40,-2],[40,-15],[33,-25],[20,-35],[15,-28],[12,-15],[9,-1],[8,4],[-8,4],[-15,10]],
+[[28,41],[45,45],[40,67],[60,70],[80,73],[110,77],[140,72],[180,68],[170,60],[160,58],[140,52],[130,42],[121,40],[122,30],[110,20],[105,10],[100,13],[97,17],[92,22],[80,15],[77,8],[73,20],[66,25],[57,25],[50,30],[48,28],[56,24],[59,22],[52,16],[43,12],[35,28],[36,36]],
+[[114,-22],[122,-18],[130,-12],[137,-12],[142,-11],[146,-19],[153,-26],[150,-37],[140,-38],[131,-31],[115,-34]],
+[[-5,50],[1,51],[-2,56],[-5,58],[-6,55]],[[130,31],[140,35],[142,43],[140,41],[132,34]],
+[[95,5],[105,-6],[115,-8],[120,-9],[125,-4],[118,2],[110,2]],[[44,-25],[50,-15],[49,-12],[43,-17]],[[-24,64],[-14,64],[-14,66],[-22,66]]];
+const PX=(lon,lat)=>[(lon+168)/354*600,(80-lat)/136*300];
+const inPoly=(x,y,P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c}return c};
+let DOTS='';for(let lat=78;lat>-56;lat-=3.2)for(let lon=-166;lon<186;lon+=3.2){if(LANDS.some(P=>inPoly(lon,lat,P))){const[x,y]=PX(lon,lat);DOTS+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.5" fill="#c6cad6"/>`}}
+const LL={'sh-ca-03':[-79.4,43.7],'sh-de-01':[8.7,50.1],'sh-ch-02':[8.5,47.4],'sh-ro-04':[26.1,44.4],'sh-cz-06':[14.4,50.1],'sh-de-05':[6.8,51.2],'sh-md-07':[28.8,47],'sh-br-08':[-46.6,-23.5]};
+NODES.forEach(n=>{[n.x,n.y]=PX(...LL[n.id])});
+const LBL={'sh-ca-03':[-6,-8,'end'],'sh-de-01':[0,-9,'middle'],'sh-ch-02':[-7,10,'end'],'sh-ro-04':[6,11,'start'],'sh-cz-06':[7,-6,'start'],'sh-de-05':[-7,-6,'end'],'sh-md-07':[7,-3,'start'],'sh-br-08':[-7,-6,'end']};
+const drawMap=pool=>{let g=`<rect width="600" height="300" fill="url(#gr)"/><defs><pattern id="gr" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#eef0f5"/></pattern></defs>`+DOTS;
+  const hub=NODES[0];
+  NODES.forEach((n,k)=>{if(k===0)return;const vis=pool==='all'||+pool===n.p;const mx=(hub.x+n.x)/2,my=Math.min(hub.y,n.y)-28;
+    g+=`<path d="M${hub.x} ${hub.y} Q${mx} ${my} ${n.x} ${n.y}" fill="none" stroke="${vis?'#2f9a66':'#dfe2ea'}" stroke-width="1.1" stroke-dasharray="3 4" opacity="${vis?.75:.4}"><animate attributeName="stroke-dashoffset" values="14;0" dur="1.4s" repeatCount="indefinite"/></path>`;
+    if(vis)g+=`<circle r="2.4" fill="#2f9a66"><animateMotion dur="${2.2+k*.35}s" repeatCount="indefinite" path="M${hub.x} ${hub.y} Q${mx} ${my} ${n.x} ${n.y}"/></circle>`});
+  NODES.forEach((n,k)=>{const vis=pool==='all'||+pool===n.p;const col=k===sel?'#3044F5':'#0c9a55';const L=LBL[n.id];
+    g+=`<g class="mn" data-k="${k}" style="cursor:pointer;opacity:${vis?1:.25}"><circle cx="${n.x}" cy="${n.y}" r="9" fill="${col}" opacity=".15"><animate attributeName="r" values="5;11;5" dur="${2+k*.2}s" repeatCount="indefinite"/></circle><circle cx="${n.x}" cy="${n.y}" r="3.4" fill="${col}" stroke="#fff" stroke-width="1.4"/><text x="${n.x+L[0]}" y="${n.y+L[1]}" font-family="JetBrains Mono" font-size="7.5" font-weight="700" text-anchor="${L[2]}" fill="#0d0f14">${n.c}</text></g>`});
+  $('#map').innerHTML=g;$$('#map .mn').forEach(m=>m.onclick=()=>{sel=+m.dataset.k;showNode();drawMap(curPool)})};
+let sel=0,curPool='all';
+const showNode=()=>{const n=NODES[sel];$('#nodeCard').innerHTML=`<div><span class="tt">${n.f} ${n.n} · ${n.city}</span><span class="id">${n.id}</span><span class="pl">pool-${n.p}</span><small>${n.isp} · Sticky ISP egress · zero raw IPs exposed</small></div><div class="ms">${n.ms} ms<small style="display:block">OPERATIONAL</small></div>`;
+  const by={};NODES.forEach(x=>{by[x.n]=by[x.n]||{f:x.f,c:0,ms:x.ms,k:NODES.indexOf(x)};by[x.n].c++});
+  $('#ctry').innerHTML=Object.entries(by).map(([k,v])=>`<button class="${NODES[sel].n===k?'on':''}" data-k="${v.k}">${v.f} ${k}<small>${v.c>1?v.c+'× ':''}${v.ms}ms</small></button>`).join('');
+  $$('#ctry button').forEach(b=>b.onclick=()=>{sel=+b.dataset.k;showNode();drawMap(curPool)})};
+drawMap('all');showNode();
+$$('#poolSeg button').forEach(b=>b.onclick=()=>{$$('#poolSeg button').forEach(x=>x.classList.toggle('on',x===b));curPool=b.dataset.p;drawMap(curPool)});
+const route=()=>{const n=NODES[Math.floor(Math.random()*NODES.length)],m=models[Math.floor(Math.random()*models.length)],ms=Math.round(400+Math.random()*1500);const r=$('#route');
+  r.innerHTML=`<span><span class="dot" style="display:inline-block;margin-right:8px"></span>${tstr(new Date())} · ${n.f} <b>${n.id}</b> (${n.city}) → <b>${m}</b></span><span><span class="g">${ms} ms</span> · ${Math.round(50+Math.random()*140)} tok/s</span>`;r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),500)};
+route();setInterval(route,3500);
+
+/* uptime */
+const today=new Date();let ub='';for(let i=29;i>=0;i--){const d=new Date(today-i*864e5).toISOString().slice(0,10);ub+=`<i class="${i>25?'pre':''}" data-d="${d}: ${i>25?'Pre-launch':'100% · 1,440 probes'}"></i>`}
+$('#upt').innerHTML=ub;$$('#upt i').forEach(i=>{i.onmouseenter=()=>$('#uptTip').textContent=i.dataset.d;i.onmouseleave=()=>$('#uptTip').textContent='Hover a bar to inspect daily probes'});
+
+/* models */
+const MD=[['gpt-6.2-astra','Flagship · 272K+',1890,53],['gpt-6.2-sol','Balanced · 272K+',485,117],['gpt-6.1-terra','Fast · 272K+',1716,182],['gpt-6-luna','Ultra-fast · 272K+',1332,68]];
+const drawMd=()=>{$('#models').innerHTML=MD.map(m=>`<div class="mdl"><span class="a">${m[0]}<small>${m[1]}</small></span><span class="bb"><i style="width:${Math.max(20,100-m[2]/25)}%"></i></span><span class="r">${fmt(m[2])} ms<small>${m[3]} tok/s</small></span></div>`).join('')};
+drawMd();setInterval(()=>{MD.forEach(m=>{m[2]=Math.max(300,m[2]+Math.round(Math.random()*120-60));m[3]=Math.max(30,m[3]+Math.round(Math.random()*8-4))});drawMd()},5000);
+
+/* live stat ticks */
+setInterval(()=>{const r=$('#sReq');if(r._done){const v=+r.textContent.replace(/,/g,'')+Math.floor(Math.random()*3);r.textContent=fmt(v)}
+  const o=$('#sOnline');if(o._done)o.textContent=fmt(185+Math.floor(Math.random()*14));
+  $('#synced').textContent='synced '+tstr(new Date()).slice(0,5)},20000/4);
+$('#synced').textContent='synced '+tstr(new Date()).slice(0,5);
+
+/* roadmap bars + header progress */
+const secs=$$('main section');
+const onScroll=()=>{const h=document.documentElement,max=h.scrollHeight-h.clientHeight,p=max>0?h.scrollTop/max:0;$('#prog').style.width=(p*100)+'%';
+  const tag=$('#progTag');let name='Start';secs.forEach(s=>{if(s.getBoundingClientRect().top<140)name=s.dataset.name||name});
+  tag.innerHTML=`${name}<span>${Math.round(p*100)}%</span>`;tag.style.left=Math.min(Math.max(p*100,4),96)+'%';
+  const id=[...secs].filter(s=>s.id&&s.getBoundingClientRect().top<160).pop();$$('nav.primary a').forEach(a=>a.classList.toggle('on',id&&a.dataset.s===id.id))};
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+$('#menuBtn').onclick=()=>$('#mnav').classList.toggle('open');$$('#mnav a').forEach(a=>a.onclick=()=>$('#mnav').classList.remove('open'));
+</script>
+</body>
+</html>

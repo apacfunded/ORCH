@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Earn · Launch a coin</title>
+<meta name="description" content="Set up a coin and preview its page.">
+<meta property="og:title" content="Earn · Launch a coin">
+<meta property="og:description" content="Set up a coin and preview its page.">
+<meta name="theme-color" content="#0b0920">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0920'/%3E%3Cpath d='M12 44c8-6 12 4 20-2s12-14 20-18v28H12z' fill='%236f4df5'/%3E%3Ccircle cx='44' cy='14' r='5' fill='%235fdca4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css?v=3">
+</head>
+<body>
+<header class="hdr"><div class="wrap">
+  <a class="logo" href="../" aria-label="Earn home">earn<b>+</b></a>
+  <nav class="nav" id="nav" aria-label="Main"><a href="../">Home</a><a href="../how/">How it works</a><a href="../examples/">Examples</a><a href="../calculator/">Calculator</a><a href="../launch/" aria-current="page">Launch</a></nav>
+  <a class="btn" href="../launch/">Launch a coin</a>
+  <button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
+</div></header>
+<main>
+
+<section class="phead"><canvas data-liquid=".78" data-rate="900" aria-hidden="true"></canvas><div class="wrap">
+  <span class="eyebrow"><i></i>Launch</span><h1>Set up your coin.</h1>
+  <p class="lead">Fill this in and watch the coin page build itself. Launches are not open yet, so nothing is sent or saved.</p>
+</div></section>
+<section><div class="wrap"><div class="calc rev">
+  <form class="card rv" id="form" novalidate>
+    <div class="field"><label for="fName">Coin name</label><input type="text" id="fName" maxlength="24" placeholder="e.g. Pond" autocomplete="off"><div class="err" id="eName" aria-live="polite"></div></div>
+    <div class="field"><label for="fTk">Ticker</label><input type="text" id="fTk" maxlength="10" placeholder="e.g. POND" autocomplete="off" style="text-transform:uppercase"><div class="err" id="eTk" aria-live="polite"></div></div>
+    <div class="field"><label for="fDesc">Description <span class="note">optional</span></label><textarea id="fDesc" maxlength="160" placeholder="One or two lines about the coin"></textarea></div>
+    <div class="field"><label>Picture</label><div class="swatches" id="sw" role="group" aria-label="Picture color"></div><div style="margin-top:8px"><label class="btn ghost" for="fImg" style="cursor:pointer">Upload a picture</label><input type="file" id="fImg" accept="image/*" hidden></div><p class="note">The picture stays on your device.</p></div>
+    <div class="field"><label>Pool asset</label><div class="pills"><span class="pill on" style="cursor:default;display:inline-flex;align-items:center">JitoSOL · always on</span></div><p class="note">Every coin on Earn is paired with JitoSOL. That is the whole point.</p></div>
+    <button class="btn lg" type="submit" style="width:100%">Launch coin</button>
+  </form>
+  <div class="preview rv d1">
+    <div class="pv"><span class="eyebrow">Live preview</span>
+      <div style="display:flex;gap:16px;align-items:center;margin-top:16px"><div class="av" id="pAv" style="background:#9a7dff">?</div><div><div class="nm" id="pName" style="font:600 24px/1.1 var(--disp);font-stretch:112%">Your coin</div><div class="note" id="pTk" style="margin-top:6px">$TICKER</div></div></div>
+      <p id="pDesc" style="color:var(--mute);margin-top:14px;font-size:15px;min-height:44px;overflow-wrap:anywhere">Your description shows up here.</p>
+      <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><span>Pool asset</span><b>JitoSOL</b></div><div class="stat"><span>Pool earns</span><b class="up">about 5% a year</b></div></div>
+      <div class="check"><span id="c1"><i>✓</i>Name added</span><span id="c2"><i>✓</i>Ticker added</span><span id="c3"><i>✓</i>Picture chosen</span></div>
+    </div>
+    <p class="note" style="margin-top:12px">Preview only. Fees and the contract address will be posted before launch.</p>
+  </div>
+</div></div></section>
+
+</main>
+<footer class="ftr"><div class="wrap">
+  <div class="cols">
+    <div><a class="logo" href="../">earn<b>+</b></a><p style="margin-top:6px;max-width:38ch">A launchpad where every coin's liquidity earns staking yield. Not live yet. Numbers on this site are examples.</p></div>
+    <div><a href="../how/">How it works</a><a href="../examples/">Examples</a><a href="../calculator/">Calculator</a><a href="../launch/">Launch</a></div>
+  </div>
+  <p class="note" style="margin-top:22px;max-width:90ch">Memecoins are high risk and can go to zero. Staking yield changes every epoch and is not guaranteed. Nothing here is financial advice.</p>
+  <div class="giant" aria-hidden="true">earn</div>
+</div></footer>
+<script src="../assets/site.js?v=3"></script>
+<script>
+(()=>{const {$,$$,toast}=Earn;
+const hues=['#9a7dff','#5fdca4','#f0b45c','#ff9ec7','#7fd0ff','#c8b6ff'];let pic=false;
+$('#sw').append(...hues.map((h,i)=>{const b=document.createElement('button');b.type='button';b.className='sw';b.style.background=h;b.setAttribute('aria-label','Color '+(i+1));b.setAttribute('aria-pressed',false);b.addEventListener('click',()=>{$$('.sw').forEach(o=>o.setAttribute('aria-pressed',o===b));$('#pAv').style.backgroundImage='';$('#pAv').style.background=h;pic=true;sync()});return b}));
+const sync=()=>{const n=$('#fName').value.trim(),t=$('#fTk').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');$('#pName').textContent=n||'Your coin';$('#pTk').textContent='$'+(t||'TICKER');$('#pDesc').textContent=$('#fDesc').value.trim()||'Your description shows up here.';if(!$('#pAv').style.backgroundImage)$('#pAv').textContent=(n[0]||'?').toUpperCase();$('#c1').classList.toggle('ok',!!n);$('#c2').classList.toggle('ok',!!t);$('#c3').classList.toggle('ok',pic)};
+const check=(id,eid,msg)=>{const ok=!!$(id).value.trim();$(eid).textContent=ok?'':msg;return ok};
+$('#fName').addEventListener('blur',()=>check('#fName','#eName','Add a name for the coin.'));$('#fTk').addEventListener('blur',()=>check('#fTk','#eTk','Add a ticker, like POND.'));
+['#fName','#fTk','#fDesc'].forEach(i=>$(i).addEventListener('input',()=>{sync();if(i==='#fName')$('#eName').textContent='';if(i==='#fTk')$('#eTk').textContent=''}));
+$('#fImg').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);$('#pAv').style.backgroundImage=`url(${u})`;$('#pAv').textContent='';pic=true;$$('.sw').forEach(o=>o.setAttribute('aria-pressed',false));sync()});
+$('#form').addEventListener('submit',e=>{e.preventDefault();const a=check('#fName','#eName','Add a name for the coin.'),b=check('#fTk','#eTk','Add a ticker, like POND.');if(!a){$('#fName').focus();return}if(!b){$('#fTk').focus();return}toast('Launches are not open yet. Nothing was sent or saved.')});
+sync();
+})();
+</script>
+</body>
+</html>

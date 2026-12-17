@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Earn · Example coins and charts</title>
+<meta name="description" content="Six example coins with charts of yield, liquidity and holders.">
+<meta property="og:title" content="Earn · Example coins and charts">
+<meta property="og:description" content="Six example coins with charts of yield, liquidity and holders.">
+<meta name="theme-color" content="#0b0920">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0920'/%3E%3Cpath d='M12 44c8-6 12 4 20-2s12-14 20-18v28H12z' fill='%236f4df5'/%3E%3Ccircle cx='44' cy='14' r='5' fill='%235fdca4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css?v=3">
+</head>
+<body>
+<header class="hdr"><div class="wrap">
+  <a class="logo" href="../" aria-label="Earn home">earn<b>+</b></a>
+  <nav class="nav" id="nav" aria-label="Main"><a href="../">Home</a><a href="../how/">How it works</a><a href="../examples/" aria-current="page">Examples</a><a href="../calculator/">Calculator</a><a href="../launch/">Launch</a></nav>
+  <a class="btn" href="../launch/">Launch a coin</a>
+  <button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
+</div></header>
+<main>
+
+<section class="phead"><canvas data-liquid=".78" data-rate="900" aria-hidden="true"></canvas><div class="wrap">
+  <span class="eyebrow"><i></i>Examples</span><h1>Six made-up coins, fully charted.</h1>
+  <p class="lead">This is what an Earn dashboard would show. Tap any coin or bar to open its charts.</p>
+  <p style="margin-top:18px"><span class="tag">Example data until launch · simulated at a 5% yearly rate</span></p>
+</div></section>
+
+<section><div class="wrap">
+  <div class="tiles rv" id="tiles"></div>
+  <div class="grid2">
+    <div class="card rv"><h3>Yield earned by coin</h3><p class="note" style="margin:4px 0 16px">Simulated. Tap a bar to open that coin.</p><div id="byCoin"></div></div>
+    <div class="card rv d1"><h3>Total yield earned, all pools</h3><p class="note" style="margin:4px 0 12px">Simulated. Running total over the last 90 days.</p><div id="totCum"></div></div>
+    <div class="card rv"><h3>Yield paid per day, all pools</h3><p class="note" style="margin:4px 0 12px">Simulated. Last 60 days.</p><div id="totDay"></div></div>
+    <div class="card rv d1"><h3>Liquidity earning yield, all pools</h3><p class="note" style="margin:4px 0 12px">Simulated. Last 90 days.</p><div id="totLiq"></div></div>
+  </div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+  <div class="sec-head rv" style="margin-bottom:20px"><div><span class="eyebrow">Coins</span><h2 style="margin-top:14px">Open a coin</h2></div></div>
+  <div class="filters rv"><div class="pills" role="group" aria-label="Filter by status" id="flt"><button class="pill on" data-f="all" aria-pressed="true">All</button><button class="pill" data-f="On curve" aria-pressed="false">On curve</button><button class="pill" data-f="Graduated" aria-pressed="false">Graduated</button></div><span class="sp"></span>
+    <label class="note" for="sort">Sort by</label><select id="sort"><option value="earned">Yield earned</option><option value="liq">Liquidity</option><option value="age">Newest</option><option value="holders">Holders</option></select></div>
+  <div class="coins" id="grid"></div>
+  <div class="tblwrap rv" style="margin-top:24px"><table aria-label="Example coins as a table"><thead><tr><th>Coin</th><th>Status</th><th>Age</th><th>Liquidity</th><th>Yield earned</th><th>Yield per day</th></tr></thead><tbody id="tbl"></tbody></table></div>
+  <p class="note" style="margin-top:14px">Example data until launch. These coins do not exist.</p>
+</div></section>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" tabindex="-1">
+  <button class="x" id="dClose" aria-label="Close coin details">✕</button>
+  <div style="display:flex;gap:14px;align-items:center"><div class="av" id="dAv"></div><div><h3 id="dTitle"></h3><div class="note" id="dSub"></div></div></div>
+  <div class="stats" id="dStats"></div>
+  <div class="pills" role="group" aria-label="Chart range" id="dRange"><button class="pill" data-r="7">7 days</button><button class="pill" data-r="30">30 days</button><button class="pill on" data-r="999">All</button></div>
+  <div class="panel"><h4>Yield earned so far</h4><p class="note">Simulated · SOL, running total</p><div id="d1"></div></div>
+  <div class="panel"><h4>Yield per day</h4><p class="note">Simulated · SOL</p><div id="d2"></div></div>
+  <div class="panel"><h4>Liquidity in the pool</h4><p class="note">Simulated · SOL value of the JitoSOL held</p><div id="d3"></div></div>
+  <div class="panel"><h4>Holders</h4><p class="note">Simulated</p><div id="d4"></div></div>
+  <a class="btn" style="margin-top:16px;width:100%" href="../calculator/" id="dCalc">Open in calculator</a>
+</aside>
+
+</main>
+<footer class="ftr"><div class="wrap">
+  <div class="cols">
+    <div><a class="logo" href="../">earn<b>+</b></a><p style="margin-top:6px;max-width:38ch">A launchpad where every coin's liquidity earns staking yield. Not live yet. Numbers on this site are examples.</p></div>
+    <div><a href="../how/">How it works</a><a href="../examples/">Examples</a><a href="../calculator/">Calculator</a><a href="../launch/">Launch</a></div>
+  </div>
+  <p class="note" style="margin-top:22px;max-width:90ch">Memecoins are high risk and can go to zero. Staking yield changes every epoch and is not guaranteed. Nothing here is financial advice.</p>
+  <div class="giant" aria-hidden="true">earn</div>
+</div></footer>
+<script src="../assets/site.js?v=3"></script>
+<script>
+(()=>{const E=Earn,{$,$$,coins,C}=E;
+const N=90,agg=(key,n)=>Array.from({length:n},(_,i)=>{const back=n-1-i;return coins.reduce((s,c)=>{const j=c[key].length-1-back;return s+(j>=0?c[key][j]:0)},0)});
+const lab=n=>Array.from({length:n},(_,i)=>i===n-1?'Today':(n-1-i)+'d ago');
+const totL=coins.reduce((s,c)=>s+c.liq,0),totE=coins.reduce((s,c)=>s+c.earned,0);
+$('#tiles').innerHTML=[['Liquidity earning yield',E.sol(totL,0),''],['Yield earned so far','+'+E.sol(totE,2),'up'],['Yield per day right now','+'+E.sol(totL*E.APY/365,3),'up']].map(t=>`<div class="card"><span class="eyebrow">${t[0]}</span><div class="big ${t[2]}">${t[1]}</div><p class="note">Example data</p></div>`).join('');
+const open=c=>{cur=c;$('#dAv').style.background=c.hue;$('#dAv').textContent=c.name[0];$('#dTitle').textContent=c.name;$('#dSub').textContent=`$${c.tk} · ${c.status} · ${c.age} days old · example coin`;
+ $('#dStats').innerHTML=[['Liquidity',E.sol(c.liq,0)],['Yield earned','+'+E.sol(c.earned,3)],['Yield per day','+'+E.sol(c.liq*E.APY/365,4)],['Holders',c.holders.toLocaleString()],['Age',c.age+' days'],['Yield vs liquidity',(c.earned/c.liq*100).toFixed(2)+'%']].map(s=>`<div class="stat"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('');
+ $('#dCalc').href='../calculator/?pool='+c.liq;$('#drawer').classList.add('on');$('#scrim').classList.add('on');document.body.style.overflow='hidden';charts();$('#drawer').focus();history.replaceState(null,'','#'+c.id)};
+let cur=null,range=999,last=null;
+const charts=()=>{const c=cur,n=Math.min(range,c.L.length),sl=a=>a.slice(-n),x=sl(c.labels),o={height:200,surface:'#151238'};
+ E.lineChart($('#d1'),{...o,x,yMin:sl(c.cum)[0]*.98,fill:C.green,series:[{name:'Yield earned',color:C.green,data:sl(c.cum)}],yFmt:v=>E.fmt(v,3),label:'Yield earned so far'});
+ E.barChart($('#d2'),{...o,labels:x,values:sl(c.yd),color:C.violet,name:'Yield',yFmt:v=>E.fmt(v,3),label:'Yield per day'});
+ E.lineChart($('#d3'),{...o,x,series:[{name:'Liquidity',color:C.violet,data:sl(c.L)}],yFmt:v=>E.fmt(v,0),label:'Liquidity in the pool'});
+ E.lineChart($('#d4'),{...o,x,series:[{name:'Holders',color:C.amber,data:sl(c.Hh)}],yFmt:v=>Math.round(v).toLocaleString(),label:'Holders'})};
+const close=()=>{$('#drawer').classList.remove('on');$('#scrim').classList.remove('on');document.body.style.overflow='';history.replaceState(null,'',location.pathname);if(last)last.focus()};
+$('#dClose').addEventListener('click',close);$('#scrim').addEventListener('click',close);addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+$$('#dRange .pill').forEach(b=>b.addEventListener('click',()=>{range=+b.dataset.r;$$('#dRange .pill').forEach(o=>o.classList.toggle('on',o===b));charts()}));
+E.hbar($('#byCoin'),[...coins].sort((a,b)=>b.earned-a.earned).map(c=>({label:c.tk,value:c.earned,text:'+'+E.fmt(c.earned,2),color:C.violet,c})),it=>open(it.c));
+E.lineChart($('#totCum'),{x:lab(N),yMin:0,fill:C.green,series:[{name:'Total yield',color:C.green,data:(()=>{const d=agg('yd',N);let s=totE-d.reduce((a,b)=>a+b,0);return d.map(v=>s+=v)})()}],yFmt:v=>E.fmt(v,1),height:240,label:'Total yield earned by all example pools'});
+E.barChart($('#totDay'),{labels:lab(60),values:agg('yd',60),color:C.violet,name:'Yield',yFmt:v=>E.fmt(v,2),height:240,label:'Yield paid per day across all example pools'});
+E.lineChart($('#totLiq'),{x:lab(N),yMin:0,series:[{name:'Liquidity',color:C.violet,data:agg('L',N)}],yFmt:v=>E.fmt(v,0),height:240,label:'Liquidity earning yield across all example pools'});
+let f='all',s='earned';
+const render=()=>{const list=coins.filter(c=>f==='all'||c.status===f).sort((a,b)=>s==='age'?a.age-b.age:b[s]-a[s]);const g=$('#grid');g.innerHTML='';
+ list.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='coin';b.setAttribute('aria-label','Open '+c.name+' details');b.innerHTML=`<div class="hd"><div class="av" style="background:${c.hue}">${c.name[0]}</div><div><div class="nm">${c.name}</div><div class="tk">$${c.tk} · ${c.status} · ${c.age}d</div></div></div><div class="row"><span>Liquidity</span><b>${E.sol(c.liq,0)}</b></div><div class="row"><span>Yield earned</span><b class="up">+${E.sol(c.earned,3)}</b></div><div class="row"><span>Holders</span><b>${c.holders.toLocaleString()}</b></div><div class="sp"></div>`;b.addEventListener('click',()=>{last=b;open(c)});g.append(b);E.spark($('.sp',b),c.cum,C.green)});
+ if(!list.length)g.innerHTML='<div class="card" style="grid-column:1/-1"><h3>No coins match</h3><p>Pick another filter to see example coins.</p></div>';
+ $('#tbl').innerHTML=list.map(c=>`<tr><td>${c.name} <span class="note">$${c.tk}</span></td><td>${c.status}</td><td>${c.age} days</td><td class="mono">${E.sol(c.liq,0)}</td><td class="mono up">+${E.sol(c.earned,3)}</td><td class="mono">+${E.sol(c.liq*E.APY/365,4)}</td></tr>`).join('')};
+$$('#flt .pill').forEach(b=>b.addEventListener('click',()=>{f=b.dataset.f;$$('#flt .pill').forEach(o=>{o.classList.toggle('on',o===b);o.setAttribute('aria-pressed',o===b)});render()}));
+$('#sort').addEventListener('change',e=>{s=e.target.value;render()});render();
+const h=coins.find(c=>'#'+c.id===location.hash);if(h)open(h);
+})();
+</script>
+</body>
+</html>

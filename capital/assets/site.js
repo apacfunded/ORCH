@@ -21,6 +21,7 @@ if(bg)bg.onclick=()=>{const o=bg.getAttribute('aria-expanded')!=='true';bg.setAt
 // header offset for sticky stage (strip pushes header only before scroll)
 // CA + X
 const caT=$('#caText'),caB=$('#caCopy');
+$$('[data-cptl-buy]').forEach(a=>{if(C.TOKEN_CA){a.href='https://pump.fun/coin/'+C.TOKEN_CA;a.target='_blank';a.rel='noopener';a.hidden=false}});
 if(caT){if(C.TOKEN_CA)caT.textContent='$CPTL · '+C.TOKEN_CA;caB.onclick=()=>C.TOKEN_CA?U.copy(C.TOKEN_CA):U.toast('Contract address is published at launch.')}
 $$('[data-x]').forEach(a=>{if(C.X_HANDLE)a.href='https://x.com/'+C.X_HANDLE;else a.addEventListener('click',e=>{e.preventDefault();U.toast('X account is announced at launch.')})});
 if(!C.DEMO_DATA)$$('.demo').forEach(e=>e.remove());

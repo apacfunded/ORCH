@@ -14,8 +14,11 @@ const prov=()=>window.phantom&&window.phantom.solana||window.solana||window.back
 const tierOf=b=>{let t=null;T.forEach(x=>{if(b>=x.min)t=x});return t};
 async function balance(w){
   if(!CFG.TOKEN_CA)return null;
-  try{const r=await fetch(CFG.RPC_URL||'https://api.mainnet-beta.solana.com',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTokenAccountsByOwner',params:[w,{mint:CFG.TOKEN_CA},{encoding:'jsonParsed'}]})}).then(r=>r.json());
-    return r.result.value.reduce((a,x)=>a+(x.account.data.parsed.info.tokenAmount.uiAmount||0),0)}catch(_){return null}}
+  const body=JSON.stringify({jsonrpc:'2.0',id:1,method:'getTokenAccountsByOwner',params:[w,{mint:CFG.TOKEN_CA},{encoding:'jsonParsed'}]});
+  for(const u of [CFG.RPC_URL,'https://api.mainnet-beta.solana.com','https://solana-rpc.publicnode.com'].filter(Boolean)){
+    try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body}).then(r=>r.json());
+      if(r&&r.result)return r.result.value.reduce((a,x)=>a+(x.account.data.parsed.info.tokenAmount.uiAmount||0),0)}catch(_){}}
+  return null}
 const msg=()=>`Capital free funded account claim\nWallet: ${st.wallet}\nSnapshot: ${snapTxt()}\nTier at signing: ${st.tier?st.tier.n:'set at snapshot'}\n\nSigning is free. It moves no funds and approves no transaction.`;
 function steps(){$$('.cl-step',root).forEach((el,i)=>{el.classList.toggle('on',i+1===Math.min(st.step,3));el.classList.toggle('done',i+1<st.step)})}
 function view(){

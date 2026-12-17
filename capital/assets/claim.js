@@ -1,4 +1,4 @@
-// Holder claim flow: connect wallet -> read $CAPITAL tier -> sign a free message -> claim pass
+// Holder claim flow: connect wallet -> read $CPTL tier -> sign a free message -> claim pass
 (function(){
 const {$,$$,toast,copy,short}=Cap,CFG=CapConfig;
 const root=$('#claim');if(!root)return;
@@ -20,11 +20,11 @@ const msg=()=>`Capital free funded account claim\nWallet: ${st.wallet}\nSnapshot
 function steps(){$$('.cl-step',root).forEach((el,i)=>{el.classList.toggle('on',i+1===Math.min(st.step,3));el.classList.toggle('done',i+1<st.step)})}
 function view(){
   steps();const b=$('#cl-body');
-  if(st.step===1){b.innerHTML=`<h3>Connect the wallet that holds your $CAPITAL</h3><p>Phantom, Solflare or Backpack. Connecting only shares your public address.</p><button class="btn primary big" id="cl-connect">Connect wallet</button>`;$('#cl-connect').onclick=connect}
+  if(st.step===1){b.innerHTML=`<h3>Connect the wallet that holds your $CPTL</h3><p>Phantom, Solflare or Backpack. Connecting only shares your public address.</p><button class="btn primary big" id="cl-connect">Connect wallet</button>`;$('#cl-connect').onclick=connect}
   else if(st.step===2){const t=st.tier,nx=T[t?T.indexOf(t)+1:0];
     b.innerHTML=`<h3>${CFG.TOKEN_CA?(t?`You qualify for ${t.n}`:'Not at a tier yet'):'Wallet connected'}</h3>
-      <div class="kv mono cl-kv"><div>Wallet<b>${short(st.wallet)}</b></div><div>$CAPITAL held<b>${st.bal==null?(CFG.TOKEN_CA?'Could not read, checked at snapshot':'Token not live yet'):Math.floor(st.bal).toLocaleString('en-US')}</b></div><div>Free account<b style="color:${t?t.col:'var(--mute)'}">${t?t.acc:'Set at snapshot'}</b></div><div>Snapshot<b>${snapTxt()}</b></div></div>
-      <p>${CFG.TOKEN_CA?(t?(nx?`${Math.ceil(nx.min-st.bal).toLocaleString('en-US')} more $CAPITAL moves you up to ${nx.n} (${nx.acc}).`:'You are at the top tier.'):`You need ${Math.ceil(T[0].min-(st.bal||0)).toLocaleString('en-US')} more $CAPITAL for the first tier. You can still reserve now; your tier is read at the snapshot.`):'$CAPITAL is not live yet, so your tier is read at the first snapshot after launch. You can reserve your claim now.'}</p>
+      <div class="kv mono cl-kv"><div>Wallet<b>${short(st.wallet)}</b></div><div>$CPTL held<b>${st.bal==null?(CFG.TOKEN_CA?'Could not read, checked at snapshot':'Token not live yet'):Math.floor(st.bal).toLocaleString('en-US')}</b></div><div>Free account<b style="color:${t?t.col:'var(--mute)'}">${t?t.acc:'Set at snapshot'}</b></div><div>Snapshot<b>${snapTxt()}</b></div></div>
+      <p>${CFG.TOKEN_CA?(t?(nx?`${Math.ceil(nx.min-st.bal).toLocaleString('en-US')} more $CPTL moves you up to ${nx.n} (${nx.acc}).`:'You are at the top tier.'):`You need ${Math.ceil(T[0].min-(st.bal||0)).toLocaleString('en-US')} more $CPTL for the first tier. You can still reserve now; your tier is read at the snapshot.`):'$CPTL is not live yet, so your tier is read at the first snapshot after launch. You can reserve your claim now.'}</p>
       <div class="row"><button class="btn primary big" id="cl-sign">Sign to claim (free)</button><button class="btn ghost big" id="cl-back">Use another wallet</button></div>`;
     $('#cl-sign').onclick=sign;$('#cl-back').onclick=reset}
   else{const t=st.tier,col=t?t.col:'#c8f169';

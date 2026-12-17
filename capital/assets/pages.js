@@ -16,15 +16,15 @@ if($('#bag')){
    {n:'Trader',min:6e6,acc:'$25K',type:'One-Step',col:'#7aa7ff',perks:['Free $25K One-Step account','85% profit split']},
    {n:'Floor',min:1.2e7,acc:'$50K',type:'Funded',col:'#c58bff',perks:['Free $50K, skip the challenge','85% split, priority payouts']},
    {n:'Partner',min:2e7,acc:'$100K',type:'Funded',col:'#c8f169',perks:['Free $100K, skip the challenge','90% split + 2 accounts']}],MAX=24e6;
-  $('#tiers').innerHTML=T.map((t,i)=>`<button class="tier" style="--tc:${t.col}" data-i="${i}"><span class="nm mono">${t.n}</span><span class="amt mono">${t.acc}<small> ${t.type}</small></span><ul class="mono">${t.perks.map(p=>`<li>${p}</li>`).join('')}</ul><span class="req mono">Hold ${t.min/1e6}M+ $CAPITAL · ${t.min/1e7}% of supply</span></button>`).join('');
+  $('#tiers').innerHTML=T.map((t,i)=>`<button class="tier" style="--tc:${t.col}" data-i="${i}"><span class="nm mono">${t.n}</span><span class="amt mono">${t.acc}<small> ${t.type}</small></span><ul class="mono">${t.perks.map(p=>`<li>${p}</li>`).join('')}</ul><span class="req mono">Hold ${t.min/1e6}M+ $CPTL · ${t.min/1e7}% of supply</span></button>`).join('');
   $('#ladder').insertAdjacentHTML('beforeend',T.map(t=>`<i style="left:${t.min/MAX*100}%"><em>${t.min/1e6}M</em></i>`).join(''));
   const bag=$('#bag'),rng=$('#bagR');
   function set(v,from){v=Math.max(0,Math.min(1e9,Math.round(v||0)));if(from!=='in')bag.value=v.toLocaleString('en-US');if(from!=='r')rng.value=Math.min(MAX,v);
     let ti=-1;T.forEach((t,i)=>{if(v>=t.min)ti=i});$('#lf').style.width=Math.min(100,v/MAX*100)+'%';
     $$('#ladder i').forEach((el,i)=>el.classList.toggle('hit',i<=ti));$$('.tier').forEach((el,i)=>el.classList.toggle('on',i===ti));
     const c=T[ti],nx=T[ti+1];
-    $('#res').innerHTML=c?`<span class="t">${c.acc} ${c.type} <span class="mono" style="font-size:14px;color:${c.col}">${c.n}</span></span><span class="badge">Free</span><span class="n mono">${nx?`${(nx.min-v).toLocaleString('en-US')} more $CAPITAL to reach ${nx.n} (${nx.acc})`:'Top tier. Two free accounts each snapshot.'}</span>`
-      :`<span class="t" style="color:var(--mute)">No free account yet</span><span></span><span class="n mono">${(T[0].min-v).toLocaleString('en-US')} more $CAPITAL to unlock a free $10K account</span>`}
+    $('#res').innerHTML=c?`<span class="t">${c.acc} ${c.type} <span class="mono" style="font-size:14px;color:${c.col}">${c.n}</span></span><span class="badge">Free</span><span class="n mono">${nx?`${(nx.min-v).toLocaleString('en-US')} more $CPTL to reach ${nx.n} (${nx.acc})`:'Top tier. Two free accounts each snapshot.'}</span>`
+      :`<span class="t" style="color:var(--mute)">No free account yet</span><span></span><span class="n mono">${(T[0].min-v).toLocaleString('en-US')} more $CPTL to unlock a free $10K account</span>`}
   bag.oninput=()=>set(+bag.value.replace(/\D/g,''),'in');bag.onblur=()=>set(+bag.value.replace(/\D/g,''));rng.oninput=()=>set(+rng.value,'r');set(2500000);
   $$('.tier').forEach(t=>{t.onclick=()=>set(T[+t.dataset.i].min);if(reduce)return;
     t.onpointermove=e=>{const r=t.getBoundingClientRect();t.style.transform=`rotateY(${((e.clientX-r.left)/r.width-.5)*10}deg) rotateX(${(.5-(e.clientY-r.top)/r.height)*10}deg)`};t.onpointerleave=()=>t.style.transform=''});

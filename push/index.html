@@ -40,9 +40,10 @@
   pre { margin:0; font-family:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; white-space:pre; user-select:none; -webkit-user-select:none; }
 
   h1 { margin:8px 0 0; font-weight:400; }
-  #word { font-size:5px; line-height:5.6px; letter-spacing:0; color:transparent; background:linear-gradient(180deg,#bdbdbd 0%,#8a8a8a 55%,#4a4a4a 100%); -webkit-background-clip:text; background-clip:text; }
+  canvas { display:block; max-width:100%; height:auto; }
+  #word { max-width:82vw; }
 
-  #timer { display:block; width:min(264px, 74vw); height:auto; margin:34px 0 30px; filter:drop-shadow(0 0 7px rgba(255,255,255,.55)) drop-shadow(0 0 22px rgba(255,255,255,.22)); }
+  #timer { display:block; width:min(250px, 72vw); height:auto; margin:34px 0 30px; filter:drop-shadow(0 0 7px rgba(255,255,255,.55)) drop-shadow(0 0 22px rgba(255,255,255,.22)); }
   #timer rect { fill:#fff; }
   #timer.low { animation:blink 1s steps(2,end) infinite; }
   #timer.over rect { fill:#6b6b6b; }
@@ -50,11 +51,11 @@
   @keyframes blink { 50% { opacity:.55; } }
 
   .btn { background:none; border:0; padding:0; margin:0; cursor:pointer; display:block; line-height:0; -webkit-tap-highlight-color:transparent; transition:filter .15s, transform .08s; }
-  .btn pre { font-size:5px; line-height:5.6px; color:#a9a9a9; }
+  .btn canvas { max-width:80vw; }
   .btn:hover:not(:disabled) { filter:brightness(1.28); }
   .btn:active:not(:disabled) { transform:translateY(1px); }
   .btn:disabled { cursor:default; }
-  .btn.done pre { color:#6e6e6e; }
+  .btn.done { opacity:.75; }
 
   .status { margin:26px 0 0; font-size:15px; font-weight:500; }
   .sub { margin:4px 0 0; color:var(--mid); font-size:12.5px; }
@@ -84,7 +85,6 @@
   @media (max-width:420px) {
     nav { padding:18px 18px 0; gap:18px; }
     .about { right:16px; top:52px; }
-    #word, .btn pre { font-size:4.4px; line-height:4.95px; }
     .stats { gap:6px 20px; }
   }
   @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
@@ -110,11 +110,11 @@
 </nav>
 
 <main>
-  <h1><pre id="word" role="img" aria-label="push"></pre></h1>
+  <h1><canvas id="word" role="img" aria-label="push"></canvas></h1>
 
   <svg id="timer" viewBox="0 0 27 7" role="timer" aria-label="60 seconds left" shape-rendering="crispEdges"></svg>
 
-  <button class="btn" id="btn" aria-label="push the button" disabled><pre id="art" aria-hidden="true"></pre></button>
+  <button class="btn" id="btn" aria-label="push the button" disabled><canvas id="art" aria-hidden="true"></canvas></button>
 
   <p class="status" id="status" aria-live="polite">&gt; connecting...</p>
   <p class="sub" id="sub">everyone can push once.</p>
@@ -159,80 +159,77 @@
   document.addEventListener('click', (e) => { if (!about.hidden && !about.contains(e.target)) setAbout(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setAbout(false); });
 
-  // ---- ascii art ----
-  const RAMP = " .`':;i|l!IH#@";
-  const ch = (v) => RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.round(v * (RAMP.length - 1))))];
+  // ---- dot-matrix art (drawn, not images) ----
   const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+  function matrix(cv, cols, rows, cw, chh, fn) {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    cv.width = Math.round(cols * cw * dpr); cv.height = Math.round(rows * chh * dpr);
+    cv.style.width = cols * cw + 'px'; cv.style.aspectRatio = (cols * cw) + ' / ' + (rows * chh);
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const v = fn(c, r); if (v <= 0.02) continue;
+      const l = Math.round(Math.min(1, v) * 255);
+      g.fillStyle = `rgb(${l},${l},${l})`;
+      g.fillRect(c * cw, r * chh, cw * 0.62, chh * 0.8);
+    }
+  }
 
   function wordmark() {
-    const cols = 92, rows = 15, cw = 6, chh = 11;
-    const c = document.createElement('canvas'); c.width = cols * cw; c.height = rows * chh;
+    const cols = 132, rows = 22, cw = 2.3, chh = 3.9, k = 4;
+    const c = document.createElement('canvas'); c.width = cols * k; c.height = rows * k * (chh / cw);
     const g = c.getContext('2d', { willReadFrequently: true });
-    g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
-    g.font = 'italic 900 150px "Arial Black", "Helvetica Neue", Arial, sans-serif';
-    g.setTransform(1.22, 0, 0, 1, 0, 0);
-    g.fillText('push', c.width / 2 / 1.22, c.height * 0.70);
+    g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+    let size = c.height * 1.15;
+    g.font = `italic 900 ${size}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    const m = g.measureText('push'), want = c.width * 0.94;
+    const sx = Math.min(1.5, want / m.width);
+    g.setTransform(sx, 0, -0.12, 1, 0, 0);
+    g.fillText('push', (c.width - m.width * sx) / 2 / sx + 6, c.height * 0.70);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const d = g.getImageData(0, 0, c.width, c.height).data;
-    let out = '';
-    for (let r = 0; r < rows; r++) {
-      let line = '';
-      for (let x = 0; x < cols; x++) {
-        let s = 0;
-        for (let yy = 0; yy < chh; yy += 2) for (let xx = 0; xx < cw; xx += 2) s += d[((r * chh + yy) * c.width + x * cw + xx) * 4];
-        let v = s / (Math.ceil(chh / 2) * Math.ceil(cw / 2) * 255);
-        if (v > 0.08) v = 0.45 + v * 0.55 - hash(x, r) * 0.18;   // halftone grain
-        line += ch(v);
-      }
-      out += line.replace(/\s+$/, '') .padEnd(cols, ' ') + '\n';
-    }
-    $('word').textContent = out;
+    const d = g.getImageData(0, 0, c.width, c.height).data, ch2 = c.height / rows;
+    matrix($('word'), cols, rows, cw, chh, (x, r) => {
+      let s = 0, n = 0;
+      for (let yy = 0; yy < ch2; yy += 2) for (let xx = 0; xx < k; xx += 2) { s += d[((Math.floor(r * ch2 + yy)) * c.width + x * k + xx) * 4 + 3]; n++; }
+      const a = s / (n * 255); if (a < 0.12) return 0;
+      const fade = 0.86 - (r / rows) * 0.5;                 // bright top, dim bottom
+      return Math.max(0.08, a * fade - hash(x, r) * 0.12);
+    });
   }
 
   function drawButton(down) {
-    const cols = 94, rows = 50;
+    const cols = 98, rows = 58;
     const sq = (x, y, n) => Math.pow(Math.pow(Math.abs(x), n) + Math.pow(Math.abs(y), n), 1 / n);
-    let out = '';
-    for (let r = 0; r < rows; r++) {
-      let line = '';
-      for (let c = 0; c < cols; c++) {
-        const x = (c + 0.5) / cols * 2 - 1, y = (r + 0.5) / rows * 2 - 1;
-        const plate = sq(x, y, 7);
-        let v = 0;
-        if (plate < 1) {
-          if (plate > 0.9) v = 0.62 + (1 - Math.abs(plate - 0.95) / 0.05) * 0.3;        // bezel
-          else {
-            v = hash(c, r) > 0.9 ? 0.22 : 0.02;                                           // plate grain
-            // corner screws
-            const sx = Math.abs(x) - 0.72, sy = Math.abs(y) - 0.72, sd = Math.hypot(sx, sy);
-            if (sd < 0.1) v = Math.abs(sx * Math.sign(x) + sy * Math.sign(y)) < 0.035 ? 0.05 : 0.6;
-            else if (sd < 0.125) v = 0.3;
-            // the button
-            const oy = down ? 0.035 : 0, d = Math.hypot(x, y - oy), R = 0.6;
-            if (d < R + 0.07 && d >= R) v = 0.34;                                         // collar
-            if (!down && d >= R && d < R + 0.16 && y > 0.1) v = Math.max(v, 0.12 + (R + 0.16 - d) * 1.2); // drop shadow hint
-            if (d < R) {
-              const k = down ? 0.55 : 1;
-              const nz = Math.sqrt(Math.max(0, 1 - (d / R) * (d / R) * 0.82));
-              const nx = (x / R) * 0.9, ny = ((y - oy) / R) * 0.9;
-              let light = nz * 0.62 + (-nx * 0.32 - ny * 0.46) * k;
-              if (d > R - 0.045) light = down ? 0.3 : 0.95 - (y > 0 ? 0.35 : 0);          // rim
-              v = Math.max(0.16, Math.min(1, (down ? 0.3 : 0.42) + light * (down ? 0.42 : 0.6)));
-              v -= hash(c + 9, r + 3) * 0.07;
-            }
-          }
+    matrix($('art'), cols, rows, 3, 5, (c, r) => {
+      const x = (c + 0.5) / cols * 2 - 1, y = (r + 0.5) / rows * 2 - 1;
+      const plate = sq(x, y, 8);
+      if (plate >= 1) return 0;
+      if (plate > 0.965) return 0.45;
+      if (plate > 0.9) return 0.92 - Math.abs(plate - 0.935) * 6;                      // bezel
+      if (plate > 0.87) return 0.3;
+      let v = hash(c, r) > 0.93 ? 0.2 : 0.05;                                            // plate
+      const sx = Math.abs(x) - 0.71, sy = Math.abs(y) - 0.71, sd = Math.hypot(sx, sy);  // screws
+      if (sd < 0.085) v = Math.abs(sx * Math.sign(x) - sy * Math.sign(y)) < 0.03 ? 0.08 : 0.62;
+      else if (sd < 0.115) v = 0.26;
+      const oy = down ? 0.04 : 0, d = Math.hypot(x, y - oy), R = 0.58;
+      if (d < R + 0.1) v = d > R + 0.06 ? 0.3 : 0.0;                                      // collar + gap
+      if (!down && d >= R && d < R + 0.06 && y > 0.25) v = 0.16;
+      if (d < R) {
+        const t = d / R, nx = x / R, ny = (y - oy) / R;
+        if (down) v = 0.3 + (1 - t) * 0.12 + (-nx - ny) * 0.05;
+        else {
+          v = 0.6 + (1 - t * t) * 0.16 + (-nx * 0.16 - ny * 0.24);                       // lit from top-left
+          if (t > 0.9) v = ny < -0.2 ? 1 : ny > 0.45 ? 0.34 : 0.7;                       // rim
+          else if (t > 0.84) v -= 0.1;
         }
-        line += ch(v);
+        v -= hash(c + 9, r + 3) * 0.05;
       }
-      out += line + '\n';
-    }
-    $('art').textContent = out;
+      return v;
+    });
   }
 
   // ---- pixel timer ----
   const G = {
-    '0': '01110 10001 10011 10101 11001 10001 01110', '1': '00100 01100 00100 00100 00100 00100 01110',
+    '0': '01110 10001 10001 10001 10001 10001 01110', '1': '00100 01100 00100 00100 00100 00100 01110',
     '2': '01110 10001 00001 00110 01000 10000 11111', '3': '11110 00001 00001 01110 00001 00001 11110',
     '4': '00010 00110 01010 10010 11111 00010 00010', '5': '11111 10000 11110 00001 00001 10001 01110',
     '6': '00110 01000 10000 11110 10001 10001 01110', '7': '11111 00001 00010 00100 01000 01000 01000',

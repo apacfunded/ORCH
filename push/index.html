@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>push</title>
+<meta name="description" content="One button. Sixty seconds. Every push resets the clock for everyone, and you only get one.">
+<meta property="og:title" content="push">
+<meta property="og:description" content="One button. Sixty seconds. One push each. How long can strangers keep it alive?">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Crect x='3.5' y='3.5' width='25' height='25' rx='5' fill='none' stroke='%23777' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23e8e8e8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --fg:#f2f2f2; --mid:#8c8c8c; --dim:#5a5a5a; --line:#262626; }
+  * { box-sizing:border-box; }
+  html { background:#000; }
+  body { margin:0; background:#000; color:var(--fg); font-family:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased; min-height:100vh; }
+  button, input { font:inherit; color:inherit; }
+  a { color:inherit; text-decoration:none; }
+
+  nav { position:relative; z-index:5; display:flex; justify-content:flex-end; align-items:center; gap:22px; padding:22px 26px 0; max-width:1100px; margin:0 auto; font-size:13px; }
+  nav .lnk { color:var(--mid); background:none; border:0; padding:4px 0; cursor:pointer; transition:color .15s; }
+  nav .lnk:hover, nav .lnk[aria-expanded="true"] { color:var(--fg); }
+  nav .x { display:inline-flex; color:var(--mid); padding:4px; transition:color .15s; }
+  nav .x:hover { color:var(--fg); }
+  nav :focus-visible, .btn:focus-visible, .copy:focus-visible { outline:1px solid #fff; outline-offset:4px; }
+
+  .about { position:absolute; right:26px; top:58px; width:min(440px, calc(100vw - 32px)); background:#000; border:1px solid var(--line); padding:16px 18px 14px; text-align:left; font-size:13.5px; }
+  .about[hidden] { display:none; }
+  .about p { margin:0 0 8px; }
+  .about .note { color:var(--dim); margin-top:4px; }
+  .ca { display:flex; justify-content:space-between; gap:14px; align-items:center; margin-top:12px; color:var(--mid); font-size:12.5px; }
+  .ca span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .copy { background:none; border:0; color:var(--dim); cursor:pointer; padding:2px 0; flex:none; }
+  .copy:hover { color:var(--fg); }
+
+  main { display:flex; flex-direction:column; align-items:center; padding:26px 16px 80px; text-align:center; }
+  pre { margin:0; font-family:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; white-space:pre; user-select:none; -webkit-user-select:none; }
+
+  h1 { margin:8px 0 0; font-weight:400; }
+  #word { font-size:5px; line-height:5.6px; letter-spacing:0; color:transparent; background:linear-gradient(180deg,#bdbdbd 0%,#8a8a8a 55%,#4a4a4a 100%); -webkit-background-clip:text; background-clip:text; }
+
+  #timer { display:block; width:min(264px, 74vw); height:auto; margin:34px 0 30px; filter:drop-shadow(0 0 7px rgba(255,255,255,.55)) drop-shadow(0 0 22px rgba(255,255,255,.22)); }
+  #timer rect { fill:#fff; }
+  #timer.low { animation:blink 1s steps(2,end) infinite; }
+  #timer.over rect { fill:#6b6b6b; }
+  #timer.over { filter:none; }
+  @keyframes blink { 50% { opacity:.55; } }
+
+  .btn { background:none; border:0; padding:0; margin:0; cursor:pointer; display:block; line-height:0; -webkit-tap-highlight-color:transparent; transition:filter .15s, transform .08s; }
+  .btn pre { font-size:5px; line-height:5.6px; color:#a9a9a9; }
+  .btn:hover:not(:disabled) { filter:brightness(1.28); }
+  .btn:active:not(:disabled) { transform:translateY(1px); }
+  .btn:disabled { cursor:default; }
+  .btn.done pre { color:#6e6e6e; }
+
+  .status { margin:26px 0 0; font-size:15px; font-weight:500; }
+  .sub { margin:4px 0 0; color:var(--mid); font-size:12.5px; }
+  .name { margin-top:16px; width:220px; background:none; border:0; border-bottom:1px solid #2e2e2e; padding:7px 4px; text-align:center; font-size:16px; outline:none; border-radius:0; }
+  .name::placeholder { color:#4d4d4d; }
+  .name:focus { border-bottom-color:#8a8a8a; }
+  .name[hidden] { display:none; }
+
+  .stats { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 30px; margin-top:22px; font-size:12.5px; color:var(--mid); }
+  .stats b { font-weight:500; color:var(--fg); margin-left:6px; }
+
+  aside { width:min(245px, 100%); margin-top:78px; text-align:left; font-size:12.5px; }
+  .head { display:flex; justify-content:space-between; align-items:center; color:var(--mid); letter-spacing:.06em; font-size:12px; }
+  .live { color:var(--fg); display:inline-flex; align-items:center; gap:7px; }
+  .live i { width:6px; height:6px; border-radius:50%; background:#fff; animation:pulse 1.6s ease-in-out infinite; }
+  .live.off { color:var(--dim); } .live.off i { background:var(--dim); animation:none; }
+  @keyframes pulse { 50% { opacity:.25; } }
+  .rule { color:#333; overflow:hidden; white-space:nowrap; margin:10px 0; letter-spacing:1px; }
+  ul { list-style:none; margin:0; padding:0; min-height:60px; }
+  li { display:flex; justify-content:space-between; gap:12px; padding:1px 0; }
+  li span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  li span:last-child { color:var(--dim); flex:none; }
+  li.new { animation:in .5s ease-out; }
+  @keyframes in { from { opacity:0; transform:translateY(-4px); } }
+  .empty { color:var(--dim); }
+
+  @media (max-width:420px) {
+    nav { padding:18px 18px 0; gap:18px; }
+    .about { right:16px; top:52px; }
+    #word, .btn pre { font-size:4.4px; line-height:4.95px; }
+    .stats { gap:6px 20px; }
+  }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+
+<nav aria-label="links">
+  <button class="lnk" id="aboutBtn" aria-expanded="false" aria-controls="about">about</button>
+  <a class="lnk" id="pumpLink" href="https://pump.fun" target="_blank" rel="noopener">pump.fun</a>
+  <a class="x" id="xLink" href="#" target="_blank" rel="noopener" aria-label="X" hidden>
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+  </a>
+  <div class="about" id="about" hidden>
+    <p>One button. Sixty seconds. One push each.</p>
+    <p>Any push sends the clock back to sixty for everybody watching.</p>
+    <p>You only get one, so pick your second.</p>
+    <p>If the clock ever hits zero, that's it. It never comes back.</p>
+    <p>How long will strangers keep it running?</p>
+    <p class="note">No wallet. Add a name or leave it blank and you go down as your push number. One push per device.</p>
+    <div class="ca"><span id="caText">ca: not live yet</span><button class="copy" id="caCopy" hidden>copy</button></div>
+  </div>
+</nav>
+
+<main>
+  <h1><pre id="word" role="img" aria-label="push"></pre></h1>
+
+  <svg id="timer" viewBox="0 0 27 7" role="timer" aria-label="60 seconds left" shape-rendering="crispEdges"></svg>
+
+  <button class="btn" id="btn" aria-label="push the button" disabled><pre id="art" aria-hidden="true"></pre></button>
+
+  <p class="status" id="status" aria-live="polite">&gt; connecting...</p>
+  <p class="sub" id="sub">everyone can push once.</p>
+  <input class="name" id="name" maxlength="16" placeholder="your name (optional)" aria-label="your name, optional" autocomplete="off" spellcheck="false">
+
+  <div class="stats">
+    <span>pushes<b id="sCount">&mdash;</b></span>
+    <span>online<b id="sOnline">&mdash;</b></span>
+    <span>lowest<b id="sLow">&mdash;</b></span>
+    <span>alive<b id="sAlive">&mdash;</b></span>
+  </div>
+
+  <aside aria-label="recent pushes">
+    <div class="head"><span>RECENT PUSHES</span><span class="live off" id="live"><i></i><span id="liveText">CONNECTING</span></span></div>
+    <div class="rule" aria-hidden="true">------------------------------------------------------------</div>
+    <ul id="feed"></ul>
+    <div class="rule" aria-hidden="true">------------------------------------------------------------</div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  // ---- set these when the coin is live ----
+  const CA = '';            // contract address
+  const X_URL = '';         // e.g. https://x.com/yourhandle
+  const API = 'https://push-button-api.vercel.app/api/state';
+  // -----------------------------------------
+
+  const $ = (id) => document.getElementById(id);
+  const WINDOW = 60000;
+
+  // links
+  if (CA) {
+    $('pumpLink').href = 'https://pump.fun/coin/' + CA;
+    $('caText').textContent = CA; $('caCopy').hidden = false;
+    $('caCopy').onclick = async () => { try { await navigator.clipboard.writeText(CA); $('caCopy').textContent = 'copied'; setTimeout(() => $('caCopy').textContent = 'copy', 1400); } catch (e) {} };
+  }
+  if (X_URL) { $('xLink').href = X_URL; $('xLink').hidden = false; }
+  const aboutBtn = $('aboutBtn'), about = $('about');
+  const setAbout = (open) => { about.hidden = !open; aboutBtn.setAttribute('aria-expanded', String(open)); };
+  aboutBtn.onclick = (e) => { e.stopPropagation(); setAbout(about.hidden); };
+  document.addEventListener('click', (e) => { if (!about.hidden && !about.contains(e.target)) setAbout(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setAbout(false); });
+
+  // ---- ascii art ----
+  const RAMP = " .`':;i|l!IH#@";
+  const ch = (v) => RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.round(v * (RAMP.length - 1))))];
+  const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+
+  function wordmark() {
+    const cols = 92, rows = 15, cw = 6, chh = 11;
+    const c = document.createElement('canvas'); c.width = cols * cw; c.height = rows * chh;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+    g.font = 'italic 900 150px "Arial Black", "Helvetica Neue", Arial, sans-serif';
+    g.setTransform(1.22, 0, 0, 1, 0, 0);
+    g.fillText('push', c.width / 2 / 1.22, c.height * 0.70);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let out = '';
+    for (let r = 0; r < rows; r++) {
+      let line = '';
+      for (let x = 0; x < cols; x++) {
+        let s = 0;
+        for (let yy = 0; yy < chh; yy += 2) for (let xx = 0; xx < cw; xx += 2) s += d[((r * chh + yy) * c.width + x * cw + xx) * 4];
+        let v = s / (Math.ceil(chh / 2) * Math.ceil(cw / 2) * 255);
+        if (v > 0.08) v = 0.45 + v * 0.55 - hash(x, r) * 0.18;   // halftone grain
+        line += ch(v);
+      }
+      out += line.replace(/\s+$/, '') .padEnd(cols, ' ') + '\n';
+    }
+    $('word').textContent = out;
+  }
+
+  function drawButton(down) {
+    const cols = 94, rows = 50;
+    const sq = (x, y, n) => Math.pow(Math.pow(Math.abs(x), n) + Math.pow(Math.abs(y), n), 1 / n);
+    let out = '';
+    for (let r = 0; r < rows; r++) {
+      let line = '';
+      for (let c = 0; c < cols; c++) {
+        const x = (c + 0.5) / cols * 2 - 1, y = (r + 0.5) / rows * 2 - 1;
+        const plate = sq(x, y, 7);
+        let v = 0;
+        if (plate < 1) {
+          if (plate > 0.9) v = 0.62 + (1 - Math.abs(plate - 0.95) / 0.05) * 0.3;        // bezel
+          else {
+            v = hash(c, r) > 0.9 ? 0.22 : 0.02;                                           // plate grain
+            // corner screws
+            const sx = Math.abs(x) - 0.72, sy = Math.abs(y) - 0.72, sd = Math.hypot(sx, sy);
+            if (sd < 0.1) v = Math.abs(sx * Math.sign(x) + sy * Math.sign(y)) < 0.035 ? 0.05 : 0.6;
+            else if (sd < 0.125) v = 0.3;
+            // the button
+            const oy = down ? 0.035 : 0, d = Math.hypot(x, y - oy), R = 0.6;
+            if (d < R + 0.07 && d >= R) v = 0.34;                                         // collar
+            if (!down && d >= R && d < R + 0.16 && y > 0.1) v = Math.max(v, 0.12 + (R + 0.16 - d) * 1.2); // drop shadow hint
+            if (d < R) {
+              const k = down ? 0.55 : 1;
+              const nz = Math.sqrt(Math.max(0, 1 - (d / R) * (d / R) * 0.82));
+              const nx = (x / R) * 0.9, ny = ((y - oy) / R) * 0.9;
+              let light = nz * 0.62 + (-nx * 0.32 - ny * 0.46) * k;
+              if (d > R - 0.045) light = down ? 0.3 : 0.95 - (y > 0 ? 0.35 : 0);          // rim
+              v = Math.max(0.16, Math.min(1, (down ? 0.3 : 0.42) + light * (down ? 0.42 : 0.6)));
+              v -= hash(c + 9, r + 3) * 0.07;
+            }
+          }
+        }
+        line += ch(v);
+      }
+      out += line + '\n';
+    }
+    $('art').textContent = out;
+  }
+
+  // ---- pixel timer ----
+  const G = {
+    '0': '01110 10001 10011 10101 11001 10001 01110', '1': '00100 01100 00100 00100 00100 00100 01110',
+    '2': '01110 10001 00001 00110 01000 10000 11111', '3': '11110 00001 00001 01110 00001 00001 11110',
+    '4': '00010 00110 01010 10010 11111 00010 00010', '5': '11111 10000 11110 00001 00001 10001 01110',
+    '6': '00110 01000 10000 11110 10001 10001 01110', '7': '11111 00001 00010 00100 01000 01000 01000',
+    '8': '01110 10001 10001 01110 10001 10001 01110', '9': '01110 10001 10001 01111 00001 00010 01100',
+    ':': '000 000 010 000 010 000 000',
+  };
+  let shown = '';
+  function setTimer(txt) {
+    if (txt === shown) return; shown = txt;
+    let x = 0, s = '';
+    for (const c of txt) {
+      const rowsG = G[c].split(' '), w = rowsG[0].length;
+      rowsG.forEach((row, y) => { for (let i = 0; i < w; i++) if (row[i] === '1') s += `<rect x="${x + i}" y="${y}" width="1.02" height="1.02"/>`; });
+      x += w + 1;
+    }
+    $('timer').innerHTML = s;
+  }
+
+  // ---- state ----
+  let cid = '', me = null, mem = {};
+  const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return mem[k] || null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { mem[k] = v; } } };
+  cid = store.get('push_cid');
+  if (!cid || !/^[a-z0-9]{10,40}$/.test(cid)) {
+    const a = new Uint8Array(20); crypto.getRandomValues(a);
+    cid = Array.from(a, (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+    store.set('push_cid', cid);
+  }
+  try { me = JSON.parse(store.get('push_me') || 'null'); } catch (e) { me = null; }
+  $('name').value = store.get('push_name') || '';
+
+  let S = null, offset = 0, lastOk = 0, busy = false, polls = 0, topN = -1, flashUntil = 0;
+  const now = () => Date.now() + offset;
+
+  function apply(s, personal) {
+    if (!s || typeof s.count !== 'number') return;
+    lastOk = Date.now();
+    if (S && (s.count < S.count || (S.dead && !s.dead))) { if (personal) S.online = s.online; return; }
+    if ('you' in s) { if (s.you) { me = s.you; store.set('push_me', JSON.stringify(me)); } }
+    const online = Math.max(1, s.online || 0);
+    S = s; S.online = online;
+    renderFeed();
+  }
+
+  async function poll() {
+    if (document.hidden) return;
+    const personal = polls++ % 4 === 0;
+    const t0 = Date.now();
+    try {
+      const r = await fetch(API + (personal ? '?c=' + cid : ''), { cache: 'no-store' });
+      const j = await r.json();
+      const t1 = Date.now();
+      if (personal && j.now) offset = j.now - (t0 + t1) / 2;
+      apply(j, personal);
+    } catch (e) {}
+  }
+
+  async function push() {
+    if (busy || me || !S || S.dead) return;
+    busy = true; $('btn').disabled = true;
+    drawButton(true); flashUntil = Date.now() + 260;
+    const name = $('name').value.trim().slice(0, 16); store.set('push_name', name);
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ c: cid, name }) });
+      const j = await r.json();
+      if (r.ok) apply(j, true);
+      else { if (j.state) apply(j.state, true); note = j.error === 'limit' ? 'too many pushes from this network.' : j.error === 'over' ? '' : j.error === 'already' ? '' : 'that did not go through. try again.'; noteUntil = Date.now() + 5000; }
+    } catch (e) { note = 'that did not go through. try again.'; noteUntil = Date.now() + 5000; }
+    busy = false;
+  }
+  let note = '', noteUntil = 0;
+
+  const ago = (t) => { const s = Math.max(0, Math.round((now() - t) / 1000)); if (s < 3) return 'just now'; if (s < 60) return s + 's ago'; if (s < 3600) return Math.floor(s / 60) + 'm ago'; if (s < 86400) return Math.floor(s / 3600) + 'h ago'; return Math.floor(s / 86400) + 'd ago'; };
+  const dur = (ms) => { let s = Math.max(0, Math.floor(ms / 1000)); const d = Math.floor(s / 86400); s -= d * 86400; const h = Math.floor(s / 3600); s -= h * 3600; const m = Math.floor(s / 60); s -= m * 60; return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`; };
+
+  function renderFeed() {
+    const ul = $('feed'), list = (S && S.recent) || [];
+    ul.textContent = '';
+    if (!list.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = '> nobody yet. be #1.'; ul.appendChild(li); return; }
+    list.forEach((p, i) => {
+      const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
+      a.textContent = `> ${p.name || '#' + p.n} pushed at ${p.at}s`;
+      b.textContent = ago(p.t); b.dataset.t = p.t;
+      if (i === 0 && topN !== -1 && p.n > topN) li.className = 'new';
+      li.append(a, b); ul.appendChild(li);
+    });
+    topN = list[0].n;
+  }
+
+  let artDown = null;
+  function tick() {
+    const t = Date.now();
+    const liveOn = lastOk && t - lastOk < 9000;
+    $('live').classList.toggle('off', !liveOn);
+    $('liveText').textContent = liveOn ? (S && S.dead ? 'ENDED' : 'LIVE') : (lastOk ? 'RECONNECTING' : 'CONNECTING');
+    document.querySelectorAll('#feed [data-t]').forEach((el) => { el.textContent = ago(+el.dataset.t); });
+
+    let secs = 60, status = '> connecting...', sub = 'everyone can push once.', canPush = false, over = false;
+    if (S) {
+      if (S.dead) { secs = 0; over = true; status = '> the clock hit zero.'; sub = `it lasted ${dur(S.deadAt - S.startedAt)} and ${S.count} push${S.count === 1 ? '' : 'es'}.`; }
+      else if (!S.lastPress) { secs = 60; status = me ? '> status: pushed' : '> status: not pushed'; sub = 'the clock starts on the first push.'; canPush = !me; }
+      else {
+        const rem = WINDOW - (now() - S.lastPress);
+        secs = Math.max(0, Math.min(60, Math.ceil(rem / 1000)));
+        if (rem <= 0) { status = '> ...'; sub = 'checking the clock.'; }
+        else if (me) { status = `> status: pushed at ${me.at}s`; sub = `you were push #${me.n}. that was your one.`; }
+        else { status = '> status: not pushed'; canPush = true; }
+      }
+      if (me && S.dead) status = '> the clock hit zero.';
+      $('sCount').textContent = S.count;
+      $('sOnline').textContent = S.online;
+      $('sLow').textContent = S.lowest == null ? '\u2014' : S.lowest + 's';
+      $('sAlive').textContent = S.startedAt ? dur((S.dead ? S.deadAt : now()) - S.startedAt) : '\u2014';
+    }
+    if (note && t < noteUntil) sub = note;
+    setTimer('00:' + String(secs).padStart(2, '0'));
+    $('timer').setAttribute('aria-label', secs + ' seconds left');
+    $('timer').classList.toggle('low', !!S && !over && !!S.lastPress && secs <= 10);
+    $('timer').classList.toggle('over', over);
+    if ($('status').textContent !== status) $('status').textContent = status;
+    if ($('sub').textContent !== sub) $('sub').textContent = sub;
+    const btn = $('btn');
+    btn.disabled = !canPush || busy;
+    btn.classList.toggle('done', !!me || over);
+    $('name').hidden = !!me || over;
+    const wantDown = !!me || over || t < flashUntil;
+    if (wantDown !== artDown) { artDown = wantDown; drawButton(wantDown); }
+  }
+
+  $('btn').addEventListener('click', push);
+  $('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') push(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { polls = 0; poll(); } });
+
+  wordmark(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(wordmark);
+  setTimer('00:60'); tick();
+  poll(); setInterval(poll, 2500); setInterval(tick, 200);
+})();
+</script>
+</body>
+</html>

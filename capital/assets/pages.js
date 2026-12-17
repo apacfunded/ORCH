@@ -12,11 +12,11 @@ if($('#caps')){
 }
 // ---- holders
 if($('#bag')){
-  const T=[{n:'Access',min:1e6,acc:'$10K',type:'Instant',col:'#9aa6b2',perks:['Free $10K Instant account','80% profit split']},
-   {n:'Trader',min:2.5e6,acc:'$25K',type:'One-Step',col:'#7aa7ff',perks:['Free $25K One-Step account','85% profit split']},
-   {n:'Floor',min:5e6,acc:'$50K',type:'Funded',col:'#c58bff',perks:['Free $50K, skip the challenge','85% split, priority payouts']},
-   {n:'Partner',min:1e7,acc:'$100K',type:'Funded',col:'#c8f169',perks:['Free $100K, skip the challenge','90% split + 2 accounts']}],MAX=12e6;
-  $('#tiers').innerHTML=T.map((t,i)=>`<button class="tier" style="--tc:${t.col}" data-i="${i}"><span class="nm mono">${t.n}</span><span class="amt mono">${t.acc}<small> ${t.type}</small></span><ul class="mono">${t.perks.map(p=>`<li>${p}</li>`).join('')}</ul><span class="req mono">Hold ${t.min/1e6}M+ $CAPITAL · ${(t.min/1e7).toFixed(2)}% of supply</span></button>`).join('');
+  const T=[{n:'Access',min:3e6,acc:'$10K',type:'Instant',col:'#9aa6b2',perks:['Free $10K Instant account','80% profit split']},
+   {n:'Trader',min:6e6,acc:'$25K',type:'One-Step',col:'#7aa7ff',perks:['Free $25K One-Step account','85% profit split']},
+   {n:'Floor',min:1.2e7,acc:'$50K',type:'Funded',col:'#c58bff',perks:['Free $50K, skip the challenge','85% split, priority payouts']},
+   {n:'Partner',min:2e7,acc:'$100K',type:'Funded',col:'#c8f169',perks:['Free $100K, skip the challenge','90% split + 2 accounts']}],MAX=24e6;
+  $('#tiers').innerHTML=T.map((t,i)=>`<button class="tier" style="--tc:${t.col}" data-i="${i}"><span class="nm mono">${t.n}</span><span class="amt mono">${t.acc}<small> ${t.type}</small></span><ul class="mono">${t.perks.map(p=>`<li>${p}</li>`).join('')}</ul><span class="req mono">Hold ${t.min/1e6}M+ $CAPITAL · ${t.min/1e7}% of supply</span></button>`).join('');
   $('#ladder').insertAdjacentHTML('beforeend',T.map(t=>`<i style="left:${t.min/MAX*100}%"><em>${t.min/1e6}M</em></i>`).join(''));
   const bag=$('#bag'),rng=$('#bagR');
   function set(v,from){v=Math.max(0,Math.min(1e9,Math.round(v||0)));if(from!=='in')bag.value=v.toLocaleString('en-US');if(from!=='r')rng.value=Math.min(MAX,v);

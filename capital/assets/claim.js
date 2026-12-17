@@ -2,7 +2,7 @@
 (function(){
 const {$,$$,toast,copy,short}=Cap,CFG=CapConfig;
 const root=$('#claim');if(!root)return;
-const T=[{n:'Access',min:1e6,acc:'$10K Instant',col:'#9aa6b2'},{n:'Trader',min:2.5e6,acc:'$25K One-Step',col:'#7aa7ff'},{n:'Floor',min:5e6,acc:'$50K Funded',col:'#c58bff'},{n:'Partner',min:1e7,acc:'$100K Funded',col:'#c8f169'}];
+const T=[{n:'Access',min:3e6,acc:'$10K Instant',col:'#9aa6b2'},{n:'Trader',min:6e6,acc:'$25K One-Step',col:'#7aa7ff'},{n:'Floor',min:1.2e7,acc:'$50K Funded',col:'#c58bff'},{n:'Partner',min:2e7,acc:'$100K Funded',col:'#c8f169'}];
 const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function b58(bytes){let d=[0];for(const b of bytes){let c=b;for(let j=0;j<d.length;j++){c+=d[j]<<8;d[j]=c%58;c=(c/58)|0}while(c){d.push(c%58);c=(c/58)|0}}let s='';for(const b of bytes){if(b===0)s+='1';else break}for(let i=d.length-1;i>=0;i--)s+=B58[d[i]];return s}
 const snap=()=>{const n=new Date();return new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth()+1,1))};

@@ -180,12 +180,12 @@
     const c = document.createElement('canvas'); c.width = cols * k; c.height = rows * k * (chh / cw);
     const g = c.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
-    let size = c.height * 1.15;
+    let size = c.height * 0.98;
     g.font = `italic 900 ${size}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`;
     const m = g.measureText('push'), want = c.width * 0.94;
     const sx = Math.min(1.5, want / m.width);
     g.setTransform(sx, 0, -0.12, 1, 0, 0);
-    g.fillText('push', (c.width - m.width * sx) / 2 / sx + 6, c.height * 0.70);
+    g.fillText('push', (c.width - m.width * sx) / 2 / sx + 6, c.height * 0.76);
     g.setTransform(1, 0, 0, 1, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height).data, ch2 = c.height / rows;
     matrix($('word'), cols, rows, cw, chh, (x, r) => {
@@ -267,8 +267,8 @@
   function apply(s, personal) {
     if (!s || typeof s.count !== 'number') return;
     lastOk = Date.now();
-    if (S && (s.count < S.count || (S.dead && !s.dead))) { if (personal) S.online = s.online; return; }
-    if ('you' in s) { if (s.you) { me = s.you; store.set('push_me', JSON.stringify(me)); } }
+    if (S && s.round === S.round && (s.count < S.count || (S.dead && !s.dead))) { if (personal) S.online = Math.max(1, s.online || 0); return; }
+    if ('you' in s) { me = s.you || null; store.set('push_me', JSON.stringify(me)); }
     const online = Math.max(1, s.online || 0);
     S = s; S.online = online;
     renderFeed();

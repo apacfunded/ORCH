@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto';
 
 const WINDOW = 60_000;          // countdown length
 const GRACE = 1_500;            // slack for pushes already in flight at 0
-const KEY = 'push/state.json';
+const ROUND = process.env.PUSH_ROUND || '1';   // bump to start a brand new clock
+const KEY = `push/state-${ROUND}.json`;
 const REFRESH = 20_000;         // re-sync from blob at most this often
 const MAX_PER_IP = 3;
 const SALT = process.env.PUSH_SALT || 'push-v1';
@@ -59,7 +60,7 @@ function view(s, cid) {
   const now = Date.now();
   for (const [k, t] of seen) if (now - t > 16_000) seen.delete(k);
   const out = {
-    now, startedAt: s.startedAt, lastPress: s.lastPress, count: s.count, lowest: s.lowest,
+    now, round: ROUND, startedAt: s.startedAt, lastPress: s.lastPress, count: s.count, lowest: s.lowest,
     dead: s.dead, deadAt: s.deadAt, recent: s.recent, online: seen.size, window: WINDOW,
   };
   if (cid) { const me = s.ids[h(cid)]; out.you = me ? { n: me[0], at: me[1] } : null; }

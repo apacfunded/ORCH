@@ -67,6 +67,8 @@ h1 b{font-weight:600}
 @keyframes spin{to{rotate:360deg}}
 .orbit span{animation:spin 60s linear infinite reverse}
 .orbit.o2 span{animation:spin 90s linear infinite}
+.cachip{display:inline-flex;align-items:center;gap:12px;height:44px;margin-top:16px;padding:0 6px 0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font:500 13px 'Geist Mono',monospace;color:var(--ink)}
+.cachip em{font-style:normal;height:32px;padding:0 12px;border-radius:999px;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;font:600 12px Sora,sans-serif}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);margin-top:56px;max-width:520px}
 .stats div{padding:18px 0}
 .stats b{display:block;font:500 22px "Geist Mono",monospace;letter-spacing:-.02em}
@@ -269,7 +271,9 @@ footer{padding:100px 0 40px;overflow:hidden}
       <div class="cta">
         <a class="btn" href="#pools">Start staking</a>
         <a class="btn ghost" href="#token">Why $STACK</a>
+        <a class="btn ghost buy" href="#" target="_blank" rel="noopener" hidden>Buy on pump.fun</a>
       </div>
+      <button class="cachip" id="cachip" hidden><span class="mono" id="cashort"></span><em>Copy CA</em></button>
       <div class="stats">
         <div><b data-count="4820000" data-pre="$">$0</b><small>Total staked</small></div>
         <div><b data-count="38">0</b><small>Live pools</small></div>
@@ -473,6 +477,9 @@ footer{padding:100px 0 40px;overflow:hidden}
 
 <script>
 (()=>{
+/* ===== PUT THE CA HERE ===== */
+const CA='';
+/* ============================ */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmt=n=>Math.round(n).toLocaleString('en-US');
@@ -577,7 +584,14 @@ $$('[data-count]').forEach(el=>{
 });
 
 /* ---------- copy ---------- */
-$('#copy').onclick=()=>{const ca=$('#ca').textContent;if(ca==='Coming soon'){toast('CA drops at launch');return}navigator.clipboard?.writeText(ca).then(()=>toast('Copied'))};
+const copyCA=()=>{if(!CA){toast('CA drops at launch');return}(navigator.clipboard?navigator.clipboard.writeText(CA):Promise.reject()).then(()=>toast('CA copied')).catch(()=>toast(CA))};
+$('#copy').onclick=copyCA;
+if(CA){
+  $('#ca').textContent=CA.slice(0,6)+'…'+CA.slice(-6);$('#ca').title=CA;
+  $('#cashort').textContent='CA '+CA.slice(0,4)+'…'+CA.slice(-4);
+  $('#cachip').hidden=false;$('#cachip').onclick=copyCA;
+  $$('.buy').forEach(a=>{a.href='https://pump.fun/coin/'+CA;a.hidden=false});
+}
 
 /* ---------- hero coin tilt ---------- */
 const coin=document.getElementById('coin').style.display==='none'?$('#cssc'):$('#coin'),stage=$('#stage');

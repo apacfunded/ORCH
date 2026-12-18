@@ -3464,7 +3464,7 @@ function pnlCalHtml(pnl) {
       <div class="inline pcal-nav">${trades ? '<button class="btn sm" data-pnlcard="month">PnL card</button>' : ''}<button class="btn icon ghost" id="pcalPrev" ${hasPrev ? '' : 'disabled'} aria-label="Previous month">‹</button><b>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><button class="btn icon ghost" id="pcalNext" ${isNow ? 'disabled' : ''} aria-label="Next month">›</button></div></div>
     <div class="pcal-g">${wk.map(w => `<div class="pcal-w">${esc(w)}</div>`).join('')}${cells.join('')}</div>
     ${so ? `<div class="pcal-det"><b>${new Date(sy, sm, sd).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</b><span class="num ${tone(so.sol)}">${esc(money(so.sol))} · ${esc(solTxt(so.sol))}</span><span class="muted xs">${plural(so.n, 'sell or fee claim', 'sells or fee claims')}</span><button class="btn sm" data-pnlcard="day" style="margin-left:auto">PnL card</button></div>` : ''}
-    <p class="hint" style="margin:8px 0 0">Profit taken on each day's sells plus creator fees claimed, in your time zone.${px ? ' Dollars use today\'s SOL price.' : ''} Tap a day for details.</p>
+    <p class="hint" style="margin:8px 0 0">Profit taken on each day's sells plus creator fees claimed, in your time zone.${px ? ' Dollars use today\'s SOL price.' : ''} Tap a day for its PnL card.</p>
   </div>`;
 }
 function wirePnlCal(pnl) {
@@ -3472,7 +3472,7 @@ function wirePnlCal(pnl) {
   const redo = () => { const html = pnlCalHtml(pnl), t = document.createElement('div'); t.innerHTML = html; card.replaceWith(t.firstElementChild); wirePnlCal(pnl); };
   card.querySelector('#pcalPrev')?.addEventListener('click', () => { pcal.m--; if (pcal.m < 0) { pcal.m = 11; pcal.y--; } pcal.sel = null; redo(); });
   card.querySelector('#pcalNext')?.addEventListener('click', () => { pcal.m++; if (pcal.m > 11) { pcal.m = 0; pcal.y++; } pcal.sel = null; redo(); });
-  card.querySelectorAll('[data-pcd]').forEach(b => b.addEventListener('click', () => { if (!pnlDays(pnl).has(b.dataset.pcd)) return; pcal.sel = pcal.sel === b.dataset.pcd ? null : b.dataset.pcd; redo(); }));
+  card.querySelectorAll('[data-pcd]').forEach(b => b.addEventListener('click', () => { if (!pnlDays(pnl).has(b.dataset.pcd)) return; pcal.sel = b.dataset.pcd; redo(); openPnlCard('day'); }));
 }
 function pnlChartHtml(pnl) {
   const W = 320, H = 132, PL = 4, PR = 4, PT = 10, PB = 18;

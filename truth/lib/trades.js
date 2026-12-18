@@ -38,7 +38,7 @@ export function parseTrade(tx, sig, mint) {
   const moved = [...tok].filter(([, x]) => x);
   // The pool or curve is the side whose SOL moved against its coin (coin out, SOL in, or the reverse).
   let pool = null, pb = 0;
-  for (const [owner, x] of moved) { if (signers.has(owner)) continue; const sd = solDelta(owner); if (sd && Math.sign(sd) === -Math.sign(x) && Math.abs(x) > pb) { pb = Math.abs(x); pool = owner; } }
+  for (const [owner, x] of moved) { if (signers.has(owner)) continue; const sd = solDelta(owner), held = tokPost.get(owner) || 0; if (sd && Math.sign(sd) === -Math.sign(x) && held > pb) { pb = held; pool = owner; } }
   // The trader is the signer whose balance of the coin moved. Bots and trading programs that hold the coin in
   // their own account (not a signer) are the largest mover on the other side of the pool.
   let trader = null, best = 0;
@@ -54,11 +54,11 @@ export function parseTrade(tx, sig, mint) {
   // Market cap after the trade, from the pool's balances in this transaction. A pool holds wrapped SOL next to
   // the coin; the pump.fun curve holds plain SOL plus fixed virtual reserves.
   let mc = null;
-  if (!pool) { for (const [owner, x] of moved) if (owner !== trader && Math.sign(x) === -Math.sign(d) && Math.abs(x) > pb) { pb = Math.abs(x); pool = owner; } }
+  if (!pool) { for (const [owner, x] of moved) if (owner !== trader && Math.sign(x) === -Math.sign(d) && (tokPost.get(owner) || 0) > pb) { pb = tokPost.get(owner) || 0; pool = owner; } }
   if (pool) {
     const t = (tokPost.get(pool) || 0) / 10 ** dec;
     if (wsolPost.has(pool)) { const sl = wsolPost.get(pool) / 1e9; if (t > 0 && sl > 0) mc = sl / t * 1e9; }
-    else if (dec === 6) { const i = lamIdx(pool); if (i >= 0 && t > 0) mc = (Number(meta.postBalances[i]) / 1e9 + CURVE_SOL_OFFSET) / (t + CURVE_TOK_OFFSET) * 1e9; }
+    else if (dec === 6 && t <= 1e9) { const i = lamIdx(pool); if (i >= 0 && t > 0) mc = (Number(meta.postBalances[i]) / 1e9 + CURVE_SOL_OFFSET) / (t + CURVE_TOK_OFFSET) * 1e9; }
     if (!(mc > 0 && isFinite(mc))) mc = null;
   }
   return { sig, slot: tx.slot || 0, at: (tx.blockTime || Math.floor(Date.now() / 1000)) * 1000, side: d > 0 ? 'buy' : 'sell', app: appOf(keys), trader, tok: Math.abs(d), dec, sol: Math.abs(lamports) / 1e9, mc };

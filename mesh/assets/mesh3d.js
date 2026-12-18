@@ -161,6 +161,7 @@ function material(style, color, level) {
   switch (style) {
     case 'chrome': return new THREE.MeshStandardMaterial({ color: c.clone().lerp(WHITE, 0.6), metalness: 0.92, roughness: 0.2, envMapIntensity: 1.7 });
     case 'glass': return new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.15, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 1, iridescenceIOR: 1.5, envMapIntensity: 1.3 });
+    case 'gold': return new THREE.MeshStandardMaterial({ color: 0xf3c35a, metalness: 1, roughness: 0.16, envMapIntensity: 1.6 });
     case 'clay': return new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.5, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.4 });
     default: return new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.3, flatShading: true });
   }

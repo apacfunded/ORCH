@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mint Mesh Genesis · 3D NFTs</title>
+<meta name="description" content="Mint a Mesh Genesis 3D NFT. Every NFT can be redeemed for $MESH.">
+<link rel="icon" href="../assets/favicon.png">
+<meta property="og:title" content="Mint Mesh Genesis · 3D NFTs">
+<meta property="og:description" content="Mint a Mesh Genesis 3D NFT. Every NFT can be redeemed for $MESH.">
+<meta property="og:image" content="https://httpss.lol/mesh/assets/pfp.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Sora:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body data-page="mint" data-base="../">
+<main id="main">
+
+<section class="phead mint-head"><div class="wrap mint-grid">
+  <div>
+    <span class="eyebrow rv"><i></i>Mesh Genesis · 3D NFTs</span>
+    <h1 data-split style="margin-top:18px">Mint a body.<br><span class="mint">Redeem it for $MESH.</span></h1>
+    <p class="lead rv d1">1,111 3D NFTs. Every one can be burned for $MESH. The rarer the body, the bigger the bag.</p>
+    <div class="mintbox rv d2">
+      <div class="mb-row"><span>Price</span><b>0.3 SOL</b></div>
+      <div class="mb-row"><span>Minted</span><b><span id="minted">412</span> / 1,111</b></div>
+      <div class="prog" style="height:8px"><i id="mintProg" style="--w:37%"></i></div>
+      <div class="mb-qty"><span>Amount</span><div class="stepper-q"><button type="button" id="qMinus" aria-label="Fewer">−</button><output id="qty">1</output><button type="button" id="qPlus" aria-label="More">+</button></div></div>
+      <button class="btn btn-p" id="mintBtn" type="button" style="width:100%">Mint 1 · 0.3 SOL</button>
+      <p class="note" style="text-align:center;margin-top:10px">Demo mint. Nothing is sent on chain yet.</p>
+    </div>
+  </div>
+  <div class="reveal rv d1">
+    <div class="v" aria-label="Your NFT in 3D. Drag to spin."></div>
+    <div class="rv-top"><span class="badge" id="rvNum">#????</span><span class="badge" id="rvRar">Mint to reveal</span></div>
+    <div class="rv-bot"><dl class="traits" id="rvTraits"></dl><div class="rv-amt"><small>Redeems for</small><b id="rvAmt">—</b></div></div>
+    <div class="burst" aria-hidden="true"></div>
+  </div>
+</div></section>
+
+<section class="sec" style="padding-top:40px"><div class="wrap">
+  <div class="sec-h"><div><span class="eyebrow rv">The loop</span><h2 class="rv d1" style="margin-top:18px">Mint. Reserve. Redeem.</h2></div><div class="reserve rv d2"><small>$MESH in the reserve</small><b id="reserve">—</b><span class="note">Example until launch</span></div></div>
+  <div class="loop">
+    <article class="lcard rv"><span class="n">01</span><h3>Mint an NFT</h3><p>Pay 0.3 SOL. You get a 3D body with random traits.</p></article>
+    <article class="lcard rv d1"><span class="n">02</span><h3>SOL buys $MESH</h3><p>Mint money buys $MESH on pump.fun and locks it in the reserve.</p></article>
+    <article class="lcard rv d2"><span class="n">03</span><h3>Burn to redeem</h3><p>Burn your NFT any time after launch and claim its $MESH from the reserve.</p></article>
+  </div>
+</div></section>
+
+<section class="sec" style="padding-top:20px"><div class="wrap">
+  <div class="sec-h"><div><span class="eyebrow rv">Rarity</span><h2 class="rv d1" style="margin-top:18px">Rarer body, bigger bag.</h2></div></div>
+  <div class="rarities" id="rarities"></div>
+</div></section>
+
+<section class="sec" style="padding-top:20px" id="redeem"><div class="wrap">
+  <div class="sec-h"><div><span class="eyebrow rv">Redeem</span><h2 class="rv d1" style="margin-top:18px">Your NFTs</h2></div><p class="lead rv d2">Pick one and burn it for $MESH. Opens when $MESH is live on pump.fun.</p></div>
+  <div class="redeem rv">
+    <div class="rd-list" id="mine"></div>
+    <div class="rd-stage"><div class="v"></div><p class="rd-empty" id="rdEmpty">Mint an NFT above and it shows up here.</p>
+      <div class="rd-bar"><div><small>You get</small><b id="rdAmt">—</b></div><button class="btn btn-p" id="rdBtn" type="button" disabled>Burn &amp; redeem</button></div></div>
+  </div>
+  <p class="note" style="margin-top:12px">Redeemed so far (demo): <b id="rdTotal" style="color:var(--mint);font-weight:500">0 $MESH</b></p>
+</div></section>
+
+<section class="sec" style="padding-top:20px"><div class="wrap">
+  <div class="sec-h"><div><span class="eyebrow rv">Collection</span><h2 class="rv d1" style="margin-top:18px">All 1,111</h2></div>
+    <div class="seg" id="rf" role="group" aria-label="Filter by rarity"><button type="button" aria-pressed="true" data-r="all">All</button><button type="button" aria-pressed="false" data-r="Common">Common</button><button type="button" aria-pressed="false" data-r="Uncommon">Uncommon</button><button type="button" aria-pressed="false" data-r="Rare">Rare</button><button type="button" aria-pressed="false" data-r="Legend">Legend</button></div></div>
+  <div class="ngrid" id="ngrid"></div>
+  <div style="text-align:center;margin-top:24px"><button class="btn btn-g" id="more" type="button">Show more</button></div>
+</div></section>
+
+<section style="padding-bottom:140px"><div class="wrap">
+  <div class="sec-h"><h2 class="rv">FAQ</h2></div>
+  <div class="faq rv">
+    <details><summary>What do I get when I redeem?</summary><p>$MESH from the reserve, based on rarity: Common 250K, Uncommon 500K, Rare 1M, Legend 5M. The NFT is burned when you redeem.</p></details>
+    <details><summary>Where does the $MESH come from?</summary><p>Mint money buys $MESH on pump.fun and holds it in a reserve wallet set aside only for redemptions.</p></details>
+    <details><summary>Do I have to redeem?</summary><p>No. Keep the NFT if you like the body. It's a real 3D file that spins in Phantom and Magic Eden.</p></details>
+    <details><summary>When does redeeming open?</summary><p>Once $MESH is live on pump.fun and the reserve is filled.</p></details>
+  </div>
+</div></section>
+</main>
+<script type="module" src="../assets/app.js"></script>
+</body>
+</html>

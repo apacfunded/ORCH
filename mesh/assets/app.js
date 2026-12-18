@@ -13,7 +13,7 @@ const store = {
 const GL = glReady();
 
 /* ================= shell ================= */
-const LINKS = [['home', '', 'Home'], ['coins', 'coins/', 'Coins'], ['launch', 'launch/', 'Launch'], ['models', 'models/', 'My models'], ['how', 'how/', 'How it works']];
+const LINKS = [['home', '', 'Home'], ['coins', 'coins/', 'Coins'], ['launch', 'launch/', 'Launch'], ['mint', 'mint/', 'Mint NFTs'], ['models', 'models/', 'My models'], ['how', 'how/', 'How it works']];
 document.body.insertAdjacentHTML('afterbegin', `
 <div class="bgfx" aria-hidden="true"><div class="glow"></div><div class="grid"></div><div class="vig"></div></div>
 <a class="sr" href="#main">Skip to content</a>
@@ -104,6 +104,19 @@ function show(view, c, level) {
   view.set(model(c, level));
   if (c.shape === 'mascot' && (level ?? levelFor(c.mc)) >= 2) mascot().then(m => { if (view.coin === c && (view.level ?? 2) >= 2) { const k = m.clone(true); k.userData.shared = true; view.set(k); } }).catch(() => { });
   view.coin = c; view.level = level ?? levelFor(c.mc);
+}
+/* the real GLB mascot, re-tinted for an NFT finish (keeps its eye texture) */
+function tintedMascot(m, spec, level) {
+  const k = m.clone(true);
+  const F = { clay: [0.75, 0], glass: [0.12, 0.25], chrome: [0.18, 1], gold: [0.15, 1] }[spec.style] || [0.2, 0.4];
+  k.traverse(n => { if (n.isMesh) n.material = [].concat(n.material).map(o => { const c = o.clone(); c.color = new THREE.Color(spec.style === 'gold' ? '#f3c35a' : spec.color).lerp(new THREE.Color('#ffffff'), spec.style === 'clay' ? 0.15 : 0.35); c.roughness = F[0]; c.metalness = F[1]; return c; }); if (n.isMesh && n.material.length === 1) n.material = n.material[0]; });
+  const g = new THREE.Group(); g.add(k); normalize(k, 2);
+  if (level === 3) { const h = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.02, 8, 120), new THREE.MeshBasicMaterial({ color: 0xf3c35a })); h.rotation.x = Math.PI / 2.3; g.add(h); }
+  g.userData.shared = true; return g;
+}
+function put(view, spec, level) {
+  view.set(build(spec, level)); const tok = (view._tok = (view._tok || 0) + 1);
+  if (spec.shape === 'mascot' && level >= 2) mascot().then(m => { if (view._tok === tok) view.set(tintedMascot(m, spec, level)); }).catch(() => { });
 }
 const lvBadge = l => `<span class="badge ${l >= 3 ? 'l3' : l >= 2 ? 'l2' : ''}">LV${l} · ${LEVELS[l].name}</span>`;
 const stBadge = s => s === 'Bitcoin' ? '<span class="badge btc">₿ On chain</span>' : '<span class="badge ar">Arweave</span>';
@@ -538,6 +551,119 @@ const pages = {
       observe();
     };
     render();
+  },
+
+  mint() {
+    /* Mesh Genesis: 1,111 deterministic 3D NFTs, each redeemable for $MESH */
+    const RAR = [
+      { n: 'Common', p: 0.65, amt: 250000, styles: ['clay'] },
+      { n: 'Uncommon', p: 0.25, amt: 500000, styles: ['glass'] },
+      { n: 'Rare', p: 0.09, amt: 1000000, styles: ['chrome'] },
+      { n: 'Legend', p: 0.01, amt: 5000000, styles: ['gold'] }
+    ];
+    const COLORS = [['Mint', '#3fe0c0'], ['Ice', '#9fd8ff'], ['Bubblegum', '#ff7ab8'], ['Sun', '#ffd23f'], ['Violet', '#a78bff'], ['Lime', '#b6f23a'], ['Ember', '#ff7a3d'], ['Pearl', '#e8eef3']];
+    const BODIES = [['Mesh', 'mascot'], ['Blob', 'blob'], ['Cat', 'cat'], ['Frog', 'frog'], ['Ghost', 'ghost'], ['Duck', 'duck']];
+    const nft = id => {
+      const R = rng('genesis' + id); const x = R();
+      let acc = 0, r = RAR[0]; for (const q of RAR) { acc += q.p; if (x < acc) { r = q; break; } }
+      const [cn, col] = COLORS[Math.floor(R() * COLORS.length)], [bn, shape] = BODIES[Math.floor(R() * BODIES.length)];
+      return { id, rar: r.n, amt: r.amt, color: cn, body: bn, finish: r.n === 'Legend' ? 'Gold' : r.styles[0][0].toUpperCase() + r.styles[0].slice(1),
+        spec: { shape, color: col, style: r.styles[0], ticker: 'MESH', seed: id }, level: r.n === 'Legend' ? 3 : 2 };
+    };
+    const fmtM = v => v >= 1e6 ? (v / 1e6).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'M' : (v / 1e3) + 'K';
+    const label = n => `#${String(n.id).padStart(4, '0')}`;
+
+    /* mint box */
+    let qty = 1, minted = store.get('genesisMinted', 412);
+    const mine = () => store.get('genesis', []);
+    const setMinted = () => { $('#minted').textContent = minted.toLocaleString('en-US'); $('#mintProg').style.setProperty('--w', (minted / 1111 * 100).toFixed(1) + '%'); };
+    const setQty = d => { qty = clamp(qty + d, 1, 5); $('#qty').textContent = qty; $('#mintBtn').textContent = `Mint ${qty} · ${(qty * 0.3).toFixed(1)} SOL`; };
+    $('#qMinus').addEventListener('click', () => setQty(-1)); $('#qPlus').addEventListener('click', () => setQty(1));
+    setMinted();
+
+    /* reveal stage */
+    const rev = $('.reveal'), rv = GL ? new View($('.v', rev), { spin: 0.5, size: 2, dist: 4.6, follow: 0.4 }) : null;
+    const idle = () => { if (rv) { rv.set(build({ shape: 'mascot', color: '#3fe0c0', style: 'glass' }, 0)); } };
+    idle();
+    const showNft = n => {
+      $('#rvNum').textContent = label(n);
+      const b = $('#rvRar'); b.textContent = n.rar; b.className = 'badge r-' + n.rar;
+      $('#rvTraits').innerHTML = `<dt>Body</dt><dd>${n.body}</dd><dt>Finish</dt><dd>${n.finish}</dd><dt>Color</dt><dd>${n.color}</dd>`;
+      $('#rvAmt').textContent = fmtM(n.amt) + ' $MESH';
+      rev.className = 'reveal in r-' + n.rar;
+    };
+    const wait = ms => new Promise(r => setTimeout(r, RM ? 0 : ms));
+    let busy = false;
+    $('#mintBtn').addEventListener('click', async () => {
+      if (busy) return; if (minted + qty > 1111) { toast('Not that many left. Try fewer.'); return; }
+      busy = true; $('#mintBtn').disabled = true;
+      const got = [];
+      for (let k = 0; k < qty; k++) {
+        const n = nft(minted + 1); minted++; got.push(n);
+        $('#rvRar').textContent = 'Revealing…'; $('#rvRar').className = 'badge'; $('#rvTraits').innerHTML = ''; $('#rvAmt').textContent = '—'; $('#rvNum').textContent = label(n);
+        for (let l = 0; l <= n.level; l++) { if (rv) { put(rv, n.spec, l); rv.vel = 14 - l * 3; } await wait(l === n.level ? 0 : 520); }
+        const burst = $('.burst'); burst.style.setProperty('--c', { Common: 'rgba(157,177,174,.35)', Uncommon: 'rgba(63,224,192,.5)', Rare: 'rgba(167,139,255,.55)', Legend: 'rgba(243,195,90,.6)' }[n.rar]);
+        burst.classList.remove('go'); void burst.offsetWidth; burst.classList.add('go');
+        showNft(n); setMinted();
+        await wait(qty > 1 ? 900 : 0);
+      }
+      store.set('genesis', [...got.map(n => n.id), ...mine()].slice(0, 40)); store.set('genesisMinted', minted);
+      toast(got.length === 1 ? `You minted ${label(got[0])} · ${got[0].rar} (demo)` : `You minted ${got.length} NFTs (demo)`);
+      busy = false; $('#mintBtn').disabled = false; renderMine();
+    });
+
+    /* reserve ticker */
+    let reserve = 148200000;
+    const tickR = () => { reserve += Math.round(Math.random() * 40000); $('#reserve').textContent = reserve.toLocaleString('en-US'); };
+    tickR(); setInterval(tickR, 2200);
+
+    /* rarity cards */
+    $('#rarities').innerHTML = RAR.map((r, i) => `<article class="rcard rv d${i} r-${r.n}"><div class="v"></div><div class="b"><span class="badge r-${r.n}">${r.n} · ${Math.round(r.p * 100) || 1}%</span><b>${fmtM(r.amt)} $MESH</b><span>${r.n === 'Legend' ? 'Gold body + halo' : r.styles[0] + ' body'}</span></div></article>`).join('');
+    $$('#rarities .rcard').forEach((el, i) => { if (!GL) return; const v = new View($('.v', el), { spin: 0.5, size: 2, dist: 4.6, drag: true }); put(v, { shape: 'mascot', color: ['#e8eef3', '#3fe0c0', '#a78bff', '#f3c35a'][i], style: RAR[i].styles[0] }, i === 3 ? 3 : 2); });
+
+    /* redeem */
+    let sel = null, rdv = null, total = store.get('genesisRedeemed', 0);
+    const rdStage = $('.rd-stage .v');
+    $('#rdTotal').textContent = total.toLocaleString('en-US') + ' $MESH';
+    function renderMine() {
+      const ids = mine(); const box = $('#mine');
+      box.innerHTML = ids.map(id => { const n = nft(id); return `<button class="nft" type="button" data-id="${id}" aria-pressed="false"><div class="v"></div><div class="f"><span>${label(n)}</span><span class="badge r-${n.rar}" style="padding:3px 6px">${n.rar}</span></div></button>`; }).join('');
+      $$('.nft', box).forEach(b => {
+        const n = nft(+b.dataset.id);
+        if (GL) { const v = new View($('.v', b), { drag: false, spin: 0.6, size: 2, dist: 4.8 }); put(v, n.spec, n.level); }
+        b.addEventListener('click', () => pick(n, b));
+      });
+      const first = $('.nft', box); if (first && !sel) first.click();
+      if (!ids.length) { sel = null; $('#rdEmpty').hidden = false; $('#rdBtn').disabled = true; $('#rdAmt').textContent = '—'; if (rdv) rdv.set(null); }
+    }
+    function pick(n, b) {
+      sel = n; $$('#mine .nft').forEach(x => x.setAttribute('aria-pressed', x === b));
+      $('#rdEmpty').hidden = true; $('#rdBtn').disabled = false; $('#rdAmt').textContent = fmtM(n.amt) + ' $MESH';
+      if (GL) { if (!rdv) rdv = new View(rdStage, { spin: 0.4, size: 2, dist: 4.6 }); put(rdv, n.spec, n.level); rdv.vel = 5; }
+    }
+    $('#rdBtn').addEventListener('click', async () => {
+      if (!sel) return; $('#rdBtn').disabled = true;
+      for (let l = sel.level - 1; l >= 0; l--) { if (rdv) { put(rdv, sel.spec, l); rdv.vel = 10; } await wait(450); }
+      if (rdv) rdv.set(null);
+      total += sel.amt; store.set('genesisRedeemed', total); $('#rdTotal').textContent = total.toLocaleString('en-US') + ' $MESH';
+      toast(`Burned ${label(sel)} · +${fmtM(sel.amt)} $MESH (demo)`);
+      store.set('genesis', mine().filter(id => id !== sel.id)); sel = null; renderMine();
+    });
+    renderMine();
+
+    /* collection gallery */
+    let rf = 'all', shown = 24;
+    const ALL = Array.from({ length: 1111 }, (_, i) => nft(i + 1));
+    const renderGal = () => {
+      const list = ALL.filter(n => rf === 'all' || n.rar === rf);
+      $('#ngrid').innerHTML = list.slice(0, shown).map(n => `<div class="nft" data-id="${n.id}" style="cursor:default"><div class="v"></div><div class="f"><span>${label(n)}</span><span class="badge r-${n.rar}" style="padding:3px 6px">${n.rar}</span></div></div>`).join('');
+      $$('#ngrid .nft').forEach(el => { const n = ALL[+el.dataset.id - 1]; if (!GL) return; const v = new View($('.v', el), { spin: 0.5, size: 2, dist: 4.8 }); put(v, n.spec, n.level); });
+      $('#more').hidden = shown >= list.length;
+    };
+    $('#rf').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; rf = b.dataset.r; shown = 24; $$('#rf button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderGal(); });
+    $('#more').addEventListener('click', () => { shown += 24; renderGal(); });
+    renderGal();
+    observe();
   },
 
   how() {

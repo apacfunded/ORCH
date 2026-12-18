@@ -1,5 +1,5 @@
-import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=5';
-import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=5';
+import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=6';
+import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=6';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -554,12 +554,12 @@ const pages = {
   },
 
   mint() {
-    /* Polly Genesis: 1,111 deterministic 3D NFTs, each redeemable for $POLLY */
+    /* Polly Genesis: 3,500 deterministic 3D NFTs, each redeemable for $POLLY */
     const RAR = [
-      { n: 'Common', p: 0.65, amt: 250000, styles: ['clay'] },
-      { n: 'Uncommon', p: 0.25, amt: 500000, styles: ['glass'] },
-      { n: 'Rare', p: 0.09, amt: 1000000, styles: ['chrome'] },
-      { n: 'Legend', p: 0.01, amt: 5000000, styles: ['gold'] }
+      { n: 'Common', p: 0.65, amt: 80000, styles: ['clay'] },
+      { n: 'Uncommon', p: 0.25, amt: 160000, styles: ['glass'] },
+      { n: 'Rare', p: 0.09, amt: 320000, styles: ['chrome'] },
+      { n: 'Legend', p: 0.01, amt: 1600000, styles: ['gold'] }
     ];
     const COLORS = [['Mint', '#3fe0c0'], ['Ice', '#9fd8ff'], ['Bubblegum', '#ff7ab8'], ['Sun', '#ffd23f'], ['Violet', '#a78bff'], ['Lime', '#b6f23a'], ['Ember', '#ff7a3d'], ['Pearl', '#e8eef3']];
     const BODIES = [['Polly', 'mascot'], ['Blob', 'blob'], ['Cat', 'cat'], ['Frog', 'frog'], ['Ghost', 'ghost'], ['Duck', 'duck']];
@@ -576,7 +576,7 @@ const pages = {
     /* mint box */
     let qty = 1, minted = store.get('genesisMinted', 412);
     const mine = () => store.get('genesis', []);
-    const setMinted = () => { $('#minted').textContent = minted.toLocaleString('en-US'); $('#mintProg').style.setProperty('--w', (minted / 1111 * 100).toFixed(1) + '%'); };
+    const setMinted = () => { $('#minted').textContent = minted.toLocaleString('en-US'); $('#mintProg').style.setProperty('--w', (minted / 3500 * 100).toFixed(1) + '%'); };
     const setQty = d => { qty = clamp(qty + d, 1, 5); $('#qty').textContent = qty; $('#mintBtn').textContent = `Mint ${qty} · ${(qty * 0.3).toFixed(1)} SOL`; };
     $('#qMinus').addEventListener('click', () => setQty(-1)); $('#qPlus').addEventListener('click', () => setQty(1));
     setMinted();
@@ -595,7 +595,7 @@ const pages = {
     const wait = ms => new Promise(r => setTimeout(r, RM ? 0 : ms));
     let busy = false;
     $('#mintBtn').addEventListener('click', async () => {
-      if (busy) return; if (minted + qty > 1111) { toast('Not that many left. Try fewer.'); return; }
+      if (busy) return; if (minted + qty > 3500) { toast('Not that many left. Try fewer.'); return; }
       busy = true; $('#mintBtn').disabled = true;
       const got = [];
       for (let k = 0; k < qty; k++) {
@@ -669,11 +669,11 @@ const pages = {
     }
     const feedRow = (n, fresh) => `<li class="${fresh ? 'new' : ''}"><span class="w">${wname(Math.floor(Math.random() * 400))} minted ${label(n)}</span><span class="badge r-${n.rar}" style="padding:3px 7px">${n.rar}</span><span class="t">${fresh ? 'now' : Math.floor(Math.random() * 50 + 1) + 'm'}</span></li>`;
     $('#mFeed').innerHTML = Array.from({ length: 8 }, (_, i) => feedRow(nft(412 - i), false)).join('');
-    setInterval(() => { $('#mFeed').insertAdjacentHTML('afterbegin', feedRow(nft(1 + Math.floor(Math.random() * 1111)), true)); const f = $('#mFeed'); if (f.children.length > 14) f.lastElementChild.remove(); }, 4200);
+    setInterval(() => { $('#mFeed').insertAdjacentHTML('afterbegin', feedRow(nft(1 + Math.floor(Math.random() * 3500)), true)); const f = $('#mFeed'); if (f.children.length > 14) f.lastElementChild.remove(); }, 4200);
     renderHolders();
     /* collection gallery */
     let rf = 'all', shown = 24;
-    const ALL = Array.from({ length: 1111 }, (_, i) => nft(i + 1));
+    const ALL = Array.from({ length: 3500 }, (_, i) => nft(i + 1));
     const renderGal = () => {
       const list = ALL.filter(n => rf === 'all' || n.rar === rf);
       $('#ngrid').innerHTML = list.slice(0, shown).map(n => `<div class="nft" data-id="${n.id}" style="cursor:default"><div class="v"></div><div class="f"><span>${label(n)}</span><span class="badge r-${n.rar}" style="padding:3px 6px">${n.rar}</span></div></div>`).join('');

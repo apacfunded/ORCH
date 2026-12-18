@@ -1914,7 +1914,7 @@ function viewBundleLaunch(v) {
   // Custom CA: read the address from the pasted key right away. Kept in memory only, never saved to storage.
   on('#lMint', 'input', async (e) => {
     const v = e.target.value.trim(); launch.mintKey = v; launch.mintAddr = ''; launch.mintErr = '';
-    if (v) { try { launch.mintAddr = (await mintKeypairFromSecret(v)).address; } catch (err) { launch.mintErr = 'Custom CA: ' + (/JSON|base58|character|Unexpected/i.test(err.message) ? 'that isn\'t a private key' : err.message); } }
+    if (v) { try { launch.mintAddr = (await mintKeypairFromSecret(v)).address; } catch (err) { launch.mintErr = 'Custom CA: ' + (/^(that looks like|paste the full|Private key is corrupted)/.test(err.message) ? err.message : 'that isn\'t a private key'); } }
     if (launch.mintKey === v) soon();
   });
   on('#lImg', 'change', (e) => {

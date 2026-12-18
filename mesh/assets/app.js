@@ -1,5 +1,5 @@
-import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js';
-import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js';
+import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=3';
+import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=3';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -609,7 +609,7 @@ const pages = {
       }
       store.set('genesis', [...got.map(n => n.id), ...mine()].slice(0, 40)); store.set('genesisMinted', minted);
       toast(got.length === 1 ? `You minted ${label(got[0])} · ${got[0].rar} (demo)` : `You minted ${got.length} NFTs (demo)`);
-      busy = false; $('#mintBtn').disabled = false; renderMine();
+      busy = false; $('#mintBtn').disabled = false; renderMine(); renderHolders();
     });
 
     /* reserve ticker */
@@ -647,10 +647,30 @@ const pages = {
       if (rdv) rdv.set(null);
       total += sel.amt; store.set('genesisRedeemed', total); $('#rdTotal').textContent = total.toLocaleString('en-US') + ' $MESH';
       toast(`Burned ${label(sel)} · +${fmtM(sel.amt)} $MESH (demo)`);
-      store.set('genesis', mine().filter(id => id !== sel.id)); sel = null; renderMine();
+      store.set('genesis', mine().filter(id => id !== sel.id)); sel = null; renderMine(); renderHolders();
     });
     renderMine();
 
+    /* holders leaderboard + live mints feed */
+    const WA = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz123456789';
+    const wname = i => { const R = rng('w' + i); let a = '', b = ''; for (let k = 0; k < 4; k++) a += WA[Math.floor(R() * WA.length)]; for (let k = 0; k < 3; k++) b += WA[Math.floor(R() * WA.length)]; return a + '…' + b; };
+    const RANK = { Common: 0, Uncommon: 1, Rare: 2, Legend: 3 };
+    const holdersData = () => {
+      const H = new Map(), Rr = rng('holders');
+      for (let id = 1; id <= 412; id++) { const w = Math.floor(Math.pow(Rr(), 2.2) * 150); if (!H.has(w)) H.set(w, []); H.get(w).push(id); }
+      const list = [...H.entries()].map(([w, ids]) => ({ name: wname(w), ids }));
+      const mineIds = mine(); if (mineIds.length) list.push({ name: 'You', ids: mineIds, you: true });
+      return list.map(h => { const ns = h.ids.map(nft); return { ...h, n: ns.length, val: ns.reduce((a, x) => a + x.amt, 0), best: ns.reduce((a, x) => RANK[x.rar] > RANK[a] ? x.rar : a, 'Common') }; }).sort((a, b) => b.val - a.val);
+    };
+    function renderHolders() {
+      const list = holdersData(), tot = list.reduce((a, h) => a + h.n, 0), totV = list.reduce((a, h) => a + h.val, 0);
+      $('#hCount').textContent = list.length; $('#hMinted').textContent = minted.toLocaleString('en-US'); $('#hValue').textContent = fmtM(totV) + ' $MESH';
+      $('#hBody').innerHTML = list.slice(0, 50).map((h, i) => `<tr class="${h.you ? 'you' : ''}"><td>${i + 1}</td><td>${h.name}</td><td>${h.n}</td><td><span class="badge r-${h.best}" style="padding:3px 7px">${h.best}</span></td><td>${fmtM(h.val)}</td><td class="hide-s"><span class="sh"><i style="width:${Math.max(3, h.n / tot * 100 * 4).toFixed(1)}%"></i></span></td></tr>`).join('');
+    }
+    const feedRow = (n, fresh) => `<li class="${fresh ? 'new' : ''}"><span class="w">${wname(Math.floor(Math.random() * 400))} minted ${label(n)}</span><span class="badge r-${n.rar}" style="padding:3px 7px">${n.rar}</span><span class="t">${fresh ? 'now' : Math.floor(Math.random() * 50 + 1) + 'm'}</span></li>`;
+    $('#mFeed').innerHTML = Array.from({ length: 8 }, (_, i) => feedRow(nft(412 - i), false)).join('');
+    setInterval(() => { $('#mFeed').insertAdjacentHTML('afterbegin', feedRow(nft(1 + Math.floor(Math.random() * 1111)), true)); const f = $('#mFeed'); if (f.children.length > 14) f.lastElementChild.remove(); }, 4200);
+    renderHolders();
     /* collection gallery */
     let rf = 'all', shown = 24;
     const ALL = Array.from({ length: 1111 }, (_, i) => nft(i + 1));

@@ -1978,7 +1978,7 @@ function viewBundleLaunch(v) {
 
 // ---------------- PnL card ----------------
 // A shareable image of your real PnL over a photo you choose. Opened from the coin dashboard or the PnL page.
-const pnlCardData = { coin: null, all: null };
+const pnlCardData = { coin: null, all: null, day: null, month: null };
 let pnlCardBg = null;
 function drawPnlCard(cv, d, img) {
   const W = cv.width = 1200, H = cv.height = 675, x = cv.getContext('2d');
@@ -2002,7 +2002,7 @@ function drawPnlCard(cv, d, img) {
     font(32, 700); x.fillStyle = '#fff'; x.fillText(v, cx, 572);
     cx += Math.max(x.measureText(v).width, 150) + 56;
   }
-  font(20, 500); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText(new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '  ·  orch.lol/truth', 64, 632);
+  font(20, 500); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText((d.foot || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })) + '  ·  orch.lol/truth', 64, 632);
 }
 function loadImg(src) { return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
 async function openPnlCard(which) {
@@ -3451,14 +3451,19 @@ function pnlCalHtml(pnl) {
     cells.push(`<button class="pcal-c ${cls}${today ? ' today' : ''}${fut ? ' fut' : ''}${pcal.sel === k ? ' sel' : ''}" data-pcd="${k}" ${o ? `style="--a:${a}" title="${esc(solTxt(o.sol))} · ${plural(o.n, 'trade')}"` : 'tabindex="-1"'} aria-label="${new Date(y, m, d).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}${o ? ': ' + esc(money(o.sol)) : ': no trades'}"><span class="d">${d}</span>${o ? `<span class="v num">${esc(money(o.sol, true))}</span>` : ''}</button>`);
   }
   const so = pcal.sel && days.get(pcal.sel), [sy, sm, sd] = (pcal.sel || '').split('-').map(Number);
+  const usdOrNull = (sol) => px ? sol * px : null;
+  pnlCardData.month = { title: first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }), sub: 'Monthly PnL', pnlUsd: usdOrNull(tot), pnlSol: tot, pct: null,
+    stats: [['Green days', String(win)], ['Red days', String(loss)], ['Trades', String(trades)], ['Wallets', String(st.wallets.length)]], foot: 'Realized that month' };
+  if (so) pnlCardData.day = { title: new Date(sy, sm, sd).toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }), sub: 'Daily PnL', pnlUsd: usdOrNull(so.sol), pnlSol: so.sol, pct: null,
+    stats: [['Trades', String(so.n)], ['Month so far', money(tot)], ['Wallets', String(st.wallets.length)]], foot: 'Realized that day' };
   const wk = [0, 1, 2, 3, 4, 5, 6].map(i => new Date(2023, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'narrow' }));
   return `<div class="card glass pcal" style="margin-top:8px">
     <div class="row"><div><span class="muted xs">Monthly PnL · realized</span>
       <div class="num ${tone(tot)}" style="font-weight:800;font-size:18px">${trades ? esc(money(tot)) : '$0.00'}</div>
       <div class="muted xs num">${trades ? `${esc(solTxt(tot))} · ${win} green · ${loss} red · ${plural(trades, 'trade')}` : 'No sells or fee claims this month'}</div></div>
-      <div class="inline pcal-nav"><button class="btn icon ghost" id="pcalPrev" ${hasPrev ? '' : 'disabled'} aria-label="Previous month">‹</button><b>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><button class="btn icon ghost" id="pcalNext" ${isNow ? 'disabled' : ''} aria-label="Next month">›</button></div></div>
+      <div class="inline pcal-nav">${trades ? '<button class="btn sm" data-pnlcard="month">PnL card</button>' : ''}<button class="btn icon ghost" id="pcalPrev" ${hasPrev ? '' : 'disabled'} aria-label="Previous month">‹</button><b>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><button class="btn icon ghost" id="pcalNext" ${isNow ? 'disabled' : ''} aria-label="Next month">›</button></div></div>
     <div class="pcal-g">${wk.map(w => `<div class="pcal-w">${esc(w)}</div>`).join('')}${cells.join('')}</div>
-    ${so ? `<div class="pcal-det"><b>${new Date(sy, sm, sd).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</b><span class="num ${tone(so.sol)}">${esc(money(so.sol))} · ${esc(solTxt(so.sol))}</span><span class="muted xs">${plural(so.n, 'sell or fee claim', 'sells or fee claims')}</span></div>` : ''}
+    ${so ? `<div class="pcal-det"><b>${new Date(sy, sm, sd).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</b><span class="num ${tone(so.sol)}">${esc(money(so.sol))} · ${esc(solTxt(so.sol))}</span><span class="muted xs">${plural(so.n, 'sell or fee claim', 'sells or fee claims')}</span><button class="btn sm" data-pnlcard="day" style="margin-left:auto">PnL card</button></div>` : ''}
     <p class="hint" style="margin:8px 0 0">Profit taken on each day's sells plus creator fees claimed, in your time zone.${px ? ' Dollars use today\'s SOL price.' : ''} Tap a day for details.</p>
   </div>`;
 }

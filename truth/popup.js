@@ -1,7 +1,7 @@
 import { toRaw, fromRaw, ATA_RENT_LAMPORTS } from './lib/solana.js';
 import { isAddress } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
-import { keypairFromSecret } from './lib/keys.js';
+import { mintKeypairFromSecret } from './lib/keys.js?v=2';
 import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=3';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
@@ -1826,7 +1826,7 @@ function viewBundleLaunch(v) {
       if (launch.busy) return;
       launch.busy = true; $('#go').disabled = true; $('#go').textContent = 'Uploading…';
       try {
-        await send({ type: 'launchRun', mintKey: launch.mintKey.trim() || undefined, dev: launch.dev, name: launch.name.trim(), symbol: launch.symbol.trim(), description: launch.desc, twitter: launch.twitter.trim(), telegram: launch.telegram.trim(), website: launch.website.trim(), image: launch.image, devBuySol: launch.devBuy || '0', tipSol: launch.tip, takeProfitPct: String(launch.tp || '').trim(), gasSol: launch.gas || '0',
+        await send({ type: 'launchRun', mintKey: launch.mintKey.trim() || undefined, mintAddr: launch.mintAddr || undefined, dev: launch.dev, name: launch.name.trim(), symbol: launch.symbol.trim(), description: launch.desc, twitter: launch.twitter.trim(), telegram: launch.telegram.trim(), website: launch.website.trim(), image: launch.image, devBuySol: launch.devBuy || '0', tipSol: launch.tip, takeProfitPct: String(launch.tp || '').trim(), gasSol: launch.gas || '0',
           snipers: p.buys.map(r => ({ address: r.address, sol: r.amt })), shares: p.shares.map(r => ({ address: r.address, pct: r.amt, ...(r.ext ? { ext: true } : {}) })) });
         launch.busy = false; launch.stage = 'form'; launch.mintKey = launch.mintAddr = ''; await refresh();
       } catch (e) { launch.busy = false; render(); const el = $('#err'); if (el) el.textContent = e.message; }
@@ -1914,7 +1914,7 @@ function viewBundleLaunch(v) {
   // Custom CA: read the address from the pasted key right away. Kept in memory only, never saved to storage.
   on('#lMint', 'input', async (e) => {
     const v = e.target.value.trim(); launch.mintKey = v; launch.mintAddr = ''; launch.mintErr = '';
-    if (v) { try { launch.mintAddr = (await keypairFromSecret(v)).address; } catch (err) { launch.mintErr = 'Custom CA: ' + (/JSON|base58|character/i.test(err.message) ? 'that isn\'t a private key' : err.message); } }
+    if (v) { try { launch.mintAddr = (await mintKeypairFromSecret(v)).address; } catch (err) { launch.mintErr = 'Custom CA: ' + (/JSON|base58|character|Unexpected/i.test(err.message) ? 'that isn\'t a private key' : err.message); } }
     if (launch.mintKey === v) soon();
   });
   on('#lImg', 'change', (e) => {

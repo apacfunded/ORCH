@@ -1,6 +1,6 @@
 // Service worker: holds the vault, signs, talks to pump.fun tabs and the popup.
 import * as b58 from './lib/base58.js';
-import * as K from './lib/keys.js';
+import * as K from './lib/keys.js?v=2';
 import * as S from './lib/solana.js';
 import { buildBuyTx } from './lib/buy.js';
 
@@ -1398,8 +1398,9 @@ async function runLaunch(msg) {
   let mintSeed, mint;
   if (String(msg.mintKey || '').trim()) {
     let kp;
-    try { kp = await K.keypairFromSecret(msg.mintKey); } catch (e) { throw new Error('Custom CA: ' + e.message); }
+    try { kp = await K.mintKeypairFromSecret(msg.mintKey); } catch (e) { throw new Error('Custom CA: ' + e.message); }
     mintSeed = kp.seed; mint = kp.address;
+    if (msg.mintAddr && msg.mintAddr !== mint) throw new Error('Custom CA: the key doesn\'t match the address shown. Paste it again.');
     // pump.fun creates the coin at this address, so nothing can live there yet.
     const used = await S.rpc(s.rpc, 'getAccountInfo', [mint, { encoding: 'base64', commitment: 'confirmed' }]).catch(() => null);
     if (used?.value) throw new Error(`Custom CA ${mint.slice(0, 4)}…${mint.slice(-4)} is already in use on-chain, so a coin can't be made there. Get a fresh one.`);

@@ -39,6 +39,20 @@ export async function publicKeyFromSeed(seed) {
   return b64u.dec(jwk.x);
 }
 
+// For a coin's custom address (custom CA): only a full 64-byte private key is accepted. A 32-byte value is
+// refused, because a pasted address is also 32 bytes and would silently become a different coin address.
+// Takes base58 (Phantom/Etch style), a JSON number list, or 128 hex characters.
+export async function mintKeypairFromSecret(input) {
+  const s = String(input).trim().replace(/^0x/i, '');
+  let raw;
+  if (s.startsWith('[')) raw = Uint8Array.from(JSON.parse(s));
+  else if (/^[0-9a-f]{128}$/i.test(s)) raw = Uint8Array.from(s.match(/../g).map(h => parseInt(h, 16)));
+  else raw = b58.decode(s);
+  if (raw.length === 32) throw new Error('that looks like an address, not a private key. Paste the full private key for the address (about 88 characters).');
+  if (raw.length !== 64) throw new Error('paste the full private key (64 bytes, about 88 characters)');
+  return keypairFromSecret(b58.encode(raw));
+}
+
 // If the user pasted a 64-byte key, make sure its second half matches the derived public key.
 export async function keypairFromSecret(input) {
   const s = String(input).trim();

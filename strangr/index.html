@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Strangr — talk to someone new (they're AI)</title>
+<meta name="description" content="Random face-to-face chat with AI people. They see you type, hear you talk and react in real time. Skip anytime.">
+<meta name="theme-color" content="#f4ecdf">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231a1410'/%3E%3Ccircle cx='25' cy='32' r='13' fill='%23f4ecdf'/%3E%3Ccircle cx='39' cy='32' r='13' fill='%23ff5b2e' fill-opacity='.92'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --cream:#f4ecdf;--paper:#fbf6ee;--ink:#1a1410;--muted:#74685c;--line:rgba(26,20,16,.12);
+  --acc:#ff5b2e;--acc-d:#e2441a;--live:#2fbf71;--night:#120e0b;--night2:#1c1713;--night3:#26201a;
+  --ease:cubic-bezier(.2,.7,.2,1);--spring:cubic-bezier(.34,1.56,.64,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--cream);color:var(--ink);font-family:"Inter Tight",system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body.locked{overflow:hidden}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+::selection{background:var(--acc);color:#fff}
+
+/* grain + blobs */
+.grain{position:fixed;inset:-50%;pointer-events:none;z-index:1;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1.2s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;pointer-events:none}
+
+/* header */
+header{position:sticky;top:0;z-index:50;transition:background .3s,backdrop-filter .3s,border-color .3s;border-bottom:1px solid transparent}
+header.scrolled{background:rgba(244,236,223,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:72px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:21px;letter-spacing:-.03em}
+.mark{width:34px;height:24px;position:relative}
+.mark i{position:absolute;top:0;width:24px;height:24px;border-radius:50%;transition:transform .5s var(--spring)}
+.mark i:first-child{left:0;background:var(--ink)}
+.mark i:last-child{right:0;background:var(--acc);mix-blend-mode:multiply}
+.logo:hover .mark i:first-child{transform:translateX(-3px)}.logo:hover .mark i:last-child{transform:translateX(3px)}
+.links{display:flex;gap:30px;font-size:14.5px;font-weight:500;color:var(--muted)}
+.links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 22px;border-radius:999px;font-weight:600;font-size:15px;transition:transform .25s var(--spring),background .2s,box-shadow .25s}
+.btn.dark{background:var(--ink);color:var(--cream)}
+.btn.dark:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px rgba(26,20,16,.6)}
+.btn.acc{background:var(--acc);color:#fff;box-shadow:0 14px 30px -14px rgba(255,91,46,.9)}
+.btn.acc:hover{background:var(--acc-d);transform:translateY(-2px)}
+.btn .arr{transition:transform .3s var(--spring)}.btn:hover .arr{transform:translateX(4px)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--live);box-shadow:0 0 0 0 rgba(47,191,113,.6);animation:ping 1.8s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(47,191,113,.55)}80%,100%{box-shadow:0 0 0 9px rgba(47,191,113,0)}}
+
+/* hero */
+.hero{position:relative;padding:44px 0 90px;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.02fr 1fr;gap:56px;align-items:center;position:relative;z-index:2}
+.pill{display:inline-flex;align-items:center;gap:10px;padding:8px 14px 8px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(251,246,238,.7);font-size:13px;font-weight:500}
+.pill b{font-variant-numeric:tabular-nums}
+h1{font-family:"Instrument Serif",serif;font-weight:400;font-size:clamp(58px,8.4vw,118px);line-height:.9;letter-spacing:-.025em;margin:26px 0 22px}
+h1 em{font-style:italic;color:var(--acc);position:relative;display:inline-block}
+h1 em svg{position:absolute;left:-4%;bottom:-6%;width:108%;height:30%;overflow:visible}
+h1 em path{stroke:var(--ink);stroke-width:3;fill:none;stroke-linecap:round;stroke-dasharray:400;stroke-dashoffset:400;animation:draw 1.4s 1s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.h1line{display:block;overflow:hidden}
+.h1line span{display:inline-block;transform:translateY(105%);animation:rise 1s var(--ease) forwards}
+.h1line:nth-child(2) span{animation-delay:.12s}
+@keyframes rise{to{transform:none}}
+.lede{font-size:19px;color:var(--muted);max-width:520px;line-height:1.55}
+.lede b{color:var(--ink);font-weight:600}
+.starter{margin-top:30px;background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:14px;max-width:540px;box-shadow:0 30px 60px -40px rgba(26,20,16,.45)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px 10px;min-height:44px;border-bottom:1px dashed var(--line)}
+.tags input{flex:1;min-width:150px;border:0;outline:0;background:none;font:inherit;font-size:15px;padding:6px 4px;color:var(--ink)}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:5px 8px 5px 11px;border-radius:999px;background:var(--ink);color:var(--cream);font-size:13px;font-weight:500;animation:pop .35s var(--spring)}
+.tag button{opacity:.6;font-size:14px;line-height:1}.tag button:hover{opacity:1}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.srow{display:flex;gap:10px;align-items:center;padding-top:12px;flex-wrap:wrap}
+.seg{display:flex;background:var(--cream);border-radius:999px;padding:4px;position:relative}
+.seg button{position:relative;z-index:2;height:38px;padding:0 15px;border-radius:999px;font-size:14px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:7px;transition:color .25s}
+.seg button.on{color:var(--cream)}
+.seg .thumb{position:absolute;z-index:1;top:4px;bottom:4px;border-radius:999px;background:var(--ink);transition:left .4s var(--spring),width .4s var(--spring)}
+.srow .btn{margin-left:auto}
+.fine{font-size:12.5px;color:var(--muted);margin-top:14px;max-width:540px}
+.fine u{text-decoration-color:var(--acc);text-underline-offset:3px}
+
+/* call frame */
+.callwrap{perspective:1400px;position:relative}
+.call{position:relative;border-radius:28px;overflow:hidden;background:#000;aspect-ratio:4/4.6;box-shadow:0 60px 120px -50px rgba(26,20,16,.75),0 0 0 1px rgba(26,20,16,.08);transform-style:preserve-3d;transition:transform .2s ease-out;will-change:transform}
+.call canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.chip{position:absolute;display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(18,14,11,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#f4ecdf;font-size:13px;font-weight:600;z-index:3}
+.chip.tl{top:16px;left:16px}.chip.tr{top:16px;right:16px;font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:12px}
+.nametag{position:absolute;left:16px;bottom:16px;z-index:3;color:#fff}
+.nametag b{font-size:22px;font-weight:700;letter-spacing:-.02em;display:block;text-shadow:0 2px 14px rgba(0,0,0,.4)}
+.nametag span{font-size:13px;opacity:.85}
+.bubble{position:absolute;right:16px;bottom:16px;z-index:3;max-width:62%;background:#fbf6ee;color:var(--ink);border-radius:18px 18px 4px 18px;padding:11px 14px;font-size:15px;font-weight:500;line-height:1.35;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);transform-origin:bottom right;transition:transform .35s var(--spring),opacity .25s}
+.bubble.hide{transform:scale(.7);opacity:0}
+.selfpip{position:absolute;top:62px;right:16px;width:28%;aspect-ratio:3/4;border-radius:16px;overflow:hidden;z-index:3;background:linear-gradient(160deg,#3a3129,#1c1713);border:2px solid rgba(255,255,255,.18);display:grid;place-items:center;color:rgba(244,236,223,.7);font-size:11px;text-align:center;padding:8px}
+.selfpip svg{width:34%;opacity:.5;display:block;margin:0 auto 6px}
+.floaty{position:absolute;z-index:4;padding:10px 14px;border-radius:14px;background:var(--paper);border:1px solid var(--line);font-size:13px;font-weight:600;box-shadow:0 20px 40px -20px rgba(26,20,16,.5);display:flex;align-items:center;gap:8px;animation:bob 5s ease-in-out infinite}
+.floaty small{display:block;font-weight:500;color:var(--muted);font-size:11.5px}
+.floaty .em{font-size:20px}
+.f1{left:-46px;top:22%}.f2{right:-30px;bottom:24%;animation-delay:-2.5s}
+@keyframes bob{50%{transform:translateY(-10px)}}
+
+/* marquee */
+.marq{border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;background:var(--ink);color:var(--cream);position:relative;z-index:2}
+.marq .track{display:flex;gap:48px;padding:18px 0;white-space:nowrap;animation:marq 38s linear infinite;width:max-content}
+.marq span{font-family:"Instrument Serif",serif;font-size:30px;display:inline-flex;align-items:center;gap:48px}
+.marq span i{font-style:italic;color:var(--acc)}
+.marq span::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--acc)}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+/* sections */
+section{position:relative;z-index:2}
+.sec{padding:120px 0}
+.kick{font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);font-weight:500}
+h2{font-family:"Instrument Serif",serif;font-weight:400;font-size:clamp(44px,5.6vw,78px);line-height:.95;letter-spacing:-.02em;margin:14px 0 18px}
+h2 em{font-style:italic;color:var(--acc)}
+.sub{color:var(--muted);font-size:18px;max-width:560px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-bottom:46px;flex-wrap:wrap}
+
+/* roster */
+.roster{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.card{position:relative;border-radius:22px;overflow:hidden;background:#000;aspect-ratio:3/4;cursor:pointer;transition:transform .45s var(--spring),box-shadow .4s;box-shadow:0 20px 40px -30px rgba(26,20,16,.6)}
+.card:hover{transform:translateY(-6px) rotate(-.6deg);box-shadow:0 40px 60px -30px rgba(26,20,16,.7)}
+.card canvas{position:absolute;inset:0;width:100%;height:100%}
+.card .info{position:absolute;left:0;right:0;bottom:0;padding:16px;z-index:2;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.card .info b{font-size:19px;letter-spacing:-.02em}
+.card .info span{display:block;font-size:12.5px;opacity:.85;margin-top:2px}
+.card .info .vibe{display:inline-block;margin-top:8px;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.18);backdrop-filter:blur(8px);font-size:11.5px;font-weight:600}
+.card .go{position:absolute;top:14px;right:14px;z-index:2;width:38px;height:38px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;transform:scale(0) rotate(-90deg);transition:transform .4s var(--spring)}
+.card:hover .go{transform:none}
+.card .on{position:absolute;top:16px;left:14px;z-index:2;display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:#fff;background:rgba(0,0,0,.35);padding:5px 9px;border-radius:999px;backdrop-filter:blur(8px)}
+
+/* feature demos */
+.dark{background:var(--night);color:var(--cream)}
+.dark .sub{color:#a99c8f}
+.feats{display:grid;grid-template-columns:1.15fr 1fr;gap:18px}
+.feat{border-radius:26px;background:var(--night2);border:1px solid rgba(255,255,255,.07);padding:28px;position:relative;overflow:hidden}
+.feat h3{font-size:24px;letter-spacing:-.02em;font-weight:600;margin-bottom:6px}
+.feat p{color:#a99c8f;font-size:15.5px;max-width:420px}
+.feat.big{grid-row:span 2;display:flex;flex-direction:column}
+.demo{margin-top:22px;flex:1;display:grid;grid-template-columns:1fr;gap:12px;min-height:380px}
+.demo .cv{position:relative;border-radius:18px;overflow:hidden;min-height:300px;background:#000}
+.demo .cv canvas{position:absolute;inset:0;width:100%;height:100%}
+.demo .moodtag{position:absolute;left:14px;top:14px;z-index:2}
+.tryin{display:flex;align-items:center;gap:10px;background:var(--night3);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:6px 6px 6px 16px}
+.tryin input{flex:1;background:none;border:0;outline:0;color:var(--cream);font:inherit;font-size:16px;padding:10px 0}
+.tryin input::placeholder{color:#7d7064}
+.hint{display:flex;gap:6px;flex-wrap:wrap}
+.hint button{font-size:12.5px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);color:#d8cbbd;border:1px solid rgba(255,255,255,.08);transition:background .2s}
+.hint button:hover{background:rgba(255,255,255,.12)}
+.wave{display:flex;align-items:center;gap:4px;height:90px;margin-top:26px}
+.wave i{flex:1;border-radius:4px;background:linear-gradient(var(--acc),#ff9a6b);height:20%;animation:wv 1.1s ease-in-out infinite;transform-origin:center}
+@keyframes wv{50%{height:90%}}
+.keys{display:flex;align-items:center;gap:14px;margin-top:28px}
+.key{min-width:74px;height:64px;padding:0 16px;border-radius:14px;background:var(--night3);border:1px solid rgba(255,255,255,.1);border-bottom-width:5px;display:grid;place-items:center;font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:17px;animation:press 2.4s infinite}
+@keyframes press{0%,70%,100%{transform:none;border-bottom-width:5px}76%{transform:translateY(3px);border-bottom-width:2px;background:var(--acc);color:#fff}}
+.keys .arrow{color:#7d7064}
+.mini{display:flex;gap:-10px}
+.mini canvas{width:54px;height:54px;border-radius:50%;border:3px solid var(--night2);margin-left:-12px;background:#000}
+.mini canvas:first-child{margin-left:0}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}
+.step{padding:30px;border-radius:24px;border:1px solid var(--line);background:var(--paper);position:relative;transition:transform .4s var(--spring)}
+.step:hover{transform:translateY(-4px)}
+.step::before{counter-increment:s;content:"0" counter(s);font-family:"Instrument Serif",serif;font-size:64px;line-height:1;color:var(--acc);display:block;margin-bottom:24px}
+.step h3{font-size:22px;letter-spacing:-.02em;margin-bottom:6px}
+.step p{color:var(--muted)}
+
+/* faq */
+.faq{max-width:860px;margin:0 auto}
+.q{border-bottom:1px solid var(--line)}
+.q button{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:26px 0;font-size:21px;font-weight:600;letter-spacing:-.015em}
+.q button i{width:34px;height:34px;flex:none;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;transition:transform .4s var(--spring),background .2s;font-style:normal}
+.q.open button i{transform:rotate(45deg);background:var(--ink);color:var(--cream)}
+.q .a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease)}
+.q.open .a{grid-template-rows:1fr}
+.q .a>div{overflow:hidden;color:var(--muted);font-size:16.5px}
+.q .a p{padding-bottom:26px;max-width:720px}
+
+/* cta + footer */
+.cta{text-align:center;padding:130px 0 100px}
+.cta h2{font-size:clamp(56px,8vw,120px)}
+.cta .btn{height:58px;padding:0 30px;font-size:17px;margin-top:20px}
+.kind{font-family:"Instrument Serif",serif;font-style:italic;font-size:24px;color:var(--muted);margin-top:26px}
+footer{border-top:1px solid var(--line);padding:40px 0 0;overflow:hidden;position:relative;z-index:2}
+.frow{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.frow nav{display:flex;gap:22px}
+.frow a:hover{color:var(--ink)}
+.giant{font-family:"Instrument Serif",serif;font-size:clamp(120px,27vw,400px);line-height:.78;text-align:center;letter-spacing:-.04em;color:transparent;-webkit-text-stroke:1.5px rgba(26,20,16,.22);margin-top:30px;user-select:none;transition:-webkit-text-stroke-color .4s}
+.giant:hover{-webkit-text-stroke-color:var(--acc)}
+.giant em{font-style:italic}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(28px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.rv.in{opacity:1;transform:none}
+
+/* ======== CHAT ======== */
+.chat{position:fixed;inset:0;z-index:200;background:var(--night);color:var(--cream);display:grid;grid-template-rows:auto 1fr;opacity:0;pointer-events:none;transform:scale(1.02);transition:opacity .45s var(--ease),transform .45s var(--ease)}
+.chat.open{opacity:1;pointer-events:auto;transform:none}
+.ctop{display:flex;align-items:center;gap:14px;height:62px;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.07)}
+.ctop .logo{font-size:18px}.ctop .mark i:first-child{background:var(--cream)}.ctop .mark i:last-child{mix-blend-mode:normal;opacity:.9}
+.cstat{display:flex;align-items:center;gap:8px;font-size:13px;color:#a99c8f;font-weight:500}
+.cstat .dot.wait{background:#e3b341;animation:none}
+.ctags{display:flex;gap:6px;overflow:hidden;flex:1}
+.ctags span{font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.07);white-space:nowrap}
+.ctags span.hit{background:rgba(255,91,46,.2);color:#ffb39b}
+.cbtn{height:38px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.07);font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:background .2s;white-space:nowrap}
+.cbtn:hover{background:rgba(255,255,255,.13)}
+.cbtn.on{background:var(--cream);color:var(--ink)}
+.cbtn.x{width:38px;padding:0;justify-content:center;font-size:18px}
+.cmain{display:grid;grid-template-columns:1.45fr 1fr;gap:12px;padding:12px;min-height:0;position:relative}
+.stage{position:relative;border-radius:22px;overflow:hidden;background:#000;min-height:0}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;transition:filter .5s,opacity .5s}
+.stage.searching canvas{filter:blur(18px) saturate(.4);opacity:.55}
+.scan{position:absolute;inset:0;z-index:4;display:grid;place-items:center;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
+.stage.searching .scan{opacity:1}
+.rings{position:relative;width:150px;height:150px;margin:0 auto 22px}
+.rings i{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(244,236,223,.5);animation:ring 2s var(--ease) infinite}
+.rings i:nth-child(2){animation-delay:.66s}.rings i:nth-child(3){animation-delay:1.33s}
+.rings b{position:absolute;inset:50px;border-radius:50%;background:var(--acc);box-shadow:0 0 40px var(--acc)}
+@keyframes ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.5);opacity:0}}
+.scan h4{font-family:"Instrument Serif",serif;font-weight:400;font-size:34px}
+.scan p{color:#c9bcae;font-size:14px;margin-top:4px}
+.stage .nametag b{font-size:26px}
+.mood{position:absolute;top:16px;left:16px;z-index:3}
+.mood .chip{position:static}
+.lat{position:absolute;top:16px;right:16px;z-index:3}
+.lat .chip{position:static}
+.caption{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:3;max-width:min(80%,640px);text-align:center;font-size:19px;font-weight:600;line-height:1.35;padding:10px 16px;border-radius:14px;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);opacity:0;transition:opacity .3s}
+.caption.on{opacity:1}
+.side{display:grid;grid-template-rows:auto 1fr;gap:12px;min-height:0}
+.self{position:relative;aspect-ratio:16/10;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#2b241e,#17120e);display:grid;place-items:center}
+.self video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.self .ph{text-align:center;color:#a99c8f;font-size:13px;padding:14px}
+.self .ph svg{width:44px;opacity:.5;margin-bottom:8px}
+.self .youtag{position:absolute;left:12px;bottom:10px;font-size:12.5px;font-weight:600;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.self .camb{margin-top:10px}
+.panel{display:flex;flex-direction:column;min-height:0;background:var(--night2);border-radius:22px;border:1px solid rgba(255,255,255,.06);overflow:hidden}
+.log{flex:1;overflow-y:auto;padding:18px 18px 8px;display:flex;flex-direction:column;gap:9px;scroll-behavior:smooth}
+.log::-webkit-scrollbar{width:6px}.log::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:3px}
+.sys{font-size:13px;color:#8f8275;text-align:center;padding:4px 10px;line-height:1.45}
+.sys b{color:var(--cream)}
+.msg{font-size:15.5px;line-height:1.45;animation:min .3s var(--ease);word-wrap:break-word}
+@keyframes min{from{opacity:0;transform:translateY(6px)}}
+.msg b{font-weight:700;margin-right:6px}
+.msg.you b{color:#ffb39b}.msg.them b{color:#9fd8ff}
+.typing{height:24px;padding:0 18px;font-size:13px;color:#8f8275;display:flex;align-items:center;gap:8px;opacity:0;transition:opacity .2s}
+.typing.on{opacity:1}
+.typing i{display:inline-flex;gap:3px}.typing i span{width:5px;height:5px;border-radius:50%;background:#8f8275;animation:td 1s infinite}
+.typing i span:nth-child(2){animation-delay:.15s}.typing i span:nth-child(3){animation-delay:.3s}
+@keyframes td{50%{transform:translateY(-4px);opacity:.4}}
+.inbar{display:flex;gap:8px;padding:10px;border-top:1px solid rgba(255,255,255,.06)}
+.skip{flex:none;width:96px;height:52px;border-radius:14px;background:var(--cream);color:var(--ink);font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;transition:background .2s,transform .2s var(--spring)}
+.skip small{font-family:"IBM Plex Mono",monospace;font-size:10px;font-weight:500;opacity:.55;margin-top:3px}
+.skip:active{transform:scale(.95)}
+.skip.sure{background:var(--acc);color:#fff}
+.skip.new{background:var(--acc);color:#fff}
+.inbar .field{flex:1;min-width:0;display:flex;align-items:center;background:var(--night3);border-radius:14px;border:1px solid rgba(255,255,255,.07);padding:0 6px 0 14px;transition:border-color .2s}
+.inbar .field:focus-within{border-color:rgba(255,91,46,.6)}
+.inbar input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--cream);font:inherit;font-size:16px;height:50px}
+.inbar input::placeholder{color:#7d7064}
+.ib{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;color:#c9bcae;transition:background .2s,color .2s}
+.ib:hover{background:rgba(255,255,255,.08);color:#fff}
+.ib.live{background:var(--acc);color:#fff;animation:mic 1.4s infinite}
+@keyframes mic{50%{box-shadow:0 0 0 6px rgba(255,91,46,.25)}}
+.send{flex:none;height:52px;padding:0 20px;border-radius:14px;background:var(--acc);color:#fff;font-weight:700;font-size:15px;transition:background .2s,opacity .2s}
+.send:hover{background:var(--acc-d)}
+.send:disabled{opacity:.4;cursor:default}
+.toast{position:fixed;left:50%;bottom:26px;z-index:400;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:var(--cream);padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;transition:all .35s var(--spring);pointer-events:none}
+.toast.on{transform:translate(-50%,0);opacity:1}
+
+@media (max-width:960px){
+  .hero .wrap{grid-template-columns:1fr;gap:40px}
+  .callwrap{max-width:520px;margin:0 auto;width:100%}
+  .f1{left:-10px}.f2{right:-6px}
+  .roster{grid-template-columns:repeat(2,1fr)}
+  .feats{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  .links{display:none}
+  .cmain{grid-template-columns:1fr;grid-template-rows:minmax(0,46%) minmax(0,1fr)}
+  .side{display:contents}
+  .self{position:absolute;top:24px;right:24px;width:26%;aspect-ratio:3/4;z-index:6;border:2px solid rgba(255,255,255,.15);border-radius:16px}
+  .self .ph{font-size:10.5px;padding:6px}.self .ph svg{width:26px;margin-bottom:2px}.self .ph .camb{height:30px;padding:0 10px;font-size:11.5px;margin-top:6px}
+  .ctags{display:none}
+  .caption{font-size:16px;bottom:14px}
+  .stage .nametag b{font-size:20px}
+}
+@media (max-width:600px){
+  .wrap{padding:0 18px}
+  .sec{padding:84px 0}
+  .hero{padding:24px 0 64px}
+  .lede{font-size:17px}
+  .srow .btn{margin-left:0;width:100%;justify-content:center}
+  .seg{width:100%}.seg button{flex:1;justify-content:center}
+  .floaty{display:none}
+  .roster{gap:10px}
+  .card .info{padding:12px}.card .info b{font-size:16px}
+  .nav .btn{height:40px;padding:0 16px;font-size:14px}
+  .ctop{gap:8px;padding:0 10px}.ctop .logo span{display:none}
+  .cstat{font-size:12px}
+  .cbtn .lbl{display:none}
+  .skip{width:74px}
+  .send{padding:0 14px}
+  .cmain{padding:8px;gap:8px}
+  .self{top:16px;right:16px}
+  .self .ph>div{display:none}.self .ph svg{display:none}.self .ph .camb{font-size:0;width:34px;height:34px;padding:0;justify-content:center}.self .ph .camb::before{content:'📷';font-size:15px}
+  .inbar{gap:6px;padding:8px}.skip{width:62px;height:48px}.send{height:48px;padding:0 12px}.inbar input{height:46px}.ib{width:34px}
+  .q button{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}.rv{opacity:1;transform:none}.h1line span{transform:none}}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+
+<header id="hdr">
+  <div class="wrap nav">
+    <a href="#" class="logo"><span class="mark"><i></i><i></i></span><span>strangr</span></a>
+    <nav class="links"><a href="#strangers">Strangers</a><a href="#feels">Why it feels real</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
+    <button class="btn dark" data-start>Start chatting <span class="arr">→</span></button>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="blob" style="width:520px;height:520px;background:#ffb08f;top:-120px;right:-80px"></div>
+  <div class="blob" style="width:420px;height:420px;background:#f5d28c;bottom:-160px;left:-120px;opacity:.45"></div>
+  <div class="wrap">
+    <div>
+      <div class="pill"><span class="dot"></span><b id="online">2,318</b> AI strangers online right now</div>
+      <h1><span class="h1line"><span>Talk to</span></span><span class="h1line"><span>someone <em>new.<svg viewBox="0 0 200 30" preserveAspectRatio="none"><path d="M4 20 C 50 6, 120 4, 196 16"/></svg></em></span></span></h1>
+      <p class="lede">Random face-to-face chat, except the stranger is an <b>AI person</b>. They watch you type, hear you talk, laugh at your jokes and react in real time. Same rush as Omegle. Nobody weird on the other end.</p>
+      <div class="starter">
+        <div class="tags" id="tags"><input id="tagIn" placeholder="Add your interests (optional)… film, gaming, music" maxlength="24"></div>
+        <div class="srow">
+          <div class="seg" id="seg"><span class="thumb"></span>
+            <button data-mode="text" class="on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Text</button>
+            <button data-mode="voice"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>Face to face</button>
+          </div>
+          <button class="btn acc" data-start>Start chatting <span class="arr">→</span></button>
+        </div>
+      </div>
+      <p class="fine">18+ only. By starting you confirm you're 18 or older. Your camera never leaves your device. <u>Be kind to the person on the other side</u>, even if they're made of math.</p>
+    </div>
+    <div class="callwrap rv">
+      <div class="call" id="heroCall">
+        <canvas id="heroFace"></canvas>
+        <div class="chip tl"><span class="dot"></span>Connected</div>
+        <div class="chip tr" id="heroClock">00:00</div>
+        <div class="selfpip"><div><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.5"/><path d="M3 21c1.5-4.5 5-6.5 9-6.5s7.5 2 9 6.5z"/></svg>you</div></div>
+        <div class="nametag"><b>Emma</b><span>24 · Seattle · film nerd</span></div>
+        <div class="bubble hide" id="heroBubble"></div>
+      </div>
+      <div class="floaty f1"><span class="em">👀</span><div>She saw that<small>reacts while you type</small></div></div>
+      <div class="floaty f2"><span class="em">⚡</span><div>~300ms replies<small>no awkward lag</small></div></div>
+    </div>
+  </div>
+</section>
+
+<div class="marq"><div class="track" id="marq"></div></div>
+
+<section class="sec" id="strangers">
+  <div class="wrap">
+    <div class="head rv">
+      <div><div class="kick">Meet a few strangers</div><h2>Real-feeling people.<br><em>Zero</em> real creeps.</h2></div>
+      <p class="sub">Every stranger has a face, a voice, a hometown, opinions and bad takes. Hover one and they'll notice. Click to get matched with them directly.</p>
+    </div>
+    <div class="roster" id="roster"></div>
+  </div>
+</section>
+
+<section class="sec dark" id="feels">
+  <div class="wrap">
+    <div class="head rv">
+      <div><div class="kick">Why it feels like a person</div><h2>They don't wait for<br>you to hit <em>send.</em></h2></div>
+      <p class="sub">Old chatbots read your message, think, then reply. Strangers here are full-duplex: they're reading your face and your typing the whole time, so the reactions land while you're still mid-sentence.</p>
+    </div>
+    <div class="feats">
+      <div class="feat big rv">
+        <h3>Reacts while you type</h3>
+        <p>Try it. Type something and watch Juno's face change before you even send it.</p>
+        <div class="demo">
+          <div class="cv"><canvas id="demoFace"></canvas><div class="moodtag"><span class="chip" style="position:static" id="demoMood">😐 listening</span></div></div>
+          <div class="tryin"><input id="demoIn" placeholder="type anything to Juno…" maxlength="80"></div>
+          <div class="hint"><button>haha that's so funny</button><button>i'm kinda sad today</button><button>wait, are you real?</button><button>no way omg</button><button>you're kinda cute</button><button>ugh shut up</button></div>
+        </div>
+      </div>
+      <div class="feat rv">
+        <h3>Talk out loud, face to face</h3>
+        <p>Switch to Face to face and just talk. They listen, nod, answer in their own voice and their lips move with every word.</p>
+        <div class="wave" id="wave"></div>
+      </div>
+      <div class="feat rv">
+        <h3>Not vibing? Skip.</h3>
+        <p>Hit Esc twice and you're instantly matched with someone new. They can skip you too, so don't be weird.</p>
+        <div class="keys"><span class="key">Esc</span><span class="arrow">→</span><span class="key">Esc</span><span class="arrow">→</span><div class="mini" id="mini"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="how">
+  <div class="wrap">
+    <div class="head rv"><div><div class="kick">How it works</div><h2>Three seconds to<br>a <em>new</em> friend.</h2></div></div>
+    <div class="steps">
+      <div class="step rv"><h3>Drop your interests</h3><p>Or don't. Interests just help match you with a stranger who's into the same stuff.</p></div>
+      <div class="step rv"><h3>Get matched</h3><p>Text or face to face. You're paired with a random AI stranger, and either of you can start talking.</p></div>
+      <div class="step rv"><h3>Talk, or skip</h3><p>Every stranger is different. If it's not clicking, Esc twice and you're onto the next one.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="faq" style="padding-top:20px">
+  <div class="wrap">
+    <div class="head rv" style="justify-content:center;text-align:center"><div><div class="kick">FAQ</div><h2>Fair <em>questions.</em></h2></div></div>
+    <div class="faq rv" id="faqList"></div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <div class="kick rv">no sign up · free · instant</div>
+    <h2 class="rv">Say <em>hi</em> to<br>a stranger.</h2>
+    <button class="btn acc rv" data-start>Start chatting <span class="arr">→</span></button>
+    <p class="kind rv">be kind to the person on the other side.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap frow">
+    <span>© 2026 Strangr · random chat with AI people</span>
+    <nav><a href="#strangers">Strangers</a><a href="#how">How it works</a><a href="#faq">FAQ</a><a href="#" data-start>Chat</a></nav>
+  </div>
+  <div class="giant">stran<em>gr</em></div>
+</footer>
+
+<!-- CHAT -->
+<div class="chat" id="chat" aria-hidden="true">
+  <div class="ctop">
+    <a href="#" class="logo" id="chatHome"><span class="mark"><i></i><i></i></span><span>strangr</span></a>
+    <div class="cstat"><span class="dot" id="cdot"></span><span id="cstat">Connecting…</span></div>
+    <div class="ctags" id="ctags"></div>
+    <button class="cbtn" id="voiceBtn" title="Hear them talk"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span class="lbl">Voice</span></button>
+    <button class="cbtn x" id="closeChat" title="Leave">×</button>
+  </div>
+  <div class="cmain">
+    <div class="stage" id="stage">
+      <canvas id="chatFace"></canvas>
+      <div class="scan"><div><div class="rings"><i></i><i></i><i></i><b></b></div><h4>Looking for someone…</h4><p id="scanSub">finding a stranger who's into the same stuff</p></div></div>
+      <div class="mood"><span class="chip" id="moodChip">😐 neutral</span></div>
+      <div class="lat"><span class="chip" id="latChip">● 0ms</span></div>
+      <div class="nametag"><b id="sName">Stranger</b><span id="sMeta"></span></div>
+      <div class="caption" id="caption"></div>
+    </div>
+    <div class="side">
+      <div class="self" id="self">
+        <video id="cam" playsinline muted autoplay hidden></video>
+        <div class="ph" id="camPh"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.5"/><path d="M3 21c1.5-4.5 5-6.5 9-6.5s7.5 2 9 6.5z"/></svg><div>Your camera is off</div><button class="cbtn camb" id="camBtn">Turn on camera</button></div>
+        <span class="youtag">You</span>
+      </div>
+      <div class="panel">
+        <div class="log" id="log"></div>
+        <div class="typing" id="typing"><i><span></span><span></span><span></span></i><span id="typingTxt">Stranger is typing…</span></div>
+        <div class="inbar">
+          <button class="skip" id="skip">Skip<small>Esc</small></button>
+          <div class="field"><input id="msg" placeholder="Type a message…" autocomplete="off" maxlength="400" enterkeyhint="send">
+            <button class="ib" id="micBtn" title="Talk (speech to text)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></button>
+          </div>
+          <button class="send" id="send" disabled>Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0],clamp=(v,a,b)=>v<a?a:v>b?b:v,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
+
+/* ================= PERSONAS ================= */
+const P=[
+ {id:'emma',name:'Emma',age:24,city:'Seattle',vibe:'film nerd',g:'f',hair:'long',hc:'#4a2c1d',skin:'#f0c6a4',eye:'#5f7f4c',lip:'#c46a6a',shirt:'#cdbba6',bg:['#3c4150','#8c8074'],lash:1,
+  bio:"You study film at UW and work mornings at a coffee shop in Capitol Hill. Warm, teasing, a little overthinker, obsessed with A24 movies, rainy days and Phoebe Bridgers. You have a cat named Toast.",likes:['film','movies','coffee','music','indie','cats','rain','art'],voice:['Emma','Ava','Jenny','Samantha','Aria'],pitch:1.04},
+ {id:'kai',name:'Kai',age:22,city:'Honolulu',vibe:'surfs, games, sleeps',g:'m',hair:'short',hc:'#1b1411',skin:'#c4946c',eye:'#3b2a1e',lip:'#a86a5c',shirt:'#2f6f73',bg:['#1f4f5c','#7fb3b0'],
+  bio:"You dropped out of CS to surf and stream Valorant. Super chill, dry humor, says 'bro' a lot, low-key smart about computers and crypto but acts like you don't care.",likes:['gaming','surfing','crypto','beach','valorant','tech','coding'],voice:['Andrew','Guy','Brian','Alex','David'],pitch:.96},
+ {id:'priya',name:'Priya',age:26,city:'London',vibe:'sarcastic designer',g:'f',hair:'wavy',hc:'#140d0a',skin:'#b07d5b',eye:'#2c1b10',lip:'#9a4f4f',shirt:'#7a2e3b',bg:['#2e2a3a','#6d5a6e'],lash:1,
+  bio:"You're a product designer at a startup in Shoreditch. Very sarcastic, quick, loves horror movies, chai and roasting people gently. British spelling and slang (innit, mate, proper).",likes:['design','horror','tea','art','tech','fashion','movies'],voice:['Sonia','Libby','Maisie','Hazel','Aria'],pitch:1},
+ {id:'marco',name:'Marco',age:29,city:'Milan',vibe:'chef, very dramatic',g:'m',hair:'curly',hc:'#2a1a12',skin:'#d9a882',eye:'#4a3020',lip:'#b0705f',shirt:'#efebe3',bg:['#4a3424','#b08860'],
+  bio:"You're a line cook who wants your own trattoria. Dramatic, passionate, strong opinions about pasta and pineapple pizza (crime). Sometimes drop Italian words. Loves football (AC Milan).",likes:['food','cooking','football','soccer','travel','wine'],voice:['Christopher','Eric','Daniel','Diego','Guy'],pitch:.95},
+ {id:'juno',name:'Juno',age:21,city:'Brooklyn',vibe:'chaotic art kid',g:'f',hair:'bob',hc:'#e2588c',skin:'#f3d2bd',eye:'#3c5f8f',lip:'#c4607a',shirt:'#1f1f1f',bg:['#2b1f3a','#d06a8a'],lash:1,
+  bio:"You're an art student at Pratt with pink hair. Chaotic, funny, random, has a theory that pigeons are government drones, thrifts everything, listens to hyperpop.",likes:['art','music','fashion','memes','anime','thrifting','conspiracy'],voice:['Ana','Michelle','Aria','Jenny','Zira'],pitch:1.1},
+ {id:'theo',name:'Theo',age:25,city:'Austin',vibe:'night owl producer',g:'m',hair:'buzz',hc:'#a8794a',skin:'#e8b896',eye:'#4a6c8c',lip:'#b97a68',shirt:'#5a4632',bg:['#2a2320','#7a5a3a'],
+  bio:"You make beats in your apartment until 4am and DJ on weekends. Laid back southern charm, says 'y'all', into country and trap equally, loves brisket.",likes:['music','beats','dj','country','food','nightlife'],voice:['Roger','Steffan','Guy','Brian','Daniel'],pitch:.92},
+ {id:'mei',name:'Mei',age:23,city:'Vancouver',vibe:'speedrunner, deadpan',g:'f',hair:'bun',hc:'#100b0a',skin:'#f0cfae',eye:'#2a1a12',lip:'#c27a7a',shirt:'#9bb5a5',bg:['#24343a','#8aa8a0'],lash:1,glasses:1,
+  bio:"You speedrun Mario 64 and rate bubble tea shops on a spreadsheet. Totally deadpan, very dry, secretly sweet, competitive about everything.",likes:['gaming','speedrun','boba','anime','tech','food'],voice:['Jenny','Ava','Emma','Michelle'],pitch:1.02},
+ {id:'dante',name:'Dante',age:27,city:'Atlanta',vibe:'sneakers + hype',g:'m',hair:'buzz',hc:'#0b0807',skin:'#7a4a32',eye:'#2a160c',lip:'#6a3a2e',shirt:'#d8a03a',bg:['#3a2a18','#a07a3a'],
+  bio:"You resell sneakers and DJ on the side. Huge hype energy, hypes the other person up, loves basketball, Atlanta rap and talking about money moves.",likes:['sneakers','fashion','basketball','music','money','crypto','sports'],voice:['Andrew','Brian','Guy','Christopher'],pitch:.95},
+ {id:'sofia',name:'Sofia',age:24,city:'Barcelona',vibe:'architect, flirty',g:'f',hair:'long',hc:'#2b1810',skin:'#e2b08a',eye:'#6a4a2a',lip:'#b85a5a',shirt:'#1d3557',bg:['#1d2a40','#c08a6a'],lash:1,
+  bio:"You study architecture and love Gaudí, the beach and staying up late. Confident, a little flirty but classy, curious about the other person's life, uses the odd Spanish word.",likes:['travel','architecture','art','beach','design','dance'],voice:['Elvira','Ava','Emma','Aria','Jenny'],pitch:1},
+ {id:'ruby',name:'Ruby',age:28,city:'Melbourne',vibe:'tattoo artist, blunt',g:'f',hair:'bob',hc:'#b2432f',skin:'#f4d6c4',eye:'#4a7a6a',lip:'#b0565a',shirt:'#2a2a2a',bg:['#2a2626','#6a4a40'],lash:1,
+  bio:"You're a tattoo artist in Fitzroy. Blunt, hilarious, Aussie slang (heaps, reckon, mate), loves punk music, horror and your two greyhounds.",likes:['tattoos','art','music','punk','dogs','horror'],voice:['Natasha','Libby','Sonia','Jenny'],pitch:.98},
+];
+const byId=Object.fromEntries(P.map(p=>[p.id,p]));
+
+/* ================= FACE ENGINE ================= */
+const EMO={
+ neutral:{smile:.15,brow:0,inner:0,eye:1,mouth:0,tilt:0},
+ listening:{smile:.28,brow:.3,inner:.15,eye:1.04,mouth:0,tilt:.03},
+ happy:{smile:.75,brow:.3,inner:.1,eye:.86,mouth:.12,tilt:.02},
+ laugh:{smile:1,brow:.45,inner:.25,eye:.5,mouth:.5,tilt:-.04},
+ curious:{smile:.22,brow:.7,inner:.35,eye:1.12,mouth:.02,tilt:.08},
+ sad:{smile:-.4,brow:.1,inner:.9,eye:.8,mouth:0,tilt:.05},
+ surprised:{smile:.05,brow:1,inner:.4,eye:1.35,mouth:.42,tilt:0},
+ flirty:{smile:.6,brow:.15,inner:-.1,eye:.72,mouth:.03,tilt:-.07},
+ annoyed:{smile:-.25,brow:-.4,inner:-.7,eye:.74,mouth:0,tilt:0},
+ thinking:{smile:0,brow:.35,inner:-.2,eye:.92,mouth:0,tilt:.06},
+};
+const EMOJI={neutral:'😐',listening:'👂',happy:'😊',laugh:'😂',curious:'🤔',sad:'😢',surprised:'😮',flirty:'😏',annoyed:'😒',thinking:'💭'};
+
+function hex2rgb(h){h=h.replace('#','');return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
+const shadeCache={};
+function shade(h,a,al=1){const k=h+a+al;if(shadeCache[k])return shadeCache[k];let[r,g,b]=hex2rgb(h);
+ if(a>=0){r+=(255-r)*a;g+=(255-g)*a;b+=(255-b)*a}else{r*=1+a;g*=1+a;b*=1+a}
+ return shadeCache[k]=`rgba(${r|0},${g|0},${b|0},${al})`}
+
+let noiseImg=null;
+function noise(){if(noiseImg)return noiseImg;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),d=x.createImageData(128,128);
+ for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255|0;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}x.putImageData(d,0,0);return noiseImg=c}
+
+const mouse={x:innerWidth/2,y:innerHeight*.4,t:0};
+addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.t=performance.now()},{passive:true});
+
+const FACES=new Set();
+class Face{
+ constructor(cv,p,o={}){this.cv=cv;this.c=cv.getContext('2d');this.o=o;this.base=o.base||'neutral';
+  this.s={lx:0,ly:0,blink:0,smile:.15,brow:0,inner:0,eye:1,mouth:0,tilt:0,hx:0,hy:0};
+  this.emo=this.base;this.emoUntil=0;this.nextBlink=performance.now()+rnd(500,2500);this.blinkAt=-1;
+  this.sacc={x:0,y:0};this.nextSacc=0;this.speaking=false;this.env=0;this.typing=false;this.listen=false;this.visible=true;this.lookOverride=null;this.hover=false;
+  this.setPersona(p);this.resize();FACES.add(this);
+  if('IntersectionObserver' in window){new IntersectionObserver(es=>{this.visible=es[0].isIntersecting},{rootMargin:'80px'}).observe(cv)}
+ }
+ setPersona(p){this.p=p;let seed=[...p.id].reduce((a,c)=>a*31+c.charCodeAt(0),7)>>>0;const r=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
+  const cols=['rgba(255,226,180,.55)','rgba(255,255,255,.35)','rgba(255,190,140,.45)','rgba(170,200,255,.35)',shade(p.bg[1],.3,.5)];
+  this.bokeh=Array.from({length:7},()=>({x:r(),y:r()*.75,r:.05+r()*.16,z:.4+r()*1.2,c:cols[r()*cols.length|0]}));this.pat=null}
+ resize(){const r=this.cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,this.o.dpr||2);this.W=Math.max(2,Math.round(r.width*d));this.H=Math.max(2,Math.round(r.height*d));this.cv.width=this.W;this.cv.height=this.H;this.pat=null}
+ emote(e,ms=4200){if(!EMO[e])e='neutral';this.emo=e;this.emoUntil=performance.now()+ms;if(this.onEmo)this.onEmo(e)}
+ pulse(v=.8){this.env=Math.min(1,this.env+v)}
+ update(now,dt){const s=this.s;
+  if(this.emo!==this.base&&now>this.emoUntil){this.emo=this.listen?'listening':this.base;if(this.onEmo)this.onEmo(this.emo)}
+  const E=EMO[this.emo]||EMO.neutral;
+  // gaze
+  let tx,ty;
+  if(this.lookOverride){tx=this.lookOverride.x;ty=this.lookOverride.y}
+  else{const r=this.rect||(this.rect=this.cv.getBoundingClientRect());const idle=now-mouse.t>3500||this.o.camGaze;
+   if(idle){tx=0;ty=0}else{tx=clamp((mouse.x-(r.left+r.width/2))/(innerWidth*.45),-1,1)*.9;ty=clamp((mouse.y-(r.top+r.height*.42))/(innerHeight*.5),-1,1)*.75}}
+  if(now>this.nextSacc){this.sacc={x:rnd(-.18,.18),y:rnd(-.1,.1)};this.nextSacc=now+rnd(500,2400)}
+  tx+=this.sacc.x;ty+=this.sacc.y;
+  if(this.typing){ty=.5;tx=tx*.3+Math.sin(now/600)*.15}
+  if(this.emo==='thinking'){tx=.55;ty=-.45}
+  // blink
+  if(now>this.nextBlink){this.blinkAt=now;this.nextBlink=now+(Math.random()<.18?rnd(180,260):rnd(1800,5600))}
+  const bt=now-this.blinkAt;s.blink=bt>=0&&bt<170?Math.sin(bt/170*Math.PI):0;
+  // talk
+  let talk=0;if(this.speaking){const t=now/1000;talk=(.12+.62*Math.abs(Math.sin(t*12.5+Math.sin(t*4.1)*2.2))*(.5+.5*Math.abs(Math.sin(t*3.3))))*(.55+.45*this.env)}
+  this.env=Math.max(0,this.env-dt*1.6);
+  const k=(r)=>1-Math.exp(-dt*r);
+  s.lx+=(tx-s.lx)*k(7);s.ly+=(ty-s.ly)*k(7);
+  for(const key of['smile','brow','inner','eye','tilt'])s[key]+=(E[key]-s[key])*k(7);
+  const tm=Math.max(E.mouth+(this.emo==='laugh'?Math.abs(Math.sin(now/90))*.2:0),talk,this.typing?.04:0);s.mouth+=(tm-s.mouth)*k(this.speaking?28:12);
+  let hy=Math.sin(now/1000*1.5)*.012,hx=Math.sin(now/1000*.7)*.01;
+  if(this.listen&&!this.speaking)hy+=Math.max(0,Math.sin(now/1000*2.6))*.025*(Math.sin(now/1000*.5)>0?1:.2);
+  if(this.emo==='laugh')hy+=Math.abs(Math.sin(now/110))*.03;
+  if(this.speaking)hy+=Math.sin(now/1000*7)*.006*this.env;
+  if(this.hover)hy-=.015;
+  s.hx+=(hx-s.hx)*k(4);s.hy+=(hy-s.hy)*k(6);
+ }
+ draw(){const c=this.c,W=this.W,H=this.H,p=this.p,s=this.s,o=this.o;
+  const S=Math.min(W*.62,H*.5)*(o.zoom||.62);
+  let g=c.createLinearGradient(0,0,W*.3,H);g.addColorStop(0,p.bg[0]);g.addColorStop(1,p.bg[1]);c.fillStyle=g;c.fillRect(0,0,W,H);
+  for(const b of this.bokeh){const x=b.x*W-s.lx*S*.25*b.z,y=b.y*H-s.ly*S*.12*b.z,r=b.r*Math.max(W,H);const rg=c.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,b.c);rg.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=rg;c.fillRect(x-r,y-r,r*2,r*2)}
+  const cx=W/2+s.hx*S*2+s.lx*S*.05,cy=H*(o.cy||.47)+s.hy*S*2;
+  const fx=s.lx*S*.1,fy=s.ly*S*.065;
+  c.save();c.translate(cx,cy);
+  // body
+  const nb=shade(p.skin,-.2);c.fillStyle=nb;c.beginPath();c.moveTo(-S*.25,S*.5);c.lineTo(-S*.27,S*1.18);c.lineTo(S*.27,S*1.18);c.lineTo(S*.25,S*.5);c.fill();
+  let ng=c.createLinearGradient(0,S*.55,0,S*.95);ng.addColorStop(0,'rgba(0,0,0,.35)');ng.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=ng;c.fillRect(-S*.3,S*.5,S*.6,S*.5);
+  const sg=c.createLinearGradient(-S*1.6,0,S*1.6,0);sg.addColorStop(0,shade(p.shirt,-.25));sg.addColorStop(.5,p.shirt);sg.addColorStop(1,shade(p.shirt,-.35));
+  c.fillStyle=sg;c.beginPath();const bot=H;c.moveTo(-S*2.1,bot);c.bezierCurveTo(-S*2,S*1.25,-S*.95,S*1.02,-S*.32,S*1.04);c.quadraticCurveTo(0,S*1.28,S*.32,S*1.04);c.bezierCurveTo(S*.95,S*1.02,S*2,S*1.25,S*2.1,bot);c.closePath();c.fill();
+  c.strokeStyle=shade(p.shirt,-.3);c.lineWidth=S*.03;c.beginPath();c.moveTo(-S*.32,S*1.04);c.quadraticCurveTo(0,S*1.28,S*.32,S*1.04);c.stroke();
+  c.rotate(s.tilt);
+  // back hair
+  this.hairBack(c,S,fx);
+  // ears
+  if(!/long|wavy|bob/.test(p.hair)){c.fillStyle=shade(p.skin,-.1);for(const sd of[-1,1]){c.beginPath();c.ellipse(sd*S*.6-fx*.5,S*.04+fy*.3,S*.085,S*.14,sd*.15,0,Math.PI*2);c.fill()}}
+  // head
+  const hp=new Path2D();hp.moveTo(0,-S*.86);hp.bezierCurveTo(S*.42,-S*.86,S*.66,-S*.55,S*.64,-S*.1);hp.bezierCurveTo(S*.63,S*.3,S*.5,S*.6,S*.22,S*.8);hp.quadraticCurveTo(0,S*.9,-S*.22,S*.8);hp.bezierCurveTo(-S*.5,S*.6,-S*.63,S*.3,-S*.64,-S*.1);hp.bezierCurveTo(-S*.66,-S*.55,-S*.42,-S*.86,0,-S*.86);
+  let hg=c.createRadialGradient(-S*.18+fx,-S*.28,S*.05,0,0,S*1.05);hg.addColorStop(0,shade(p.skin,.1));hg.addColorStop(.55,p.skin);hg.addColorStop(1,shade(p.skin,-.25));c.fillStyle=hg;c.fill(hp);
+  c.save();c.clip(hp);
+  let sdg=c.createLinearGradient(-S*.7-fx*2,0,S*.7-fx*2,0);sdg.addColorStop(0,'rgba(0,0,0,0)');sdg.addColorStop(.75,'rgba(0,0,0,0)');sdg.addColorStop(1,'rgba(60,25,10,.22)');c.fillStyle=sdg;c.fillRect(-S,-S,S*2,S*2);
+  // blush
+  for(const sd of[-1,1]){const bx=sd*S*.33+fx,by=S*.22+fy;const bg=c.createRadialGradient(bx,by,0,bx,by,S*.17);bg.addColorStop(0,`rgba(230,110,110,${.16+Math.max(0,s.smile)*.12})`);bg.addColorStop(1,'rgba(230,110,110,0)');c.fillStyle=bg;c.fillRect(bx-S*.2,by-S*.2,S*.4,S*.4)}
+  c.restore();
+  // eyes
+  const ey=-S*.035+fy,rw=S*.112,rh=S*.068;
+  let open=clamp(s.eye*(1-s.blink)*(1-Math.max(0,s.smile)*.22),0,1.5);
+  for(const sd of[-1,1]){const ex=sd*S*.235+fx;const top=rh*2.1*open,bt=rh*1.15*Math.max(open,.02)*(1-Math.max(0,s.smile)*.25);
+   const ep=new Path2D();ep.moveTo(ex-rw,ey);ep.quadraticCurveTo(ex,ey-top,ex+rw,ey);ep.quadraticCurveTo(ex,ey+bt,ex-rw,ey);
+   // socket shadow
+   const so=c.createRadialGradient(ex,ey-rh*.6,0,ex,ey,rw*1.8);so.addColorStop(0,shade(p.skin,-.22,.55));so.addColorStop(1,shade(p.skin,-.22,0));c.fillStyle=so;c.fillRect(ex-rw*2,ey-rw*2,rw*4,rw*3.5);
+   if(open>.06){c.fillStyle='#f5efe8';c.fill(ep);c.save();c.clip(ep);
+    const ix=ex+s.lx*S*.05,iy=ey+s.ly*S*.03+rh*.1,ir=S*.06;
+    const ig=c.createRadialGradient(ix,iy,ir*.2,ix,iy,ir);ig.addColorStop(0,shade(p.eye,.35));ig.addColorStop(.7,p.eye);ig.addColorStop(1,shade(p.eye,-.5));
+    c.fillStyle=ig;c.beginPath();c.arc(ix,iy,ir,0,Math.PI*2);c.fill();
+    c.fillStyle='#0a0706';c.beginPath();c.arc(ix,iy,ir*(.44+(1-s.eye)*.05),0,Math.PI*2);c.fill();
+    c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(ix-ir*.32,iy-ir*.38,ir*.2,0,Math.PI*2);c.fill();
+    c.fillStyle='rgba(255,255,255,.45)';c.beginPath();c.arc(ix+ir*.3,iy+ir*.3,ir*.09,0,Math.PI*2);c.fill();
+    const lg=c.createLinearGradient(0,ey-top,0,ey);lg.addColorStop(0,'rgba(40,20,10,.45)');lg.addColorStop(1,'rgba(40,20,10,0)');c.fillStyle=lg;c.fillRect(ex-rw,ey-top,rw*2,top);
+    c.restore()}
+   c.strokeStyle=shade(p.skin,-.62,.95);c.lineCap='round';c.lineWidth=S*(p.lash?.026:.017);c.beginPath();c.moveTo(ex-rw*1.02,ey+S*.004);c.quadraticCurveTo(ex,ey-top*1.02,ex+rw*1.02,ey+S*.004);c.stroke();
+   if(p.lash){c.lineWidth=S*.016;const ox=ex+sd*rw;c.beginPath();c.moveTo(ox,ey);c.lineTo(ox+sd*S*.04,ey-S*.035);c.stroke()}
+   c.strokeStyle=shade(p.skin,-.3,.5);c.lineWidth=S*.008;c.beginPath();c.moveTo(ex-rw*.85,ey-top*.6-rh*.55);c.quadraticCurveTo(ex,ey-top*1.05-rh*.9,ex+rw*.85,ey-top*.6-rh*.55);c.stroke();
+   c.strokeStyle=shade(p.skin,-.25,.35);c.lineWidth=S*.007;c.beginPath();c.moveTo(ex-rw*.8,ey+bt*.5);c.quadraticCurveTo(ex,ey+bt*1.15,ex+rw*.8,ey+bt*.5);c.stroke();
+   // brow
+   const by=ey-S*.17-s.brow*S*.055-(1-open)*S*.01,io=-s.inner*S*.045;
+   c.strokeStyle=shade(p.hc,p.hc==='#e2588c'||p.hc==='#b2432f'?-.35:-.05);c.lineWidth=S*.042*(p.g==='m'?1.25:1);
+   c.beginPath();c.moveTo(sd*S*.095+fx*1.05,by+io+S*.01);c.quadraticCurveTo(sd*S*.22+fx,by-S*.04,sd*S*.35+fx*.95,by+S*.03);c.stroke();
+  }
+  // glasses
+  if(p.glasses){c.strokeStyle='rgba(20,14,10,.9)';c.lineWidth=S*.022;for(const sd of[-1,1]){const ex=sd*S*.235+fx;c.beginPath();c.roundRect(ex-S*.16,ey-S*.11,S*.32,S*.22,S*.08);c.stroke();c.fillStyle='rgba(255,255,255,.06)';c.fill()}
+   c.beginPath();c.moveTo(-S*.075+fx,ey-S*.02);c.quadraticCurveTo(fx,ey-S*.06,S*.075+fx,ey-S*.02);c.stroke()}
+  // nose
+  const nx=fx*1.35;c.strokeStyle=shade(p.skin,-.38,.45);c.lineWidth=S*.014;c.beginPath();c.moveTo(nx+S*.035,ey+S*.06);c.quadraticCurveTo(nx+S*.06+fx*.2,S*.25+fy,nx+S*.02,S*.3+fy);c.stroke();
+  c.fillStyle=shade(p.skin,-.45,.38);for(const sd of[-1,1]){c.beginPath();c.ellipse(nx+sd*S*.048,S*.305+fy,S*.026,S*.014,sd*.4,0,Math.PI*2);c.fill()}
+  c.fillStyle='rgba(255,255,255,.14)';c.beginPath();c.ellipse(nx,S*.25+fy,S*.03,S*.025,0,0,Math.PI*2);c.fill();
+  // mouth
+  const mx=fx*1.2,my=S*.49+fy*.8,sm=s.smile,mw=S*.165*(1+Math.max(0,sm)*.2),mo=clamp(s.mouth,0,1);
+  const seam=my+sm*S*.035,cyc=seam-sm*S*.06,iT=seam-mo*S*.035,iB=seam+mo*S*.17;
+  const L=[mx-mw,cyc],R=[mx+mw,cyc],cT=2*iT-cyc,cB=2*iB-cyc;
+  if(mo>.03){const mp=new Path2D();mp.moveTo(...L);mp.quadraticCurveTo(mx,cT,...R);mp.quadraticCurveTo(mx,cB,...L);
+   c.fillStyle='#3a1116';c.fill(mp);c.save();c.clip(mp);c.fillStyle='#f3ede6';c.fillRect(mx-mw,iT-S*.05,mw*2,S*.062+mo*S*.012);
+   c.fillStyle='#b44e5a';c.beginPath();c.ellipse(mx,iB+S*.015,mw*.55,S*.055,0,0,Math.PI*2);c.fill();c.restore()}
+  // upper lip
+  c.fillStyle=p.lip;c.beginPath();c.moveTo(...L);const ty=Math.min(cyc,iT)-S*.028;
+  c.quadraticCurveTo(mx-mw*.5,ty-S*.012,mx-mw*.12,ty);c.quadraticCurveTo(mx,ty+S*.01,mx+mw*.12,ty);c.quadraticCurveTo(mx+mw*.5,ty-S*.012,...R);
+  c.quadraticCurveTo(mx,cT,...L);c.fill();
+  // lower lip
+  c.fillStyle=shade(p.lip,.08);c.beginPath();c.moveTo(...L);c.quadraticCurveTo(mx,cB,...R);c.quadraticCurveTo(mx,cB+S*.12,...L);c.fill();
+  c.fillStyle='rgba(255,255,255,.18)';c.beginPath();c.ellipse(mx,iB+S*.042,mw*.3,S*.011,0,0,Math.PI*2);c.fill();
+  c.strokeStyle='rgba(60,15,20,.55)';c.lineWidth=S*.01;c.beginPath();c.moveTo(...L);c.quadraticCurveTo(mx,cT,...R);c.stroke();
+  if(sm>.35){c.strokeStyle=shade(p.skin,-.3,(sm-.35)*.8);c.lineWidth=S*.009;for(const sd of[-1,1]){c.beginPath();c.arc(mx+sd*mw*1.08,cyc,S*.04,sd>0?-.9:Math.PI-.5,sd>0?.5:Math.PI+.9);c.stroke()}}
+  // front hair
+  this.hairFront(c,S,fx);
+  c.restore();
+  // vignette + grain
+  const vg=c.createRadialGradient(W/2,H*.45,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.42)');c.fillStyle=vg;c.fillRect(0,0,W,H);
+  if(!this.pat)this.pat=c.createPattern(noise(),'repeat');c.save();c.globalAlpha=.055;c.translate(Math.random()*128,Math.random()*128);c.fillStyle=this.pat;c.fillRect(-128,-128,W+256,H+256);c.restore();
+ }
+ hairGrad(c,S){const g=c.createLinearGradient(0,-S,0,S*1.3);g.addColorStop(0,shade(this.p.hc,.16));g.addColorStop(.5,this.p.hc);g.addColorStop(1,shade(this.p.hc,-.3));return g}
+ hairBack(c,S,fx){const st=this.p.hair;c.fillStyle=this.hairGrad(c,S);c.beginPath();
+  if(st==='long'||st==='wavy'){c.moveTo(-S*.72,-S*.3);c.bezierCurveTo(-S*.92,-S*1.25,S*.92,-S*1.25,S*.72,-S*.3);
+   if(st==='wavy'){for(let i=1;i<=4;i++)c.quadraticCurveTo(S*(.72+(i%2?.16:-.02)),-S*.3+S*.42*(i-.5),S*(.76+i*.02),-S*.3+S*.42*i)}else c.bezierCurveTo(S*.82,S*.3,S*.86,S*.9,S*.82,S*1.38);
+   c.quadraticCurveTo(0,S*1.55,-S*.82-(st==='wavy'?S*.08:0),S*1.38);
+   if(st==='wavy'){for(let i=3;i>=0;i--)c.quadraticCurveTo(-S*(.72+(i%2?-.02:.16)),-S*.3+S*.42*(i+.5),-S*(.76+i*.02),-S*.3+S*.42*i)}else c.bezierCurveTo(-S*.86,S*.9,-S*.82,S*.3,-S*.72,-S*.3);c.fill()}
+  else if(st==='bob'){c.moveTo(-S*.74,-S*.25);c.bezierCurveTo(-S*.92,-S*1.25,S*.92,-S*1.25,S*.74,-S*.25);c.quadraticCurveTo(S*.86,S*.3,S*.74,S*.62);c.quadraticCurveTo(0,S*.7,-S*.74,S*.62);c.quadraticCurveTo(-S*.86,S*.3,-S*.74,-S*.25);c.fill()}
+  else if(st==='curly'){for(let i=0;i<14;i++){const a=Math.PI*(1.02+i*.068);c.moveTo(Math.cos(a)*S*.66+S*.2,Math.sin(a)*S*.7-S*.12);c.arc(Math.cos(a)*S*.66,Math.sin(a)*S*.7-S*.12,S*.2,0,Math.PI*2)}c.fill()}
+  else if(st==='bun'){c.arc(fx*.3,-S*1.1,S*.24,0,Math.PI*2);c.fill();c.fillStyle='rgba(255,255,255,.08)';c.beginPath();c.arc(fx*.3-S*.06,-S*1.17,S*.1,0,Math.PI*2);c.fill()}
+ }
+ hairFront(c,S,fx){const st=this.p.hair,g=this.hairGrad(c,S);c.fillStyle=g;c.beginPath();const hx=fx*.6;
+  if(st==='long'||st==='wavy'){c.moveTo(-S*.67,S*.02);c.bezierCurveTo(-S*.74,-S*1.2,S*.74,-S*1.2,S*.67,S*.02);c.quadraticCurveTo(S*.56,-S*.45,S*.12+hx,-S*.6);c.quadraticCurveTo(-S*.38+hx,-S*.5,-S*.62,S*.18);c.closePath();c.fill();
+   for(const sd of[-1,1]){c.beginPath();c.moveTo(sd*S*.64,-S*.2);c.quadraticCurveTo(sd*S*.76,S*.5,sd*S*.74,S*1.25);c.lineTo(sd*S*.55,S*1.2);c.quadraticCurveTo(sd*S*.6,S*.5,sd*S*.52,S*.02);c.closePath();c.fill()}}
+  else if(st==='bob'){c.moveTo(-S*.68,S*.1);c.bezierCurveTo(-S*.74,-S*1.2,S*.74,-S*1.2,S*.68,S*.1);c.lineTo(S*.6,-S*.34);
+   for(let i=0;i<=6;i++){const x=S*.6-i*S*.2;c.quadraticCurveTo(x-S*.1,-S*.3,x-S*.2,-S*.36+(i%2)*S*.015)}c.lineTo(-S*.68,S*.1);c.fill();
+   for(const sd of[-1,1]){c.beginPath();c.moveTo(sd*S*.66,-S*.2);c.quadraticCurveTo(sd*S*.72,S*.25,sd*S*.66,S*.6);c.lineTo(sd*S*.5,S*.55);c.quadraticCurveTo(sd*S*.58,S*.2,sd*S*.55,-S*.2);c.closePath();c.fill()}}
+  else if(st==='short'){c.moveTo(-S*.65,-S*.12);c.bezierCurveTo(-S*.78,-S*1.3,S*.78,-S*1.3,S*.65,-S*.12);c.quadraticCurveTo(S*.52,-S*.5,S*.12+hx,-S*.58);c.quadraticCurveTo(-S*.15+hx,-S*.68,-S*.4,-S*.5);c.quadraticCurveTo(-S*.6,-S*.42,-S*.65,-S*.12);c.fill();
+   c.beginPath();c.moveTo(-S*.42,-S*.6);c.quadraticCurveTo(-S*.1+hx,-S*.78,S*.12+hx,-S*.58);c.quadraticCurveTo(-S*.05,-S*.7,-S*.42,-S*.6);c.fillStyle='rgba(0,0,0,.15)';c.fill()}
+  else if(st==='buzz'){c.globalAlpha=.9;c.moveTo(-S*.645,-S*.2);c.bezierCurveTo(-S*.68,-S*1.17,S*.68,-S*1.17,S*.645,-S*.2);c.quadraticCurveTo(S*.5,-S*.52,0+hx,-S*.56);c.quadraticCurveTo(-S*.5,-S*.52,-S*.645,-S*.2);c.fill();c.globalAlpha=1}
+  else if(st==='curly'){c.moveTo(-S*.65,-S*.1);c.bezierCurveTo(-S*.72,-S*1.2,S*.72,-S*1.2,S*.65,-S*.1);c.quadraticCurveTo(0,-S*.62,-S*.65,-S*.1);c.fill();
+   for(let i=0;i<9;i++){const t=i/8,x=-S*.56+t*S*1.12+hx*.5,y=-S*.5-Math.sin(t*Math.PI)*S*.16;c.beginPath();c.arc(x,y,S*.13,0,Math.PI*2);c.fill()}}
+  else if(st==='bun'){c.moveTo(-S*.66,-S*.05);c.bezierCurveTo(-S*.72,-S*1.19,S*.72,-S*1.19,S*.66,-S*.05);c.quadraticCurveTo(S*.4,-S*.6,0+hx,-S*.62);c.quadraticCurveTo(-S*.4,-S*.6,-S*.66,-S*.05);c.fill();
+   c.strokeStyle=g;c.lineWidth=S*.03;for(const sd of[-1,1]){c.beginPath();c.moveTo(sd*S*.6,-S*.2);c.quadraticCurveTo(sd*S*.66,S*.15,sd*S*.6,S*.35);c.stroke()}}
+  c.strokeStyle='rgba(255,255,255,.1)';c.lineWidth=S*.05;c.lineCap='round';c.beginPath();c.arc(-S*.05+hx,-S*.25,S*.6,-2.3,-1.2);c.stroke();
+ }
+}
+let lastT=performance.now();
+function loop(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+ for(const f of FACES){if(!f.visible)continue;if((f.o.fps||60)<60&&now-(f._last||0)<1000/f.o.fps)continue;const d=f._last?Math.min(.1,(now-f._last)/1000):dt;f._last=now;f.update(now,d);f.draw()}
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>FACES.forEach(f=>{f.resize();f.rect=null}),120)});
+addEventListener('scroll',()=>FACES.forEach(f=>f.rect=null),{passive:true});
+
+/* react to text (while typing) */
+function moodOf(t){t=t.toLowerCase();
+ if(/(ha){2,}|lol|lmao|😂|funny|hilarious|dead/.test(t))return'laugh';
+ if(/sad|miss|tired|lonely|cry|depress|bad day|rough|sigh/.test(t))return'sad';
+ if(/omg|no way|wow|wtf|what\?!|crazy|insane|whoa/.test(t))return'surprised';
+ if(/hate|stupid|shut up|ugh|annoying|idiot|boring/.test(t))return'annoyed';
+ if(/cute|pretty|hot|date|beautiful|handsome|crush|😏|😘/.test(t))return'flirty';
+ if(/love|yay|nice|awesome|great|happy|cool|amazing|thanks|:\)/.test(t))return'happy';
+ if(/\?\s*$|real\b|how |why |what |think/.test(t))return'curious';
+ return null}
+
+/* ================= HERO ================= */
+const heroFace=new Face($('#heroFace'),byId.emma,{zoom:.66,cy:.46});
+const heroLines=[['curious','wait you\'re actually from arizona?'],['laugh','no way, that\'s insane 😭'],['happy','okay what are you listening to rn'],['flirty','you have good taste ngl'],['surprised','hold on. you\'ve never seen Hereditary??'],['thinking','hmm. coffee or tea person. go']];
+let hl=0;
+async function heroCycle(){const b=$('#heroBubble');for(;;){const[emo,line]=heroLines[hl++%heroLines.length];
+ heroFace.emote(emo,3800);await sleep(500);b.textContent='';b.classList.remove('hide');heroFace.speaking=true;
+ const w=line.split(' ');for(const x of w){b.textContent+=(b.textContent?' ':'')+x;heroFace.pulse(.9);await sleep(RM?0:150+x.length*28)}
+ heroFace.speaking=false;await sleep(2400);b.classList.add('hide');await sleep(1300)}}
+heroCycle();
+let t0=Date.now();setInterval(()=>{const s=(Date.now()-t0)/1000|0;$('#heroClock').textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);
+const call=$('#heroCall');
+if(!RM&&matchMedia('(pointer:fine)').matches){addEventListener('pointermove',e=>{const r=call.getBoundingClientRect();const x=(e.clientX-(r.left+r.width/2))/innerWidth,y=(e.clientY-(r.top+r.height/2))/innerHeight;call.style.transform=`rotateY(${x*9}deg) rotateX(${-y*7}deg)`},{passive:true})}
+let online=2318;setInterval(()=>{online=clamp(online+Math.round(rnd(-14,18)),1900,3400);$('#online').textContent=online.toLocaleString()},2200);
+
+/* marquee */
+const mq=P.map(p=>`<span>${p.name}, ${p.age} · <i>${p.vibe}</i></span>`).join('');$('#marq').innerHTML=mq+mq;
+
+/* roster */
+const rosterIds=['emma','kai','priya','marco','juno','theo','mei','dante'];
+$('#roster').innerHTML=rosterIds.map(id=>{const p=byId[id];return`<div class="card rv" data-id="${id}"><canvas></canvas><div class="on"><span class="dot"></span>online</div><div class="go">→</div><div class="info"><b>${p.name}, ${p.age}</b><span>${p.city}</span><span class="vibe">${p.vibe}</span></div></div>`}).join('');
+$$('.card').forEach(el=>{const f=new Face(el.querySelector('canvas'),byId[el.dataset.id],{zoom:.7,cy:.44,fps:30,dpr:1.5});
+ el.addEventListener('pointerenter',()=>{f.hover=true;f.emote(pick(['happy','curious','flirty','surprised']),99999)});
+ el.addEventListener('pointerleave',()=>{f.hover=false;f.emote('neutral',1)});
+ el.addEventListener('click',()=>openChat(el.dataset.id))});
+
+/* demo */
+const demoFace=new Face($('#demoFace'),byId.juno,{zoom:.62,cy:.48,base:'neutral'});
+demoFace.onEmo=e=>$('#demoMood').textContent=EMOJI[e]+' '+e;
+const demoIn=$('#demoIn');let dTyping;
+function demoReact(v){const m=moodOf(v);demoFace.typing=false;demoFace.listen=true;if(m)demoFace.emote(m,3500);else if(v)demoFace.emote('listening',2500);clearTimeout(dTyping);dTyping=setTimeout(()=>demoFace.listen=false,3000)}
+demoIn.addEventListener('input',()=>demoReact(demoIn.value));
+$$('.hint button').forEach(b=>b.onclick=async()=>{demoIn.value='';for(const ch of b.textContent){demoIn.value+=ch;demoReact(demoIn.value);await sleep(28)}});
+$('#wave').innerHTML=Array.from({length:42},(_,i)=>`<i style="animation-delay:${-(i*37%1100)}ms;animation-duration:${900+(i*53%600)}ms"></i>`).join('');
+$('#mini').innerHTML=['sofia','dante','ruby'].map(()=>'<canvas></canvas>').join('');
+$$('#mini canvas').forEach((cv,i)=>new Face(cv,byId[['sofia','dante','ruby'][i]],{zoom:.9,cy:.5,fps:24,dpr:1.5}));
+
+/* faq */
+const FAQ=[['Are these real people?','No. Every stranger on Strangr is an AI person with their own face, voice, personality and backstory. That\'s the point: all the fun of random chat with none of the creeps. If you ask them straight up, they\'ll admit it.'],
+['Is it free?','Yes. No account, no sign up, no paywall. Open it and start talking.'],
+['Does my camera get recorded or uploaded?','No. Turning on your camera just shows you to yourself, like a real video call. The video stays in your browser and never gets sent anywhere.'],
+['How does face to face mode work?','The stranger talks out loud and their mouth moves as they speak. Hit the mic and talk back. Speech to text is handled by your browser, and works best in Chrome or Edge.'],
+['Can they skip me?','Yep. Be rude or creepy and the stranger can leave the chat, just like a real person would.'],
+['Why do the faces look like that?','Each face is drawn live in your browser every frame, so it can blink, follow your cursor, react to your typing and lip-sync to its voice with no video lag.']];
+$('#faqList').innerHTML=FAQ.map(([q,a])=>`<div class="q"><button>${q}<i>+</i></button><div class="a"><div><p>${a}</p></div></div></div>`).join('');
+$$('.q button').forEach(b=>b.onclick=()=>b.parentElement.classList.toggle('open'));
+
+/* reveal + header */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+$$('.rv').forEach((el,i)=>{el.style.transitionDelay=(i%4)*70+'ms';io.observe(el)});
+addEventListener('scroll',()=>$('#hdr').classList.toggle('scrolled',scrollY>10),{passive:true});
+
+/* interests + mode */
+let tags=[];const tagIn=$('#tagIn');
+function renderTags(){$$('#tags .tag').forEach(t=>t.remove());tags.forEach((t,i)=>{const e=document.createElement('span');e.className='tag';e.innerHTML=`${t}<button aria-label="remove">×</button>`;e.querySelector('button').onclick=()=>{tags.splice(i,1);renderTags()};tagIn.before(e)})}
+tagIn.addEventListener('keydown',e=>{const v=tagIn.value.trim().replace(/,$/,'').toLowerCase();
+ if((e.key==='Enter'||e.key===','||e.key==='Tab')&&v){e.preventDefault();if(!tags.includes(v)&&tags.length<8)tags.push(v);tagIn.value='';renderTags()}
+ else if(e.key==='Backspace'&&!tagIn.value&&tags.length){tags.pop();renderTags()}});
+$('#tags').onclick=()=>tagIn.focus();
+let mode='text';const seg=$('#seg'),thumb=seg.querySelector('.thumb');
+function placeThumb(){const b=seg.querySelector('.on');thumb.style.left=b.offsetLeft+'px';thumb.style.width=b.offsetWidth+'px'}
+seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));mode=b.dataset.mode;placeThumb()});
+placeThumb();addEventListener('resize',placeThumb);document.fonts&&document.fonts.ready.then(placeThumb);
+
+/* ================= CHAT ================= */
+const chat=$('#chat'),log=$('#log'),msgIn=$('#msg'),sendB=$('#send'),skipB=$('#skip'),stage=$('#stage'),typingEl=$('#typing');
+const face=new Face($('#chatFace'),byId.emma,{zoom:.7,cy:.47});
+face.onEmo=e=>$('#moodChip').textContent=EMOJI[e]+' '+e;
+let cur=null,history=[],sid=0,state='idle',voiceOn=false,lastId=null,skipArm=0,talkedOnce=false;
+
+function sys(h){const d=document.createElement('div');d.className='sys';d.innerHTML=h;log.append(d);log.scrollTop=log.scrollHeight}
+function addMsg(who,text){const d=document.createElement('div');d.className='msg '+(who==='you'?'you':'them');const b=document.createElement('b');b.textContent=(who==='you'?'You':cur.name)+':';d.append(b,document.createTextNode(text));log.append(d);log.scrollTop=log.scrollHeight}
+function setStat(t,wait){$('#cstat').textContent=t;$('#cdot').classList.toggle('wait',!!wait)}
+
+function matchPersona(force){if(force)return byId[force];const pool=P.filter(p=>p.id!==lastId);
+ if(tags.length){const sc=pool.map(p=>({p,s:p.likes.filter(l=>tags.some(t=>l.includes(t)||t.includes(l))).length+Math.random()*.9}));sc.sort((a,b)=>b.s-a.s);if(sc[0].s>=1)return sc[0].p}
+ return pick(pool)}
+
+function openChat(id){chat.classList.add('open');chat.setAttribute('aria-hidden','false');document.body.classList.add('locked');
+ voiceOn=mode==='voice';$('#voiceBtn').classList.toggle('on',voiceOn);
+ $('#ctags').innerHTML=tags.map(t=>`<span>${t}</span>`).join('');
+ requestAnimationFrame(()=>{face.resize();face.rect=null});
+ if('speechSynthesis' in window)speechSynthesis.getVoices();
+ connect(id);if(mode==='voice'&&SR&&!micOn)setTimeout(()=>toggleMic(true),2600)}
+function closeChat(){sid++;stopSpeak();if(micOn)toggleMic(false);chat.classList.remove('open');chat.setAttribute('aria-hidden','true');document.body.classList.remove('locked');state='idle';stopCam()}
+$$('[data-start]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();openChat()}));
+$('#closeChat').onclick=closeChat;$('#chatHome').onclick=e=>{e.preventDefault();closeChat()};
+
+async function connect(force){const my=++sid;stopSpeak();state='searching';history=[];talkedOnce=false;log.innerHTML='';typingEl.classList.remove('on');
+ skipB.classList.remove('sure','new');skipB.innerHTML='Skip<small>Esc</small>';
+ stage.classList.add('searching');setStat('Looking for someone…',true);$('#sName').textContent='';$('#sMeta').textContent='';$('#caption').classList.remove('on');
+ $('#scanSub').textContent=tags.length?'finding a stranger who\'s into '+tags.slice(0,2).join(' or '):'finding a random stranger';
+ const p=matchPersona(force);
+ // flicker through faces while searching
+ let fl=setInterval(()=>face.setPersona(pick(P)),260);
+ await sleep(force?900:rnd(1300,2600));clearInterval(fl);if(my!==sid)return;
+ cur=p;lastId=p.id;face.setPersona(p);face.emote('neutral',1);stage.classList.remove('searching');state='live';
+ $('#sName').textContent=p.name;$('#sMeta').textContent=`${p.age} · ${p.city}`;setStat('Connected · '+p.name);
+ const shared=p.likes.filter(l=>tags.some(t=>l.includes(t)||t.includes(l)));
+ $$('#ctags span').forEach(s=>s.classList.toggle('hit',p.likes.some(l=>l.includes(s.textContent)||s.textContent.includes(l))));
+ sys(`You're now chatting with a random stranger. Say hi!`);
+ if(shared.length)sys(`You both like <b>${shared.join(', ')}</b>.`);
+ sys(`<span style="opacity:.75">${voiceOn?'Face to face: they\'ll talk out loud. Tap the mic to talk back.':'Tip: turn on Voice to hear them talk.'}</span>`);
+ sendB.disabled=!msgIn.value.trim();msgIn.focus({preventScroll:true});
+ face.emote('happy',2000);
+ // sometimes they open
+ if(Math.random()<.6){await sleep(rnd(1400,3200));if(my!==sid||talkedOnce)return;aiTurn(my,true)}
+}
+
+function disconnected(byThem){state='ended';stopSpeak();typingEl.classList.remove('on');sys(byThem?`<b>${cur.name}</b> has disconnected.`:'You have disconnected.');
+ setStat('Disconnected',true);skipB.classList.add('new');skipB.innerHTML='New<small>Esc</small>';sendB.disabled=true;face.emote(byThem?'annoyed':'sad',2000)}
+
+function doSkip(){if(state==='searching')return;
+ if(state==='ended'){connect();return}
+ const now=Date.now();if(now-skipArm<2500){skipArm=0;disconnected(false);setTimeout(()=>connect(),450);return}
+ skipArm=now;skipB.classList.add('sure');skipB.innerHTML='Sure?<small>Esc</small>';setTimeout(()=>{if(Date.now()-skipArm>=2400&&state==='live'){skipB.classList.remove('sure');skipB.innerHTML='Skip<small>Esc</small>'}},2500)}
+skipB.onclick=doSkip;
+addEventListener('keydown',e=>{if(!chat.classList.contains('open'))return;if(e.key==='Escape'){e.preventDefault();doSkip()}});
+
+let typeIdle;
+msgIn.addEventListener('input',()=>{sendB.disabled=!msgIn.value.trim()||state!=='live';if(state!=='live'||face.speaking)return;
+ face.listen=true;const m=moodOf(msgIn.value);if(m)face.emote(m,3000);else if(face.emo==='neutral')face.emote('listening',2000);
+ clearTimeout(typeIdle);typeIdle=setTimeout(()=>face.listen=false,2500)});
+msgIn.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+sendB.onclick=()=>send();
+
+function send(txt){const t=(txt??msgIn.value).trim();if(!t||state!=='live')return;msgIn.value='';sendB.disabled=true;talkedOnce=true;
+ addMsg('you',t);history.push({role:'user',content:t});face.listen=false;const m=moodOf(t);if(m)face.emote(m,2500);
+ clearTimeout(pendTurn);pendTurn=setTimeout(()=>aiTurn(sid),rnd(250,700))}
+let pendTurn,inflight=0;
+
+function sysPrompt(p){const shared=p.likes.filter(l=>tags.some(t=>l.includes(t)||t.includes(l)));
+ return `You are ${p.name}, ${p.age}, from ${p.city}. ${p.bio}
+You're on Strangr, a site that randomly pairs strangers for face to face video chat, and you just got matched with someone. You are an AI person (that's the premise of the site) but you act like a real person with your own life, moods, opinions and memories. If they directly ask whether you're AI or a bot, be honest and playful about it, then keep chatting like normal.
+How to talk: like someone on Omegle. lowercase mostly, casual, short. usually one sentence, never more than two. no markdown, no lists, emoji very rarely. you are NOT an assistant: don't offer help, don't explain things at length, don't be overly polite or agreeable. have takes, tease a little, be curious, ask a question back about half the time, react to what they actually said.${shared.length?` you both listed interests in: ${shared.join(', ')}.`:''}${tags.length&&!shared.length?` they listed interests: ${tags.join(', ')}.`:''}
+${voiceOn?'You are talking out loud on camera, so write the way you would say it (no "lol", "wyd", "ngl" abbreviations, no emoji).':''}
+Keep it PG-13. If they get sexual, creepy, hateful or try to get you to do something sketchy, shut it down in character. If they keep going after that, say bye and put [skip] at the very end.
+Start every reply with your facial expression in brackets, exactly one of: [neutral] [happy] [laugh] [curious] [sad] [surprised] [flirty] [annoyed] [thinking]. Example: [laugh] wait no way you actually did that`}
+
+async function aiTurn(my,opener){if(my!==sid||state!=='live')return;const p=cur;const id=++inflight;
+ face.emote('thinking',1500);const st=performance.now();
+ if(!voiceOn){await sleep(rnd(300,600));if(my!==sid)return;typingEl.classList.add('on');$('#typingTxt').textContent=p.name+' is typing…';face.typing=true}
+ const msgs=[{role:'system',content:sysPrompt(p)},...history.slice(-16)];
+ if(opener)msgs.push({role:'user',content:'(you just got connected. send your opening line to the stranger, like "hey" or something more you.)'});
+ let raw=await askAI(msgs);if(my!==sid||id!==inflight)return;
+ if(!raw)raw=fallback(p,opener);
+ let emo='neutral';raw=raw.replace(/^["'\s]+|["'\s]+$/g,'');
+ const m=raw.match(/^\s*\[(\w+)\]\s*/);if(m){emo=m[1].toLowerCase();raw=raw.slice(m[0].length)}
+ raw=raw.replace(/\[(neutral|happy|laugh|curious|sad|surprised|flirty|annoyed|thinking)\]/gi,'');
+ const leave=/\[skip\]/i.test(raw);raw=raw.replace(/\[skip\]/ig,'').replace(/^\s*\w+:\s*/,'').replace(/\*[^*]+\*/g,'').trim()||'hey';
+ $('#latChip').textContent='● '+Math.round(performance.now()-st)+'ms';
+ const parts=raw.split(/\n+/).map(x=>x.trim()).filter(Boolean).slice(0,2);
+ for(let i=0;i<parts.length;i++){const t=parts[i];
+  if(!voiceOn){const wait=clamp(t.length*32,500,2600)-(i?0:Math.min(1200,performance.now()-st));if(wait>0)await sleep(wait);if(my!==sid)return}
+  typingEl.classList.remove('on');face.typing=false;face.emote(EMO[emo]?emo:'neutral',4500);addMsg('them',t);
+  if(voiceOn)await speak(t,p,my);else{face.speaking=true;face.pulse(.6);await sleep(Math.min(900,t.length*25));face.speaking=false}
+  if(my!==sid)return;if(i<parts.length-1&&!voiceOn){typingEl.classList.add('on');face.typing=true;await sleep(500)}}
+ history.push({role:'assistant',content:`[${emo}] `+parts.join(' ')});
+ if(leave){await sleep(900);if(my===sid)disconnected(true)}
+ if(micOn&&!rec_running)startRec()}
+
+/* AI sources */
+async function viaPollinations(msgs){for(let tries=0;tries<3;tries++){
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),22000);
+  try{const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:msgs,temperature:1,private:true}),signal:ac.signal});clearTimeout(to);
+   if(r.status===429||r.status===402){await sleep(2500*(tries+1));continue}if(r.status>=500){await sleep(800);continue}if(!r.ok)throw new Error(r.status);
+   const j=await r.json();const t=j.choices?.[0]?.message?.content;if(t&&t.trim())return t;}catch(e){clearTimeout(to);if(tries===2)throw e}}
+ throw new Error('pollinations failed')}
+function loadPuter(){return window.puter?.ai?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://js.puter.com/v2/';s.onload=ok;s.onerror=no;document.head.append(s)})}
+async function viaPuter(msgs){await loadPuter();const r=await window.puter.ai.chat(msgs,{model:'gpt-4o-mini'});const t=typeof r==='string'?r:(r?.message?.content||r?.text||String(r||''));if(!t.trim())throw new Error('empty');return Array.isArray(t)?t.map(x=>x.text).join(''):t}
+async function askAI(msgs){for(const f of[viaPollinations,viaPuter]){try{const t=await f(msgs);if(t)return t}catch(e){console.warn('[strangr] AI source failed',e.message)}}return null}
+function fallback(p,opener){if(opener)return pick(['[happy] heyy','[curious] hi. where are you from?','[neutral] hey what\'s up','[happy] oh hi lol']);
+ return pick(['[thinking] sorry my wifi is being weird, what did you say?','[laugh] wait say that again my connection died','[curious] hm okay but what about you?','[neutral] lol fair'])}
+
+/* ===== TTS ===== */
+let voices=[];function loadVoices(){voices=window.speechSynthesis?speechSynthesis.getVoices():[]}
+if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+function voiceFor(p){if(!voices.length)loadVoices();const en=voices.filter(v=>/^en/i.test(v.lang));const pool=en.length?en:voices;
+ for(const n of p.voice){const v=pool.find(v=>v.name.includes(n)&&/natural|online|neural/i.test(v.name))||pool.find(v=>v.name.includes(n));if(v)return v}
+ const fem=/female|woman|samantha|zira|aria|jenny|ava|emma|libby|sonia|michelle|victoria|karen|moira|tessa|fiona|google us english/i,mal=/male|man|david|guy|andrew|brian|daniel|alex|fred|christopher|eric|roger|google uk english male/i;
+ return pool.find(v=>(p.g==='f'?fem:mal).test(v.name)&&!(p.g==='f'?/male/i.test(v.name)&&!/female/i.test(v.name):/female/i.test(v.name)))||pool[0]}
+function speak(t,p,my){return new Promise(res=>{const clean=t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu,'').trim();const cap=$('#caption');
+ cap.textContent=t;cap.classList.add('on');
+ const done=()=>{face.speaking=false;cap.classList.remove('on');clearInterval(fb);res()};let fb;
+ if(!window.speechSynthesis||!clean){face.speaking=true;fb=setInterval(()=>face.pulse(.5),180);setTimeout(done,clean.length*60+400);return}
+ if(rec_running)stopRec(true);
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(clean);const v=voiceFor(p);if(v){u.voice=v;u.lang=v.lang}u.pitch=p.pitch||1;u.rate=1.04;
+ let gotB=false;u.onstart=()=>{face.speaking=true;face.pulse(1);fb=setInterval(()=>{if(!gotB)face.pulse(.35)},200)};
+ u.onboundary=()=>{gotB=true;face.pulse(.9)};u.onend=done;u.onerror=done;
+ const guard=setTimeout(()=>{if(!face.speaking)done()},4000);u.addEventListener('start',()=>clearTimeout(guard));
+ speechSynthesis.speak(u)})}
+function stopSpeak(){if(window.speechSynthesis)speechSynthesis.cancel();face.speaking=false;$('#caption').classList.remove('on')}
+$('#voiceBtn').onclick=()=>{voiceOn=!voiceOn;$('#voiceBtn').classList.toggle('on',voiceOn);if(!voiceOn)stopSpeak();toast(voiceOn?'Voice on: they\'ll talk out loud':'Voice off')};
+
+/* ===== STT ===== */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,micOn=false,rec_running=false,finalBuf='',sendT;
+function startRec(){if(!SR||rec_running||face.speaking)return;rec=new SR();rec.lang='en-US';rec.interimResults=true;rec.continuous=true;
+ rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)finalBuf+=r[0].transcript+' ';else interim+=r[0].transcript}
+  msgIn.value=(finalBuf+interim).trim();sendB.disabled=!msgIn.value;face.listen=true;const m=moodOf(msgIn.value);if(m)face.emote(m,2500);
+  clearTimeout(sendT);if(finalBuf.trim()&&!interim)sendT=setTimeout(()=>{const t=finalBuf.trim();finalBuf='';face.listen=false;send(t)},900)};
+ rec.onend=()=>{rec_running=false;if(micOn&&!face.speaking&&chat.classList.contains('open'))setTimeout(startRec,250)};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){toggleMic(false);toast('Mic blocked. Allow it in your browser to talk.')}};
+ try{rec.start();rec_running=true}catch{}}
+function stopRec(){if(rec){try{rec.onend=()=>{rec_running=false};rec.stop()}catch{}}rec_running=false}
+function toggleMic(on){if(!SR){toast('Talking needs Chrome or Edge. You can still type.');return}micOn=on??!micOn;$('#micBtn').classList.toggle('live',micOn);
+ if(micOn){if(!voiceOn){voiceOn=true;$('#voiceBtn').classList.add('on')}finalBuf='';startRec();toast('Listening… just talk')}else{stopRec();face.listen=false}}
+$('#micBtn').onclick=()=>toggleMic();
+// resume mic after speaking
+setInterval(()=>{if(micOn&&!rec_running&&!face.speaking&&state==='live'&&chat.classList.contains('open'))startRec()},700);
+
+/* ===== camera ===== */
+let stream=null;
+async function startCam(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false});const v=$('#cam');v.srcObject=stream;v.hidden=false;$('#camPh').style.display='none';face.o.camGaze=true;cur&&face.emote('happy',2000);toast('Camera on. It stays on your device.')}catch{toast('Camera blocked or not available')}}
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('#cam').hidden=true;$('#camPh').style.display='';face.o.camGaze=false}
+$('#camBtn').onclick=startCam;
+})();
+</script>
+</body>
+</html>

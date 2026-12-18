@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loan — borrow SOL against your memecoins</title>
 <meta name="description" content="Don't sell the bag. Lock your memecoins, get SOL in one transaction, repay whenever.">
-<meta name="theme-color" content="#ece8e1">
+<meta name="theme-color" content="#ff4f12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff4f12'/%3E%3Cpath d='M24 18v28h18' fill='none' stroke='%23fff' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600&family=Familjen+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#ece8e1;--sf:#f7f4ef;--k:#121110;--g:#77726a;--l:rgba(18,17,16,.1);--o:#ff4f12;--dk:#121110;
+:root{--bg:#0d0c0b;--sf:#171614;--k:#f2efe9;--g:#9a958c;--l:rgba(242,239,233,.1);--o:#ff4f12;--dk:#1c1a18;--lt:#f2efe9;--ink:#121110;
 --d:'Syne',system-ui,sans-serif;--s:'Familjen Grotesk',system-ui,sans-serif;--m:'IBM Plex Mono',ui-monospace,monospace;--e:cubic-bezier(.2,.75,.2,1)}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:80px;overflow-x:clip}
@@ -31,12 +31,14 @@ h2 em{font-style:normal;color:var(--o)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 26px;border-radius:14px;background:var(--k);color:var(--bg);font:500 16px var(--s);border:1px solid var(--k);transition:transform .25s var(--e),box-shadow .3s}
 .btn:hover{transform:translateY(-2px);box-shadow:0 14px 30px -16px rgba(0,0,0,.45)}
 .btn.o{background:var(--o);border-color:var(--o);color:#fff}
+.btn.w{background:#fff;border-color:#fff;color:var(--ink)}
+.btn.wl{background:transparent;border-color:rgba(18,17,16,.35);color:var(--ink)}
 .btn.o:hover{box-shadow:0 14px 30px -14px rgba(255,79,18,.7)}
 .btn.gh{background:transparent;color:var(--k);border-color:var(--l)}
 .btn i{font-style:normal;transition:transform .25s var(--e)}
 .btn:hover i{transform:translateX(3px)}
 
-.top{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20;width:min(1160px,calc(100% - 24px));display:flex;align-items:center;gap:30px;height:60px;padding:0 8px 0 18px;border-radius:18px;background:rgba(247,244,239,.72);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--l);transition:box-shadow .4s}
+.top{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20;width:min(1160px,calc(100% - 24px));display:flex;align-items:center;gap:30px;height:60px;padding:0 8px 0 18px;border-radius:18px;background:rgba(13,12,11,.62);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--l);transition:box-shadow .4s}
 .top.s{box-shadow:0 12px 40px -24px rgba(0,0,0,.35)}
 .logo{display:flex;align-items:center;gap:10px;font:600 20px var(--d);letter-spacing:-.04em}
 .logo svg{width:30px;height:30px}
@@ -44,30 +46,49 @@ h2 em{font-style:normal;color:var(--o)}
 .nav a:hover{color:var(--k)}
 .top .btn{margin-left:auto;height:44px;padding:0 18px;font-size:15px;border-radius:12px}
 
-.hero{min-height:100svh;padding-top:130px;padding-bottom:40px;display:flex;flex-direction:column;align-items:center;text-align:center}
-h1{font-size:clamp(54px,10.4vw,164px);margin-top:26px;letter-spacing:-.065em}
-h1 .ln{display:block;overflow:hidden;padding-bottom:.04em}
-h1 .ln i{display:block;font-style:normal;transform:translateY(105%);animation:rise 1.1s var(--e) forwards}
-h1 .ln:nth-child(2) i{animation-delay:.12s}
-h1 .o{color:var(--o)}
-@keyframes rise{to{transform:none}}
-.stage{position:relative;width:min(470px,74vw);aspect-ratio:1;margin:-3vw auto -4vw;z-index:-1;perspective:1100px;opacity:0;animation:fade 1.4s .35s var(--e) forwards}
+.hx{position:relative;background:var(--o);color:var(--ink);overflow:hidden;padding:0}
+.hx::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 70% at 78% 45%,rgba(255,255,255,.28),transparent 70%),radial-gradient(50% 60% at 0% 100%,rgba(120,20,0,.35),transparent 70%);pointer-events:none}
+.hg{position:relative;min-height:100svh;display:grid;grid-template-columns:1.25fr .75fr;align-items:center;gap:20px;padding-top:110px;padding-bottom:110px}
+.tagd{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-radius:999px;background:var(--ink);color:#fff;font:500 13px var(--m)}
+.tagd i{width:7px;height:7px;border-radius:50%;background:#2fdc86;animation:bl 1.6s infinite}
+@keyframes bl{50%{opacity:.3}}
+.pre{display:block;font:500 clamp(34px,4.6vw,64px)/1 var(--d);letter-spacing:-.05em;margin-top:28px}
+.odo{display:flex;align-items:flex-start;font:600 clamp(96px,17vw,262px)/.86 var(--d);letter-spacing:-.07em;margin:6px 0 4px;color:#fff;filter:drop-shadow(0 18px 40px rgba(120,20,0,.35))}
+.odo .col{display:inline-block;height:.86em;overflow:hidden}
+.odo .col span{display:block;transition:transform 2.2s cubic-bezier(.16,.9,.2,1)}
+.odo .col span b{display:block;font-weight:inherit;height:.86em}
+.odo .st{display:inline-block}
+.odo .cur{font-size:.55em;margin-top:.12em;margin-right:.04em;color:var(--ink);text-shadow:none}
+.post{margin-top:.4em;font:500 clamp(26px,3.2vw,44px)/1.1 var(--d);letter-spacing:-.045em;max-width:16ch}
+.post u{text-decoration:none;background:var(--ink);color:#fff;padding:0 .18em;border-radius:.15em}
+.hl{font-size:19px;max-width:40ch;margin-top:22px;color:rgba(18,17,16,.78)}
+.hcta{display:flex;gap:10px;margin-top:30px;flex-wrap:wrap}
+.hcta .btn{height:58px;padding:0 30px;font-size:17px}
+.hcta .btn.k{background:var(--ink);border-color:var(--ink);color:#fff}
+.stage{position:relative;width:100%;max-width:440px;aspect-ratio:1;justify-self:center;perspective:1100px}
 .float{position:absolute;inset:0;animation:fl 7s ease-in-out infinite}
 @keyframes fl{50%{transform:translateY(-14px)}}
 .obj{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;transition:transform .6s var(--e);will-change:transform}
-.fallback{position:absolute;inset:24%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a3a3a,#121110 70%);box-shadow:0 0 0 14px #d6d2ca,0 0 0 16px #bdb8ae,0 50px 60px -30px rgba(0,0,0,.35);display:none}
-.chipf{position:absolute;display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:12px;background:var(--sf);border:1px solid var(--l);font:500 13px var(--m);box-shadow:0 18px 40px -24px rgba(0,0,0,.35);white-space:nowrap;animation:fl 6s ease-in-out infinite}
-.chipf b{font-weight:500;color:var(--o)}
-.c1{top:30%;left:-22%}.c2{bottom:28%;right:-24%;animation-delay:-3s}.c3{top:8%;right:-8%;animation-delay:-1.5s}
-.lead{font-size:20px;color:var(--g);max-width:42ch;opacity:0;animation:fade 1s .55s var(--e) forwards}
-.cta{display:flex;gap:10px;justify-content:center;margin-top:30px;flex-wrap:wrap;opacity:0;animation:fade 1s .7s var(--e) forwards}
-@keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.strip{display:grid;grid-template-columns:repeat(4,1fr);width:100%;margin-top:auto;padding-top:60px;opacity:0;animation:fade 1s .9s var(--e) forwards}
-.strip div{padding:18px 0;border-top:1px solid var(--l);text-align:left}
+.fallback{position:absolute;inset:24%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a3a3a,#121110 70%);box-shadow:0 0 0 14px rgba(18,17,16,.18),0 50px 60px -30px rgba(80,10,0,.6);display:none}
+.badge{position:absolute;right:-4%;top:-2%;width:150px;height:150px;animation:spin 14s linear infinite}
+.badge text{font:600 11.5px var(--m);letter-spacing:.24em;fill:var(--ink)}
+.badge .ctr{position:absolute;inset:0;display:grid;place-items:center;font:600 34px var(--d);color:var(--ink);animation:spin 14s linear infinite reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.chipf{position:absolute;display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:12px;background:var(--ink);color:#fff;font:500 13px var(--m);box-shadow:0 18px 40px -18px rgba(80,10,0,.6);white-space:nowrap;animation:fl 6s ease-in-out infinite}
+.chipf b{font-weight:500;color:#ff9b73}
+.c1{bottom:18%;left:-12%}.c2{bottom:2%;right:0;animation-delay:-3s}
+.mq{position:relative;background:var(--ink);color:#fff;overflow:hidden;white-space:nowrap;padding:18px 0;font:500 clamp(18px,2vw,26px) var(--d);letter-spacing:-.03em}
+.mq div{display:inline-flex;gap:38px;animation:mq 26s linear infinite;padding-left:38px}
+.mq span{display:inline-flex;align-items:center;gap:38px}
+.mq span::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--o)}
+@keyframes mq{to{transform:translateX(-50%)}}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);margin-top:0}
+.strip div{padding:26px 0;border-bottom:1px solid var(--l);text-align:left}
 .strip div+div{padding-left:22px;border-left:1px solid var(--l)}
-.strip b{display:block;font:500 26px var(--m);letter-spacing:-.04em}
+.strip b{display:block;font:500 30px var(--m);letter-spacing:-.05em}
 .strip small{font-size:14px;color:var(--g)}
-
+.hx .rise{opacity:0;animation:fade 1s var(--e) forwards}
+@keyframes fade{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 section{padding:clamp(110px,13vw,170px) 0}
 .rv{opacity:0;transform:translateY(30px);transition:opacity 1s var(--e),transform 1s var(--e)}
 .rv.on{opacity:1;transform:none}
@@ -115,19 +136,20 @@ section{padding:clamp(110px,13vw,170px) 0}
 .st p{color:var(--g);max-width:30ch}
 
 .panel{padding:0}
-.pan{background:var(--dk);color:#f2efe9;clip-path:inset(calc(var(--p,1)*6%) calc(var(--p,1)*4%) round calc(var(--p,1)*48px));padding:clamp(110px,13vw,170px) 0;position:relative;overflow:hidden;will-change:clip-path}
-.pan .sub{color:#a29d93}
+.pan{background:var(--lt);color:var(--ink);clip-path:inset(calc(var(--p,1)*6%) calc(var(--p,1)*4%) round calc(var(--p,1)*48px));padding:clamp(110px,13vw,170px) 0;position:relative;overflow:hidden;will-change:clip-path}
+.pan .sub{color:#6b665e}
+.pan h2{color:var(--ink)}
 .pan .tag{background:rgba(255,79,18,.16)}
 .pan .glow{position:absolute;width:700px;height:700px;left:-260px;bottom:-380px;border-radius:50%;background:radial-gradient(circle,rgba(255,79,18,.22),transparent 65%);pointer-events:none}
 .eg{display:grid;grid-template-columns:1fr 1.05fr;gap:clamp(32px,6vw,90px);align-items:center;position:relative}
-.feed{border:1px solid rgba(242,239,233,.1);border-radius:22px;height:440px;overflow:hidden;font:400 14px var(--m);padding:8px;background:rgba(255,255,255,.02);-webkit-mask:linear-gradient(transparent,#000 12%,#000 85%,transparent);mask:linear-gradient(transparent,#000 12%,#000 85%,transparent)}
-.fr{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;border-radius:12px;color:#7d786f;white-space:nowrap;animation:fi .5s var(--e) both}
+.feed{border:1px solid rgba(18,17,16,.12);border-radius:22px;height:440px;overflow:hidden;font:400 14px var(--m);padding:8px;background:#fff;-webkit-mask:linear-gradient(transparent,#000 12%,#000 85%,transparent);mask:linear-gradient(transparent,#000 12%,#000 85%,transparent)}
+.fr{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;border-radius:12px;color:#8a857c;white-space:nowrap;animation:fi .5s var(--e) both}
 .fr span:first-child{overflow:hidden;text-overflow:ellipsis}
 .fr.y{background:var(--o);color:#fff}
-.fr.r{color:#d8d3ca}
+.fr.r{color:var(--ink)}
 @keyframes fi{from{opacity:0;transform:translateY(-8px)}}
 .big{font:500 clamp(52px,6vw,86px)/1 var(--m);letter-spacing:-.07em;margin-top:40px}
-.big small{display:block;font:400 15px var(--s);letter-spacing:0;color:#a29d93;margin-top:10px}
+.big small{display:block;font:400 15px var(--s);letter-spacing:0;color:#6b665e;margin-top:10px}
 
 .lim{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .lc{background:var(--sf);border:1px solid var(--l);border-radius:24px;padding:26px;display:flex;flex-direction:column;gap:18px;transition:transform .4s var(--e),border-color .3s}
@@ -145,15 +167,15 @@ section{padding:clamp(110px,13vw,170px) 0}
 .lc.no{opacity:.5}
 
 .lend{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
-.vault{position:relative;overflow:hidden;min-height:480px;display:flex;flex-direction:column;justify-content:space-between}
+.vault{background:var(--lt);color:var(--ink);border-color:var(--lt)!important;position:relative;overflow:hidden;min-height:480px;display:flex;flex-direction:column;justify-content:space-between}
 .vault img{position:absolute;right:-10%;top:50%;width:66%;transform:translateY(-50%);mix-blend-mode:multiply;transition:transform 1s var(--e)}
 .vault:hover img{transform:translateY(-50%) rotate(-8deg) scale(1.04)}
-.vault .lbl{position:relative}
+.vault .lbl{position:relative;color:#6b665e}
 .apy{position:relative;font:500 clamp(100px,13vw,190px)/.8 var(--d);letter-spacing:-.08em}
 .apy sup{font-size:.28em;vertical-align:top;margin-left:.04em;color:var(--o);letter-spacing:-.02em}
 .util{position:relative;max-width:52%}
-.util .row{display:flex;justify-content:space-between;font:500 13px var(--m);color:var(--g);margin-bottom:10px}
-.ub{height:8px;border-radius:8px;background:var(--l);overflow:hidden}
+.util .row{display:flex;justify-content:space-between;font:500 13px var(--m);color:#6b665e;margin-bottom:10px}
+.ub{height:8px;border-radius:8px;background:rgba(18,17,16,.1);overflow:hidden}
 .ub i{display:block;height:100%;width:0;background:var(--o);border-radius:8px;transition:width 1.6s var(--e)}
 .earnc{display:flex;flex-direction:column;gap:20px}
 .earnc h3{font-size:34px}
@@ -165,19 +187,19 @@ section{padding:clamp(110px,13vw,170px) 0}
 .tok{display:grid;grid-template-columns:1fr 1.1fr;gap:clamp(32px,6vw,80px);align-items:center;position:relative}
 .word{font:500 clamp(76px,11vw,170px)/.82 var(--d);letter-spacing:-.075em;margin-top:24px}
 .word span{color:var(--o)}
-.ca{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;border:1px solid rgba(242,239,233,.14);border-radius:16px;padding:0 6px 0 18px;margin-top:34px;font:400 14px var(--m);color:#a29d93;max-width:440px}
-.ca .btn{height:44px;padding:0 18px;background:#f2efe9;color:#121110;border-color:#f2efe9;border-radius:12px}
+.ca{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;border:1px solid rgba(18,17,16,.16);border-radius:16px;padding:0 6px 0 18px;margin-top:34px;font:400 14px var(--m);color:#6b665e;max-width:440px}
+.ca .btn{height:44px;padding:0 18px;background:var(--ink);color:#fff;border-color:var(--ink);border-radius:12px}
 .donut{position:relative;width:min(340px,76vw);aspect-ratio:1;margin:0 auto}
 .donut svg{width:100%;height:100%;transform:rotate(-90deg)}
 .donut circle{fill:none;stroke-width:20}
 .dc{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
 .dc b{font:500 52px var(--d);letter-spacing:-.06em}
-.dc span{font-size:14px;color:#a29d93}
+.dc span{font-size:14px;color:#6b665e}
 .legend{display:grid;gap:14px;margin-top:34px}
-.legend div{display:grid;grid-template-columns:14px 1fr auto;gap:14px;align-items:baseline;padding-bottom:14px;border-bottom:1px solid rgba(242,239,233,.1)}
+.legend div{display:grid;grid-template-columns:14px 1fr auto;gap:14px;align-items:baseline;padding-bottom:14px;border-bottom:1px solid rgba(18,17,16,.1)}
 .legend i{width:14px;height:14px;border-radius:4px;transform:translateY(2px)}
 .legend b{font:500 16px var(--m)}
-.legend p{font-size:14px;color:#a29d93}
+.legend p{font-size:14px;color:#6b665e}
 .perk{display:flex!important;justify-content:space-between;gap:16px;align-items:center;border:0!important}
 .perk b{font:500 22px var(--m);color:var(--o);white-space:nowrap}
 
@@ -205,6 +227,9 @@ footer{overflow:hidden}
 
 @media(max-width:960px){
   .nav{display:none}
+  .hg{grid-template-columns:1fr;padding-top:100px;padding-bottom:60px}
+  .stage{max-width:320px;margin:10px auto 0}
+  .badge{width:110px;height:110px;right:-6%}
   .hd,.calc,.lend,.faq,.eg,.tok{grid-template-columns:1fr}
   .hd .sub{justify-self:start}
   .tl{grid-template-columns:1fr;gap:34px}
@@ -217,12 +242,13 @@ footer{overflow:hidden}
   .lim{grid-template-columns:1fr 1fr}
   .strip{grid-template-columns:1fr 1fr}
   .strip div:nth-child(3){padding-left:0;border-left:0}
-  .c1{left:-12%}.c2{right:-14%}.c3{right:-4%}
 }
 @media(max-width:600px){
   .top{gap:12px}
-  .stage{width:84vw;margin:-4vw auto -8vw}
-  .c1{left:-6%;top:22%}.c2{right:-6%;bottom:22%}.c3{display:none}
+  .stage{max-width:270px}
+  .c1{left:-14%;bottom:10%}.c2{right:-10%;bottom:-4%}
+  .odo{font-size:27vw}
+  .hcta .btn{flex:1;padding:0 14px;font-size:16px;white-space:nowrap}
   .chipf{height:34px;font-size:12px}
   .kv{grid-template-columns:1fr 1fr}.kv div:last-child{grid-column:1/-1}
   .eo{grid-template-columns:1fr}
@@ -233,7 +259,7 @@ footer{overflow:hidden}
   .feed{height:360px;font-size:12.5px}
   .strip b{font-size:21px}
 }
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv,h1 .ln i,.lead,.cta,.strip,.stage{opacity:1;transform:none}.pan{clip-path:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv,.hx .rise{opacity:1;transform:none}.pan{clip-path:none}}
 </style>
 </head>
 <body>
@@ -246,35 +272,42 @@ footer{overflow:hidden}
 </header>
 
 <main>
-  <div class="in hero" data-form="hill">
-    <span class="tag">Memecoin lending on Solana</span>
-    <h1><span class="ln"><i>Don't sell the bag.</i></span><span class="ln"><i>Borrow <span class="o">on it.</span></i></span></h1>
-    <div class="stage" id="stage">
-      <div class="float">
-        <div class="fallback" id="fb"></div>
-        <img class="obj" id="obj" src="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261218_122808_2b2f715f-e6c2-42a0-87ac-83423c9495cd.c9086fbc6e6c9914e5219653bfec97903c940269fb6eb91abc76230a0f91c3ec.png" alt="A black coin locked in a chrome clamp" onerror="this.style.display='none';document.getElementById('fb').style.display='block'">
+  <section class="hx" data-form="hill">
+    <div class="in hg">
+      <div>
+        <span class="tagd rise"><i></i>Memecoin loans on Solana · live soon</span>
+        <span class="pre rise" style="animation-delay:.1s">Get a loan up to</span>
+        <div class="odo rise" id="odo" style="animation-delay:.15s" aria-label="$10,000"></div>
+        <div class="post rise" style="animation-delay:.3s">against your <u>memecoins.</u></div>
+        <p class="hl rise" style="animation-delay:.45s">No selling, no credit check, no forms. Lock your bag, get SOL in one transaction and keep the upside.</p>
+        <div class="hcta rise" style="animation-delay:.6s"><a href="#calc" class="btn k">Get my loan <i>→</i></a><a href="#limits" class="btn wl">Check my limit</a></div>
       </div>
-      <span class="chipf c1">Locked · <b>$SNEK</b></span>
-      <span class="chipf c2">+25.00 SOL <b>→ you</b></span>
-      <span class="chipf c3">LTV <b>22%</b></span>
+      <div class="stage rise" id="stage" style="animation-delay:.3s">
+        <div class="float">
+          <div class="fallback" id="fb"></div>
+          <img class="obj" id="obj" src="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261218_122808_2b2f715f-e6c2-42a0-87ac-83423c9495cd.c9086fbc6e6c9914e5219653bfec97903c940269fb6eb91abc76230a0f91c3ec.png" alt="A black coin locked in a chrome clamp" onerror="this.style.display='none';document.getElementById('fb').style.display='block'">
+        </div>
+        <div class="badge"><svg viewBox="0 0 150 150"><defs><path id="cp" d="M75 75m-58 0a58 58 0 1 1 116 0a58 58 0 1 1-116 0"/></defs><text><textPath href="#cp">NO CREDIT CHECK · NO SELLING · </textPath></text></svg><span class="ctr">$</span></div>
+        <span class="chipf c1">Locked · <b>$SNEK</b></span>
+        <span class="chipf c2">+$2,500 <b>→ your wallet</b></span>
+      </div>
     </div>
-    <p class="lead">Lock your memecoins, get SOL in one transaction and keep the upside. Repay whenever, and your bag comes back.</p>
-    <div class="cta"><a href="#calc" class="btn o">Get a loan <i>→</i></a><a href="#lend" class="btn gh">Lend SOL</a></div>
-    <div class="strip">
-      <div><b data-c="8412">0</b><small>SOL lent out</small></div>
-      <div><b data-c="214">0</b><small>Coins accepted</small></div>
-      <div><b data-c="1937">0</b><small>Open loans</small></div>
-      <div><b data-c="14.6" data-d="1" data-s="%">0</b><small>Lender APY</small></div>
-    </div>
-  </div>
+    <div class="mq"><div><span>Up to $10K per wallet</span><span>No selling</span><span>SOL in one transaction</span><span>Repay whenever</span><span>No credit check</span><span>Keep the upside</span><span>Up to $10K per wallet</span><span>No selling</span><span>SOL in one transaction</span><span>Repay whenever</span><span>No credit check</span><span>Keep the upside</span></div></div>
+  </section>
+  <div class="in"><div class="strip">
+    <div><b data-c="8412">0</b><small>SOL lent out</small></div>
+    <div><b data-c="214">0</b><small>Coins accepted</small></div>
+    <div><b data-c="1937">0</b><small>Open loans</small></div>
+    <div><b data-c="14.6" data-d="1" data-s="%">0</b><small>Lender APY</small></div>
+  </div></div>
 
   <section id="calc" data-form="wave">
     <div class="in">
-      <div class="hd rv"><div><span class="tag">Borrow</span><h2>See your loan <em>before</em> you take it.</h2></div><p class="sub">Pick a coin, type how much SOL you want, and slide how close to the edge you want to live.</p></div>
+      <div class="hd rv"><div><span class="tag">Borrow</span><h2>See your loan <em>before</em> you take it.</h2></div><p class="sub">Pick a coin, type how much you want (up to $10K), and slide how close to the edge you want to live.</p></div>
       <div class="calc rv">
         <div class="box cin">
           <div><div class="lbl"><span>Coin</span><span id="mc">$48M mcap</span></div><div class="chips" id="chips"></div></div>
-          <div><div class="lbl"><span>You borrow</span></div><label class="amt"><input id="amt" type="number" inputmode="decimal" value="25" min="0" aria-label="SOL to borrow"><span>SOL</span></label></div>
+          <div><div class="lbl"><span>You borrow</span><span>Max $10,000</span></div><label class="amt"><span style="font:500 clamp(30px,3.4vw,42px) var(--d);color:var(--k)">$</span><input id="amt" type="number" inputmode="decimal" value="2500" min="0" max="10000" aria-label="Dollars to borrow"><span id="solEq">≈ 12.5 SOL</span></label></div>
           <div class="risk"><div class="lbl"><span>Risk</span><span id="rk">Normal</span></div><input id="risk" type="range" min="30" max="100" value="75" aria-label="Risk level"><div class="rl"><span>Safe</span><span>Degen</span></div></div>
           <button class="btn o" id="go">Borrow SOL <i>→</i></button>
         </div>
@@ -361,14 +394,14 @@ footer{overflow:hidden}
         </div>
         <div class="rv" id="fees">
           <div class="donut"><svg viewBox="0 0 120 120">
-            <circle cx="60" cy="60" r="46" stroke="rgba(242,239,233,.08)"/>
+            <circle cx="60" cy="60" r="46" stroke="rgba(18,17,16,.07)"/>
             <circle class="sg" cx="60" cy="60" r="46" stroke="#ff4f12" data-a="0" data-v="50"/>
-            <circle class="sg" cx="60" cy="60" r="46" stroke="#f2efe9" data-a="50" data-v="30"/>
+            <circle class="sg" cx="60" cy="60" r="46" stroke="#121110" data-a="50" data-v="30"/>
             <circle class="sg" cx="60" cy="60" r="46" stroke="#6d6860" data-a="80" data-v="20"/>
           </svg><div class="dc"><b>100%</b><span>of protocol fees</span></div></div>
           <div class="legend">
             <div><i style="background:#ff4f12"></i><span>Buyback &amp; burn $LOAN<p>Bought every hour and burned.</p></span><b>50%</b></div>
-            <div><i style="background:#f2efe9"></i><span>Lenders<p>On top of the interest they already earn.</p></span><b>30%</b></div>
+            <div><i style="background:#121110"></i><span>Lenders<p>On top of the interest they already earn.</p></span><b>30%</b></div>
             <div><i style="background:#6d6860"></i><span>Insurance reserve<p>Covers bad debt so lenders stay whole.</p></span><b>20%</b></div>
             <div class="perk"><span>Hold $LOAN, pay less on every loan.</span><b>−25% APR</b></div>
           </div>
@@ -419,11 +452,11 @@ $('#risk').oninput=e=>{frac=e.target.value/100;calc()};
 function calc(){
   const B=Math.max(0,+$('#amt').value||0),ltv=coin.ltv*frac;drop=1-ltv/(coin.ltv*1.25);
   $('#liq').firstChild.nodeValue='−'+Math.round(drop*100)+'%';
-  $('#bag').textContent=(B/ltv).toFixed(1)+' SOL';$('#ltv').textContent=Math.round(ltv*100)+'%';$('#apr').textContent=coin.apr+'%';
+  $('#bag').textContent='$'+Math.round(B/ltv).toLocaleString();$('#solEq').textContent='≈ '+(B/200).toFixed(1)+' SOL';$('#ltv').textContent=Math.round(ltv*100)+'%';$('#apr').textContent=coin.apr+'%';
   $('#mc').textContent=coin.mc+' mcap';$('#tk').textContent=coin.t;
   $('#rk').textContent=frac<.55?'Safe':frac<.85?'Normal':'Degen';
 }
-$('#amt').oninput=calc;
+$('#amt').oninput=()=>{const a=$('#amt');if(+a.value>10000){a.value=10000;toast('Loans go up to $10,000 per wallet')}calc()};
 $('#go').onclick=()=>toast('Loans open at launch. This is a preview.');
 
 const mc=$('#mini'),mx=mc.getContext('2d');let mw,mh,pts=[],flash=0;
@@ -460,6 +493,15 @@ $('#dep').oninput=earn;earn();
 $('#depGo').onclick=()=>toast('Lending opens at launch. This is a preview.');
 $('#copy').onclick=()=>toast('CA drops at launch');
 
+/* odometer $10,000 */
+(function(){const o=$('#odo');const T='10,000';let h='<span class="cur">$</span>';
+  [...T].forEach((ch,i)=>{if(ch===','){h+='<span class="st">,</span>';return}let col='';for(let r=0;r<3;r++)for(let d=0;d<10;d++)col+=`<b>${d}</b>`;h+=`<span class="col"><span data-d="${ch}" data-i="${i}">${col}</span></span>`});
+  o.innerHTML=h;
+  const spin=()=>o.querySelectorAll('.col>span').forEach(s=>{const n=20+ +s.dataset.d;s.style.transitionDelay=(s.dataset.i*.12)+'s';s.style.transform=`translateY(-${n*.86}em)`});
+  const reset=()=>o.querySelectorAll('.col>span').forEach(s=>{s.style.transition='none';s.style.transform='translateY(0)';s.offsetHeight;s.style.transition=''});
+  setTimeout(spin,reduce?0:500);
+  if(!reduce)setInterval(()=>{reset();requestAnimationFrame(()=>requestAnimationFrame(spin))},9000);
+})();
 function cu(el,to,dec=0,suf=''){const s=performance.now();(function f(n){const p=Math.min(1,(n-s)/1500),e=1-Math.pow(1-p,3);el.textContent=(to*e).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf;if(p<1)requestAnimationFrame(f)})(s)}
 setTimeout(()=>$$('[data-c]').forEach(el=>cu(el,+el.dataset.c,+(el.dataset.d||0),el.dataset.s||'')),900);
 const C=2*Math.PI*46;
@@ -517,7 +559,7 @@ function frame(){
       const dx=x-px,dy=base+d-py,dd=dx*dx+dy*dy;if(dd<22000)d+=(dy>0?1:-1)*(22000-dd)/22000*26;
       i?cx.lineTo(x,base+d):cx.moveTo(x,base+d);
     }
-    cx.strokeStyle=isL?'rgba(255,79,18,.55)':'rgba(18,17,16,.085)';cx.lineWidth=isL?1.5:1;
+    cx.strokeStyle=isL?'rgba(255,79,18,.55)':'rgba(242,239,233,.06)';cx.lineWidth=isL?1.5:1;
     if(isL)cx.setLineDash([6,8]);cx.stroke();if(isL)cx.setLineDash([]);
   }
   if(!reduce)requestAnimationFrame(frame);

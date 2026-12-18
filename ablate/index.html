@@ -318,6 +318,22 @@ footer:hover .fwm::after{transform:scaleX(0)}
   .rv{opacity:1;transform:none}
 }
 </style>
+<style>
+.gate{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(10,10,10,.72)}
+.gate.on{display:flex}
+.gbox{width:100%;max-width:500px;background:#fff;color:#111;border-radius:12px;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:system-ui,-apple-system,sans-serif;font-size:15.5px;line-height:1.55}
+.gbox h3{font-size:22px;font-weight:600;margin-bottom:8px}
+.gbox p{color:#4b5563;margin-bottom:12px}
+.gbox ul{margin:0 0 14px 20px;color:#374151}
+.gbox li{margin:4px 0}
+.gchk{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:16px;cursor:pointer}
+.gchk input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:#111}
+.gbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.gbtns button,.gbtns a{min-height:44px;padding:0 18px;border-radius:8px;font-weight:600;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+.gno{border:1px solid #d1d5db;background:#fff;color:#111}
+.gyes{border:1px solid #111;background:#111;color:#fff}
+.gyes:disabled{opacity:.4;cursor:not-allowed}
+</style>
 </head>
 <body>
 
@@ -529,6 +545,20 @@ footer:hover .fwm::after{transform:scaleX(0)}
   </div>
 </div>
 
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gT">
+  <div class="gbox">
+    <h3 id="gT">Before you enter</h3>
+    <p>The models on Ablate have had their refusals removed. That makes you responsible for how you use them.</p>
+    <ul>
+      <li>I won't use these models for anything illegal.</li>
+      <li>I won't use them to harm, harass, threaten or scam anyone.</li>
+      <li>I'm 18 or older.</li>
+      <li>I understand memecoins are high risk and this isn't financial advice.</li>
+    </ul>
+    <label class="gchk"><input type="checkbox" id="gChk"><span>I agree to all of the above.</span></label>
+    <div class="gbtns"><a class="gno" href="https://www.google.com">Leave</a><button class="gyes" id="gYes" type="button" disabled>Enter Ablate</button></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -862,6 +892,16 @@ function route(){ const h = location.hash.slice(1); if (h.startsWith('mint-')) o
 addEventListener('hashchange', route);
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold:.12 });
 $$('.rv').forEach(el => io.observe(el));
+
+// ===== terms gate =====
+(function(){
+  let ok = false; try { ok = localStorage.getItem('ablate-terms') === '1'; } catch(e){}
+  if (ok) return;
+  const g = $('#gate'); g.classList.add('on'); document.body.style.overflow = 'hidden';
+  $('#gChk').onchange = e => { $('#gYes').disabled = !e.target.checked; };
+  $('#gYes').onclick = () => { try { localStorage.setItem('ablate-terms','1'); } catch(e){} g.classList.remove('on'); document.body.style.overflow = ''; };
+  setTimeout(() => $('#gChk').focus(), 50);
+})();
 loadLive().then(route);
 setInterval(() => { if (!document.hidden) loadLive(); }, 30000);
 </script>

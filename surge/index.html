@@ -269,19 +269,34 @@ function coin(){
 var cv = $("#fx"), cx = cv.getContext("2d"), W, H, DPR, parts = [], rings = [], line = [], t0 = performance.now(), mouse = { x: -999, y: -999 };
 var COINS = ["BTC","ETH","SOL","HYPE"], tCount = 0, tWin = [];
 function size(){ DPR = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * DPR; cv.height = H * DPR; cx.setTransform(DPR, 0, 0, DPR, 0, 0); }
-var prices = [], pmin = 0, pmax = 0;
+var prices = [], sm = [], pmin = 0, pmax = 0;
+function pushPx(p){
+  prices.push(p); if (prices.length > 220) prices.shift();
+  var w = 9; sm = prices.map(function(_, i){ var s = 0, c = 0; for (var j = Math.max(0, i - w); j <= Math.min(prices.length - 1, i + w); j++) { s += prices[j]; c++; } return s / c; });
+  pmin = Math.min.apply(0, sm); pmax = Math.max.apply(0, sm);
+}
+function seedLine(){
+  var now = Date.now();
+  SG.info({ type: "candleSnapshot", req: { coin: "BTC", interval: "1m", startTime: now - 6e4 * 180, endTime: now } }).then(function(r){
+    if (prices.length > 40) return;
+    var old = prices.slice(); prices = [];
+    r.forEach(function(k){ prices.push(+k.o); prices.push((+k.h + +k.l) / 2); });
+    old.forEach(function(p){ prices.push(p); }); pushPx(prices.pop());
+  }).catch(function(){});
+}
 function lineY(x){ // y of the BTC price ribbon at screen x
   var n = prices.length; if (n < 2) return H * .58;
-  var i = Math.max(0, Math.min(n - 1, Math.round(x / W * (n - 1))));
+  var f = Math.max(0, Math.min(n - 1, x / W * (n - 1))), i = Math.floor(f), k = f - i;
+  var v = sm[i] + ((sm[Math.min(n - 1, i + 1)] || sm[i]) - sm[i]) * k;
   var r = pmax - pmin || 1, base = H * .6, amp = H * .18;
-  return base - ((prices[i] - pmin) / r - .5) * 2 * amp;
+  return base - ((v - pmin) / r - .5) * 2 * amp;
 }
 function onTrades(arr){
   var now = performance.now();
   arr.forEach(function(t){
     var n = +t.px * +t.sz, buy = t.side === "B";
     tWin.push(now);
-    if (t.coin === "BTC") { prices.push(+t.px); if (prices.length > 260) prices.shift(); pmin = Math.min.apply(0, prices); pmax = Math.max.apply(0, prices); }
+    if (t.coin === "BTC") pushPx(+t.px);
     if (parts.length > 420) return;
     var r = Math.max(1.2, Math.min(9, Math.log10(n + 10) * 1.6 - 1.4));
     var y = lineY(W) + (Math.random() - .5) * 60;
@@ -423,7 +438,7 @@ document.addEventListener("DOMContentLoaded", function(){
   cv.parentNode.addEventListener("pointermove", function(e){ var b = cv.getBoundingClientRect(); mouse.x = e.clientX - b.left; mouse.y = e.clientY - b.top; });
   cv.parentNode.addEventListener("pointerleave", function(){ mouse.x = mouse.y = -999; });
   COINS.forEach(function(c){ SG.subscribe({ type: "trades", coin: c }, onTrades); });
-  requestAnimationFrame(frame);
+  seedLine(); requestAnimationFrame(frame);
   SG.markets().then(function(l){ mk = l; l.forEach(function(m){ mids[m.coin] = m.px; }); ticker(); stats(); pvTick(); });
   setInterval(function(){ SG.markets(true).then(function(l){ mk = l; stats(); }); }, 30000);
   var tq = 0;

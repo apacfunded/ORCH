@@ -69,7 +69,7 @@ body{overflow-x:hidden}
 .spr{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;border-block:1px solid var(--line);font-family:var(--m);font-size:13px}
 .spr b{font-weight:500;font-size:15px}
 .ratio{display:flex;height:22px;margin:6px 12px 8px;border-radius:6px;overflow:hidden;font-family:var(--m);font-size:11px}
-.ratio div{display:flex;align-items:center;padding:0 6px;transition:flex .4s}
+.ratio div{display:flex;align-items:center;padding:0 6px;transition:flex .4s;min-width:44px;white-space:nowrap;overflow:hidden}
 .ratio .b{background:var(--ups);color:var(--up)}.ratio .a{background:var(--dns);color:var(--dn);justify-content:flex-end}
 .tl{flex:1;overflow:hidden}
 .tr{display:grid;grid-template-columns:1fr 1fr 1fr;padding:0 12px;height:21px;align-items:center;font-family:var(--m);font-size:12px;animation:fin .4s}
@@ -153,10 +153,10 @@ td button.x:hover{border-color:var(--dn);color:var(--dn)}
 @keyframes fade{from{opacity:0}}
 .pkb{width:min(620px,100%);max-height:min(640px,calc(100vh - 100px));background:var(--s1);border:1px solid var(--line2);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:pop .25s var(--ease)}
 @keyframes pop{from{transform:translateY(-8px) scale(.98)}}
-.pks{display:flex;align-items:center;gap:10px;padding:0 16px;height:58px;border-bottom:1px solid var(--line)}
+.pks{flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;height:58px;border-bottom:1px solid var(--line)}
 .pks svg{width:18px;height:18px;color:var(--mu)}
 .pks input{flex:1;background:none;border:0;outline:0;font-size:16px}
-.pkt{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid var(--line);overflow-x:auto}
+.pkt{flex:none;display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid var(--line);overflow-x:auto}
 .pkt button{height:32px;padding:0 12px;border-radius:8px;font-size:13px;color:var(--mu);white-space:nowrap}
 .pkt button.on{background:var(--s3);color:var(--tx)}
 .pkl{overflow-y:auto;flex:1}
@@ -262,7 +262,7 @@ td button.x:hover{border-color:var(--dn);color:var(--dn)}
         <div><span>Fee</span><b id="sFee">—</b></div>
       </div>
       <button class="go c" id="goBtn">Connect wallet</button>
-      <div class="kbd"><kbd>/</kbd> markets · <kbd>L</kbd> long · <kbd>S</kbd> short · <kbd>Enter</kbd> place</div>
+      <div class="kbd"><kbd>/</kbd> search · <kbd>L</kbd> long · <kbd>S</kbd> short</div>
     </div>
     <div class="acc">
       <div class="hd"><span>Account</span><a class="lk" href="https://app.hyperliquid.xyz/portfolio" target="_blank" rel="noopener">Deposit ↗</a></div>
@@ -614,7 +614,7 @@ function bindAcct(){
 
 /* ---------- picker ---------- */
 var pkG = "all", pkSel = 0, pkRows = [];
-function openPk(){ $("#pk").classList.add("open"); $("#pkQ").value = ""; pkSel = 0; renderPk(); setTimeout(function(){ $("#pkQ").focus(); }, 30); }
+function openPk(){ $("#pk").classList.add("open"); $("#pkQ").value = ""; pkSel = 0; renderPk(); $("#pkQ").focus(); }
 function closePk(){ $("#pk").classList.remove("open"); $("#pickBtn").focus(); }
 function renderPk(){
   var q = $("#pkQ").value.trim().toLowerCase(), l = S.list.slice();

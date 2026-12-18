@@ -90,6 +90,17 @@ h2 span{color:var(--mu2)}
 .dial .v small{font-size:20px;color:var(--ac2)}
 .tpv{width:100%;height:180px}
 
+.re{display:flex;flex-direction:column;gap:8px;font-family:var(--m);font-size:13px;width:86%}
+.re span{padding:10px 14px;border-radius:10px;background:var(--s2);border:1px solid var(--line2);color:var(--mu);animation:scan 4s infinite}
+.re span:nth-child(2){animation-delay:.5s}.re span:nth-child(3){animation-delay:1s}.re span:nth-child(4){animation-delay:1.5s}
+@keyframes scan{0%,100%{border-color:var(--line2);color:var(--mu)}12%{border-color:var(--ac);color:var(--tx)}}
+.nokyc{position:relative;width:200px;height:130px}
+.nokyc .id{position:absolute;inset:0;border-radius:14px;background:var(--s2);border:1px solid var(--line2);padding:18px;display:flex;flex-direction:column;gap:10px;filter:blur(1.5px);opacity:.6}
+.nokyc .id i{display:block;height:10px;border-radius:5px;background:var(--s4)}.nokyc .id i:first-child{width:40%;height:34px;border-radius:8px}.nokyc .id i:last-child{width:70%}
+.nokyc .x{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-12deg);padding:8px 16px;border:3px solid var(--ac);border-radius:10px;color:var(--ac);font-family:var(--m);font-weight:600;font-size:22px;letter-spacing:.06em;background:rgba(8,8,10,.6);animation:stamp 3s infinite}
+@keyframes stamp{0%,60%,100%{transform:translate(-50%,-50%) rotate(-12deg) scale(1)}8%{transform:translate(-50%,-50%) rotate(-12deg) scale(1.25);opacity:.4}16%{transform:translate(-50%,-50%) rotate(-12deg) scale(1);opacity:1}}
+.zero{text-align:center}.zero b{display:block;font-family:var(--m);font-size:110px;font-weight:600;line-height:1;letter-spacing:-.06em;background:linear-gradient(180deg,#ffd0a8,#ff6a2b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.zero span{font-family:var(--m);font-size:13px;color:var(--mu)}
 /* coin */
 .coin{position:relative;border-radius:28px;overflow:hidden;border:1px solid var(--line2);background:radial-gradient(120% 120% at 85% 0%,rgba(255,106,43,.22),transparent 55%),var(--s1);padding:64px 56px;display:grid;grid-template-columns:1.1fr .9fr;gap:50px;align-items:center}
 .coin .big{font-size:clamp(64px,11vw,160px);font-weight:600;letter-spacing:-.07em;line-height:.85}
@@ -155,7 +166,7 @@ details p{color:var(--mu);padding:0 0 24px;max-width:680px}
   <div class="hin">
     <span class="eyebrow"><span class="dot"></span><b id="tpm">Live</b> trades on Hyperliquid</span>
     <h1>Trade the<br><em>surge.</em></h1>
-    <p class="sub">Hyperliquid perps in one clean terminal. Long or short anything in one tap.</p>
+    <p class="sub">Reverse engineered Hyperliquid. No KYC, no sign-up. Long or short anything in one tap.</p>
     <div class="cta"><a class="btn pri" href="trade/">Launch terminal</a><a class="btn gh" href="#coin">Get $SURGE</a></div>
   </div>
   <div class="feed" id="feed" aria-live="off"></div>
@@ -195,6 +206,16 @@ details p{color:var(--mu);padding:0 0 24px;max-width:680px}
 </section>
 
 <section class="sec">
+  <div class="lbl rv">Under the hood</div>
+  <h2 class="rv">We reverse<br>engineered it.<br><span>No KYC.</span></h2>
+  <div class="tiles">
+    <div class="tile rv"><div class="viz"><div class="re"><span>exchange.order()</span><span>agent.sign()</span><span>l2Book · trades</span><span>clearinghouse</span></div></div><b>Reverse engineered</b><p>Built straight on Hyperliquid's engine. No middleman between you and the book.</p></div>
+    <div class="tile rv"><div class="viz"><div class="nokyc"><div class="id"><i></i><i></i><i></i></div><div class="x">NO KYC</div></div></div><b>No KYC. Ever.</b><p>No ID, no email, no account. A wallet is all you need.</p></div>
+    <div class="tile rv"><div class="viz"><div class="zero"><b>0</b><span>data stored</span></div></div><b>Nothing stored</b><p>No logins, no tracking. Your trading key stays in your browser.</p></div>
+  </div>
+</section>
+
+<section class="sec">
   <div class="lbl rv">Built for speed</div>
   <h2 class="rv">Less clicking.<br><span>More trading.</span></h2>
   <div class="tiles">
@@ -227,13 +248,14 @@ details p{color:var(--mu);padding:0 0 24px;max-width:680px}
   <div class="lbl rv">Start</div>
   <h2 class="rv">Three steps.<br><span>That's it.</span></h2>
   <div class="steps">
-    <div class="step rv"><i>01</i><b>Connect</b><span>Phantom or MetaMask. One signature.</span></div>
+    <div class="step rv"><i>01</i><b>Connect</b><span>Phantom or MetaMask. No KYC.</span></div>
     <div class="step rv"><i>02</i><b>Deposit</b><span>USDC on Hyperliquid. Funds stay yours.</span></div>
     <div class="step rv"><i>03</i><b>Trade</b><span>Pick a side. Ride it.</span></div>
   </div>
   <div class="faq rv">
     <details><summary>Is it real trading?</summary><p>Yes. Orders go straight to Hyperliquid and settle in your own Hyperliquid account. Surge never holds your funds.</p></details>
     <details><summary>What's the first signature?</summary><p>It approves a trading key that lives in your browser, so later orders don't need a wallet pop-up. You can revoke it on Hyperliquid at any time.</p></details>
+    <details><summary>Do I need KYC?</summary><p>No. No ID, no email, no account. Connect a wallet and trade. Note that trades still settle on Hyperliquid, which is a public chain, so a wallet's trades can be seen on-chain like any other.</p></details>
     <details><summary>Which wallets work?</summary><p>Phantom and MetaMask (Hyperliquid uses an EVM address). Your account needs USDC deposited on Hyperliquid first.</p></details>
     <details><summary>Is leverage risky?</summary><p>Yes. Higher leverage moves your liquidation price closer. The terminal shows it before you place the trade. Only risk what you can afford to lose.</p></details>
   </div>

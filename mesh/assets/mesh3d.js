@@ -81,12 +81,12 @@ export class View {
     views.add(this);
     if (o.object) this.set(o.object);
   }
-  set(obj) {
+  set(obj, refit = true) {
     for (const c of [...this.pivot.children]) { this.pivot.remove(c); if (!c.children[0]?.userData.shared) dispose(c); }
     this.obj = null;
     if (!obj) return;
     const g = new THREE.Group(); g.add(obj);
-    fit(obj, this.o.size);
+    if (refit) fit(obj, this.o.size);
     this.pivot.add(g); this.obj = obj;
   }
   bindDrag() {
@@ -159,8 +159,8 @@ function material(style, color, level) {
   if (level === 0) return new THREE.MeshBasicMaterial({ color: c.clone().lerp(new THREE.Color(MINT), 0.5), wireframe: true, transparent: true, opacity: 0.95 });
   if (level === 1) return new THREE.MeshStandardMaterial({ color: c, roughness: 0.42, metalness: 0.2, flatShading: true });
   switch (style) {
-    case 'chrome': return new THREE.MeshStandardMaterial({ color: c.clone().lerp(WHITE, 0.6), metalness: 1, roughness: 0.12, flatShading: level === 3 });
-    case 'glass': return new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.15, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 1, iridescenceIOR: 1.5, flatShading: true });
+    case 'chrome': return new THREE.MeshStandardMaterial({ color: c.clone().lerp(WHITE, 0.6), metalness: 0.92, roughness: 0.2, envMapIntensity: 1.7 });
+    case 'glass': return new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.15, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 1, iridescenceIOR: 1.5, envMapIntensity: 1.3 });
     case 'clay': return new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.5, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.4 });
     default: return new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.3, flatShading: true });
   }
@@ -198,10 +198,6 @@ const B = {
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.IcosahedronGeometry(1, [1, 1, 2, 2][l]), material(s.style || 'glass', s.color, l));
     g.add(body);
-    if (l > 0) {
-      const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.012, 1), new THREE.MeshStandardMaterial({ color: 0xdfe7e6, metalness: 1, roughness: 0.15, wireframe: true }));
-      g.add(shell);
-    }
     eyes(g, l, { x: 0.33, y: 0.12, z: 0.8, r: 0.19 });
     const limbM = l === 0 ? body.material : new THREE.MeshStandardMaterial({ color: 0xd8e2e0, metalness: 1, roughness: 0.14, flatShading: true });
     for (const sx of [-1, 1]) {
@@ -327,11 +323,15 @@ const B = {
     const g = new THREE.Group();
     const tex = coinTexture(s);
     const rim = l === 3 ? goldMat() : new THREE.MeshStandardMaterial({ color: new THREE.Color(s.color).lerp(WHITE, 0.55), metalness: 1, roughness: 0.18 });
-    const faceA = new THREE.MeshStandardMaterial({ map: tex, metalness: l > 1 ? 0.55 : 0.2, roughness: 0.28 });
-    const geo = new THREE.CylinderGeometry(1, 1, 0.16, [10, 18, 72, 96][l]);
-    const mesh = new THREE.Mesh(geo, l === 0 ? material('', s.color, 0) : [rim, faceA, faceA]);
-    mesh.rotation.x = Math.PI / 2; mesh.rotation.y = Math.PI / 2;
-    g.add(mesh);
+    const fm = new THREE.MeshStandardMaterial({ map: tex, metalness: l > 1 ? 0.55 : 0.2, roughness: 0.28 });
+    const segs = [10, 18, 72, 96][l];
+    if (l === 0) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.16, segs), material('', s.color, 0)); w.rotation.x = Math.PI / 2; g.add(w);
+    } else {
+      const side = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.16, segs, 1, true), rim); side.rotation.x = Math.PI / 2; g.add(side);
+      const front = new THREE.Mesh(new THREE.CircleGeometry(1, segs), fm); front.position.z = 0.08; g.add(front);
+      const back = new THREE.Mesh(new THREE.CircleGeometry(1, segs), fm); back.position.z = -0.08; back.rotation.y = Math.PI; g.add(back);
+    }
     if (l) { const t = new THREE.Mesh(new THREE.TorusGeometry(1, 0.07, 12, [18, 18, 96, 96][l]), rim); g.add(t); }
     return g;
   }

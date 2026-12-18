@@ -62,12 +62,23 @@ const wm = $('.wordmark');
 wm.addEventListener('pointermove', e => { const r = wm.getBoundingClientRect(); wm.style.setProperty('--fx', (e.clientX - r.left) / r.width * 100 + '%'); wm.style.setProperty('--fy', (e.clientY - r.top) / r.height * 100 + '%'); });
 
 /* reveal + split headlines + counters */
-$$('[data-split]').forEach(el => { el.innerHTML = el.innerHTML.split(/(<br>|\s+)/).map(w => w === '<br>' ? w : /^\s+$/.test(w) || !w ? w : `<span class="w"><span>${w}</span></span>`).join(''); el.classList.add('split', 'rv'); });
+$$('[data-split]').forEach(el => {
+  const walk = n => [...n.childNodes].forEach(c => {
+    if (c.nodeType === 3) {
+      const f = document.createDocumentFragment();
+      c.textContent.split(/(\s+)/).forEach(w => { if (!w) return; if (/^\s+$/.test(w)) { f.append(document.createTextNode(w)); return; } const o = document.createElement('span'); o.className = 'w'; const i = document.createElement('span'); i.textContent = w; o.append(i); f.append(o); });
+      c.replaceWith(f);
+    } else if (c.nodeType === 1 && c.tagName !== 'BR') walk(c);
+  });
+  walk(el); el.classList.add('split', 'rv');
+});
 $$('.split').forEach(el => $$('.w>span', el).forEach((s, i) => s.style.transitionDelay = i * 0.06 + 's'));
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); e.target.dispatchEvent(new Event('reveal')); } }), { threshold: 0.12 });
 const observe = () => $$('.rv:not(.in)').forEach(el => io.observe(el));
 observe();
-$$('[data-count]').forEach(el => el.addEventListener('reveal', () => {
+const cio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { cio.unobserve(e.target); e.target.dispatchEvent(new Event('count')); } }), { threshold: 0.3 });
+$$('[data-count]').forEach(el => cio.observe(el));
+$$('[data-count]').forEach(el => el.addEventListener('count', () => {
   const to = +el.dataset.count, pre = el.dataset.pre || '', suf = el.dataset.suf || '', t0 = performance.now(), d = RM ? 1 : 1600;
   const f = now => { const k = clamp((now - t0) / d, 0, 1), e = 1 - Math.pow(1 - k, 3); el.textContent = pre + Math.round(to * e).toLocaleString('en-US') + suf; if (k < 1) requestAnimationFrame(f); };
   requestAnimationFrame(f);
@@ -120,13 +131,13 @@ const pages = {
     /* hero: mascot follows the pointer, orbiting coins, scroll spins it away */
     const hv = $('.hero-view');
     if (GL && hv) {
-      const v = new View(hv, { follow: 1, spin: 0.22, size: 2.1, dist: 4.6, tilt: 0.05, startRot: -0.35 });
+      const v = new View(hv, { follow: 1, spin: 0.22, size: 1.9, dist: 6.2, tilt: 0.05, startRot: -0.35 });
       show(v, MESH_SPEC, 2);
       const ring = new THREE.Group(); ring.rotation.set(0.42, 0, -0.12); v.scene.add(ring);
       const orb = ['POLY', 'FROGT', 'SHROOM', 'SHOT', 'FACET', 'QUACK'].map(find);
       orb.forEach((c, i) => {
-        const m = model(c, 2); normalize(m, 0.42); const g = new THREE.Group(); g.add(m);
-        const a = i / orb.length * Math.PI * 2; g.position.set(Math.cos(a) * 1.75, 0, Math.sin(a) * 1.75); g.userData.spin = 0.6 + i * 0.1; ring.add(g);
+        const m = model(c, 2); normalize(m, 0.34); const g = new THREE.Group(); g.add(m);
+        const a = i / orb.length * Math.PI * 2; g.position.set(Math.cos(a) * 1.65, 0, Math.sin(a) * 1.65); g.userData.spin = 0.6 + i * 0.1; ring.add(g);
       });
       let hp = 0;
       scrollHooks.push(y => { hp = clamp(y / innerHeight, 0, 1.2); });
@@ -151,7 +162,7 @@ const pages = {
     if (story && sStage) {
       let sv = null, stages = null;
       const names = ['IMAGE', 'POINTS', 'WIREFRAME', 'RENDER', 'ON CHAIN'];
-      const make = src => { normalize(src, 2.1); const s = makeStages(src); s.userData.shared = true; sv.set(s); stages = s; const st = stats(src); $('#sTris').textContent = st.tris.toLocaleString('en-US') + ' tris'; };
+      const make = src => { normalize(src, 2.1); const s = makeStages(src); s.userData.shared = true; sv.set(s, false); stages = s; const st = stats(src); $('#sTris').textContent = st.tris.toLocaleString('en-US') + ' tris'; };
       if (GL) {
         sv = new View(sStage, { drag: false, spin: 0.3, size: 2.1, dist: 4.5, tilt: 0.08 });
         make(build(MESH_SPEC, 2));

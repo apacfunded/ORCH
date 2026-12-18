@@ -1,5 +1,5 @@
-import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=4';
-import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=4';
+import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=5';
+import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=5';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -147,7 +147,7 @@ const pages = {
       const v = new View(hv, { follow: 1, spin: 0.22, size: 1.9, dist: 6.2, tilt: 0.05, startRot: -0.35 });
       show(v, MESH_SPEC, 2);
       const ring = new THREE.Group(); ring.rotation.set(0.42, 0, -0.12); v.scene.add(ring);
-      const orb = ['POLY', 'FROGT', 'SHROOM', 'SHOT', 'FACET', 'QUACK'].map(find);
+      const orb = ['CHROME', 'FROGT', 'SHROOM', 'SHOT', 'FACET', 'QUACK'].map(find);
       orb.forEach((c, i) => {
         const m = model(c, 2); normalize(m, 0.34); const g = new THREE.Group(); g.add(m);
         const a = i / orb.length * Math.PI * 2; g.position.set(Math.cos(a) * 1.65, 0, Math.sin(a) * 1.65); g.userData.spin = 0.6 + i * 0.1; ring.add(g);
@@ -239,7 +239,7 @@ const pages = {
     /* pick from three */
     const three = $('#threeHome');
     if (three) {
-      const base = find('POLY');
+      const base = find('CHROME');
       const vars = [{ label: 'Chrome', spec: { ...base, style: 'chrome' } }, { label: 'Glass', spec: { ...base, style: 'glass', color: '#9fd8ff' } }, { label: 'Token', spec: { ...base, shape: 'coin', color: '#c9d3db' } }];
       three.innerHTML = vars.map((x, i) => `<button class="pick rv d${i}" type="button" aria-pressed="${i === 0}"><span class="ck" aria-hidden="true">✓</span><div class="v"></div><div class="f"><b>${x.label}</b><span>${stats(build(x.spec, 2)).tris.toLocaleString('en-US')} tris</span></div></button>`).join('');
       $$('.pick', three).forEach((b, i) => {
@@ -505,7 +505,7 @@ const pages = {
 
   models() {
     const box = $('#vault');
-    const demo = ['POLY', 'FROGT', 'SHARD'].map(find).map(c => ({ ...c, demo: true }));
+    const demo = ['CHROME', 'FROGT', 'SHARD'].map(find).map(c => ({ ...c, demo: true }));
     const viewerWrap = $('#mviewer');
     let big = null, bigWire = false;
     const open = c => {
@@ -689,7 +689,7 @@ const pages = {
   how() {
     const el = $('#howV');
     if (GL && el) { const v = new View(el, { spin: 0.35, size: 2.1, dist: 4.5, follow: 0.6 }); show(v, find('FACET'), 3); }
-    $$('.hcard [data-v]').forEach((e, i) => { if (!GL) return; const v = new View(e, { drag: false, spin: 0.6, size: 2, dist: 4.6 }); v.set(build(find(['BLOB', 'FACET', 'POLY', 'SHOT'][i]), i)); });
+    $$('.hcard [data-v]').forEach((e, i) => { if (!GL) return; const v = new View(e, { drag: false, spin: 0.6, size: 2, dist: 4.6 }); v.set(build(find(['BLOB', 'FACET', 'CHROME', 'SHOT'][i]), i)); });
   }
 };
 

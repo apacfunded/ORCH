@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launch a coin · Mesh</title>
+<meta name="description" content="Launch a coin with its own 3D model. Upload an image, pick from 3 models, store it on chain.">
+<link rel="icon" href="../assets/favicon.png">
+<meta property="og:title" content="Launch a coin · Mesh">
+<meta property="og:description" content="Launch a coin with its own 3D model. Upload an image, pick from 3 models, store it on chain.">
+<meta property="og:image" content="https://httpss.lol/mesh/assets/pfp.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Sora:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body data-page="launch" data-base="../">
+<main id="main">
+
+<section class="phead" style="padding-bottom:28px"><div class="wrap">
+  <span class="eyebrow rv">Launch</span>
+  <h1 data-split style="margin-top:18px">Launch a coin</h1>
+  <p class="lead rv d1">Name it, drop an image, pick from 3 models.</p>
+</div></section>
+<div class="wrap launch">
+  <div>
+    <div class="stepper"><span class="on"><i>1</i>Details</span><span><i>2</i>Models</span><span><i>3</i>Storage</span><span><i>4</i>Launch</span></div>
+    <div class="card" id="c1">
+      <h3><span class="n">01</span>Details</h3>
+      <div class="fields">
+        <div class="fld"><label for="fName">Name</label><input id="fName" maxlength="32" placeholder="Chrome Cat" autocomplete="off"></div>
+        <div class="fld"><label for="fTk">Ticker</label><input id="fTk" maxlength="10" placeholder="CCAT" autocomplete="off" spellcheck="false"></div>
+        <div class="fld full"><label for="fDesc">Description</label><textarea id="fDesc" maxlength="200" placeholder="One line about your coin"></textarea></div>
+        <label class="drop" tabindex="0"><div class="th">+</div><div><b>Add an image</b><span>PNG, JPG or GIF. Its colors tint your models.</span></div><input id="fFile" type="file" accept="image/*" hidden></label>
+      </div>
+    </div>
+    <div class="card locked" id="c2">
+      <h3><span class="n">02</span>Your 3 models</h3>
+      <p class="sub">We build three. You keep one.</p>
+      <div class="gen">
+        <div class="scan"><img id="scanImg" alt=""><div class="ln"></div><span class="lbl">Reading depth…</span></div>
+        <div class="three sm" id="three"></div>
+        <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn btn-p" id="genBtn" type="button">Generate 3 models</button><button class="btn btn-g" id="regen" type="button" hidden>New set</button></div>
+      </div>
+    </div>
+    <div class="card locked" id="c3">
+      <h3><span class="n">03</span>Storage</h3>
+      <p class="sub">Where the model lives.</p>
+      <div class="tiers">
+        <button class="tier" type="button" data-s="Arweave" aria-pressed="true"><b>Arweave</b><span>Permanent. Cheap. Any size.</span><em>~0.02 SOL</em></button>
+        <button class="tier" type="button" data-s="Bitcoin" aria-pressed="false"><b>₿ Bitcoin inscription</b><span>100% on chain. Written into a block.</span><em>Priced by file size</em></button>
+      </div>
+      <div class="tog"><p><b>Level up with market cap</b>More detail unlocks at $25K, $69K and $250K.</p><button class="sw" id="lvSw" type="button" role="switch" aria-checked="true" aria-label="Level up with market cap"></button></div>
+    </div>
+  </div>
+  <aside class="preview">
+    <div class="pv">
+      <div class="v" aria-label="Live preview of your model. Drag to spin."></div>
+      <div class="b">
+        <h4 id="pvName">Your coin</h4><p class="tk" id="pvTk">$COIN</p>
+        <dl class="sum"><dt>Model</dt><dd id="pvShape">—</dd><dt>Triangles</dt><dd id="pvTris">—</dd><dt>Storage</dt><dd id="pvStore">—</dd><dt>Storage cost</dt><dd id="pvCost">—</dd><dt>Levels</dt><dd id="pvLv">On</dd></dl>
+        <button class="btn btn-p" id="goBtn" type="button" disabled>Add a name and ticker</button>
+        <p class="note" style="margin-top:10px;text-align:center">Demo launch. Nothing is sent on chain yet.</p>
+      </div>
+    </div>
+  </aside>
+</div>
+<div class="overlay" role="dialog" aria-modal="true" aria-label="Launching">
+  <div class="ov-box"><div class="v"></div><h3>Launching</h3>
+    <ol class="ov-steps"><li><i></i>Compressing model</li><li><i></i>Uploading to storage</li><li><i></i>Creating coin</li><li><i></i>Opening the curve</li></ol>
+    <div id="ovDone" hidden style="display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap"><a class="btn btn-p btn-s" id="ovCoin" href="../coin/">View coin</a><a class="btn btn-g btn-s" href="../models/">My models</a><button class="btn btn-g btn-s" id="ovClose" type="button">Close</button></div>
+  </div>
+</div>
+</main>
+<script type="module" src="../assets/app.js"></script>
+</body>
+</html>

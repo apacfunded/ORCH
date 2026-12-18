@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coin · Mesh</title>
+<meta name="description" content="A coin on Mesh with its own on-chain 3D model.">
+<link rel="icon" href="../assets/favicon.png">
+<meta property="og:title" content="Coin · Mesh">
+<meta property="og:description" content="A coin on Mesh with its own on-chain 3D model.">
+<meta property="og:image" content="https://httpss.lol/mesh/assets/pfp.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Sora:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body data-page="coin" data-base="../">
+<main id="main">
+
+<div class="wrap">
+  <section class="coin">
+    <div class="viewer" id="viewer">
+      <div class="v" aria-label="3D model. Drag to spin."></div>
+      <div class="vtop"><span id="cLv"></span><span id="cSt"></span></div>
+      <div class="vt">
+        <div class="grp lvchips" id="lvChips" aria-label="Preview level"></div>
+        <div class="grp">
+          <button class="ib" id="tAuto" type="button" aria-pressed="true">Auto spin</button>
+          <button class="ib" id="tWire" type="button" aria-pressed="false">Wireframe</button>
+          <button class="ib" id="tGlb" type="button">.glb</button>
+          <button class="ib" id="tFull" type="button">Full screen</button>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <div class="ctitle"><div class="av"></div><div><h1 id="cName">—</h1><p class="tk" id="cTk"></p></div></div>
+        <p id="cDesc" style="color:var(--mute);margin-top:16px"></p>
+        <div class="price"><b id="cMc">—</b><span id="cCh" class="mono"></span></div>
+        <p class="note" style="margin-top:6px">Market cap</p>
+        <div class="mini"><div><small>Volume</small><b id="cVol">—</b></div><div><small>Holders</small><b id="cHold">—</b></div><div><small>Supply</small><b>1B</b></div></div>
+        <div class="bond"><div class="row"><span id="bondT"></span><span id="bondN"></span></div><div class="prog"><i id="bondP"></i></div></div>
+      </div>
+      <div class="panel trade">
+        <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-side="buy">Buy</button><button type="button" role="tab" aria-selected="false" data-side="sell" class="s">Sell</button></div>
+        <label class="amt"><input id="amt" inputmode="decimal" value="0.5" aria-label="Amount"><span id="unit">SOL</span></label>
+        <div class="quick"><button type="button">0.1</button><button type="button">0.5</button><button type="button">1</button><button type="button">5</button></div>
+        <div class="recv"><span>You get about</span><b id="recv">—</b></div>
+        <button class="btn btn-p" id="tradeBtn" type="button">Buy</button>
+      </div>
+    </div>
+  </section>
+  <section class="below">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3>Chart</h3><div class="seg" id="tf"><button type="button" aria-pressed="false">1H</button><button type="button" aria-pressed="false">6H</button><button type="button" aria-pressed="true">1D</button><button type="button" aria-pressed="false">All</button></div></div>
+      <div class="chart" id="chart"><canvas aria-label="Market cap chart"></canvas><div class="tip"></div></div>
+      <p class="note">Example data until launch.</p>
+    </div>
+    <div class="panel">
+      <div class="ptabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-p="trades">Trades</button><button type="button" role="tab" aria-selected="false" data-p="model">Model</button><button type="button" role="tab" aria-selected="false" data-p="holders">Holders</button></div>
+      <div data-pane="trades"><ul class="feed" id="feed"></ul></div>
+      <div data-pane="model" hidden><dl class="specs">
+        <dt>Format</dt><dd>GLB (glTF 2.0)</dd><dt>Triangles</dt><dd id="sTri">—</dd><dt>File size</dt><dd id="sKb">—</dd>
+        <dt>Stored on</dt><dd id="sStore">—</dd><dt>ID</dt><dd id="sId">—</dd><dt>Level</dt><dd id="sLv">—</dd></dl>
+        <p class="note" style="margin-top:14px">IDs are examples until launch.</p></div>
+      <div data-pane="holders" hidden><ul class="hold" id="hold"></ul></div>
+    </div>
+  </section>
+</div>
+</main>
+<script type="module" src="../assets/app.js"></script>
+</body>
+</html>

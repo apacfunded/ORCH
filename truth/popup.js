@@ -2,7 +2,7 @@ import { toRaw, fromRaw, ATA_RENT_LAMPORTS } from './lib/solana.js';
 import { isAddress } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
 import { mintKeypairFromSecret } from './lib/keys.js?v=2';
-import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=4';
+import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=5';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
 const WEB_COIN_KEY = 'truthweb.coin';
@@ -2080,10 +2080,11 @@ function drawCoinChart() {
   const el = document.getElementById('cdChart'), cd = coin.data?.cd;
   if (!el || !cd) return;
   // Every trade's market cap (exact, from the curve or pool in that transaction) plus Truth's own 3-second
-  // samples. After graduation the samples come from a price API that lags, so once trades are in, they lead.
+  // samples. Once trades are in they lead (the price only moves on a trade, and after graduation the samples
+  // come from a price API that lags); the samples fill in the time before the first trade loaded.
   const tp = ct.mint === cd.mint ? ct.list.filter(t => t.mc != null).map(t => [t.at, t.mc, cd.solUsd ? t.mc * cd.solUsd : null]) : [];
   let base = coin.data.pts || [];
-  if (cd.migrated && tp.length) { const t0 = Math.min(...tp.map(p => p[0])); base = base.filter(p => p[0] < t0); }
+  if (tp.length) { const t0 = Math.min(...tp.map(p => p[0])); base = base.filter(p => p[0] < t0); }
   const pts = tp.length ? [...base, ...tp].sort((a, b) => a[0] - b[0]) : base;
   const usd = pts.length > 0 && pts.every(p => p[2] != null), val = (p) => usd ? p[2] : p[1];
   const step = coin.cs, cs = [];

@@ -2,7 +2,7 @@
 // button. Adding a coin never buys it. Runs on Truth's engine (../truth/background.js) and reads the same
 // encrypted vault, so the wallets you already have in Truth are here after one unlock.
 import { isAddress } from '../truth/lib/base58.js';
-import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=4';
+import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=5';
 
 const send = (m) => new Promise((res, rej) => chrome.runtime.sendMessage(m, r => r?.ok ? res(r.result) : rej(new Error(r?.error || 'No response from the engine'))));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

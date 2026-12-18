@@ -1,4 +1,4 @@
-/* Mesh — shared 3D engine.
+/* Polly — shared 3D engine.
    One WebGL canvas fixed over the page; every [View] draws into its own element's rectangle (scissor),
    so the coins grid can show dozens of live models without dozens of WebGL contexts. */
 import * as THREE from 'three';
@@ -354,7 +354,7 @@ function coinTexture(s) {
     x.drawImage(im, 256 - im.width * r / 2, 256 - im.height * r / 2, im.width * r, im.height * r); x.restore();
   } else {
     x.fillStyle = 'rgba(255,255,255,.92)'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    const t = ('$' + (s.ticker || 'MESH')).slice(0, 9);
+    const t = ('$' + (s.ticker || 'POLLY')).slice(0, 9);
     x.font = `600 ${Math.min(150, 900 / t.length)}px Sora, sans-serif`; x.fillText(t, 256, 262);
   }
   x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 10; x.beginPath(); x.arc(256, 256, 226, 0, Math.PI * 2); x.stroke();

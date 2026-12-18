@@ -1,5 +1,5 @@
-import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=3';
-import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=3';
+import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=4';
+import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=4';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -7,8 +7,8 @@ const BASE = document.body.dataset.base || './';
 const PAGE = document.body.dataset.page;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('mesh.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('mesh.' + k, JSON.stringify(v)); } catch (e) { } }
+  get(k, d) { try { const v = localStorage.getItem('polly.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('polly.' + k, JSON.stringify(v)); } catch (e) { } }
 };
 const GL = glReady();
 
@@ -18,17 +18,17 @@ document.body.insertAdjacentHTML('afterbegin', `
 <div class="bgfx" aria-hidden="true"><div class="glow"></div><div class="grid"></div><div class="vig"></div></div>
 <a class="sr" href="#main">Skip to content</a>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="${BASE}"><img src="${BASE}assets/logo.png" alt="" width="34" height="34"><span>Mesh</span></a>
+  <a class="logo" href="${BASE}"><img src="${BASE}assets/logo.png" alt="" width="34" height="34"><span>Polly</span></a>
   <nav class="nav" id="nav" aria-label="Main"><span class="pill" aria-hidden="true"></span>${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}"${k === PAGE ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-  <div class="hdr-r"><a class="tick" href="${BASE}coin/?c=MESH"><b>$MESH</b><span id="tkMc">$412K</span><em id="tkCh">+18.4%</em></a>
+  <div class="hdr-r"><a class="tick" href="${BASE}coin/?c=POLLY"><b>$POLLY</b><span id="tkMc">$412K</span><em id="tkCh">+18.4%</em></a>
   <a class="btn btn-p btn-s" href="${BASE}launch/">Launch a coin</a>
   <button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span></button></div>
 </div><div class="bar"></div></header>`);
 document.body.insertAdjacentHTML('beforeend', `
 <footer class="ftr"><div class="wrap">
-  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/logo.png" alt="" width="34" height="34"><span>Mesh</span></a>
+  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/logo.png" alt="" width="34" height="34"><span>Polly</span></a>
   <div class="ftr-links">${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}">${t}</a>`).join('')}</div></div>
-  <div class="wordmark" aria-hidden="true">MESH</div>
+  <div class="wordmark" aria-hidden="true">POLLY</div>
   <div class="ftr-b"><p class="note">Example data until launch. Nothing here is financial advice.</p><p class="note">3D models on chain · Solana</p></div>
 </div></footer><div class="toast" role="status" aria-live="polite"></div>`);
 
@@ -99,7 +99,7 @@ function model(c, level) {
   const l = level ?? levelFor(c.mc);
   return build(c, l);
 }
-/* attach a model to a view; MESH gets the real GLB mascot once it loads */
+/* attach a model to a view; POLLY gets the real GLB mascot once it loads */
 function show(view, c, level) {
   view.set(model(c, level));
   if (c.shape === 'mascot' && (level ?? levelFor(c.mc)) >= 2) mascot().then(m => { if (view.coin === c && (view.level ?? 2) >= 2) { const k = m.clone(true); k.userData.shared = true; view.set(k); } }).catch(() => { });
@@ -209,7 +209,7 @@ const pages = {
       const styles = ['glass', 'chrome', 'clay'];
       let tmr;
       const go = () => {
-        const tk = (tIn.value || 'MESH').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'MESH';
+        const tk = (tIn.value || 'POLLY').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'POLLY';
         const h = hash(tk);
         const spec = { name: tk, ticker: tk, shape, color: pal[h % pal.length], style: styles[(h >> 3) % 3] };
         const obj = build(spec, 2); const st = stats(obj);
@@ -307,7 +307,7 @@ const pages = {
     const qs = new URLSearchParams(location.search).get('c');
     const mine = store.get('mine', []);
     const c = find(qs) || mine.find(m => m.ticker === (qs || '').toUpperCase()) || COINS[0];
-    document.title = `${c.name} ($${c.ticker}) · Mesh`;
+    document.title = `${c.name} ($${c.ticker}) · Polly`;
     const L = levelFor(c.mc), supply = 1e9, price = c.mc / supply;
     $('#cName').textContent = c.name; $('#cTk').textContent = `$${c.ticker} · by ${c.dev || 'you'} · ${c.age || 'just now'}`;
     $('#cDesc').textContent = c.desc || '';
@@ -554,7 +554,7 @@ const pages = {
   },
 
   mint() {
-    /* Mesh Genesis: 1,111 deterministic 3D NFTs, each redeemable for $MESH */
+    /* Polly Genesis: 1,111 deterministic 3D NFTs, each redeemable for $POLLY */
     const RAR = [
       { n: 'Common', p: 0.65, amt: 250000, styles: ['clay'] },
       { n: 'Uncommon', p: 0.25, amt: 500000, styles: ['glass'] },
@@ -562,13 +562,13 @@ const pages = {
       { n: 'Legend', p: 0.01, amt: 5000000, styles: ['gold'] }
     ];
     const COLORS = [['Mint', '#3fe0c0'], ['Ice', '#9fd8ff'], ['Bubblegum', '#ff7ab8'], ['Sun', '#ffd23f'], ['Violet', '#a78bff'], ['Lime', '#b6f23a'], ['Ember', '#ff7a3d'], ['Pearl', '#e8eef3']];
-    const BODIES = [['Mesh', 'mascot'], ['Blob', 'blob'], ['Cat', 'cat'], ['Frog', 'frog'], ['Ghost', 'ghost'], ['Duck', 'duck']];
+    const BODIES = [['Polly', 'mascot'], ['Blob', 'blob'], ['Cat', 'cat'], ['Frog', 'frog'], ['Ghost', 'ghost'], ['Duck', 'duck']];
     const nft = id => {
       const R = rng('genesis' + id); const x = R();
       let acc = 0, r = RAR[0]; for (const q of RAR) { acc += q.p; if (x < acc) { r = q; break; } }
       const [cn, col] = COLORS[Math.floor(R() * COLORS.length)], [bn, shape] = BODIES[Math.floor(R() * BODIES.length)];
       return { id, rar: r.n, amt: r.amt, color: cn, body: bn, finish: r.n === 'Legend' ? 'Gold' : r.styles[0][0].toUpperCase() + r.styles[0].slice(1),
-        spec: { shape, color: col, style: r.styles[0], ticker: 'MESH', seed: id }, level: r.n === 'Legend' ? 3 : 2 };
+        spec: { shape, color: col, style: r.styles[0], ticker: 'POLLY', seed: id }, level: r.n === 'Legend' ? 3 : 2 };
     };
     const fmtM = v => v >= 1e6 ? (v / 1e6).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'M' : (v / 1e3) + 'K';
     const label = n => `#${String(n.id).padStart(4, '0')}`;
@@ -589,7 +589,7 @@ const pages = {
       $('#rvNum').textContent = label(n);
       const b = $('#rvRar'); b.textContent = n.rar; b.className = 'badge r-' + n.rar;
       $('#rvTraits').innerHTML = `<dt>Body</dt><dd>${n.body}</dd><dt>Finish</dt><dd>${n.finish}</dd><dt>Color</dt><dd>${n.color}</dd>`;
-      $('#rvAmt').textContent = fmtM(n.amt) + ' $MESH';
+      $('#rvAmt').textContent = fmtM(n.amt) + ' $POLLY';
       rev.className = 'reveal in r-' + n.rar;
     };
     const wait = ms => new Promise(r => setTimeout(r, RM ? 0 : ms));
@@ -618,13 +618,13 @@ const pages = {
     tickR(); setInterval(tickR, 2200);
 
     /* rarity cards */
-    $('#rarities').innerHTML = RAR.map((r, i) => `<article class="rcard rv d${i} r-${r.n}"><div class="v"></div><div class="b"><span class="badge r-${r.n}">${r.n} · ${Math.round(r.p * 100) || 1}%</span><b>${fmtM(r.amt)} $MESH</b><span>${r.n === 'Legend' ? 'Gold body + halo' : r.styles[0] + ' body'}</span></div></article>`).join('');
+    $('#rarities').innerHTML = RAR.map((r, i) => `<article class="rcard rv d${i} r-${r.n}"><div class="v"></div><div class="b"><span class="badge r-${r.n}">${r.n} · ${Math.round(r.p * 100) || 1}%</span><b>${fmtM(r.amt)} $POLLY</b><span>${r.n === 'Legend' ? 'Gold body + halo' : r.styles[0] + ' body'}</span></div></article>`).join('');
     $$('#rarities .rcard').forEach((el, i) => { if (!GL) return; const v = new View($('.v', el), { spin: 0.5, size: 2, dist: 4.6, drag: true }); put(v, { shape: 'mascot', color: ['#e8eef3', '#3fe0c0', '#a78bff', '#f3c35a'][i], style: RAR[i].styles[0] }, i === 3 ? 3 : 2); });
 
     /* redeem */
     let sel = null, rdv = null, total = store.get('genesisRedeemed', 0);
     const rdStage = $('.rd-stage .v');
-    $('#rdTotal').textContent = total.toLocaleString('en-US') + ' $MESH';
+    $('#rdTotal').textContent = total.toLocaleString('en-US') + ' $POLLY';
     function renderMine() {
       const ids = mine(); const box = $('#mine');
       box.innerHTML = ids.map(id => { const n = nft(id); return `<button class="nft" type="button" data-id="${id}" aria-pressed="false"><div class="v"></div><div class="f"><span>${label(n)}</span><span class="badge r-${n.rar}" style="padding:3px 6px">${n.rar}</span></div></button>`; }).join('');
@@ -638,15 +638,15 @@ const pages = {
     }
     function pick(n, b) {
       sel = n; $$('#mine .nft').forEach(x => x.setAttribute('aria-pressed', x === b));
-      $('#rdEmpty').hidden = true; $('#rdBtn').disabled = false; $('#rdAmt').textContent = fmtM(n.amt) + ' $MESH';
+      $('#rdEmpty').hidden = true; $('#rdBtn').disabled = false; $('#rdAmt').textContent = fmtM(n.amt) + ' $POLLY';
       if (GL) { if (!rdv) rdv = new View(rdStage, { spin: 0.4, size: 2, dist: 4.6 }); put(rdv, n.spec, n.level); rdv.vel = 5; }
     }
     $('#rdBtn').addEventListener('click', async () => {
       if (!sel) return; $('#rdBtn').disabled = true;
       for (let l = sel.level - 1; l >= 0; l--) { if (rdv) { put(rdv, sel.spec, l); rdv.vel = 10; } await wait(450); }
       if (rdv) rdv.set(null);
-      total += sel.amt; store.set('genesisRedeemed', total); $('#rdTotal').textContent = total.toLocaleString('en-US') + ' $MESH';
-      toast(`Burned ${label(sel)} · +${fmtM(sel.amt)} $MESH (demo)`);
+      total += sel.amt; store.set('genesisRedeemed', total); $('#rdTotal').textContent = total.toLocaleString('en-US') + ' $POLLY';
+      toast(`Burned ${label(sel)} · +${fmtM(sel.amt)} $POLLY (demo)`);
       store.set('genesis', mine().filter(id => id !== sel.id)); sel = null; renderMine(); renderHolders();
     });
     renderMine();
@@ -664,7 +664,7 @@ const pages = {
     };
     function renderHolders() {
       const list = holdersData(), tot = list.reduce((a, h) => a + h.n, 0), totV = list.reduce((a, h) => a + h.val, 0);
-      $('#hCount').textContent = list.length; $('#hMinted').textContent = minted.toLocaleString('en-US'); $('#hValue').textContent = fmtM(totV) + ' $MESH';
+      $('#hCount').textContent = list.length; $('#hMinted').textContent = minted.toLocaleString('en-US'); $('#hValue').textContent = fmtM(totV) + ' $POLLY';
       $('#hBody').innerHTML = list.slice(0, 50).map((h, i) => `<tr class="${h.you ? 'you' : ''}"><td>${i + 1}</td><td>${h.name}</td><td>${h.n}</td><td><span class="badge r-${h.best}" style="padding:3px 7px">${h.best}</span></td><td>${fmtM(h.val)}</td><td class="hide-s"><span class="sh"><i style="width:${Math.max(3, h.n / tot * 100 * 4).toFixed(1)}%"></i></span></td></tr>`).join('');
     }
     const feedRow = (n, fresh) => `<li class="${fresh ? 'new' : ''}"><span class="w">${wname(Math.floor(Math.random() * 400))} minted ${label(n)}</span><span class="badge r-${n.rar}" style="padding:3px 7px">${n.rar}</span><span class="t">${fresh ? 'now' : Math.floor(Math.random() * 50 + 1) + 'm'}</span></li>`;
@@ -693,7 +693,7 @@ const pages = {
   }
 };
 
-/* MESH ticker in the header breathes */
+/* POLLY ticker in the header breathes */
 setInterval(() => { const c = COINS[0]; c.mc = Math.round(c.mc * (1 + (Math.random() - 0.45) * 0.01)); $('#tkMc').textContent = usd(c.mc); }, 3000);
 
 (pages[PAGE] || (() => { }))();

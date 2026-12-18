@@ -1,6 +1,6 @@
 /* Example data until launch. Every coin here is a demo. */
 export const COINS = [
-  { name: 'Mesh', ticker: 'MESH', shape: 'mascot', color: '#8af2dc', style: 'glass', mc: 412000, ch: 18.4, vol: 96000, holders: 2140, age: '3d', store: 'Bitcoin', dev: 'mesh.sol', desc: 'The platform coin. Fees buy it back.' },
+  { name: 'Polly', ticker: 'POLLY', shape: 'mascot', color: '#8af2dc', style: 'glass', mc: 412000, ch: 18.4, vol: 96000, holders: 2140, age: '3d', store: 'Bitcoin', dev: 'polly.sol', desc: 'The platform coin. Fees buy it back.' },
   { name: 'Polycat', ticker: 'POLY', shape: 'cat', color: '#c9d3db', style: 'chrome', mc: 268000, ch: 42.1, vol: 71000, holders: 1288, age: '9h', store: 'Bitcoin', dev: '7Kp…a1Q', desc: 'A chrome cat with 4,000 faces.' },
   { name: 'Frogtron', ticker: 'FROGT', shape: 'frog', color: '#4fdc7a', style: 'glass', mc: 183000, ch: 12.7, vol: 52000, holders: 960, age: '1d', store: 'Arweave', dev: 'Fr0…g9x', desc: 'Glass frog. Very ribbit.' },
   { name: 'Boo', ticker: 'BOO3D', shape: 'ghost', color: '#eef2ff', style: 'glass', mc: 121000, ch: -6.2, vol: 30000, holders: 702, age: '2d', store: 'Arweave', dev: 'Bo0…2mm', desc: 'A ghost you can actually hold.' },

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Portfolio — Surge</title>
+<meta name="description" content="Your Hyperliquid account at a glance.">
+<meta name="theme-color" content="#08080a">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/core.css?v=1">
+<style>
+.wrap{max-width:1200px;margin:0 auto;padding:36px 22px 80px}
+h1{font-size:clamp(34px,5vw,56px);font-weight:600;letter-spacing:-.04em;line-height:1}
+h1 span{color:var(--ac)}
+.lookup{display:flex;gap:8px;margin:26px 0 30px;flex-wrap:wrap}
+.lookup .in{flex:1;min-width:240px;display:flex;align-items:center;height:52px;padding:0 16px;background:var(--s1);border:1px solid var(--line2);border-radius:13px}
+.lookup .in:focus-within{border-color:var(--ac)}
+.lookup input{flex:1;background:none;border:0;outline:0;font-family:var(--m);font-size:15px}
+.lookup .btn{height:52px}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-bottom:10px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.eq span{font-size:13px;color:var(--mu)}
+.eq b{display:block;font-family:var(--m);font-size:clamp(36px,5vw,54px);font-weight:500;letter-spacing:-.03em;line-height:1.1;margin:6px 0 4px}
+.eq .d{font-family:var(--m);font-size:14px}
+.rng{display:flex;gap:4px;margin:16px 0 4px}
+.rng button{height:32px;padding:0 12px;border-radius:8px;font-size:13px;color:var(--mu);font-family:var(--m)}
+.rng button.on{background:var(--s3);color:var(--tx)}
+#eqc{height:220px;margin:0 -8px -8px}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mini span{font-size:12px;color:var(--mu)}
+.mini b{display:block;font-family:var(--m);font-size:22px;font-weight:500;margin-top:4px}
+.donut{display:flex;align-items:center;gap:18px}
+.donut svg{width:110px;height:110px;flex:none}
+.donut ul{list-style:none;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.donut li{display:flex;align-items:center;gap:8px}
+.donut li i{width:10px;height:10px;border-radius:3px}
+.donut li b{font-family:var(--m);font-weight:500;margin-left:auto;padding-left:10px}
+.sec{margin-top:10px}
+.sec h2{font-size:16px;font-weight:600;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.sec h2 a{font-size:13px;font-weight:500;color:var(--ac2)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:400;color:var(--mu2);font-size:12px;padding:8px 10px;white-space:nowrap}
+td{padding:12px 10px;border-top:1px solid var(--line);font-family:var(--m);white-space:nowrap}
+td.c{font-family:var(--f);font-weight:600}
+.tag{font-size:11px;padding:2px 6px;border-radius:5px;margin-left:6px;font-family:var(--m);font-weight:400}
+.tag.l{background:var(--ups);color:var(--up)}.tag.s{background:var(--dns);color:var(--dn)}
+.ov{overflow-x:auto}
+.empty{text-align:center;padding:50px 20px;color:var(--mu)}
+.empty b{display:block;color:var(--tx);font-size:16px;margin-bottom:6px;font-weight:500}
+.blank{text-align:center;padding:70px 20px 40px}
+.blank .orb{width:120px;height:120px;margin:0 auto 26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb47a,#ff5a1f 45%,#3a1200 80%);box-shadow:0 0 80px rgba(255,106,43,.35);animation:fl 5s ease-in-out infinite}
+@keyframes fl{50%{transform:translateY(-10px) scale(1.03)}}
+.blank h2{font-size:24px;font-weight:600;letter-spacing:-.02em}
+.blank p{color:var(--mu);margin:8px 0 20px}
+.hide{display:none}
+@media (max-width:860px){ .hero{grid-template-columns:1fr} .wrap{padding:24px 12px 60px} }
+</style>
+</head>
+<body data-page="portfolio">
+<header id="nav"></header>
+<main class="wrap">
+  <h1 class="rv">Your <span>book.</span></h1>
+  <form class="lookup rv" id="lk">
+    <label class="in"><input id="addr" placeholder="Paste any Hyperliquid wallet (0x…)" autocomplete="off" spellcheck="false" aria-label="Wallet address"></label>
+    <button class="btn gh" type="submit">View wallet</button>
+    <button class="btn pri" type="button" id="useMine">Use my wallet</button>
+  </form>
+
+  <section id="blank" class="blank rv">
+    <div class="orb"></div>
+    <h2>See any account, live.</h2>
+    <p>Equity, PnL, open positions and recent trades.</p>
+  </section>
+
+  <section id="dash" class="hide">
+    <div class="hero">
+      <div class="card eq">
+        <span>Account value</span><b id="eV">—</b><span class="d" id="eD">—</span>
+        <div class="rng" id="rng"><button data-r="day">24H</button><button data-r="week" class="on">7D</button><button data-r="month">30D</button><button data-r="allTime">All</button></div>
+        <div id="eqc"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="grid4">
+          <div class="card mini"><span>Unrealized PnL</span><b id="mU">—</b></div>
+          <div class="card mini"><span>Margin used</span><b id="mM">—</b></div>
+          <div class="card mini"><span>Withdrawable</span><b id="mW">—</b></div>
+          <div class="card mini"><span>Volume (range)</span><b id="mV">—</b></div>
+        </div>
+        <div class="card donut" style="flex:1"><svg viewBox="0 0 42 42" id="dn"></svg><ul id="dl"></ul></div>
+      </div>
+    </div>
+    <div class="card sec"><h2>Open positions <a id="tradeLk" href="/surge/trade/">Open terminal →</a></h2><div class="ov" id="pos"></div></div>
+    <div class="card sec"><h2>Recent trades</h2><div class="ov" id="fills"></div></div>
+  </section>
+</main>
+<footer class="foot"><div class="word">surge</div><div class="row"><span>Account data from Hyperliquid</span><span><a href="/surge/">Home</a> · <a href="/surge/trade/">Trade</a> · <a href="/surge/markets/">Markets</a></span></div></footer>
+
+<script src="../assets/core.js?v=1"></script>
+<script src="../assets/lwc.js"></script>
+<script>
+(function(){
+"use strict";
+var $ = SG.$, $$ = SG.$$, user = null, pf = null, rng = "week", chart, ser, mids = {}, pos = [], timer;
+var COLS = ["#ff6a2b","#22e3a0","#8b7bff","#ffcf5c","#4cc3ff","#ff4566","#9a96a3"];
+
+function valid(a){ return /^0x[0-9a-fA-F]{40}$/.test(a); }
+function go(a){
+  if (!valid(a)) { SG.toast("Check the address", "It should start with 0x and be 42 characters."); return; }
+  user = a.toLowerCase(); history.replaceState(null, "", "?u=" + user);
+  $("#addr").value = user; $("#blank").classList.add("hide"); $("#dash").classList.remove("hide");
+  if (!chart) initChart();
+  load();
+}
+function initChart(){
+  var LW = window.LightweightCharts;
+  chart = LW.createChart($("#eqc"), { autoSize: true, layout: { background: { type: "solid", color: "transparent" }, textColor: "#66636e", fontFamily: "Geist Mono, monospace", fontSize: 11 },
+    grid: { vertLines: { visible: false }, horzLines: { color: "#15151a" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false, timeVisible: true },
+    crosshair: { vertLine: { color: "#3a3a46", labelBackgroundColor: "#26262e" }, horzLine: { color: "#3a3a46", labelBackgroundColor: "#26262e" } }, handleScroll: false, handleScale: false });
+  ser = chart.addSeries(LW.AreaSeries, { lineColor: "#ff6a2b", topColor: "rgba(255,106,43,.32)", bottomColor: "rgba(255,106,43,0)", lineWidth: 2, priceFormat: { type: "price", precision: 2, minMove: .01 } });
+}
+function load(){
+  clearTimeout(timer); var u = user;
+  Promise.all([SG.info({ type: "clearinghouseState", user: u }), SG.info({ type: "portfolio", user: u }).catch(function(){ return null; }), SG.info({ type: "userFills", user: u })]).then(function(r){
+    if (u !== user) return;
+    var ch = r[0], ms = ch.marginSummary;
+    pf = {}; (r[1] || []).forEach(function(p){ pf[p[0]] = p[1]; });
+    pos = (ch.assetPositions || []).map(function(p){ p = p.position; return { coin: p.coin, szi: +p.szi, entry: +p.entryPx, liq: +p.liquidationPx || 0, lev: p.leverage && p.leverage.value, margin: +p.marginUsed, val: +p.positionValue, upnl: +p.unrealizedPnl }; }).filter(function(p){ return p.szi; });
+    $("#eV").textContent = SG.usd(+ms.accountValue);
+    $("#mM").textContent = SG.usd(+ms.totalMarginUsed); $("#mW").textContent = SG.usd(+ch.withdrawable);
+    renderRange(); renderPos(); renderFills(r[2] || []); donut();
+  }).catch(function(){ SG.toast("Couldn't load that wallet", "Hyperliquid didn't answer. Trying again shortly.", "err"); }).then(function(){ timer = setTimeout(load, 10000); });
+}
+function renderRange(){
+  var d = pf && pf[rng];
+  if (!d || !d.accountValueHistory || !d.accountValueHistory.length) { ser.setData([]); $("#eD").textContent = "No history in this range"; $("#mV").textContent = "—"; return; }
+  var pts = d.accountValueHistory.map(function(x){ return { time: Math.floor(x[0] / 1000), value: +x[1] }; }), seen = {};
+  pts = pts.filter(function(p){ if (seen[p.time]) return false; seen[p.time] = 1; return true; });
+  ser.setData(pts); chart.timeScale().fitContent();
+  var pnl = d.pnlHistory && d.pnlHistory.length ? +d.pnlHistory[d.pnlHistory.length - 1][1] : 0, start = pts[0].value || 0;
+  $("#eD").innerHTML = '<span class="' + SG.cls(pnl) + '">' + SG.usd(pnl) + (start ? " (" + SG.pct(pnl / start * 100) + ")" : "") + '</span> <span class="mu">PnL this range</span>';
+  var col = pnl >= 0 ? ["#22e3a0","rgba(34,227,160,.28)"] : ["#ff4566","rgba(255,69,102,.28)"];
+  ser.applyOptions({ lineColor: col[0], topColor: col[1], bottomColor: "rgba(0,0,0,0)" });
+  $("#mV").textContent = SG.big(+d.vlm || 0);
+}
+function lp(p){ var m = mids[p.coin] || p.entry; return (m - p.entry) * p.szi; }
+function renderPos(){
+  var up = pos.reduce(function(a, p){ return a + lp(p); }, 0);
+  $("#mU").textContent = SG.usd(up); $("#mU").className = SG.cls(up);
+  if (!pos.length) { $("#pos").innerHTML = '<div class="empty"><b>No open positions</b>This wallet is flat right now.</div>'; return; }
+  $("#pos").innerHTML = "<table><thead><tr><th>Market</th><th>Size</th><th>Value</th><th>Entry</th><th>Mark</th><th>PnL</th><th>Liq.</th></tr></thead><tbody>" + pos.map(function(p){
+    var m = mids[p.coin] || p.entry, pnl = lp(p), L = p.szi > 0, roe = p.margin ? pnl / p.margin * 100 : 0;
+    return '<tr><td class="c"><a href="/surge/trade/?coin=' + encodeURIComponent(p.coin) + '">' + SG.coinName(p.coin) + '</a><span class="tag ' + (L ? "l" : "s") + '">' + (L ? "Long" : "Short") + " " + p.lev + "x</span></td><td>" + Math.abs(p.szi) + "</td><td>" + SG.usd(Math.abs(p.szi) * m) + "</td><td>" + SG.px(p.entry) + "</td><td>" + SG.px(m) + '</td><td class="' + SG.cls(pnl) + '">' + SG.usd(pnl) + " (" + SG.pct(roe, 1) + ")</td><td>" + (p.liq ? SG.px(p.liq) : "—") + "</td></tr>";
+  }).join("") + "</tbody></table>";
+}
+function renderFills(f){
+  if (!f.length) { $("#fills").innerHTML = '<div class="empty"><b>No trades yet</b>Fills show up here after the first trade.</div>'; return; }
+  $("#fills").innerHTML = "<table><thead><tr><th>Time</th><th>Market</th><th>Direction</th><th>Price</th><th>Size</th><th>Closed PnL</th></tr></thead><tbody>" + f.slice(0, 25).map(function(x){
+    var cp = +x.closedPnl;
+    return "<tr><td>" + new Date(x.time).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) + '</td><td class="c">' + SG.coinName(x.coin) + '</td><td class="' + (x.side === "B" ? "up" : "dn") + '">' + (x.dir || (x.side === "B" ? "Buy" : "Sell")) + "</td><td>" + SG.px(+x.px) + "</td><td>" + x.sz + '</td><td class="' + (cp ? SG.cls(cp) : "mu") + '">' + (cp ? SG.usd(cp) : "—") + "</td></tr>";
+  }).join("") + "</tbody></table>";
+}
+function donut(){
+  var t = pos.reduce(function(a, p){ return a + Math.abs(p.val); }, 0), svg = $("#dn"), ul = $("#dl");
+  if (!t) { svg.innerHTML = '<circle cx="21" cy="21" r="15.9" fill="none" stroke="#1c1c22" stroke-width="5"/>'; ul.innerHTML = '<li class="mu">No exposure</li>'; return; }
+  var s = pos.slice().sort(function(a, b){ return Math.abs(b.val) - Math.abs(a.val); }), top = s.slice(0, 6), rest = s.slice(6).reduce(function(a, p){ return a + Math.abs(p.val); }, 0);
+  var parts = top.map(function(p){ return { n: SG.coinName(p.coin), v: Math.abs(p.val) }; }); if (rest) parts.push({ n: "Other", v: rest });
+  var off = 25, h = '<circle cx="21" cy="21" r="15.9" fill="none" stroke="#1c1c22" stroke-width="5"/>';
+  parts.forEach(function(p, i){ var pc = p.v / t * 100; h += '<circle cx="21" cy="21" r="15.9" fill="none" stroke="' + COLS[i] + '" stroke-width="5" stroke-dasharray="' + pc + " " + (100 - pc) + '" stroke-dashoffset="' + off + '"/>'; off -= pc; });
+  svg.innerHTML = h;
+  ul.innerHTML = parts.map(function(p, i){ return '<li><i style="background:' + COLS[i] + '"></i>' + p.n + "<b>" + (p.v / t * 100).toFixed(0) + "%</b></li>"; }).join("");
+}
+
+document.addEventListener("DOMContentLoaded", function(){
+  $("#lk").onsubmit = function(e){ e.preventDefault(); go($("#addr").value.trim()); };
+  $("#useMine").onclick = function(){
+    var eth = (window.phantom && window.phantom.ethereum) || window.ethereum;
+    if (!eth) { SG.toast("No wallet found", "Install Phantom or MetaMask, or paste an address."); return; }
+    eth.request({ method: "eth_requestAccounts" }).then(function(a){ go(a[0]); }).catch(function(){ SG.toast("Wallet request cancelled", "Paste an address instead."); });
+  };
+  $$("#rng button").forEach(function(b){ b.onclick = function(){ rng = b.dataset.r; $$("#rng button").forEach(function(x){ x.classList.toggle("on", x === b); }); renderRange(); }; });
+  SG.subscribe({ type: "allMids" }, function(d){ var m = d.mids || d; for (var k in m) mids[k] = +m[k]; if (pos.length) renderPos(); });
+  var u = new URLSearchParams(location.search).get("u"); if (u) go(u);
+});
+})();
+</script>
+</body>
+</html>

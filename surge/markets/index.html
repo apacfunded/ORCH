@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Markets — Surge</title>
+<meta name="description" content="Every Hyperliquid perp, live.">
+<meta name="theme-color" content="#08080a">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/core.css?v=1">
+<style>
+.wrap{max-width:1320px;margin:0 auto;padding:36px 22px 80px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:26px}
+h1{font-size:clamp(34px,5vw,56px);font-weight:600;letter-spacing:-.04em;line-height:1}
+h1 span{color:var(--ac)}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:22px}
+.k{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.k span{font-size:12px;color:var(--mu)}
+.k b{display:block;font-family:var(--m);font-weight:500;font-size:24px;margin-top:4px;letter-spacing:-.02em}
+.k small{font-family:var(--m);font-size:12px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.srch{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;background:var(--s1);border:1px solid var(--line2);border-radius:12px;flex:1;min-width:200px;max-width:340px}
+.srch:focus-within{border-color:var(--ac)}
+.srch svg{width:16px;height:16px;color:var(--mu)}
+.srch input{flex:1;background:none;border:0;outline:0}
+.seg{display:flex;background:var(--s1);border:1px solid var(--line);border-radius:11px;padding:3px;overflow-x:auto}
+.seg button{height:36px;padding:0 13px;border-radius:8px;font-size:13px;color:var(--mu);white-space:nowrap}
+.seg button.on{background:var(--s3);color:var(--tx)}
+.bar .sp{flex:1}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{text-align:right;font-weight:400;font-size:12px;color:var(--mu2);padding:12px 16px;cursor:pointer;user-select:none;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,th:nth-child(2){text-align:left}
+th.on{color:var(--tx)}
+th.on:after{content:" ↓";color:var(--ac)}
+th.on.asc:after{content:" ↑"}
+td{padding:0 16px;height:58px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--m);font-size:13px;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer;transition:background .15s}
+tbody tr:hover{background:var(--s2)}
+td:first-child{text-align:left;width:40px;color:var(--mu2)}
+td.n{text-align:left;font-family:var(--f);font-weight:600;font-size:14px}
+td.n div{display:flex;align-items:center;gap:10px}
+td.n .chip{font-weight:400}
+td .spk{width:110px;height:32px;display:inline-block;vertical-align:middle}
+td .go{opacity:0;height:34px;padding:0 14px;border-radius:9px;background:var(--ac);color:#140700;font-family:var(--f);font-weight:600;font-size:12px;transition:opacity .2s}
+tbody tr:hover .go{opacity:1}
+.fl-up{animation:fu .7s}.fl-dn{animation:fd .7s}
+@keyframes fu{from{background:var(--ups)}}@keyframes fd{from{background:var(--dns)}}
+.heat{position:relative;height:640px;border-radius:var(--r);overflow:hidden;background:var(--s1);border:1px solid var(--line)}
+.tile{position:absolute;padding:10px;overflow:hidden;border:1px solid var(--bg);display:flex;flex-direction:column;justify-content:space-between;transition:filter .2s,transform .2s;cursor:pointer}
+.tile:hover{filter:brightness(1.25);z-index:2}
+.tile b{font-weight:600;letter-spacing:-.02em;line-height:1}
+.tile span{font-family:var(--m);opacity:.9}
+.leg{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mu);margin-top:10px;justify-content:flex-end}
+.leg i{width:160px;height:8px;border-radius:4px;background:linear-gradient(90deg,#8a1530,#2a2a31,#0b7f59)}
+.hide{display:none}
+@media (max-width:900px){
+  .kp{grid-template-columns:1fr 1fr}
+  .c-oi,.c-fund,.c-spk,.c-go{display:none}
+  td{padding:0 10px}th{padding:12px 10px}
+  .heat{height:520px}
+}
+@media (max-width:520px){ .c-vol{display:none} .wrap{padding:24px 12px 60px} .k b{font-size:19px} }
+</style>
+</head>
+<body data-page="markets">
+<header id="nav"></header>
+<main class="wrap">
+  <div class="top rv">
+    <h1>Every market.<br><span>Live.</span></h1>
+    <div class="mu" id="count" style="font-family:var(--m);font-size:13px">Loading markets…</div>
+  </div>
+  <div class="kp rv">
+    <div class="k"><span>24h volume</span><b id="kVol">—</b></div>
+    <div class="k"><span>Open interest</span><b id="kOi">—</b></div>
+    <div class="k"><span>Top gainer</span><b id="kG">—</b></div>
+    <div class="k"><span>Top loser</span><b id="kL">—</b></div>
+  </div>
+  <div class="bar rv">
+    <label class="srch"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg><input id="q" placeholder="Search markets" aria-label="Search markets"></label>
+    <div class="seg" id="grp"><button data-g="all" class="on">All</button><button data-g="maj">Majors</button><button data-g="meme">Memes</button><button data-g="gain">Gainers</button><button data-g="lose">Losers</button></div>
+    <div class="sp"></div>
+    <div class="seg" id="view"><button data-v="list" class="on">List</button><button data-v="heat">Heatmap</button></div>
+  </div>
+  <div class="card rv" id="listV">
+    <table>
+      <thead><tr><th data-s="rank">#</th><th data-s="coin">Market</th><th data-s="px">Price</th><th data-s="chg">24h</th><th data-s="vol" class="on c-vol">Volume</th><th data-s="oi" class="c-oi">Open interest</th><th data-s="funding" class="c-fund">Funding</th><th class="c-spk" style="cursor:default">24h chart</th><th class="c-go" style="cursor:default"></th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </div>
+  <div id="heatV" class="hide"><div class="heat" id="heat"></div><div class="leg">-10% <i></i> +10% · size = 24h volume</div></div>
+</main>
+<footer class="foot"><div class="word">surge</div><div class="row"><span>Market data from Hyperliquid</span><span><a href="/surge/">Home</a> · <a href="/surge/trade/">Trade</a> · <a href="/surge/portfolio/">Portfolio</a></span></div></footer>
+
+<script src="../assets/core.js?v=1"></script>
+<script>
+(function(){
+"use strict";
+var $ = SG.$, $$ = SG.$$;
+var L = [], mids = {}, sort = "vol", asc = false, grp = "all", view = "list", spk = {}, prevPx = {};
+
+function rows(){
+  var q = $("#q").value.trim().toLowerCase(), l = L.slice();
+  if (grp === "maj") l = l.filter(function(m){ return SG.MAJORS.indexOf(m.coin) > -1; });
+  if (grp === "meme") l = l.filter(function(m){ return SG.MEMES.indexOf(m.coin) > -1; });
+  if (q) l = l.filter(function(m){ return m.coin.toLowerCase().indexOf(q) > -1; });
+  var s = sort, a = asc;
+  if (grp === "gain") { s = "chg"; a = false; } if (grp === "lose") { s = "chg"; a = true; }
+  l.sort(function(x, y){
+    if (s === "coin") return a ? x.coin.localeCompare(y.coin) : y.coin.localeCompare(x.coin);
+    if (s === "rank") return a ? y.vol - x.vol : x.vol - y.vol;
+    var d = (y[s] || 0) - (x[s] || 0); return a ? -d : d;
+  });
+  return l;
+}
+function live(m){ var p = mids[m.coin] || m.px; m.px = p; m.chg = m.prev ? (p - m.prev) / m.prev * 100 : 0; return m; }
+function spark(c){
+  var d = spk[c]; if (!d || d.length < 2) return '<svg class="spk"></svg>';
+  var mn = Math.min.apply(0, d), mx = Math.max.apply(0, d), w = 110, h = 32, r = mx - mn || 1;
+  var pts = d.map(function(v, i){ return (i / (d.length - 1) * w).toFixed(1) + "," + (h - 3 - (v - mn) / r * (h - 6)).toFixed(1); }).join(" ");
+  var col = d[d.length - 1] >= d[0] ? "#22e3a0" : "#ff4566";
+  return '<svg class="spk" viewBox="0 0 110 32"><polyline points="' + pts + '" fill="none" stroke="' + col + '" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+}
+function render(){
+  if (view === "heat") return heat();
+  var l = rows(), rank = {};
+  L.slice().sort(function(a, b){ return b.vol - a.vol; }).forEach(function(m, i){ rank[m.coin] = i + 1; });
+  $("#tb").innerHTML = l.slice(0, 200).map(function(m){
+    live(m);
+    var fl = prevPx[m.coin] && prevPx[m.coin] !== m.px ? (m.px > prevPx[m.coin] ? " fl-up" : " fl-dn") : "";
+    prevPx[m.coin] = m.px;
+    return '<tr data-c="' + m.coin + '"><td>' + rank[m.coin] + '</td><td class="n"><div>' + SG.icon(m.coin) + SG.coinName(m.coin) + ' <span class="chip">' + m.maxLev + 'x</span></div></td><td class="' + fl + '">' + SG.px(m.px) + '</td><td class="' + SG.cls(m.chg) + '">' + SG.pct(m.chg) + '</td><td class="c-vol">' + SG.big(m.vol) + '</td><td class="c-oi">' + SG.big(m.oi) + '</td><td class="c-fund ' + SG.cls(m.funding) + '">' + (m.funding * 100).toFixed(4) + '%</td><td class="c-spk">' + spark(m.coin) + '</td><td class="c-go"><button class="go">Trade</button></td></tr>';
+  }).join("") || '<tr><td colspan="9" style="text-align:center;height:120px;font-family:var(--f);color:var(--mu)">No markets match that search.</td></tr>';
+  $$("th[data-s]").forEach(function(t){ t.classList.toggle("on", t.dataset.s === sort && grp !== "gain" && grp !== "lose"); t.classList.toggle("asc", asc); });
+}
+function kpis(){
+  var v = 0, oi = 0; L.forEach(function(m){ live(m); v += m.vol; oi += m.oi; });
+  $("#kVol").textContent = SG.big(v); $("#kOi").textContent = SG.big(oi);
+  var liq = L.filter(function(m){ return m.vol > 5e5; }).sort(function(a, b){ return b.chg - a.chg; });
+  if (liq.length) {
+    var g = liq[0], lo = liq[liq.length - 1];
+    $("#kG").innerHTML = SG.coinName(g.coin) + ' <small class="up">' + SG.pct(g.chg) + "</small>";
+    $("#kL").innerHTML = SG.coinName(lo.coin) + ' <small class="dn">' + SG.pct(lo.chg) + "</small>";
+  }
+  $("#count").textContent = L.length + " perps · updated live";
+}
+
+/* squarified treemap */
+function squarify(items, x, y, w, h, out){
+  if (!items.length) return;
+  var total = items.reduce(function(a, b){ return a + b.v; }, 0);
+  if (items.length === 1) { out.push({ m: items[0].m, x: x, y: y, w: w, h: h }); return; }
+  var short = Math.min(w, h), row = [], rs = 0, best = Infinity, i = 0;
+  function ratio(r, s){ var a = s / total * w * h, side = a / short, mx = 0, mn = Infinity; r.forEach(function(e){ var ea = e.v / s * a, l = ea / side; var q = Math.max(l / side, side / l); mx = Math.max(mx, q); }); return mx; }
+  for (; i < items.length; i++) {
+    var nr = row.concat(items[i]), ns = rs + items[i].v, rr = ratio(nr, ns);
+    if (rr > best && row.length) break;
+    row = nr; rs = ns; best = rr;
+  }
+  var area = rs / total * w * h;
+  if (w >= h) { var cw = area / h, cy = y; row.forEach(function(e){ var eh = e.v / rs * h; out.push({ m: e.m, x: x, y: cy, w: cw, h: eh }); cy += eh; }); squarify(items.slice(i), x + cw, y, w - cw, h, out); }
+  else { var ch = area / w, cx = x; row.forEach(function(e){ var ew = e.v / rs * w; out.push({ m: e.m, x: cx, y: y, w: ew, h: ch }); cx += ew; }); squarify(items.slice(i), x, y + ch, w, h - ch, out); }
+}
+function col(c){
+  var t = Math.max(-1, Math.min(1, c / 10));
+  if (t >= 0) return "rgb(" + Math.round(42 - 31 * t) + "," + Math.round(42 + 85 * t) + "," + Math.round(49 + 40 * t) + ")";
+  t = -t; return "rgb(" + Math.round(42 + 96 * t) + "," + Math.round(42 - 21 * t) + "," + Math.round(49 - 1 * t) + ")";
+}
+function heat(){
+  var el = $("#heat"), W = el.clientWidth, H = el.clientHeight;
+  var l = rows().filter(function(m){ return m.vol > 0; }).slice(0, 60).sort(function(a, b){ return b.vol - a.vol; });
+  var out = []; squarify(l.map(function(m){ live(m); return { m: m, v: Math.sqrt(m.vol) }; }), 0, 0, W, H, out);
+  el.innerHTML = out.map(function(r){
+    var a = r.w * r.h, fs = Math.max(12, Math.min(34, Math.sqrt(a) / 5));
+    return '<div class="tile" data-c="' + r.m.coin + '" style="left:' + r.x + "px;top:" + r.y + "px;width:" + r.w + "px;height:" + r.h + "px;background:" + col(r.m.chg) + '">' +
+      (a > 1600 ? '<b style="font-size:' + fs + 'px">' + SG.coinName(r.m.coin) + "</b>" : "") + (a > 5000 ? '<span style="font-size:' + Math.max(12, fs * .5) + 'px">' + SG.pct(r.m.chg) + "<br>" + SG.px(r.m.px) + "</span>" : "") + "</div>";
+  }).join("");
+}
+
+function loadSparks(){
+  var top = L.slice().sort(function(a, b){ return b.vol - a.vol; }).slice(0, 40), i = 0, now = Date.now();
+  function next(){
+    if (i >= top.length) return;
+    var c = top[i++].coin;
+    SG.info({ type: "candleSnapshot", req: { coin: c, interval: "1h", startTime: now - 864e5, endTime: now } }).then(function(r){ spk[c] = r.map(function(k){ return +k.c; }); }).catch(function(){}).then(function(){ if (i % 6 === 0) render(); setTimeout(next, 60); });
+  }
+  for (var k = 0; k < 4; k++) next();
+}
+
+function load(){ return SG.markets(true).then(function(l){ L = l; kpis(); render(); }); }
+document.addEventListener("DOMContentLoaded", function(){
+  load().then(loadSparks).catch(function(){ $("#count").textContent = "Couldn't reach Hyperliquid. Retrying…"; setTimeout(load, 3000); });
+  setInterval(function(){ load().catch(function(){}); }, 30000);
+  var rq = false;
+  SG.subscribe({ type: "allMids" }, function(d){ var m = d.mids || d; for (var k in m) mids[k] = +m[k]; if (!rq && view === "list") { rq = true; setTimeout(function(){ rq = false; render(); kpis(); }, 1500); } });
+  $("#q").oninput = render;
+  $$("#grp button").forEach(function(b){ b.onclick = function(){ grp = b.dataset.g; $$("#grp button").forEach(function(x){ x.classList.toggle("on", x === b); }); render(); }; });
+  $$("#view button").forEach(function(b){ b.onclick = function(){ view = b.dataset.v; $$("#view button").forEach(function(x){ x.classList.toggle("on", x === b); }); $("#listV").classList.toggle("hide", view !== "list"); $("#heatV").classList.toggle("hide", view !== "heat"); render(); }; });
+  $$("th[data-s]").forEach(function(t){ t.onclick = function(){ var s = t.dataset.s; if (sort === s) asc = !asc; else { sort = s; asc = s === "coin"; } if (grp === "gain" || grp === "lose") { grp = "all"; $$("#grp button").forEach(function(x){ x.classList.toggle("on", x.dataset.g === "all"); }); } render(); }; });
+  document.addEventListener("click", function(e){ var r = e.target.closest("[data-c]"); if (r) location.href = "/surge/trade/?coin=" + encodeURIComponent(r.dataset.c); });
+  window.addEventListener("resize", function(){ if (view === "heat") heat(); });
+});
+})();
+</script>
+</body>
+</html>

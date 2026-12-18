@@ -457,3 +457,23 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: var(--s4) 0; }
 .hush-row svg { width: 18px; height: 18px; flex: 0 0 auto; }
 .pill.wait { background: var(--warn-soft); color: #fde68a; }
 @media (max-width: 720px) { .hush-grid, .hush-grid.two { grid-template-columns: 1fr; } .hush-dep { flex-direction: column; align-items: center; } .hush-tr { flex-wrap: wrap; gap: 6px var(--s2); } }
+
+/* monthly PnL calendar */
+.pcal .pcal-nav { gap: 6px; align-items: center; }
+.pcal .pcal-nav b { font-size: 13px; min-width: 116px; text-align: center; }
+.pcal-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
+.pcal-w { text-align: center; font-size: 10px; color: var(--muted); padding-bottom: 2px; }
+.pcal-c { appearance: none; border: 1px solid var(--line, rgba(255,255,255,.08)); background: rgba(255,255,255,.03); color: var(--text); border-radius: 8px; min-height: 48px; padding: 4px 3px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; font: inherit; cursor: default; min-width: 0; }
+.pcal-c.blank { border: 0; background: none; }
+.pcal-c .d { font-size: 10px; color: var(--text-2); align-self: flex-start; padding-left: 2px; }
+.pcal-c .v { font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pcal-c.pos { background: rgba(61, 220, 151, var(--a, .2)); border-color: rgba(61, 220, 151, .35); cursor: pointer; }
+.pcal-c.neg { background: rgba(255, 92, 122, var(--a, .2)); border-color: rgba(255, 92, 122, .35); cursor: pointer; }
+.pcal-c.flat { cursor: pointer; }
+.pcal-c.pos .v, .pcal-c.neg .v { color: #fff; }
+.pcal-c.today { outline: 1.5px solid var(--accent); outline-offset: -1px; }
+.pcal-c.sel { box-shadow: 0 0 0 2px var(--text); }
+.pcal-c.fut { opacity: .35; }
+.pcal-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pcal-det { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04); font-size: 13px; }
+@container (max-width: 360px) { .pcal-c .v { font-size: 9px; } .pcal-c { min-height: 40px; } }

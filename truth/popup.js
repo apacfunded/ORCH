@@ -2990,6 +2990,7 @@ function viewPnl(v, seg) {
       </div>
     </div>
     ${pnl.source === 'chain' ? pnlChartHtml(pnl) : ''}
+    ${pnl.source === 'chain' ? pnlCalHtml(pnl) : ''}
     ${best && worst && pv.positions.length > 1 ? `<div class="grid2" style="margin-top:8px">
       <div class="card tight glass"><span class="muted xs">Best</span><div class="name trunc">${esc(best.symbol ? '$' + best.symbol : best.name || short(best.mint))}</div><div class="num pos" style="font-weight:700">${signed(best.pnlUsd)}</div></div>
       <div class="card tight glass"><span class="muted xs">Worst</span><div class="name trunc">${esc(worst.symbol ? '$' + worst.symbol : worst.name || short(worst.mint))}</div><div class="num neg" style="font-weight:700">${signed(worst.pnlUsd)}</div></div>
@@ -3010,6 +3011,7 @@ function viewPnl(v, seg) {
   on('#rf', 'click', () => loadPnl(true));
   on('#rl2', 'click', () => loadPnl(true));
   wirePnlChart(pnl);
+  wirePnlCal(pnl);
 }
 
 // ---------------- follow each other on pump.fun ----------------
@@ -3416,6 +3418,56 @@ function chartPoints(pnl) {
   const pts = [[start, 0], ...all.filter(([t]) => t >= start).map(([t, v]) => [t, v - base])];
   pts.push([now, pts[pts.length - 1][1]]);
   return { pts, start, now };
+}
+// ---------------- monthly PnL calendar ----------------
+// Realized profit (sells + creator fees) per day, in your own time zone. Built from the hourly buckets the engine sends.
+const pcal = { y: null, m: null, sel: null };
+const calShort = (x) => x >= 1e6 ? (x / 1e6).toFixed(1) + 'M' : x >= 1e4 ? (x / 1e3).toFixed(0) + 'K' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : x >= 10 ? x.toFixed(0) : x.toFixed(2);
+function pnlDays(pnl) {
+  const days = new Map();
+  for (const [h, v, n] of pnl.hours || []) {
+    const d = new Date(h * 1000), k = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    const o = days.get(k) || { sol: 0, n: 0 }; o.sol += v; o.n += n; days.set(k, o);
+  }
+  return days;
+}
+function pnlCalHtml(pnl) {
+  if (!pnl.hours) return `<div class="card glass pcal" style="margin-top:8px"><span class="muted xs">Monthly PnL</span><p class="hint" style="margin:6px 0 0">Refreshing to load your days…</p></div>`;
+  const now = new Date();
+  if (pcal.y == null) { pcal.y = now.getFullYear(); pcal.m = now.getMonth(); }
+  const { y, m } = pcal, days = pnlDays(pnl), px = pnl.solPrice || 0;
+  const first = new Date(y, m, 1), nDays = new Date(y, m + 1, 0).getDate(), lead = first.getDay();
+  let tot = 0, trades = 0, win = 0, loss = 0, best = 0;
+  for (let d = 1; d <= nDays; d++) { const o = days.get(`${y}-${m}-${d}`); if (!o) continue; tot += o.sol; trades += o.n; if (o.sol > 0) win++; else if (o.sol < 0) loss++; best = Math.max(best, Math.abs(o.sol)); }
+  const money = (sol, compact) => px ? (sol > 0 ? '+' : sol < 0 ? '−' : '') + '$' + (compact ? calShort(Math.abs(sol * px)) : Math.abs(sol * px).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : (sol > 0 ? '+' : sol < 0 ? '−' : '') + fmtNum(Math.abs(sol), compact ? 2 : 3);
+  const solTxt = (sol) => (sol > 0 ? '+' : sol < 0 ? '−' : '') + fmtNum(Math.abs(sol), 3) + ' SOL';
+  const oldest = (pnl.hours[0]?.[0] || 0) * 1000, hasPrev = oldest && new Date(y, m, 1).getTime() > oldest, isNow = y === now.getFullYear() && m === now.getMonth();
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<div class="pcal-c blank"></div>');
+  for (let d = 1; d <= nDays; d++) {
+    const k = `${y}-${m}-${d}`, o = days.get(k), today = isNow && d === now.getDate(), fut = new Date(y, m, d) > now;
+    const a = o && best ? (0.14 + 0.5 * Math.abs(o.sol) / best).toFixed(2) : 0;
+    const cls = o ? (o.sol > 0 ? 'pos' : o.sol < 0 ? 'neg' : 'flat') : '';
+    cells.push(`<button class="pcal-c ${cls}${today ? ' today' : ''}${fut ? ' fut' : ''}${pcal.sel === k ? ' sel' : ''}" data-pcd="${k}" ${o ? `style="--a:${a}" title="${esc(solTxt(o.sol))} · ${plural(o.n, 'trade')}"` : 'tabindex="-1"'} aria-label="${new Date(y, m, d).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}${o ? ': ' + esc(money(o.sol)) : ': no trades'}"><span class="d">${d}</span>${o ? `<span class="v num">${esc(money(o.sol, true))}</span>` : ''}</button>`);
+  }
+  const so = pcal.sel && days.get(pcal.sel), [sy, sm, sd] = (pcal.sel || '').split('-').map(Number);
+  const wk = [0, 1, 2, 3, 4, 5, 6].map(i => new Date(2023, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'narrow' }));
+  return `<div class="card glass pcal" style="margin-top:8px">
+    <div class="row"><div><span class="muted xs">Monthly PnL · realized</span>
+      <div class="num ${tone(tot)}" style="font-weight:800;font-size:18px">${trades ? esc(money(tot)) : '$0.00'}</div>
+      <div class="muted xs num">${trades ? `${esc(solTxt(tot))} · ${win} green · ${loss} red · ${plural(trades, 'trade')}` : 'No sells or fee claims this month'}</div></div>
+      <div class="inline pcal-nav"><button class="btn icon ghost" id="pcalPrev" ${hasPrev ? '' : 'disabled'} aria-label="Previous month">‹</button><b>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</b><button class="btn icon ghost" id="pcalNext" ${isNow ? 'disabled' : ''} aria-label="Next month">›</button></div></div>
+    <div class="pcal-g">${wk.map(w => `<div class="pcal-w">${esc(w)}</div>`).join('')}${cells.join('')}</div>
+    ${so ? `<div class="pcal-det"><b>${new Date(sy, sm, sd).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</b><span class="num ${tone(so.sol)}">${esc(money(so.sol))} · ${esc(solTxt(so.sol))}</span><span class="muted xs">${plural(so.n, 'sell or fee claim', 'sells or fee claims')}</span></div>` : ''}
+    <p class="hint" style="margin:8px 0 0">Profit taken on each day's sells plus creator fees claimed, in your time zone.${px ? ' Dollars use today\'s SOL price.' : ''} Tap a day for details.</p>
+  </div>`;
+}
+function wirePnlCal(pnl) {
+  const card = document.querySelector('.pcal'); if (!card || !pnl.hours) return;
+  const redo = () => { const html = pnlCalHtml(pnl), t = document.createElement('div'); t.innerHTML = html; card.replaceWith(t.firstElementChild); wirePnlCal(pnl); };
+  card.querySelector('#pcalPrev')?.addEventListener('click', () => { pcal.m--; if (pcal.m < 0) { pcal.m = 11; pcal.y--; } pcal.sel = null; redo(); });
+  card.querySelector('#pcalNext')?.addEventListener('click', () => { pcal.m++; if (pcal.m > 11) { pcal.m = 0; pcal.y++; } pcal.sel = null; redo(); });
+  card.querySelectorAll('[data-pcd]').forEach(b => b.addEventListener('click', () => { if (!pnlDays(pnl).has(b.dataset.pcd)) return; pcal.sel = pcal.sel === b.dataset.pcd ? null : b.dataset.pcd; redo(); }));
 }
 function pnlChartHtml(pnl) {
   const W = 320, H = 132, PL = 4, PR = 4, PT = 10, PB = 18;

@@ -49,7 +49,7 @@ const runtime = {
   id: ID,
   lastError: undefined,
   getURL: (p = '') => BASE + String(p).replace(/^\//, ''),
-  getManifest: () => ({ name: 'Truth', version: '3.21.37 web' }),
+  getManifest: () => ({ name: 'Truth', version: '3.21.38 web' }),
   getPlatformInfo: (cb) => { const r = { os: 'web' }; if (cb) cb(r); return Promise.resolve(r); },
   onMessage,
   sendMessage(msg, cb) {

@@ -2358,6 +2358,11 @@ async function pnlFromChain(key, addresses, force) {
   let run = 0; const series = ev.map(([t, v]) => [t * 1000, +(run += v).toFixed(6)]);
   data.series = series.length > 400 ? series.filter((_, i) => i % Math.ceil(series.length / 400) === 0 || i === series.length - 1) : series;
   data.realizedSol = +run.toFixed(6);
+  // Realized profit per hour (start sec, SOL, count) for the monthly calendar. Hours, not days, so the page
+  // can group them into days in the user's own time zone. Not downsampled like the chart series.
+  const hrs = new Map();
+  for (const [t, v] of ev) { const h = Math.floor(t / 3600) * 3600, o = hrs.get(h) || [h, 0, 0]; o[1] += v; o[2]++; hrs.set(h, o); }
+  data.hours = [...hrs.values()].map(([h, v, n]) => [h, +v.toFixed(6), n]);
   return data;
 }
 const PNL_PERIODS = [['1h', 3600], ['24h', 86400], ['7d', 604800], ['30d', 2592000]];

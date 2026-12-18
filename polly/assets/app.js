@@ -1,5 +1,6 @@
-import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=6';
-import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=6';
+import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=7';
+import { RAR, nft } from './genesis.js?v=7';
+import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=7';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -116,7 +117,7 @@ function tintedMascot(m, spec, level) {
 }
 function put(view, spec, level) {
   view.set(build(spec, level)); const tok = (view._tok = (view._tok || 0) + 1);
-  if (spec.shape === 'mascot' && level >= 2) mascot().then(m => { if (view._tok === tok) view.set(tintedMascot(m, spec, level)); }).catch(() => { });
+  if (spec.shape === 'mascot' && level >= 2 && spec.hat === undefined) mascot().then(m => { if (view._tok === tok) view.set(tintedMascot(m, spec, level)); }).catch(() => { });
 }
 const lvBadge = l => `<span class="badge ${l >= 3 ? 'l3' : l >= 2 ? 'l2' : ''}">LV${l} · ${LEVELS[l].name}</span>`;
 const stBadge = s => s === 'Bitcoin' ? '<span class="badge btc">₿ On chain</span>' : '<span class="badge ar">Arweave</span>';
@@ -555,21 +556,6 @@ const pages = {
 
   mint() {
     /* Polly Genesis: 3,500 deterministic 3D NFTs, each redeemable for $POLLY */
-    const RAR = [
-      { n: 'Common', p: 0.65, amt: 80000, styles: ['clay'] },
-      { n: 'Uncommon', p: 0.25, amt: 160000, styles: ['glass'] },
-      { n: 'Rare', p: 0.09, amt: 320000, styles: ['chrome'] },
-      { n: 'Legend', p: 0.01, amt: 1600000, styles: ['gold'] }
-    ];
-    const COLORS = [['Mint', '#3fe0c0'], ['Ice', '#9fd8ff'], ['Bubblegum', '#ff7ab8'], ['Sun', '#ffd23f'], ['Violet', '#a78bff'], ['Lime', '#b6f23a'], ['Ember', '#ff7a3d'], ['Pearl', '#e8eef3']];
-    const BODIES = [['Polly', 'mascot'], ['Blob', 'blob'], ['Cat', 'cat'], ['Frog', 'frog'], ['Ghost', 'ghost'], ['Duck', 'duck']];
-    const nft = id => {
-      const R = rng('genesis' + id); const x = R();
-      let acc = 0, r = RAR[0]; for (const q of RAR) { acc += q.p; if (x < acc) { r = q; break; } }
-      const [cn, col] = COLORS[Math.floor(R() * COLORS.length)], [bn, shape] = BODIES[Math.floor(R() * BODIES.length)];
-      return { id, rar: r.n, amt: r.amt, color: cn, body: bn, finish: r.n === 'Legend' ? 'Gold' : r.styles[0][0].toUpperCase() + r.styles[0].slice(1),
-        spec: { shape, color: col, style: r.styles[0], ticker: 'POLLY', seed: id }, level: r.n === 'Legend' ? 3 : 2 };
-    };
     const fmtM = v => v >= 1e6 ? (v / 1e6).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'M' : (v / 1e3) + 'K';
     const label = n => `#${String(n.id).padStart(4, '0')}`;
 
@@ -588,7 +574,7 @@ const pages = {
     const showNft = n => {
       $('#rvNum').textContent = label(n);
       const b = $('#rvRar'); b.textContent = n.rar; b.className = 'badge r-' + n.rar;
-      $('#rvTraits').innerHTML = `<dt>Body</dt><dd>${n.body}</dd><dt>Finish</dt><dd>${n.finish}</dd><dt>Color</dt><dd>${n.color}</dd>`;
+      $('#rvTraits').innerHTML = `<dt>Body</dt><dd>${n.body}</dd><dt>Finish</dt><dd>${n.finish}</dd><dt>Color</dt><dd>${n.color}</dd><dt>Hat</dt><dd>${n.hat}</dd><dt>Background</dt><dd>${n.bg}</dd>`;
       $('#rvAmt').textContent = fmtM(n.amt) + ' $POLLY';
       rev.className = 'reveal in r-' + n.rar;
     };

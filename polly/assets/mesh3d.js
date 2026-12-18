@@ -362,12 +362,73 @@ function coinTexture(s) {
   texCache.set(key, tex); return tex;
 }
 
+
+/* ---------- hats (NFT trait): sit on the model's real top surface ---------- */
+const HEAD = { mascot: [0, 1.05], blob: [0, 1.05], cat: [0, 0.82], frog: [-0.12, 0.68], ghost: [0, 0.92], duck: [0.25, 0.66], mush: [0, 0.75] };
+function topAt(g, x, z, rad) {
+  g.updateMatrixWorld(true); let top = -1e9; const v = new THREE.Vector3();
+  g.traverse(n => { if (!n.isMesh) return; const p = n.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(n.matrixWorld); if ((v.x - x) ** 2 + (v.z - z) ** 2 < rad * rad && v.y > top) top = v.y; } });
+  return top > -1e8 ? top : 1;
+}
+function hatMat(color, l, o = {}) {
+  if (l === 0) return material('', color, 0);
+  if (o.gold && l >= 2) return goldMat();
+  if (l === 1) return new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.1, flatShading: true });
+  return new THREE.MeshPhysicalMaterial({ color, roughness: o.rough ?? 0.38, metalness: o.metal ?? 0, clearcoat: 0.6, clearcoatRoughness: 0.3, emissive: o.glow ? color : 0x000000, emissiveIntensity: o.glow ? 0.9 : 0 });
+}
+const cyl = (rt, rb, h, m, l, open) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, [6, 10, 36, 44][l], 1, !!open), m);
+const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+const HAT = {
+  Crown(l) { const h = new THREE.Group(), m = hatMat(0xf3c35a, l, { gold: true, metal: 1 });
+    const band = cyl(0.55, 0.5, 0.32, m, l, true); band.material.side = THREE.DoubleSide; h.add(at(band, 0, 0.16, 0));
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, c = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.34, [4, 6, 16, 20][l]), m); c.position.set(Math.sin(a) * 0.53, 0.46, Math.cos(a) * 0.53); h.add(c);
+      if (l) h.add(at(sphere(0.05, hatMat(0xff3d6e, l, { rough: 0.1 }), 2), Math.sin(a) * 0.56, 0.17, Math.cos(a) * 0.56)); }
+    return h; },
+  'Top Hat'(l, s) { const h = new THREE.Group(), m = hatMat(0x16191b, l, { rough: 0.5 });
+    h.add(at(cyl(0.85, 0.85, 0.06, m, l), 0, 0.03, 0), at(cyl(0.5, 0.52, 0.9, m, l), 0, 0.5, 0), at(cyl(0.53, 0.53, 0.15, hatMat(s.color, l), l), 0, 0.15, 0)); return h; },
+  Cap(l, s, R) { const h = new THREE.Group(), col = [0xff4d5e, 0x2f6bff, 0x16191b, 0xffffff][Math.floor(R() * 4)], m = hatMat(col, l); const [w, hh] = seg(l);
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.68, w, hh, 0, Math.PI * 2, 0, Math.PI / 2), m); d.scale.y = 0.75; h.add(d);
+    const b = cyl(0.42, 0.42, 0.05, m, l); b.scale.set(1.15, 1, 1); h.add(at(b, 0, 0.03, 0.6)); h.add(at(sphere(0.07, m, 2), 0, 0.52, 0)); return h; },
+  Beanie(l, s, R) { const h = new THREE.Group(), col = [0xff7a3d, 0xffd23f, 0x3fe0c0, 0xa78bff][Math.floor(R() * 4)], m = hatMat(col, l, { rough: 0.8 }); const [w, hh] = seg(l);
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.7, w, hh, 0, Math.PI * 2, 0, Math.PI / 2), m); d.scale.y = 0.95; h.add(d);
+    const f = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.12, [4, 6, 12, 14][l], [8, 14, 40, 48][l]), m); f.rotation.x = Math.PI / 2; h.add(at(f, 0, 0.06, 0));
+    h.add(at(sphere(0.19, hatMat(0xffffff, l, { rough: 0.9 }), l), 0, 0.8, 0)); return h; },
+  'Party Hat'(l, s, R) { const h = new THREE.Group(), col = [0xff3d8b, 0x2f6bff, 0x3fe0c0, 0xffd23f][Math.floor(R() * 4)];
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.05, [5, 8, 32, 40][l]), hatMat(col, l)); h.add(at(c, 0, 0.52, 0));
+    for (const y of [0.3, 0.62]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.42 * (1 - (y + 0.0) / 1.05) + 0.015, 0.03, 6, [8, 14, 40, 48][l]), hatMat(0xffffff, l)); t.rotation.x = Math.PI / 2; h.add(at(t, 0, y, 0)); }
+    h.add(at(sphere(0.12, hatMat(0xffffff, l), l), 0, 1.07, 0)); return h; },
+  Horns(l, s, R) { const h = new THREE.Group(), m = hatMat(R() < 0.5 ? 0xd8263a : 0xf1e7d0, l);
+    for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.6, [4, 6, 16, 20][l]), m); c.rotation.z = -0.55 * sx; h.add(at(c, 0.42 * sx, 0.18, 0)); } return h; },
+  Antenna(l, s, R) { const h = new THREE.Group(), col = [0xff3d6e, 0x3fe0c0, 0xffd23f][Math.floor(R() * 3)];
+    h.add(at(cyl(0.03, 0.03, 0.7, hatMat(0xc9d3d1, l, { metal: 1, rough: 0.2 }), l), 0, 0.33, 0), at(sphere(0.14, hatMat(col, l, { glow: true }), l), 0, 0.74, 0)); return h; },
+  Propeller(l, s, R) { const h = new THREE.Group(); const [w, hh] = seg(l);
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.5, w, hh, 0, Math.PI * 2, 0, Math.PI / 2), hatMat(0x2f6bff, l)); d.scale.y = 0.6; h.add(d);
+    h.add(at(cyl(0.03, 0.03, 0.22, hatMat(0xffd23f, l), l), 0, 0.38, 0));
+    const p = new THREE.Group(); for (const [c, a] of [[0xff4d5e, 0], [0xffd23f, Math.PI]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.035, 0.16), hatMat(c, l)); b.position.x = Math.cos(a) * 0.31; p.add(b); }
+    p.rotation.y = R() * 3; h.add(at(p, 0, 0.5, 0)); return h; },
+  Bow(l) { const h = new THREE.Group(), m = hatMat(0xff5c9a, l);
+    for (const sx of [-1, 1]) { const b = sphere(0.3, m, l, 1, 0.7, 0.4); b.rotation.z = 0.35 * sx; h.add(at(b, 0.27 * sx, 0.14, 0)); }
+    h.add(at(sphere(0.11, m, l), 0, 0.14, 0)); h.rotation.z = -0.25; h.position.x = 0.2; return h; },
+  Sprout(l) { const h = new THREE.Group(), m = hatMat(0x58c84a, l);
+    h.add(at(cyl(0.035, 0.04, 0.45, m, l), 0, 0.22, 0));
+    for (const sx of [-1, 1]) { const f = sphere(0.22, m, l, 1, 0.32, 0.55); f.rotation.z = 0.5 * sx; h.add(at(f, 0.18 * sx, 0.5, 0)); } return h; }
+};
+export const HAT_NAMES = Object.keys(HAT);
+function addHat(g, spec, level, R) {
+  const fn = HAT[spec.hat]; if (!fn) return;
+  const [z, w] = HEAD[spec.shape] || [0, 0.7];
+  const h = fn(level, spec, R), top = topAt(g, 0, z, 0.12);
+  const wrap = new THREE.Group(); wrap.add(h); wrap.scale.setScalar(w); wrap.position.set(0, top - 0.07 * w, z); wrap.name = 'hat'; g.add(wrap);
+}
+
 export const SHAPES = Object.keys(B);
 
 /* Build a model: spec {shape, color, style, ticker, img?, seed?}, level 0..3 */
 export function build(spec, level = 2) {
   const R = rng((spec.seed ?? '') + (spec.ticker || '') + spec.shape);
   const g = (B[spec.shape] || B.blob)(spec, level, R);
+  if (spec.hat) addHat(g, spec, level, rng('hat' + (spec.seed ?? '') + spec.hat));
   if (level === 3) {
     const halo = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.02, 8, 120), new THREE.MeshBasicMaterial({ color: 0xf3c35a }));
     halo.rotation.x = Math.PI / 2.3; halo.name = 'halo'; g.add(halo);

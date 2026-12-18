@@ -2,7 +2,7 @@ import { toRaw, fromRaw, ATA_RENT_LAMPORTS } from './lib/solana.js';
 import { isAddress } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
 import { mintKeypairFromSecret } from './lib/keys.js?v=2';
-import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=3';
+import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=4';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
 const WEB_COIN_KEY = 'truthweb.coin';
@@ -2040,7 +2040,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.g
 // Coin list on the left, candle chart and wallet table in the middle, trade panel on the right.
 const coin = { data: null, loading: false, err: '', cs: 15000, vis: 90, off: 0, cw: 8, ca: '', side: 'sell', buySol: '0.1', anyPct: '', via: store.get('cdVia', true), conTo: '', conPct: '100', conBusy: false, rKind: 'pnl', rLevel: '', rPct: '50', cost: '', busy: false, timer: null, sel: new Set(), hideEmpty: false, nuke: 0, tabs: 'wallets', key: '' };
 // Live trades on the coin desk: read from your RPC while the desk is open.
-const ct = { mint: null, stop: null, list: [], status: '', mine: store.get('ctMine', false), raf: 0, bagT: 0 };
+const ct = { mint: null, stop: null, list: [], status: '', mine: store.get('ctMine', false), raf: 0, bagT: 0, chartRaf: 0, loadingOlder: false, show: 150 };
 const fmtCompact = (x) => x == null || !isFinite(x) ? '–' : '$' + (x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(x >= 1e5 ? 0 : 1) + 'K' : x.toFixed(0));
 const sgnSol = (x) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(3) + ' SOL';
 // What the desk's layout depends on. When only the price, P&L or chart moved, the desk updates those in place
@@ -2079,7 +2079,13 @@ const CD_STEPS = [['9s', 9000], ['15s', 15000], ['1m', 60000], ['5m', 300000]];
 function drawCoinChart() {
   const el = document.getElementById('cdChart'), cd = coin.data?.cd;
   if (!el || !cd) return;
-  const pts = coin.data.pts || [], usd = pts.some(p => p[2] != null), val = (p) => usd ? p[2] : p[1];
+  // Every trade's market cap (exact, from the curve or pool in that transaction) plus Truth's own 3-second
+  // samples. After graduation the samples come from a price API that lags, so once trades are in, they lead.
+  const tp = ct.mint === cd.mint ? ct.list.filter(t => t.mc != null).map(t => [t.at, t.mc, cd.solUsd ? t.mc * cd.solUsd : null]) : [];
+  let base = coin.data.pts || [];
+  if (cd.migrated && tp.length) { const t0 = Math.min(...tp.map(p => p[0])); base = base.filter(p => p[0] < t0); }
+  const pts = tp.length ? [...base, ...tp].sort((a, b) => a[0] - b[0]) : base;
+  const usd = pts.length > 0 && pts.every(p => p[2] != null), val = (p) => usd ? p[2] : p[1];
   const step = coin.cs, cs = [];
   for (const p of pts) {
     const v = val(p); if (v == null) continue;
@@ -2156,13 +2162,15 @@ function coinSellPrev(btn) {
 function stopCoinTrades() { ct.stop?.(); ct.stop = null; ct.mint = null; }
 function startCoinTrades(cd) {
   if (ct.mint === cd.mint && ct.stop) return;
-  stopCoinTrades(); ct.list = []; ct.status = ''; ct.mint = cd.mint;
+  stopCoinTrades(); ct.list = []; ct.status = ''; ct.mint = cd.mint; ct.show = 150; ct.startAt = Date.now();
   const rpcUrl = st.settings?.rpc; if (!rpcUrl) return;
   const m = cd.mint;
   ct.stop = watchTrades({ rpcUrl, mint: m,
     onTrade: (t) => {
       if (ct.mint !== m || ct.list.some(x => x.sig === t.sig)) return;
-      ct.list.push(t); ct.list.sort((a, b) => b.slot - a.slot || b.at - a.at); if (ct.list.length > 200) ct.list.length = 200;
+      t.got = Date.now();
+      ct.list.push(t); ct.list.sort((a, b) => b.slot - a.slot || b.at - a.at); if (ct.list.length > 5000) ct.list.length = 5000;
+      if (t.mc != null && !ct.chartRaf) ct.chartRaf = setTimeout(() => { ct.chartRaf = 0; if (!cdDrag) drawCoinChart(); }, 250);
       // One of your wallets traded: pull fresh bags now rather than on the next tick.
       if (coin.data?.cd?.wallets?.includes(t.trader) && Date.now() - t.at < 120000) { clearTimeout(ct.bagT); ct.bagT = setTimeout(() => loadCoin(), 700); }
       if (!ct.raf) ct.raf = requestAnimationFrame(() => { ct.raf = 0; paintCoinTrades(); });
@@ -2180,13 +2188,28 @@ function paintCoinTrades(headOnly) {
     sum.textContent = ct.status.startsWith('error') ? 'Couldn\'t read trades from your RPC' : recent.length ? `Last 5 min: ${b.length} buys · ${b.reduce((x, t) => x + t.sol, 0).toFixed(2)} SOL in, ${sl.length} sells · ${sl.reduce((x, t) => x + t.sol, 0).toFixed(2)} SOL out` : ct.status ? 'Waiting for trades…' : 'Connecting…';
   }
   if (headOnly || !box) return;
-  const rows = ct.list.filter(t => !ct.mine || isMine(t.trader)).slice(0, 80), usd = cd?.solUsd;
-  box.innerHTML = rows.length ? rows.map(t => `<a class="ct-r ${t.side}${isMine(t.trader) ? ' me' : ''}" href="https://solscan.io/tx/${esc(t.sig)}" target="_blank" rel="noopener">
+  const all = ct.list.filter(t => !ct.mine || isMine(t.trader)), rows = all.slice(0, ct.show), usd = cd?.solUsd;
+  const keep = box.scrollTop, stick = keep > 4;
+  box.innerHTML = rows.length ? rows.map(t => `<a class="ct-r ${t.side}${isMine(t.trader) ? ' me' : ''}${t.got - ct.startAt > 5000 && Date.now() - t.got < 1500 ? ' new' : ''}" href="https://solscan.io/tx/${esc(t.sig)}" target="_blank" rel="noopener">
       <span class="sub ago" data-at="${t.at}">${agoShort(t.at)}</span><b class="ct-sd">${t.side === 'buy' ? 'Buy' : 'Sell'}</b>${appBadge(t.app, esc)}
       <span class="trunc ct-who">${isMine(t.trader) ? `<b>${esc(nameOf(t.trader))}</b>` : `<span class="mono">${esc(short(t.trader))}</span>`}</span>
       <span class="num">${t.sol.toFixed(3)} SOL</span><span class="num sub">${usd ? fmtUsd(t.sol * usd) : ''}</span><span class="num sub">${fmtTok(t.tok, t.dec)}</span></a>`).join('')
-    : `<div class="ct-empty sub">${ct.list.length ? 'None of your wallets in the trades loaded so far.' : ct.status.startsWith('error') ? 'Couldn\'t read trades. Check the RPC in Settings.' : 'Waiting for trades…'}</div>`;
+      + (all.length > rows.length ? `<button class="btn sm ct-more" data-ctmore="show">Show ${Math.min(300, all.length - rows.length)} more · ${all.length - rows.length} loaded</button>`
+        : ct.stop && !ct.stop.atEnd() ? `<button class="btn sm ct-more" data-ctmore="older" ${ct.loadingOlder ? 'disabled' : ''}>${ct.loadingOlder ? 'Loading older trades…' : 'Load older trades'}</button>` : ct.list.length ? '<div class="ct-empty sub">Start of this coin\'s trades</div>' : '')
+    : `<div class="ct-empty sub">${ct.list.length ? 'None of your wallets in the trades loaded so far.' : ct.status.startsWith('error') ? 'Couldn\'t read trades. Check the RPC in Settings.' : 'Loading trades…'}</div>`;
+  if (stick) box.scrollTop = keep;
 }
+// "Show more" pages through trades already loaded; "Load older" reads the next page of history from the RPC.
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest?.('[data-ctmore]'); if (!b) return;
+  e.preventDefault();
+  if (b.dataset.ctmore === 'show') { ct.show += 300; paintCoinTrades(); return; }
+  if (ct.loadingOlder || !ct.stop?.older) return;
+  ct.loadingOlder = true; paintCoinTrades();
+  try { await ct.stop.older(300); } catch (err) { toast('Couldn\'t load older trades: ' + err.message); }
+  // the transactions are read in the background; give them a moment, then show everything loaded so far
+  setTimeout(() => { ct.loadingOlder = false; ct.show = Math.max(ct.show, ct.list.length); paintCoinTrades(); }, 2500);
+});
 setInterval(() => { if (document.hidden || tab !== 'bcoin') return; document.querySelectorAll('#ctList .ago').forEach(el => { el.textContent = agoShort(Number(el.dataset.at)); }); paintCoinTrades(true); }, 3000);
 function viewCoin() {
   const v = $('#view');

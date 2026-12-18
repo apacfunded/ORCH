@@ -2,7 +2,7 @@
 // button. Adding a coin never buys it. Runs on Truth's engine (../truth/background.js) and reads the same
 // encrypted vault, so the wallets you already have in Truth are here after one unlock.
 import { isAddress } from '../truth/lib/base58.js';
-import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=3';
+import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=4';
 
 const send = (m) => new Promise((res, rej) => chrome.runtime.sendMessage(m, r => r?.ok ? res(r.result) : rej(new Error(r?.error || 'No response from the engine'))));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -927,7 +927,7 @@ function startTrades() {
     tw.stop = watchTrades({ rpcUrl: st.settings.rpc, mint: m,
       onTrade: (t) => {
         if (tw.mint !== m || tw.list.some(x => x.sig === t.sig)) return;
-        tw.list.push(t); tw.list.sort((a, b) => b.slot - a.slot || b.at - a.at); if (tw.list.length > 200) tw.list.length = 200;
+        tw.list.push(t); tw.list.sort((a, b) => b.slot - a.slot || b.at - a.at); if (tw.list.length > 1000) tw.list.length = 1000;
         // One of your own wallets traded: refresh bags and balances right away instead of waiting for the timer.
         if (mine.has(t.trader) && Date.now() - t.at < 120000) { clearTimeout(trBagT); trBagT = setTimeout(() => { if (!busy) { loadBags(); loadBal(); } }, 600); }
         if (!trRaf) trRaf = requestAnimationFrame(() => { trRaf = 0; paintTrades(); });
@@ -958,7 +958,7 @@ function paintTrades() {
   const box = $('#trList'); if (!box) return;
   paintTradesHead();
   if (!tw.mint) { box.innerHTML = ''; return; }
-  const mine = mineSet(), rows = tw.list.filter(t => !tw.mine || mine.has(t.trader)).slice(0, 60);
+  const mine = mineSet(), rows = tw.list.filter(t => !tw.mine || mine.has(t.trader)).slice(0, 150);
   if (!rows.length) { box.innerHTML = `<div class="trempty">${tw.list.length ? 'None of your wallets traded this coin in the trades loaded so far.' : tw.status.startsWith('error') ? 'Couldn\'t read trades from your RPC. Check the RPC in Truth Settings.' : 'Waiting for trades…'}</div>`; return; }
   const ref = usdRef();
   box.innerHTML = rows.map(t => { const me = mine.has(t.trader); return `<a class="trr ${t.side}${me ? ' me' : ''}" href="https://solscan.io/tx/${esc(t.sig)}" target="_blank" rel="noopener">

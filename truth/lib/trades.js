@@ -1,14 +1,22 @@
 // Live trades for one coin, read from your own RPC (no third-party feed, works on the bonding curve and after
-// graduation). New transactions that touch the coin arrive over the RPC's websocket (logsSubscribe); a slow
-// poll fills any gap and covers RPCs without websockets. Each one is read once with getTransaction and turned
-// into { sig, slot, at, side, trader, tok, sol }, where tok is the token change in raw units and sol is the
-// SOL the trader paid (buy) or got back (sell), network fee included.
+// graduation). Each trade becomes { sig, slot, at, side, app, trader, tok, dec, sol, mc }, where tok is the
+// token change in raw units, sol is the SOL the trader paid (buy) or got back (sell), and mc is the coin's
+// market cap in SOL right after the trade, read from the curve or pool balances in the same transaction.
+//
+// How trades arrive, fastest first:
+//  1. Helius enhanced websocket (transactionSubscribe): the full transaction is pushed, nothing to fetch.
+//  2. Standard websocket (logsSubscribe): the signature is pushed, then read with getTransaction.
+//  3. A poll of getSignaturesForAddress that pages through every signature since the last one seen, so a
+//     busy minute or a dropped socket never leaves a gap.
+// A transaction that isn't readable yet is retried a few times instead of being dropped.
 import { rpc } from './solana.js';
 import { appOf } from './apps.js?v=3';
 export { appBadge, APPS } from './apps.js?v=3';
 
 const WSOL = 'So11111111111111111111111111111111111111112';
 const keyOf = (k) => typeof k === 'string' ? k : k.pubkey;
+const CURVE_TOK_OFFSET = 73_000_000;   // pump.fun curve: virtual tokens = tokens in the curve + 73M
+const CURVE_SOL_OFFSET = 30;           // pump.fun curve: virtual SOL = SOL in the curve + 30
 
 export function parseTrade(tx, sig, mint) {
   const meta = tx?.meta; if (!meta || meta.err) return null;
@@ -16,12 +24,12 @@ export function parseTrade(tx, sig, mint) {
   const keys = [...(msg.accountKeys || []).map(keyOf), ...(meta.loadedAddresses?.writable || []), ...(meta.loadedAddresses?.readonly || [])];
   const signers = new Set((msg.accountKeys || []).filter(k => typeof k === 'object' && k.signer).map(keyOf));
   if (!signers.size && keys[0]) signers.add(keys[0]);
-  const tok = new Map(), wsol = new Map();
+  const tok = new Map(), wsol = new Map(), tokPost = new Map(), wsolPost = new Map();
   let dec = 6;
   const add = (list, sign) => { for (const b of list || []) {
-    const amt = Number(b.uiTokenAmount?.amount || 0) * sign;
-    if (b.mint === mint) { tok.set(b.owner, (tok.get(b.owner) || 0) + amt); dec = b.uiTokenAmount?.decimals ?? dec; }
-    else if (b.mint === WSOL) wsol.set(b.owner, (wsol.get(b.owner) || 0) + amt);
+    const amt = Number(b.uiTokenAmount?.amount || 0);
+    if (b.mint === mint) { tok.set(b.owner, (tok.get(b.owner) || 0) + amt * sign); dec = b.uiTokenAmount?.decimals ?? dec; if (sign > 0) tokPost.set(b.owner, (tokPost.get(b.owner) || 0) + amt); }
+    else if (b.mint === WSOL) { wsol.set(b.owner, (wsol.get(b.owner) || 0) + amt * sign); if (sign > 0) wsolPost.set(b.owner, (wsolPost.get(b.owner) || 0) + amt); }
   } };
   add(meta.postTokenBalances, 1); add(meta.preTokenBalances, -1);
   // The trader is the signer whose balance of the coin moved. Bots that pay fees from a separate wallet still
@@ -30,71 +38,128 @@ export function parseTrade(tx, sig, mint) {
   for (const [owner, d] of tok) if (signers.has(owner) && Math.abs(d) > best) { best = Math.abs(d); trader = owner; }
   if (!trader) return null;
   const d = tok.get(trader); if (!d) return null;
-  const solDelta = (w) => { const i = keys.indexOf(w); return (i >= 0 ? Number(meta.postBalances[i]) - Number(meta.preBalances[i]) : 0) + (wsol.get(w) || 0); };
+  const lamIdx = (w) => keys.indexOf(w);
+  const solDelta = (w) => { const i = lamIdx(w); return (i >= 0 ? Number(meta.postBalances[i]) - Number(meta.preBalances[i]) : 0) + (wsol.get(w) || 0); };
   let lamports = solDelta(trader);
   // Some bots pay for the buy from a second signer: count every signer's SOL when the trader's own barely moved.
   if (Math.abs(lamports) < 500_000) { const all = [...signers].reduce((t, w) => t + solDelta(w), 0); if (Math.abs(all) > Math.abs(lamports)) lamports = all; }
-  return { sig, slot: tx.slot || 0, at: (tx.blockTime || Math.floor(Date.now() / 1000)) * 1000, side: d > 0 ? 'buy' : 'sell', app: appOf(keys), trader, tok: Math.abs(d), dec, sol: Math.abs(lamports) / 1e9 };
+  // Market cap after the trade, from the other side of it: the pool or curve whose coin balance moved the
+  // opposite way the most. A pool holds wrapped SOL next to the coin; the pump.fun curve holds plain SOL.
+  let mc = null, pool = null, pb = 0;
+  for (const [owner, x] of tok) if (owner !== trader && !signers.has(owner) && Math.sign(x) === -Math.sign(d) && Math.abs(x) > pb) { pb = Math.abs(x); pool = owner; }
+  if (pool) {
+    const t = (tokPost.get(pool) || 0) / 10 ** dec;
+    if (wsolPost.has(pool)) { const s = wsolPost.get(pool) / 1e9; if (t > 0 && s > 0) mc = s / t * 1e9; }
+    else if (dec === 6) { const i = lamIdx(pool); if (i >= 0 && t > 0) mc = (Number(meta.postBalances[i]) / 1e9 + CURVE_SOL_OFFSET) / (t + CURVE_TOK_OFFSET) * 1e9; }
+    if (!(mc > 0 && isFinite(mc))) mc = null;
+  }
+  return { sig, slot: tx.slot || 0, at: (tx.blockTime || Math.floor(Date.now() / 1000)) * 1000, side: d > 0 ? 'buy' : 'sell', app: appOf(keys), trader, tok: Math.abs(d), dec, sol: Math.abs(lamports) / 1e9, mc };
 }
 
-// watchTrades({ rpcUrl, mint, onTrade, onStatus }) -> stop()
-// onStatus gets 'live' (websocket), 'polling' (no websocket) or 'error: …'.
-export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfill = 30 }) {
-  let stopped = false, ws = null, pollT = 0, newest = null, working = 0, wsOk = false, retry = 0;
-  const seen = new Set(), queue = [];
-  const read = async (sig) => {
-    const tx = await rpc(rpcUrl, 'getTransaction', [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }], 4);
-    return tx ? parseTrade(tx, sig, mint) : null;
-  };
+// watchTrades({ rpcUrl, mint, onTrade, onStatus, backfill }) -> stop(), with stop.older() to load earlier trades.
+// onStatus gets 'live' (websocket), 'polling' (no websocket), 'loading' or 'error: …'.
+export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfill = 150 }) {
+  let stopped = false, ws = null, pollT = 0, newest = null, oldest = null, working = 0, mode = '', retry = 0, end = false;
+  const seen = new Set(), queue = [], tries = new Map();
+  const getTx = (sig) => rpc(rpcUrl, 'getTransaction', [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }], 4);
   const pump = () => {
-    while (!stopped && queue.length && working < 4) {
+    while (!stopped && queue.length && working < 8) {
       const sig = queue.shift(); working++;
-      read(sig).then(t => { if (t && !stopped) onTrade(t); }).catch(() => { seen.delete(sig); })
+      getTx(sig).then(tx => {
+        if (stopped) return;
+        // Not readable yet (the socket can be ahead of the RPC's index): try again shortly, a few times.
+        if (!tx) { const n = (tries.get(sig) || 0) + 1; tries.set(sig, n); if (n <= 6) setTimeout(() => { if (!stopped) { queue.unshift(sig); pump(); } }, 400 * n); return; }
+        tries.delete(sig);
+        const t = parseTrade(tx, sig, mint); if (t) onTrade(t);
+      }).catch(() => { const n = (tries.get(sig) || 0) + 1; tries.set(sig, n); if (n <= 4 && !stopped) setTimeout(() => { queue.push(sig); pump(); }, 800 * n); })
         .finally(() => { working--; pump(); });
     }
   };
-  // Newest first in, so on a busy coin the latest trades show first and a backlog never builds up.
-  const add = (sigs) => {
-    for (const s of sigs) if (!seen.has(s)) { seen.add(s); queue.unshift(s); }
-    if (queue.length > 40) queue.length = 40;
-    if (seen.size > 4000) { const keep = [...seen].slice(-2000); seen.clear(); keep.forEach(s => seen.add(s)); }
+  // Newest first, so on a busy coin the latest trades always show straight away; older ones follow.
+  const add = (sigs, front = true) => {
+    const fresh = sigs.filter(s => !seen.has(s)); fresh.forEach(s => seen.add(s));
+    if (front) queue.unshift(...fresh); else queue.push(...fresh);
+    if (seen.size > 20000) { const keep = [...seen].slice(-10000); seen.clear(); keep.forEach(s => seen.add(s)); }
     pump();
   };
+  // Every signature since the last one seen, paging back up to 10 pages, so nothing is skipped.
   const poll = async () => {
     if (stopped) return;
     try {
-      const list = await rpc(rpcUrl, 'getSignaturesForAddress', [mint, { limit: newest ? 40 : backfill, commitment: 'confirmed', ...(newest ? { until: newest } : {}) }], 3);
-      if (list?.length) { newest = list[0].signature; add(list.filter(x => !x.err).map(x => x.signature).reverse()); }
-      if (!wsOk) onStatus('polling');
-    } catch (e) { if (!wsOk) onStatus('error: ' + (e.message || 'RPC error')); }
-    if (!stopped) pollT = setTimeout(poll, wsOk ? 10000 : 2500);
+      if (!newest) {
+        const list = await rpc(rpcUrl, 'getSignaturesForAddress', [mint, { limit: Math.min(1000, backfill), commitment: 'confirmed' }], 3) || [];
+        if (list.length) { newest = list[0].signature; oldest = list[list.length - 1].signature; }
+        if (list.length < backfill) end = true;
+        add(list.filter(x => !x.err).map(x => x.signature), false);
+      } else {
+        const got = []; let before;
+        for (let page = 0; page < 10; page++) {
+          const list = await rpc(rpcUrl, 'getSignaturesForAddress', [mint, { limit: 1000, commitment: 'confirmed', until: newest, ...(before ? { before } : {}) }], 3) || [];
+          got.push(...list); if (list.length < 1000) break; before = list[list.length - 1].signature;
+        }
+        if (got.length) { newest = got[0].signature; add(got.filter(x => !x.err).map(x => x.signature)); }
+      }
+      if (!mode) onStatus('polling');
+    } catch (e) { if (!mode) onStatus('error: ' + (e.message || 'RPC error')); }
+    if (!stopped) pollT = setTimeout(poll, mode ? 8000 : 2000);
   };
-  const connect = () => {
+  const wsUrl = () => { try { const u = new URL(rpcUrl); u.protocol = u.protocol === 'http:' ? 'ws:' : 'wss:'; return u.toString(); } catch { return null; } };
+  const connect = (enhanced) => {
     if (stopped) return;
-    let url;
-    try { url = new URL(rpcUrl); url.protocol = url.protocol === 'http:' ? 'ws:' : 'wss:'; } catch { return; }
-    try { ws = new WebSocket(url.toString()); } catch { return; }
-    ws.onopen = () => ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'logsSubscribe', params: [{ mentions: [mint] }, { commitment: 'confirmed' }] }));
+    const url = wsUrl(); if (!url) return;
+    try { ws = new WebSocket(url); } catch { return; }
+    let ping = 0;
+    ws.onopen = () => {
+      ws.send(JSON.stringify(enhanced
+        ? { jsonrpc: '2.0', id: 1, method: 'transactionSubscribe', params: [{ accountInclude: [mint], failed: false, vote: false }, { commitment: 'confirmed', encoding: 'jsonParsed', transactionDetails: 'full', maxSupportedTransactionVersion: 1 }] }
+        : { jsonrpc: '2.0', id: 1, method: 'logsSubscribe', params: [{ mentions: [mint] }, { commitment: 'confirmed' }] }));
+      ping = setInterval(() => { try { ws.send(JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'getHealth' })); } catch {} }, 30000);
+    };
     ws.onmessage = (e) => {
       let j; try { j = JSON.parse(e.data); } catch { return; }
-      if (j.id === 1 && j.result != null) { wsOk = true; retry = 0; onStatus('live'); return; }
-      const v = j.params?.result?.value;
-      if (v?.signature && !v.err) add([v.signature]);
+      if (j.id === 1) {
+        if (j.result != null) { mode = enhanced ? 'enhanced' : 'logs'; retry = 0; onStatus('live'); }
+        else if (enhanced) { ws.onclose = null; try { ws.close(); } catch {} clearInterval(ping); connect(false); }   // not on this plan: plain websocket
+        return;
+      }
+      const r = j.params?.result; if (!r) return;
+      if (mode === 'enhanced') {
+        const sig = r.signature; if (!sig || seen.has(sig)) return;
+        seen.add(sig);
+        const tx = r.transaction ? { ...r.transaction, slot: r.slot, blockTime: r.transaction.blockTime || Math.floor(Date.now() / 1000) } : null;
+        const t = tx ? parseTrade(tx, sig, mint) : null;
+        if (t) onTrade(t); else if (!tx) { seen.delete(sig); add([sig]); }
+      } else {
+        const v = r.value; if (v?.signature && !v.err) add([v.signature]);
+      }
     };
     ws.onclose = () => {
+      clearInterval(ping);
       if (stopped) return;
-      wsOk = false; onStatus('polling');
-      clearTimeout(pollT); pollT = setTimeout(poll, 500);
-      if (retry++ < 5) setTimeout(connect, 2000 * retry);
+      mode = ''; onStatus('polling');
+      clearTimeout(pollT); pollT = setTimeout(poll, 300);
+      if (retry++ < 8) setTimeout(() => connect(enhanced), Math.min(15000, 1500 * retry));
     };
     ws.onerror = () => {};
   };
-  poll(); connect();
-  return () => { stopped = true; clearTimeout(pollT); try { ws?.close(); } catch {} };
+  poll(); connect(/helius/i.test(rpcUrl));
+  const stop = () => { stopped = true; clearTimeout(pollT); try { ws?.close(); } catch {} };
+  // Earlier trades, one page at a time. Resolves to how many signatures were found (0 = start of history).
+  stop.older = async (n = 300) => {
+    if (stopped || end || !oldest) return 0;
+    const list = await rpc(rpcUrl, 'getSignaturesForAddress', [mint, { limit: Math.min(1000, n), commitment: 'confirmed', before: oldest }], 3) || [];
+    if (list.length) oldest = list[list.length - 1].signature;
+    if (list.length < n) end = true;
+    add(list.filter(x => !x.err).map(x => x.signature), false);
+    return list.length;
+  };
+  stop.atEnd = () => end;
+  stop.pending = () => queue.length + working;
+  return stop;
 }
 
 export const fmtTok = (raw, dec = 6) => {
   const x = raw / 10 ** dec;
   return x >= 1e9 ? (x / 1e9).toFixed(2) + 'B' : x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : x.toFixed(x >= 10 ? 0 : 2);
 };
-export const agoShort = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : Math.floor(s / 3600) + 'h'; };
+export const agoShort = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd'; };

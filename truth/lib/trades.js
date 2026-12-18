@@ -32,24 +32,32 @@ export function parseTrade(tx, sig, mint) {
     else if (b.mint === WSOL) { wsol.set(b.owner, (wsol.get(b.owner) || 0) + amt * sign); if (sign > 0) wsolPost.set(b.owner, (wsolPost.get(b.owner) || 0) + amt); }
   } };
   add(meta.postTokenBalances, 1); add(meta.preTokenBalances, -1);
-  // The trader is the signer whose balance of the coin moved. Bots that pay fees from a separate wallet still
-  // sign as the owner, so this finds the real wallet in nearly every case.
+  const lamIdx = (w) => keys.indexOf(w);
+  const lamDelta = (w) => { const i = lamIdx(w); return i >= 0 ? Number(meta.postBalances[i]) - Number(meta.preBalances[i]) : 0; };
+  const solDelta = (w) => lamDelta(w) + (wsol.get(w) || 0);
+  const moved = [...tok].filter(([, x]) => x);
+  // The pool or curve is the side whose SOL moved against its coin (coin out, SOL in, or the reverse).
+  let pool = null, pb = 0;
+  for (const [owner, x] of moved) { if (signers.has(owner)) continue; const sd = solDelta(owner); if (sd && Math.sign(sd) === -Math.sign(x) && Math.abs(x) > pb) { pb = Math.abs(x); pool = owner; } }
+  // The trader is the signer whose balance of the coin moved. Bots and trading programs that hold the coin in
+  // their own account (not a signer) are the largest mover on the other side of the pool.
   let trader = null, best = 0;
-  for (const [owner, d] of tok) if (signers.has(owner) && Math.abs(d) > best) { best = Math.abs(d); trader = owner; }
+  for (const [owner, x] of moved) if (signers.has(owner) && Math.abs(x) > best) { best = Math.abs(x); trader = owner; }
+  if (!trader && pool) { const ps = Math.sign(tok.get(pool)); for (const [owner, x] of moved) if (owner !== pool && Math.sign(x) === -ps && Math.abs(x) > best) { best = Math.abs(x); trader = owner; } }
   if (!trader) return null;
   const d = tok.get(trader); if (!d) return null;
-  const lamIdx = (w) => keys.indexOf(w);
-  const solDelta = (w) => { const i = lamIdx(w); return (i >= 0 ? Number(meta.postBalances[i]) - Number(meta.preBalances[i]) : 0) + (wsol.get(w) || 0); };
   let lamports = solDelta(trader);
   // Some bots pay for the buy from a second signer: count every signer's SOL when the trader's own barely moved.
   if (Math.abs(lamports) < 500_000) { const all = [...signers].reduce((t, w) => t + solDelta(w), 0); if (Math.abs(all) > Math.abs(lamports)) lamports = all; }
-  // Market cap after the trade, from the other side of it: the pool or curve whose coin balance moved the
-  // opposite way the most. A pool holds wrapped SOL next to the coin; the pump.fun curve holds plain SOL.
-  let mc = null, pool = null, pb = 0;
-  for (const [owner, x] of tok) if (owner !== trader && !signers.has(owner) && Math.sign(x) === -Math.sign(d) && Math.abs(x) > pb) { pb = Math.abs(x); pool = owner; }
+  // Still nothing (the SOL came from a program's vault): use what went into or out of the pool.
+  if (Math.abs(lamports) < 100_000 && pool) lamports = solDelta(pool);
+  // Market cap after the trade, from the pool's balances in this transaction. A pool holds wrapped SOL next to
+  // the coin; the pump.fun curve holds plain SOL plus fixed virtual reserves.
+  let mc = null;
+  if (!pool) { for (const [owner, x] of moved) if (owner !== trader && Math.sign(x) === -Math.sign(d) && Math.abs(x) > pb) { pb = Math.abs(x); pool = owner; } }
   if (pool) {
     const t = (tokPost.get(pool) || 0) / 10 ** dec;
-    if (wsolPost.has(pool)) { const s = wsolPost.get(pool) / 1e9; if (t > 0 && s > 0) mc = s / t * 1e9; }
+    if (wsolPost.has(pool)) { const sl = wsolPost.get(pool) / 1e9; if (t > 0 && sl > 0) mc = sl / t * 1e9; }
     else if (dec === 6) { const i = lamIdx(pool); if (i >= 0 && t > 0) mc = (Number(meta.postBalances[i]) / 1e9 + CURVE_SOL_OFFSET) / (t + CURVE_TOK_OFFSET) * 1e9; }
     if (!(mc > 0 && isFinite(mc))) mc = null;
   }

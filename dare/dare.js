@@ -1,7 +1,8 @@
 // Dare: paste a coin and its chart shows. Buy or sell from as many of your wallets as you choose, with one
 // button. Adding a coin never buys it. Runs on Truth's engine (../truth/background.js) and reads the same
 // encrypted vault, so the wallets you already have in Truth are here after one unlock.
-import { isAddress } from '../truth/lib/base58.js';
+import { isAddress, encode as b58enc } from '../truth/lib/base58.js';
+import { rpc as rpcCall, isOnCurve, TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from '../truth/lib/solana.js';
 import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=6';
 
 const send = (m) => new Promise((res, rej) => chrome.runtime.sendMessage(m, r => r?.ok ? res(r.result) : rej(new Error(r?.error || 'No response from the engine'))));
@@ -223,6 +224,7 @@ function renderView() {
       </div>
       <div class="col-right">
         <section class="card trades" id="trades"></section>
+        <section class="card holders" id="holders"></section>
         <aside class="card ticket" id="side"></aside>
       </div>
     </div>`;
@@ -230,7 +232,7 @@ function renderView() {
   $('#imp').onkeydown = (e) => { if (e.key === 'Enter') importCoins(); };
   $('#imp').onpaste = () => setTimeout(importCoins, 0);   // pasting a CA adds it straight away
   $('#buyAll').onclick = buyAll;
-  renderCoins(); renderChart(); renderTrades(); renderWallets(); renderSide(); startTrades();
+  renderCoins(); renderChart(); renderTrades(); renderHolders(); renderWallets(); renderSide(); startTrades();
 }
 
 function importCoins() {
@@ -967,6 +969,64 @@ function paintTrades() {
     <span class="r">${money(t.sol, ref)}</span><span class="r muted">${fmtTok(t.tok, t.dec)}</span></a>`; }).join('');
 }
 setInterval(() => { if (document.hidden) return; $$('#trList .ago').forEach(el => { el.textContent = agoShort(Number(el.dataset.at)); }); paintTradesHead(); }, 3000);
+
+// ---------------- holders of the coin on screen in a dollar range (default $50–$300) ----------------
+// Every wallet holding the coin, read from your RPC, valued at the current market cap. Your wallets and
+// pools / the bonding curve (program accounts) are left out.
+const hd = { mint: null, raw: null, at: 0, busy: false, err: '', total: 0, min: store.get('hdMin', 50), max: store.get('hdMax', 300) };
+const hdMint = () => view === 'buy' && sel && coins.includes(sel) ? sel : null;
+async function loadHolders(force) {
+  const m = hdMint(), rpcUrl = st?.settings?.rpc; if (!m || !rpcUrl || hd.busy) return;
+  if (hd.mint !== m) { hd.mint = m; hd.raw = null; hd.err = ''; }
+  if (!force && hd.raw && Date.now() - hd.at < 20000) return;
+  hd.busy = true; paintHolders();
+  try {
+    const get = (prog, extra) => rpcCall(rpcUrl, 'getProgramAccounts', [prog, { encoding: 'base64', commitment: 'confirmed', dataSlice: { offset: 32, length: 40 }, filters: [...extra, { memcmp: { offset: 0, bytes: m } }] }], 3).catch(e => ({ err: e }));
+    const [a, b] = await Promise.all([get(TOKEN_PROGRAM, [{ dataSize: 165 }]), get(TOKEN_2022_PROGRAM, [])]);
+    if (a?.err && b?.err) throw a.err;
+    const by = new Map();
+    for (const acc of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
+      const d = Uint8Array.from(atob(acc.account.data[0]), c => c.charCodeAt(0)); if (d.length < 40) continue;
+      let amt = 0n; for (let i = 7; i >= 0; i--) amt = (amt << 8n) | BigInt(d[32 + i]);
+      if (!amt) continue;
+      const ob = d.slice(0, 32), o = b58enc(ob), prev = by.get(o);
+      by.set(o, { o, pda: prev ? prev.pda : !isOnCurve(ob), raw: (prev?.raw || 0n) + amt });
+    }
+    if (hd.mint === m) { hd.raw = [...by.values()]; hd.total = hd.raw.filter(h => !h.pda).length; hd.at = Date.now(); hd.err = ''; }
+  } catch (e) { hd.err = e.message || 'RPC error'; }
+  hd.busy = false; paintHolders();
+}
+function hdRows() {
+  const m = hdMint(); if (!m || !hd.raw || hd.mint !== m) return null;
+  const mc = info[m]?.mcapUsd; if (mc == null) return null;
+  const per = mc / 1e9 / 1e6, mine = mineSet(), lo = Number(hd.min) || 0, hi = Number(hd.max) || Infinity;
+  return hd.raw.filter(h => !h.pda && !mine.has(h.o)).map(h => ({ ...h, usd: Number(h.raw) * per, pct: Number(h.raw) / 1e15 * 100 }))
+    .filter(h => h.usd >= lo && h.usd <= hi).sort((x, y) => y.usd - x.usd);
+}
+function renderHolders() {
+  const box = $('#holders'); if (!box) return;
+  box.innerHTML = `<div class="row"><h2>Holders</h2><span class="hdr">$<input id="hdMin" type="number" min="0" step="10" value="${esc(String(hd.min))}" aria-label="Lowest value in dollars"> to $<input id="hdMax" type="number" min="0" step="10" value="${esc(String(hd.max))}" aria-label="Highest value in dollars"></span><span class="sp"></span>
+      <button class="btn small" id="hdCopy">Copy</button><button class="btn small" id="hdRf" title="Refresh holders" aria-label="Refresh holders">↻</button></div>
+    <div class="muted trsum" id="hdSum"></div><div class="trt hdt" id="hdList"></div>`;
+  const setR = (id, k) => { $('#' + id).oninput = (e) => { hd[k] = e.target.value; store.set(id, e.target.value); paintHolders(); }; };
+  setR('hdMin', 'min'); setR('hdMax', 'max');
+  $('#hdRf').onclick = () => loadHolders(true);
+  $('#hdCopy').onclick = () => { const r = hdRows() || []; if (!r.length) return toast('No holders to copy'); navigator.clipboard.writeText(r.map(h => h.o).join('\n')).then(() => toast(`Copied ${plural(r.length, 'address', 'addresses')}`)); };
+  paintHolders(); loadHolders();
+}
+function paintHolders() {
+  const box = $('#hdList'), sum = $('#hdSum'); if (!box) return;
+  const m = hdMint(), rows = hdRows();
+  if (sum) sum.textContent = !m ? '' : hd.err ? 'Couldn\'t read holders: ' + hd.err : rows ? `${rows.length} of ${hd.total} holders · ${fmtUsd(rows.reduce((t, h) => t + h.usd, 0))} between them${hd.busy ? ' · refreshing…' : ''}` : hd.busy ? 'Reading holders…' : info[m]?.mcapUsd == null ? 'Waiting for the price…' : '';
+  if (!m) { box.innerHTML = '<div class="trempty">Pick a coin to see its holders.</div>'; return; }
+  if (!rows) { box.innerHTML = `<div class="trempty">${hd.err ? 'Check the RPC in Truth Settings.' : 'Reading every holder of this coin…'}</div>`; return; }
+  const keep = box.scrollTop;
+  box.innerHTML = rows.length ? rows.slice(0, 500).map((h, i) => `<a class="trr hdr-r" href="https://solscan.io/account/${esc(h.o)}" target="_blank" rel="noopener">
+      <span class="muted">${i + 1}</span><span class="who">${esc(short(h.o))}</span><b class="r">${fmtUsd(h.usd)}</b><span class="r muted">${h.pct.toFixed(2)}%</span></a>`).join('')
+    : `<div class="trempty">No holders between $${esc(String(hd.min))} and $${esc(String(hd.max))} right now.</div>`;
+  box.scrollTop = keep;
+}
+setInterval(() => { if (document.hidden) return; if (hdMint() && hdMint() !== hd.mint) { hd.raw = null; } if (hdMint()) loadHolders(); paintHolders(); }, 4000);
 
 // ---------------- wallet groups: the same groups as Truth, switchable here ----------------
 function groupPicker() {

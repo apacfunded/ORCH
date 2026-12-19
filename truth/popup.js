@@ -114,7 +114,7 @@ const swap = { side: 'buy', mint: '', mode: 'sol', amount: '', sellPct: '', step
 const split = { asset: null, mode: 'total', amount: '', picked: null, extra: [], step: 'what', results: null, busy: false };
 const wal = { mode: 'new', created: null, report: null, renaming: null, removing: null, moving: null, unfollowing: null, busy: false, select: false, sel: new Set(), confirm: false };
 const act = { mode: 'activity', open: null, loaded: false };
-const grp = { creating: false, renaming: false };
+const grp = { creating: false, renaming: false, editing: false };
 let followEx = new Set(); // wallets left out of 'follow each other'
 chrome.storage.local.get('followExclude').then(r => { followEx = new Set(r.followExclude || []); if (st && (tab === 'wallets' || tab === 'follow')) render(); });
 const saveFollowEx = () => chrome.storage.local.set({ followExclude: [...followEx] });
@@ -143,6 +143,23 @@ chrome.storage.local.get('likeExclude').then(r => { likeEx = r.likeExclude ? new
 const saveLikeEx = () => chrome.storage.local.set({ likeExclude: [...likeEx] });
 const likeUi = { link: '', links: store.get('likeLinks', ''), open: new Set() };
 const activeGroup = () => st.groups?.find(g => g.id === st.activeGroup) || { id: 'main', name: 'Main group', count: st.wallets.length };
+// Pick a group to move into, or type a new group name.
+function moveTo(pfx, excludeActive = true) {
+  const gs = (st.groups || []).filter(g => !excludeActive || g.id !== st.activeGroup);
+  return `<select id="${pfx}To" aria-label="Move to group">${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}<option value="__new" ${gs.length ? '' : 'selected'}>+ New group…</option></select>
+    <input id="${pfx}New" placeholder="New group name" maxlength="30" autocomplete="off" aria-label="New group name" style="${gs.length ? 'display:none' : ''}">`;
+}
+function wireMoveTo(pfx) {
+  const sel = $('#' + pfx + 'To'), inp = $('#' + pfx + 'New'); if (!sel) return;
+  sel.onchange = () => { inp.style.display = sel.value === '__new' ? '' : 'none'; if (sel.value === '__new') inp.focus(); };
+}
+function readMoveTo(pfx) {
+  const v = $('#' + pfx + 'To').value;
+  if (v !== '__new') return { group: v };
+  const n = $('#' + pfx + 'New').value.trim(); if (!n) throw new Error('Type a name for the new group');
+  return { newGroupName: n };
+}
+const groupName = (id) => st.groups?.find(g => g.id === id)?.name || 'group';
 function afterGroupChange() { resetData(); trade.picked = null; split.picked = null; split.extra = []; split.asset = null; bundle.action = null; trade.stage = 'form'; wal.select = false; wal.sel = new Set(); wal.moving = null; wal.renaming = null; wal.removing = null; act.loaded = false; }
 
 const selectedWallet = () => st.wallets.find(w => w.address === st.selected) || st.wallets[0];
@@ -340,7 +357,7 @@ function openSheet(kind, data = {}) {
   sheetKey = '';
   renderSheet();
 }
-function closeSheet() { if ((sheet?.kind === 'send' && split.busy) || (sheet?.kind === 'sweep' && sw.busy)) { toast('Sending… wait for it to finish'); return; } sheet = null; sheetHost.innerHTML = ''; sheetHost.classList.remove('open'); }
+function closeSheet() { grp.editing = false; if ((sheet?.kind === 'send' && split.busy) || (sheet?.kind === 'sweep' && sw.busy)) { toast('Sending… wait for it to finish'); return; } sheet = null; sheetHost.innerHTML = ''; sheetHost.classList.remove('open'); }
 function renderSheet() {
   if (!sheet) { if (DOCKS.includes(tab) && st?.unlocked && st.wallets.length) renderMain(); return; }
   const b = document.getElementById('sbody'); if (!b) return;
@@ -599,15 +616,42 @@ function sheetAccounts(b) {
     <div class="label" style="margin-bottom:6px">Groups</div>
     <div class="gchips">${(st.groups || []).map(g => `<button class="gchip ${g.id === st.activeGroup ? 'active' : ''}" data-grp="${g.id}">${esc(g.name)}<span class="num">${g.count}</span></button>`).join('')}<button class="gchip add" id="sNewGrp">${I.plus} New group</button></div>
     ${grp.creating ? `<div style="display:flex;gap:8px;margin-top:10px"><input id="sGrpName" placeholder="Group name, e.g. Weekend crew" maxlength="30" autocomplete="off" aria-label="New group name"><button class="btn sm primary" id="sGrpCreate">Create</button></div><p class="err" id="sGrpErr"></p>` : ''}
-    <div class="label" style="margin:16px 0 6px">Wallets in ${esc(activeGroup().name)}</div>
+    <div class="row" style="margin:16px 0 6px"><span class="label">Wallets in ${esc(activeGroup().name)}</span>${st.wallets.length ? `<button class="link" id="sEdit">${grp.editing ? 'Done' : 'Rename / move'}</button>` : ''}</div>
+    ${grp.editing ? `<div class="list">${st.wallets.map(w => `
+      <div class="item col" data-ed="${w.address}"><div class="row"><span class="inline">${avatar(w, 'sm')}<span class="mono muted">${short(w.address)}</span></span></div>
+        <div style="display:flex;gap:8px"><input data-edname value="${esc(w.name)}" maxlength="40" aria-label="Name for ${esc(w.name)}"><select data-edgrp aria-label="Group for ${esc(w.name)}">${(st.groups || []).map(g => `<option value="${g.id}" ${g.id === st.activeGroup ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div></div>`).join('')}</div>
+      <p class="hint">Change names or pick another group, then save. Make new groups with "New group" above.</p>
+      <p class="err" id="sEdErr"></p>
+      <div class="actions"><button class="btn" id="sEdCancel">Cancel</button><button class="btn primary" id="sEdSave">Save changes</button></div>` : `
     <div class="list">
       ${!st.wallets.length ? '<div class="empty">No wallets in this group yet.</div>' : ''}
       ${st.wallets.length > 1 ? `<button class="row-btn ${all ? 'selected' : ''}" data-acct="__all">${avatarAll()}<span class="grow"><span class="name">All wallets</span><span class="sub">${plural(st.wallets.length, 'wallet')} combined</span></span><span class="right"><span class="v num">${portReady() ? fmtUsd(port.totals.usd) : ''}</span></span>${all ? `<span class="tick">${I.check}</span>` : ''}</button>` : ''}
       ${st.wallets.map(w => { const x = bal(w.address), cur = !all && w.address === st.selected; return `
         <button class="row-btn ${cur ? 'selected' : ''}" data-acct="${w.address}">${avatar(w)}<span class="grow"><span class="name">${esc(w.name)}</span><span class="sub mono">${short(w.address)}</span></span><span class="right"><span class="v num">${x ? fmtNum(x.sol, 3) + ' SOL' : ''}</span><span class="sub num">${x && (x.solUsd || x.tokenUsd) ? fmtUsd((x.solUsd || 0) + x.tokenUsd) : ''}</span></span>${cur ? `<span class="tick">${I.check}</span>` : ''}</button>`; }).join('')}
     </div>
-    <div class="actions"><button class="btn" id="sManage">${I.wallets} Manage</button><button class="btn primary" id="sAdd">${I.plus} Add wallet</button></div>`;
+    <div class="actions"><button class="btn" id="sManage">${I.wallets} Manage</button><button class="btn primary" id="sAdd">${I.plus} Add wallet</button></div>`}`;
   wireHead();
+  on('#sEdit', 'click', () => { grp.editing = !grp.editing; renderSheet(); });
+  on('#sEdCancel', 'click', () => { grp.editing = false; renderSheet(); });
+  on('#sEdSave', 'click', async () => {
+    const btn = $('#sEdSave'); btn.disabled = true;
+    const rows = S$('[data-ed]').map(el => ({ address: el.dataset.ed, name: el.querySelector('[data-edname]').value.trim(), group: el.querySelector('[data-edgrp]').value }));
+    try {
+      let renamed = 0, moved = 0;
+      for (const r of rows) {
+        const w = walletOf(r.address); if (!w) continue;
+        if (!r.name) throw new Error(`Name can't be empty (${short(r.address)})`);
+        if (r.name !== w.name) { st = await send({ type: 'renameWallet', address: r.address, name: r.name }); renamed++; }
+      }
+      const byGroup = {};
+      for (const r of rows) if (r.group !== st.activeGroup) (byGroup[r.group] ||= []).push(r.address);
+      for (const [g, addrs] of Object.entries(byGroup)) { st = await send({ type: 'walletsMove', addresses: addrs, group: g }); moved += addrs.length; }
+      grp.editing = false;
+      if (moved) afterGroupChange();
+      toast(renamed || moved ? [renamed && `Renamed ${plural(renamed, 'wallet')}`, moved && `moved ${plural(moved, 'wallet')}`].filter(Boolean).join(', ') : 'No changes');
+      render(); renderSheet();
+    } catch (e) { btn.disabled = false; $('#sEdErr').textContent = e.message; }
+  });
   S$('[data-acct]').forEach(el => el.onclick = async () => {
     const a = el.dataset.acct;
     if (a === '__all') { ui.all = true; store.set('all', true); closeSheet(); render(); return; }
@@ -3288,19 +3332,29 @@ function viewWalletsSelect(v, holds) {
   }
   const empties = portReady() ? st.wallets.filter(w => holds(w.address) === false) : [];
   v.innerHTML = `
-    <div class="row" style="margin-bottom:8px"><span class="muted small">${n ? `${n} selected` : 'Pick wallets to remove'}</span>
+    <div class="row" style="margin-bottom:8px"><span class="muted small">${n ? `${n} selected` : 'Pick wallets to move or remove'}</span>
       <span class="inline"><button class="link muted" id="selAll">All</button><span class="muted">·</span><button class="link muted" id="selNone">None</button><span class="muted">·</span><button class="link" id="selEmpty" ${portReady() ? '' : 'disabled'}>Empty ones (${empties.length})</button></span></div>
     <div class="list">${st.wallets.map(w => { const on = wal.sel.has(w.address), h = holds(w.address), x = portReady() ? port.wallets.find(r => r.address === w.address) : null; return `
       <label class="item ${on ? 'selected' : ''}"><input type="checkbox" data-rmsel="${w.address}" ${on ? 'checked' : ''}>${avatar(w, 'sm')}
         <div class="grow"><div class="name">${esc(w.name)}${w.address === st.selected ? '<span class="badge on">active</span>' : ''}</div><div class="sub"><span class="mono">${short(w.address)}</span>${x ? ` · ${fmtNum(x.sol, 3)} SOL${x.coinCount ? ` · ${plural(x.coinCount, 'coin')}` : ''}` : ''}</div></div>
         ${h ? '<span class="badge warn">has funds</span>' : h === false ? '<span class="badge">empty</span>' : ''}</label>`; }).join('')}</div>
-    <div class="actions"><button class="btn" id="selCancel">Cancel</button><button class="btn danger" id="selRemove" ${n ? '' : 'disabled'}>Remove ${n ? plural(n, 'wallet') : ''}</button></div>`;
+    ${wal.bulkMove && n ? `<div class="card tight" style="margin-top:10px"><span class="label">Move ${plural(n, 'wallet')} to</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${moveTo('bm')}<button class="btn sm primary" id="bmGo">Move</button><button class="btn sm ghost" id="bmCancel">Cancel</button></div><p class="err" id="bmErr"></p></div>` : ''}
+    <div class="actions"><button class="btn" id="selCancel">Cancel</button><button class="btn" id="selMove" ${n ? '' : 'disabled'}>Move ${n ? plural(n, 'wallet') : ''}</button><button class="btn danger" id="selRemove" ${n ? '' : 'disabled'}>Remove ${n ? plural(n, 'wallet') : ''}</button></div>`;
   if (port === null) loadPort();
+  wireMoveTo('bm');
+  on('#selMove', 'click', () => { wal.bulkMove = true; render(); setTimeout(() => $('#bmTo')?.focus(), 0); });
+  on('#bmCancel', 'click', () => { wal.bulkMove = false; render(); });
+  on('#bmGo', 'click', async () => {
+    const b = $('#bmGo'); b.disabled = true;
+    try { const r = await send({ type: 'walletsMove', addresses: [...wal.sel], ...readMoveTo('bm') }); st = r; toast(`Moved ${plural(wal.sel.size, 'wallet')} to ${groupName(r.movedTo)}`); wal.bulkMove = false; wal.select = false; wal.sel = new Set(); afterGroupChange(); render(); }
+    catch (e) { b.disabled = false; $('#bmErr').textContent = e.message; }
+  });
   $$('[data-rmsel]').forEach(cb => cb.onchange = () => { cb.checked ? wal.sel.add(cb.dataset.rmsel) : wal.sel.delete(cb.dataset.rmsel); render(); });
   on('#selAll', 'click', () => { wal.sel = new Set(st.wallets.map(w => w.address)); render(); });
   on('#selNone', 'click', () => { wal.sel = new Set(); render(); });
   on('#selEmpty', 'click', () => { wal.sel = new Set(empties.map(w => w.address)); render(); });
-  on('#selCancel', 'click', () => { wal.select = false; wal.sel = new Set(); render(); });
+  on('#selCancel', 'click', () => { wal.select = false; wal.bulkMove = false; wal.sel = new Set(); render(); });
   on('#selRemove', 'click', () => { wal.confirm = true; render(); });
 }
 
@@ -3328,7 +3382,8 @@ function viewWallets() {
     if (wal.moving === w.address) return `
       <div class="item col">
         <div class="row"><span class="inline">${avatar(w, 'sm')}<b>Move ${esc(w.name)}</b></span></div>
-        <div style="display:flex;gap:8px"><select id="mvTo" aria-label="Move to group">${st.groups.filter(g => g.id !== st.activeGroup).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select><button class="btn sm primary" id="mvGo">Move</button><button class="btn sm ghost" id="mvCancel">Cancel</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${moveTo('mv')}<button class="btn sm primary" id="mvGo">Move</button><button class="btn sm ghost" id="mvCancel">Cancel</button></div>
+        <p class="err" id="mvErr"></p>
       </div>`;
     if (wal.unfollowing === w.address) return `
       <div class="item col">
@@ -3347,7 +3402,7 @@ function viewWallets() {
     return `
       <div class="item wrow ${active ? 'selected' : ''}">${avatar(w)}
         <div class="grow"><div class="name">${esc(w.name)}${active ? '<span class="badge on">active</span>' : ''}</div><div class="sub"><span class="mono">${short(w.address)}</span>${x ? ` · ${fmtNum(x.sol, 3)} SOL` : ''}</div>
-          <div class="wacts">${!active || isAll() ? `<button class="link" data-use="${w.address}">Use</button>` : ''}<button class="link muted" data-copy="${w.address}">Copy</button><button class="link muted" data-rename="${w.address}">Rename</button><button class="link muted" data-unf="${w.address}">Unfollow all</button>${st.groups?.length > 1 ? `<button class="link muted" data-move="${w.address}">Move</button>` : ''}<button class="link danger" data-remove="${w.address}">Remove</button></div>
+          <div class="wacts">${!active || isAll() ? `<button class="link" data-use="${w.address}">Use</button>` : ''}<button class="link muted" data-copy="${w.address}">Copy</button><button class="link muted" data-rename="${w.address}">Rename</button><button class="link muted" data-unf="${w.address}">Unfollow all</button><button class="link muted" data-move="${w.address}">Move</button><button class="link danger" data-remove="${w.address}">Remove</button></div>
         </div>
         ${pnlCell(w.address)}
       </div>`;
@@ -3362,13 +3417,14 @@ function viewWallets() {
   on('#copyAddrs', 'click', () => { const g = st.groups?.find(x => x.id === st.activeGroup)?.name; copy(st.wallets.map(w => w.address).join('\n'), `Copied ${plural(st.wallets.length, 'address', 'addresses')}${g ? ' from ' + g : ''}`); });
   $$('[data-move]').forEach(b => b.onclick = () => { wal.moving = b.dataset.move; wal.renaming = wal.removing = null; render(); });
   on('#mvCancel', 'click', () => { wal.moving = null; render(); });
+  wireMoveTo('mv');
   on('#mvGo', 'click', async () => {
-    const to = $('#mvTo').value, a = wal.moving, nm = nameOf(a);
-    try { st = await send({ type: 'walletMove', address: a, group: to }); wal.moving = null; afterGroupChange(); toast(`Moved ${nm} to ${st.groups.find(g => g.id === to)?.name}`); render(); }
-    catch (e) { toast(e.message); }
+    const a = wal.moving, nm = nameOf(a);
+    try { const r = await send({ type: 'walletsMove', addresses: [a], ...readMoveTo('mv') }); st = r; wal.moving = null; afterGroupChange(); toast(`Moved ${nm} to ${groupName(r.movedTo)}`); render(); }
+    catch (e) { $('#mvErr') ? $('#mvErr').textContent = e.message : toast(e.message); }
   });
   on('#sweepBtn', 'click', () => openSweep());
-  on('#selMode', 'click', () => { wal.select = true; wal.sel = new Set(); wal.confirm = false; wal.renaming = wal.removing = null; render(); });
+  on('#selMode', 'click', () => { wal.select = true; wal.bulkMove = false; wal.sel = new Set(); wal.confirm = false; wal.renaming = wal.removing = null; render(); });
   wireFollow();
   $$('[data-copy]').forEach(b => b.onclick = () => copy(b.dataset.copy, 'Address copied'));
   $$('[data-use]').forEach(b => b.onclick = async () => { ui.all = false; store.set('all', false); await send({ type: 'select', address: b.dataset.use }); split.picked = null; split.asset = null; toast(`Using ${nameOf(b.dataset.use)}`); await refresh(); });

@@ -123,10 +123,27 @@ async function groupCall(msg) {
     const rest = g.groups.filter(x => x.id !== msg.id);
     await local.set('groups', rest);
     if (g.active === msg.id) await switchGroup(rest[0].id);
-  } else if (msg.type === 'walletMove') {
-    if (!g.groups.some(x => x.id === msg.group)) throw new Error('Pick a group');
-    if (!g.all.some(w => w.address === msg.address)) throw new Error('Wallet not found');
-    await local.set('walletGroups', { ...g.map, [msg.address]: msg.group });
+  } else if (msg.type === 'walletMove' || msg.type === 'walletsMove') {
+    const addrs = msg.type === 'walletMove' ? [msg.address] : (msg.addresses || []);
+    if (!addrs.length) throw new Error('Pick at least one wallet');
+    for (const a of addrs) if (!g.all.some(w => w.address === a)) throw new Error('Wallet not found');
+    let to = msg.group, groups = g.groups;
+    const newName = String(msg.newGroupName || '').trim().slice(0, 30);
+    if (newName) {
+      const same = groups.find(x => x.name.toLowerCase() === newName.toLowerCase());
+      if (same) to = same.id;
+      else { to = 'g' + Date.now().toString(36); groups = [...groups, { id: to, name: newName }]; await local.set('groups', groups); }
+    }
+    if (!groups.some(x => x.id === to)) throw new Error('Pick a group');
+    const map = { ...g.map }; for (const a of addrs) map[a] = to;
+    await local.set('walletGroups', map);
+    // Keep a wallet selected in the open group if the active one moved out.
+    const sel = await local.get('selected');
+    if (addrs.includes(sel) && to !== g.active) {
+      const left = g.all.find(w => map[w.address] === g.active);
+      await local.set('selected', left ? left.address : sel); broadcastAccount();
+    }
+    return { ...(await state()), movedTo: to };
   }
   return state();
 }
@@ -3268,7 +3285,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'tradeLog': return (await local.get('tradeLog')) || [];
       case 'activityLog': return (await local.get('activityLog')) || [];
       case 'pnl': return pnlAll((await scopedWallets()).map(w => w.address), !!msg.force);
-      case 'groupCreate': case 'groupSwitch': case 'groupRename': case 'groupDelete': case 'walletMove': return groupCall(msg);
+      case 'groupCreate': case 'groupSwitch': case 'groupRename': case 'groupDelete': case 'walletMove': case 'walletsMove': return groupCall(msg);
       case 'distribute': return keepAlive(distributeLogged(msg));
       case 'getPending': {
         const p = pending.get(msg.id); if (!p) throw new Error('Request expired');

@@ -328,6 +328,11 @@ footer{border-top:1px solid var(--line);padding:40px 0 0;overflow:hidden;positio
 .wpill{font-family:"IBM Plex Mono",monospace;font-size:12px}
 .hold{display:inline-flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px;background:var(--ink);color:var(--cream)}
 .hold i{font-style:normal;color:var(--acc)}
+.ca{display:none;align-items:center;gap:10px;margin-top:12px;max-width:540px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;font-family:"IBM Plex Mono",monospace;font-size:13px}
+.ca.on{display:flex}
+.ca b{font-family:"Inter Tight",sans-serif;font-size:12px;letter-spacing:.1em;opacity:.6}
+.ca code{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ca button,.ca a{height:32px;padding:0 12px;border-radius:8px;background:var(--ink);color:var(--cream);font:600 12.5px "Inter Tight",sans-serif;display:inline-flex;align-items:center;white-space:nowrap}
 .toast{position:fixed;left:50%;bottom:26px;z-index:400;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:var(--cream);padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;transition:all .35s var(--spring);pointer-events:none}
 .toast.on{transform:translate(-50%,0);opacity:1}
 
@@ -475,6 +480,7 @@ h1 em svg{display:none}
         </div>
       </div>
       <span class="hold"><i>●</i> Holders only: hold <span class="tk">$STRANGR</span> to chat</span>
+      <div class="ca" id="caBox"><b>CA</b><code id="caTxt"></code><button id="caCopy">Copy</button><a id="caBuy" target="_blank" rel="noopener">Buy</a></div>
       <p class="fine">18+ only. By starting you confirm you're 18 or older. Everyone you meet here is a fake person run by AI. Your camera never leaves your device. <u>Be kind to the person on the other side</u>, even if they don't exist.</p>
     </div>
     <div class="callwrap rv">
@@ -961,6 +967,8 @@ placeThumb();addEventListener('resize',placeThumb);document.fonts&&document.font
 /* ================= HOLDER GATE ================= */
 const TOKEN={ticker:'$STRANGR',mint:'',min:1}; // mint = coin CA. empty = preview mode (open until launch)
 $$('.tk').forEach(e=>e.textContent=TOKEN.ticker);
+if(TOKEN.mint){$('#caBox').classList.add('on');$('#caTxt').textContent=TOKEN.mint;$('#caBuy').href='https://pump.fun/coin/'+TOKEN.mint;
+ $('#caCopy').onclick=()=>{navigator.clipboard?.writeText(TOKEN.mint);toast('CA copied')}}
 const RPCS=['https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com'];
 let holder=null;try{holder=JSON.parse(sessionStorage.getItem('strangr.holder')||'null')}catch{}
 const short=a=>a.slice(0,4)+'…'+a.slice(-4);

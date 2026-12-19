@@ -18,8 +18,8 @@ const keyOf = (k) => typeof k === 'string' ? k : k.pubkey;
 const CURVE_TOK_OFFSET = 73_000_000;   // pump.fun curve: virtual tokens = tokens in the curve + 73M
 const CURVE_SOL_OFFSET = 30;           // pump.fun curve: virtual SOL = SOL in the curve + 30
 
-export function parseTrade(tx, sig, mint) {
-  const meta = tx?.meta; if (!meta || meta.err) return null;
+export function parseTrades(tx, sig, mint) {
+  const meta = tx?.meta; if (!meta || meta.err) return [];
   const msg = tx.transaction?.message || {};
   const keys = [...(msg.accountKeys || []).map(keyOf), ...(meta.loadedAddresses?.writable || []), ...(meta.loadedAddresses?.readonly || [])];
   const signers = new Set((msg.accountKeys || []).filter(k => typeof k === 'object' && k.signer).map(keyOf));
@@ -39,18 +39,15 @@ export function parseTrade(tx, sig, mint) {
   // The pool or curve is the side whose SOL moved against its coin (coin out, SOL in, or the reverse).
   let pool = null, pb = 0;
   for (const [owner, x] of moved) { if (signers.has(owner)) continue; const sd = solDelta(owner), held = tokPost.get(owner) || 0; if (sd && Math.sign(sd) === -Math.sign(x) && held > pb) { pb = held; pool = owner; } }
-  // The trader is the signer whose balance of the coin moved. Bots and trading programs that hold the coin in
-  // their own account (not a signer) are the largest mover on the other side of the pool.
-  let trader = null, best = 0;
-  for (const [owner, x] of moved) if (signers.has(owner) && Math.abs(x) > best) { best = Math.abs(x); trader = owner; }
-  if (!trader && pool) { const ps = Math.sign(tok.get(pool)); for (const [owner, x] of moved) if (owner !== pool && Math.sign(x) === -ps && Math.abs(x) > best) { best = Math.abs(x); trader = owner; } }
-  if (!trader) return null;
-  const d = tok.get(trader); if (!d) return null;
-  let lamports = solDelta(trader);
-  // Some bots pay for the buy from a second signer: count every signer's SOL when the trader's own barely moved.
-  if (Math.abs(lamports) < 500_000) { const all = [...signers].reduce((t, w) => t + solDelta(w), 0); if (Math.abs(all) > Math.abs(lamports)) lamports = all; }
-  // Still nothing (the SOL came from a program's vault): use what went into or out of the pool.
-  if (Math.abs(lamports) < 100_000 && pool) lamports = solDelta(pool);
+  // Every wallet that traded against the pool in this transaction (one transaction can carry several buyers).
+  // Signers first; bots and trading programs that hold the coin in their own account (not a signer) are the
+  // movers on the other side of the pool.
+  const ps = pool ? Math.sign(tok.get(pool)) : 0;
+  let traders = moved.filter(([o, x]) => o !== pool && signers.has(o) && (!ps || Math.sign(x) === -ps)).map(([o]) => o);
+  if (!traders.length && pool) traders = moved.filter(([o, x]) => o !== pool && Math.sign(x) === -ps).map(([o]) => o);
+  if (!traders.length) return [];
+  traders.sort((x, y) => Math.abs(tok.get(y)) - Math.abs(tok.get(x)));
+  const trader = traders[0], d = tok.get(trader);
   // Market cap after the trade, from the pool's balances in this transaction. A pool holds wrapped SOL next to
   // the coin; the pump.fun curve holds plain SOL plus fixed virtual reserves.
   let mc = null;
@@ -61,7 +58,17 @@ export function parseTrade(tx, sig, mint) {
     else if (dec === 6 && t <= 1e9) { const i = lamIdx(pool); if (i >= 0 && t > 0) mc = (Number(meta.postBalances[i]) / 1e9 + CURVE_SOL_OFFSET) / (t + CURVE_TOK_OFFSET) * 1e9; }
     if (!(mc > 0 && isFinite(mc))) mc = null;
   }
-  return { sig, slot: tx.slot || 0, at: (tx.blockTime || Math.floor(Date.now() / 1000)) * 1000, side: d > 0 ? 'buy' : 'sell', app: appOf(keys), trader, tok: Math.abs(d), dec, sol: Math.abs(lamports) / 1e9, mc };
+  const at = (tx.blockTime || Math.floor(Date.now() / 1000)) * 1000, app = appOf(keys), poolSol = pool ? solDelta(pool) : 0;
+  const totTok = traders.reduce((t, o) => t + Math.abs(tok.get(o)), 0);
+  return traders.map((o, i) => {
+    const x = tok.get(o);
+    let lam = solDelta(o);
+    // Some bots pay from a second signer: with one trader, count every signer's SOL when its own barely moved.
+    if (traders.length === 1 && Math.abs(lam) < 500_000) { const all = [...signers].reduce((t, w) => t + solDelta(w), 0); if (Math.abs(all) > Math.abs(lam)) lam = all; }
+    // Still nothing (the SOL came from a program's vault): this trader's share of what went into or out of the pool.
+    if (Math.abs(lam) < 100_000 && poolSol) lam = poolSol * Math.abs(x) / totTok;
+    return { sig: i ? sig + ':' + i : sig, tx: sig, slot: tx.slot || 0, at, side: x > 0 ? 'buy' : 'sell', app, trader: o, tok: Math.abs(x), dec, sol: Math.abs(lam) / 1e9, mc };
+  });
 }
 
 // watchTrades({ rpcUrl, mint, onTrade, onStatus, backfill }) -> stop(), with stop.older() to load earlier trades.
@@ -78,7 +85,7 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
         // Not readable yet (the socket can be ahead of the RPC's index): try again shortly, a few times.
         if (!tx) { const n = (tries.get(sig) || 0) + 1; tries.set(sig, n); if (n <= 6) setTimeout(() => { if (!stopped) { queue.unshift(sig); pump(); } }, 400 * n); return; }
         tries.delete(sig);
-        const t = parseTrade(tx, sig, mint); if (t) onTrade(t);
+        for (const t of parseTrades(tx, sig, mint)) onTrade(t);
       }).catch(() => { const n = (tries.get(sig) || 0) + 1; tries.set(sig, n); if (n <= 4 && !stopped) setTimeout(() => { queue.push(sig); pump(); }, 800 * n); })
         .finally(() => { working--; pump(); });
     }
@@ -111,13 +118,15 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
     } catch (e) { if (!mode) onStatus('error: ' + (e.message || 'RPC error')); }
     if (!stopped) pollT = setTimeout(poll, mode ? 8000 : 2000);
   };
-  const wsUrl = () => { try { const u = new URL(rpcUrl); u.protocol = u.protocol === 'http:' ? 'ws:' : 'wss:'; return u.toString(); } catch { return null; } };
-  const connect = (enhanced) => {
+  // stage 0: Helius enhanced feed on your RPC's own host, 1: on Helius's atlas host, 2: plain logs feed.
+  const wsUrl = (stage) => { try { const u = new URL(rpcUrl); u.protocol = u.protocol === 'http:' ? 'ws:' : 'wss:'; if (stage === 1) u.hostname = 'atlas-mainnet.helius-rpc.com'; return u.toString(); } catch { return null; } };
+  const connect = (stage) => {
     if (stopped) return;
-    const url = wsUrl(); if (!url) return;
+    const enhanced = stage < 2;
+    const url = wsUrl(stage); if (!url) return;
     try { ws = new WebSocket(url); } catch { return; }
-    let ping = 0;
-    ws.onopen = () => {
+    let ping = 0, opened = false;
+    ws.onopen = () => { opened = true;
       ws.send(JSON.stringify(enhanced
         ? { jsonrpc: '2.0', id: 1, method: 'transactionSubscribe', params: [{ accountInclude: [mint], failed: false, vote: false }, { commitment: 'confirmed', encoding: 'jsonParsed', transactionDetails: 'full', maxSupportedTransactionVersion: 1 }] }
         : { jsonrpc: '2.0', id: 1, method: 'logsSubscribe', params: [{ mentions: [mint] }, { commitment: 'confirmed' }] }));
@@ -127,7 +136,7 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
       let j; try { j = JSON.parse(e.data); } catch { return; }
       if (j.id === 1) {
         if (j.result != null) { mode = enhanced ? 'enhanced' : 'logs'; retry = 0; onStatus('live'); }
-        else if (enhanced) { ws.onclose = null; try { ws.close(); } catch {} clearInterval(ping); connect(false); }   // not on this plan: plain websocket
+        else if (enhanced) { ws.onclose = null; try { ws.close(); } catch {} clearInterval(ping); connect(stage + 1); }   // not on this plan or host: next option
         return;
       }
       const r = j.params?.result; if (!r) return;
@@ -135,8 +144,7 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
         const sig = r.signature; if (!sig || seen.has(sig)) return;
         seen.add(sig);
         const tx = r.transaction ? { ...r.transaction, slot: r.slot, blockTime: r.transaction.blockTime || Math.floor(Date.now() / 1000) } : null;
-        const t = tx ? parseTrade(tx, sig, mint) : null;
-        if (t) onTrade(t); else if (!tx) { seen.delete(sig); add([sig]); }
+        if (tx) for (const t of parseTrades(tx, sig, mint)) onTrade(t); else { seen.delete(sig); add([sig]); }
       } else {
         const v = r.value; if (v?.signature && !v.err) add([v.signature]);
       }
@@ -146,11 +154,13 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
       if (stopped) return;
       mode = ''; onStatus('polling');
       clearTimeout(pollT); pollT = setTimeout(poll, 300);
-      if (retry++ < 8) setTimeout(() => connect(enhanced), Math.min(15000, 1500 * retry));
+      // an enhanced socket that never opened is tried on the next host / the plain feed; others just reconnect
+      const next = enhanced && !opened ? stage + 1 : stage;
+      if (retry++ < 12) setTimeout(() => connect(next), next !== stage ? 200 : Math.min(15000, 1500 * retry));
     };
     ws.onerror = () => {};
   };
-  poll(); connect(/helius/i.test(rpcUrl));
+  poll(); connect(/helius/i.test(rpcUrl) ? 0 : 2);
   const stop = () => { stopped = true; clearTimeout(pollT); try { ws?.close(); } catch {} };
   // Earlier trades, one page at a time. Resolves to how many signatures were found (0 = start of history).
   stop.older = async (n = 300) => {
@@ -163,6 +173,7 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
   };
   stop.atEnd = () => end;
   stop.pending = () => queue.length + working;
+  stop.mode = () => mode;
   return stop;
 }
 
@@ -171,3 +182,5 @@ export const fmtTok = (raw, dec = 6) => {
   return x >= 1e9 ? (x / 1e9).toFixed(2) + 'B' : x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : x.toFixed(x >= 10 ? 0 : 2);
 };
 export const agoShort = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd'; };
+
+export const parseTrade = (tx, sig, mint) => parseTrades(tx, sig, mint)[0] || null;

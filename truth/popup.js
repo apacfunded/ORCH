@@ -1,8 +1,8 @@
-import { toRaw, fromRaw, ATA_RENT_LAMPORTS } from './lib/solana.js';
-import { isAddress } from './lib/base58.js';
+import { toRaw, fromRaw, ATA_RENT_LAMPORTS, rpc as rpcCall, isOnCurve, TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from './lib/solana.js';
+import { isAddress, encode as b58enc, decode as b58dec } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
 import { mintKeypairFromSecret } from './lib/keys.js?v=2';
-import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=5';
+import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=6';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
 const WEB_COIN_KEY = 'truthweb.coin';
@@ -2068,6 +2068,7 @@ function coinLight() {
   set('cdsPnlSub', cd.pnlPct != null ? (cd.pnlPct > 0 ? '+' : '') + cd.pnlPct.toFixed(1) + '%' : '', tone(cd.pnlSol));
   set('cdsHold', cd.fillSol != null ? (usd(cd.fillSol) != null ? fmtUsd(usd(cd.fillSol)) : cd.fillSol.toFixed(3)) : '–');
   coinSellPrev();
+  paintHolders();
 }
 function coinPoll() {
   clearTimeout(coin.timer);
@@ -2084,7 +2085,7 @@ function drawCoinChart() {
   // come from a price API that lags); the samples fill in the time before the first trade loaded.
   const tp = ct.mint === cd.mint ? ct.list.filter(t => t.mc != null).map(t => [t.at, t.mc, cd.solUsd ? t.mc * cd.solUsd : null]) : [];
   let base = coin.data.pts || [];
-  if (tp.length) { const t0 = Math.min(...tp.map(p => p[0])); base = base.filter(p => p[0] < t0); }
+  if (cd.migrated && tp.length) { let t0 = Infinity; for (const p of tp) if (p[0] < t0) t0 = p[0]; base = base.filter(p => p[0] < t0); }
   const pts = tp.length ? [...base, ...tp].sort((a, b) => a[0] - b[0]) : base;
   const usd = pts.length > 0 && pts.every(p => p[2] != null), val = (p) => usd ? p[2] : p[1];
   const step = coin.cs, cs = [];
@@ -2171,13 +2172,73 @@ function startCoinTrades(cd) {
       if (ct.mint !== m || ct.list.some(x => x.sig === t.sig)) return;
       t.got = Date.now();
       ct.list.push(t); ct.list.sort((a, b) => b.slot - a.slot || b.at - a.at); if (ct.list.length > 5000) ct.list.length = 5000;
-      if (t.mc != null && !ct.chartRaf) ct.chartRaf = setTimeout(() => { ct.chartRaf = 0; if (!cdDrag) drawCoinChart(); }, 250);
+      if (t.mc != null) chartSoon();
       // One of your wallets traded: pull fresh bags now rather than on the next tick.
       if (coin.data?.cd?.wallets?.includes(t.trader) && Date.now() - t.at < 120000) { clearTimeout(ct.bagT); ct.bagT = setTimeout(() => loadCoin(), 700); }
-      if (!ct.raf) ct.raf = requestAnimationFrame(() => { ct.raf = 0; paintCoinTrades(); });
+      if (!ct.raf) ct.raf = setTimeout(() => { ct.raf = 0; if (!document.hidden) paintCoinTrades(); }, 300);
     },
     onStatus: (s) => { ct.status = s; paintCoinTrades(true); } });
 }
+// Holders in a dollar range (default $40–$300): every wallet holding the coin, read from your RPC, valued at the
+// current market cap. Your own wallets and pools / the bonding curve (program accounts) are left out.
+const hd = { mint: null, raw: null, dec: 6, at: 0, busy: false, err: '', min: store.get('hdMin', 40), max: store.get('hdMax', 300), timer: 0, total: 0 };
+async function loadHolders(cd, force) {
+  const rpcUrl = st.settings?.rpc; if (!rpcUrl || !cd?.mint || hd.busy) return;
+  if (hd.mint !== cd.mint) { hd.mint = cd.mint; hd.raw = null; hd.err = ''; }
+  if (!force && hd.raw && Date.now() - hd.at < 20000) return;
+  hd.busy = true; paintHolders();
+  try {
+    const get = (prog, extra) => rpcCall(rpcUrl, 'getProgramAccounts', [prog, { encoding: 'base64', commitment: 'confirmed', dataSlice: { offset: 32, length: 40 }, filters: [...extra, { memcmp: { offset: 0, bytes: cd.mint } }] }], 3).catch(e => ({ err: e }));
+    const [a, b] = await Promise.all([get(TOKEN_PROGRAM, [{ dataSize: 165 }]), get(TOKEN_2022_PROGRAM, [])]);
+    if (a?.err && b?.err) throw a.err;
+    const by = new Map();
+    for (const acc of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
+      const d = Uint8Array.from(atob(acc.account.data[0]), c => c.charCodeAt(0)); if (d.length < 40) continue;
+      let amt = 0n; for (let i = 7; i >= 0; i--) amt = (amt << 8n) | BigInt(d[32 + i]);
+      if (!amt) continue;
+      const ob = d.slice(0, 32), o = b58enc(ob);
+      const prev = by.get(o); by.set(o, { o, pda: prev ? prev.pda : !isOnCurve(ob), raw: (prev?.raw || 0n) + amt });
+    }
+    hd.raw = [...by.values()]; hd.total = hd.raw.filter(h => !h.pda).length; hd.at = Date.now(); hd.err = '';
+  } catch (e) { hd.err = e.message || 'RPC error'; }
+  hd.busy = false; paintHolders();
+}
+function hdRows() {
+  const cd = coin.data?.cd; if (!cd || !hd.raw || hd.mint !== cd.mint) return null;
+  const perRawUsd = cd.mcapUsd != null ? cd.mcapUsd / 1e9 / 10 ** hd.dec : null; if (perRawUsd == null) return null;
+  const mine = new Set([...(cd.wallets || []), ...st.wallets.map(w => w.address)]);
+  const lo = Number(hd.min) || 0, hi = Number(hd.max) || Infinity;
+  return hd.raw.filter(h => !h.pda && !mine.has(h.o)).map(h => ({ ...h, usd: Number(h.raw) * perRawUsd, pct: Number(h.raw) / 1e15 * 100 }))
+    .filter(h => h.usd >= lo && h.usd <= hi).sort((x, y) => y.usd - x.usd);
+}
+function hdHtml() {
+  return `<div class="ct-box hd-box"><div class="ct-head"><b>Holders</b>
+      <span class="inline hd-range">$<input id="hdMin" type="number" min="0" step="10" value="${esc(String(hd.min))}" aria-label="Lowest value in dollars"> to $<input id="hdMax" type="number" min="0" step="10" value="${esc(String(hd.max))}" aria-label="Highest value in dollars"></span>
+      <span class="sub grow" id="hdSum"></span><button class="btn sm" id="hdCopy">Copy addresses</button><button class="btn icon ghost" id="hdRf" title="Refresh holders" aria-label="Refresh holders">${I.refresh}</button></div>
+    <div class="cdx-table ct-list hd-list" id="hdList"></div></div>`;
+}
+function paintHolders() {
+  const box = document.getElementById('hdList'), sum = document.getElementById('hdSum'); if (!box) return;
+  const rows = hdRows(), cd = coin.data?.cd;
+  if (sum) sum.textContent = hd.err ? 'Couldn\'t read holders: ' + hd.err : rows ? `${rows.length} of ${hd.total} holders · ${fmtUsd(rows.reduce((t, h) => t + h.usd, 0))} between them${hd.busy ? ' · refreshing…' : ` · ${ago(hd.at)}`}` : hd.busy ? 'Reading holders…' : cd?.mcapUsd == null ? 'Waiting for the price…' : '';
+  if (!rows) { box.innerHTML = `<div class="ct-empty sub">${hd.err ? 'Check the RPC in Settings.' : 'Reading every holder of this coin…'}</div>`; return; }
+  const keep = box.scrollTop;
+  box.innerHTML = rows.length ? rows.slice(0, 500).map((h, i) => `<a class="hd-r" href="https://solscan.io/account/${esc(h.o)}" target="_blank" rel="noopener">
+      <span class="sub num">${i + 1}</span><span class="mono trunc">${esc(h.o)}</span><b class="num">${fmtUsd(h.usd)}</b><span class="num sub">${h.pct.toFixed(3)}%</span><span class="num sub">${fmtTok(Number(h.raw), hd.dec)}</span></a>`).join('')
+    : `<div class="ct-empty sub">No holders between $${esc(String(hd.min))} and $${esc(String(hd.max))} right now.</div>`;
+  box.scrollTop = keep;
+}
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'hdMin' && e.target.id !== 'hdMax') return;
+  hd[e.target.id === 'hdMin' ? 'min' : 'max'] = e.target.value; store.set(e.target.id, e.target.value); paintHolders();
+});
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('#hdRf')) { loadHolders(coin.data?.cd, true); return; }
+  if (e.target.closest?.('#hdCopy')) { const r = hdRows() || []; if (!r.length) { toast('No holders to copy'); return; } navigator.clipboard.writeText(r.map(h => h.o).join('\n')).then(() => toast(`Copied ${plural(r.length, 'address', 'addresses')}`)); }
+});
+setInterval(() => { if (document.hidden || tab !== 'bcoin' || page) return; const cd = coin.data?.cd; if (cd && document.getElementById('hdList')) loadHolders(cd); }, 5000);
+// Redraw the chart at most 5 times a second, never mid-drag (the drag draws it).
+function chartSoon() { if (ct.chartRaf) return; ct.chartRaf = setTimeout(() => { ct.chartRaf = 0; if (!cdDrag && !document.hidden) drawCoinChart(); }, 200); }
 function paintCoinTrades(headOnly) {
   const stEl = document.getElementById('ctSt');
   if (stEl) { const s = ct.status; stEl.className = 'ct-st ' + (s === 'live' ? 'on' : s.startsWith('error') ? 'bad' : ''); stEl.title = s.startsWith('error') ? s.slice(7) : s === 'polling' ? 'Checked every 2 seconds' : 'Live from your RPC'; }
@@ -2191,7 +2252,7 @@ function paintCoinTrades(headOnly) {
   if (headOnly || !box) return;
   const all = ct.list.filter(t => !ct.mine || isMine(t.trader)), rows = all.slice(0, ct.show), usd = cd?.solUsd;
   const keep = box.scrollTop, stick = keep > 4;
-  box.innerHTML = rows.length ? rows.map(t => `<a class="ct-r ${t.side}${isMine(t.trader) ? ' me' : ''}${t.got - ct.startAt > 5000 && Date.now() - t.got < 1500 ? ' new' : ''}" href="https://solscan.io/tx/${esc(t.sig)}" target="_blank" rel="noopener">
+  box.innerHTML = rows.length ? rows.map(t => `<a class="ct-r ${t.side}${isMine(t.trader) ? ' me' : ''}${t.got - ct.startAt > 5000 && Date.now() - t.got < 1500 ? ' new' : ''}" href="https://solscan.io/tx/${esc(t.tx || t.sig)}" target="_blank" rel="noopener">
       <span class="sub ago" data-at="${t.at}">${agoShort(t.at)}</span><b class="ct-sd">${t.side === 'buy' ? 'Buy' : 'Sell'}</b>${appBadge(t.app, esc)}
       <span class="trunc ct-who">${isMine(t.trader) ? `<b>${esc(nameOf(t.trader))}</b>` : `<span class="mono">${esc(short(t.trader))}</span>`}</span>
       <span class="num">${t.sol.toFixed(3)} SOL</span><span class="num sub">${usd ? fmtUsd(t.sol * usd) : ''}</span><span class="num sub">${fmtTok(t.tok, t.dec)}</span></a>`).join('')
@@ -2280,6 +2341,7 @@ function viewCoin() {
           <div class="seg">${[['all', 'Everyone'], ['mine', 'My wallets']].map(([k, l]) => `<button data-ctm="${k}" class="${(ct.mine ? 'mine' : 'all') === k ? 'active' : ''}">${l}</button>`).join('')}</div></div>
         <div class="cdx-table ct-list" id="ctList"></div>
       </div>
+      ${hdHtml()}
       <div class="cdx-bar" style="margin-top:14px"><div class="seg"><button data-ct="wallets" class="${coin.tabs === 'wallets' ? 'active' : ''}">My wallets · ${cd.wallets.length}</button><button data-ct="trades" class="${coin.tabs === 'trades' ? 'active' : ''}">My trades · ${(cd.events || []).length}</button></div>
         <span class="inline"><button class="link muted" id="cdAll">${picked.length ? 'Untick all' : 'Tick all'}</button><button class="link muted" id="cdHide">${coin.hideEmpty ? 'Show empty' : 'Hide empty'}</button></span></div>
       ${coin.tabs === 'trades' ? `<div class="cdx-table">${(cd.events || []).slice().reverse().map(e => `<div class="cdx-tr cdx-trd"><span class="${e.kind === 'buy' ? 'pos' : 'neg'}">${e.kind === 'buy' ? 'Buy' : `Sell ${Number(e.pct).toFixed(Number(e.pct) % 1 ? 1 : 0)}%`}</span><span>${plural(e.wallets, 'wallet')} · ${e.by === 'rule' ? 'auto-sell' : e.by === 'you' ? 'you' : 'Bundle'}</span><span class="num">${e.sol != null ? e.sol.toFixed(3) + ' SOL' : '…'}</span><span class="sub">${ago(e.at)}</span></div>`).join('') || '<div class="cdx-tr cdx-trd"><span class="sub">No trades from here yet.</span></div>'}</div>`
@@ -2354,6 +2416,7 @@ function viewCoin() {
   startCoinTrades(cd);
   $$('[data-ctm]').forEach(b => b.onclick = () => { ct.mine = b.dataset.ctm === 'mine'; store.set('ctMine', ct.mine); $$('[data-ctm]').forEach(x => x.classList.toggle('active', x === b)); paintCoinTrades(); });
   paintCoinTrades();
+  paintHolders(); loadHolders(cd);
   $$('[data-ct]').forEach(b => b.onclick = () => { coin.tabs = b.dataset.ct; render(); });
   $$('[data-side]').forEach(b => b.onclick = () => { coin.side = b.dataset.side; render(); });
   $$('[data-sel]').forEach(cb => cb.onchange = () => { const a = cb.dataset.sel; if (cb.checked) coin.sel.add(a); else coin.sel.delete(a); render(); });

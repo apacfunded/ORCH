@@ -2179,9 +2179,9 @@ function startCoinTrades(cd) {
     },
     onStatus: (s) => { ct.status = s; paintCoinTrades(true); } });
 }
-// Holders in a dollar range (default $40–$300): every wallet holding the coin, read from your RPC, valued at the
+// Holders in a dollar range (default $50–$300): every wallet holding the coin, read from your RPC, valued at the
 // current market cap. Your own wallets and pools / the bonding curve (program accounts) are left out.
-const hd = { mint: null, raw: null, dec: 6, at: 0, busy: false, err: '', min: store.get('hdMin', 40), max: store.get('hdMax', 300), timer: 0, total: 0 };
+const hd = { mint: null, raw: null, dec: 6, at: 0, busy: false, err: '', min: store.get('hdMin', 50), max: store.get('hdMax', 300), timer: 0, total: 0 };
 async function loadHolders(cd, force) {
   const rpcUrl = st.settings?.rpc; if (!rpcUrl || !cd?.mint || hd.busy) return;
   if (hd.mint !== cd.mint) { hd.mint = cd.mint; hd.raw = null; hd.err = ''; }
@@ -2336,12 +2336,14 @@ function viewCoin() {
       <div class="cd-chart" id="cdChart"></div>
       ${cd.msg ? `<div class="note warn">${esc(cd.msg)}</div>` : ''}${coin.err ? `<div class="note bad">${esc(coin.err)}</div>` : ''}
       ${busy ? `<div class="note">${job.side === 'sell' ? 'Selling' : 'Buying'} from ${plural(job.rows.length, 'wallet')}…</div>` : ''}
+      <div class="ct-pair">
       <div class="ct-box">
         <div class="ct-head"><b>Live trades</b><span class="ct-st" id="ctSt"></span><span class="sub grow" id="ctSum"></span>
           <div class="seg">${[['all', 'Everyone'], ['mine', 'My wallets']].map(([k, l]) => `<button data-ctm="${k}" class="${(ct.mine ? 'mine' : 'all') === k ? 'active' : ''}">${l}</button>`).join('')}</div></div>
         <div class="cdx-table ct-list" id="ctList"></div>
       </div>
       ${hdHtml()}
+      </div>
       <div class="cdx-bar" style="margin-top:14px"><div class="seg"><button data-ct="wallets" class="${coin.tabs === 'wallets' ? 'active' : ''}">My wallets · ${cd.wallets.length}</button><button data-ct="trades" class="${coin.tabs === 'trades' ? 'active' : ''}">My trades · ${(cd.events || []).length}</button></div>
         <span class="inline"><button class="link muted" id="cdAll">${picked.length ? 'Untick all' : 'Tick all'}</button><button class="link muted" id="cdHide">${coin.hideEmpty ? 'Show empty' : 'Hide empty'}</button></span></div>
       ${coin.tabs === 'trades' ? `<div class="cdx-table">${(cd.events || []).slice().reverse().map(e => `<div class="cdx-tr cdx-trd"><span class="${e.kind === 'buy' ? 'pos' : 'neg'}">${e.kind === 'buy' ? 'Buy' : `Sell ${Number(e.pct).toFixed(Number(e.pct) % 1 ? 1 : 0)}%`}</span><span>${plural(e.wallets, 'wallet')} · ${e.by === 'rule' ? 'auto-sell' : e.by === 'you' ? 'you' : 'Bundle'}</span><span class="num">${e.sol != null ? e.sol.toFixed(3) + ' SOL' : '…'}</span><span class="sub">${ago(e.at)}</span></div>`).join('') || '<div class="cdx-tr cdx-trd"><span class="sub">No trades from here yet.</span></div>'}</div>`

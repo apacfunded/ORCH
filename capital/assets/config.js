@@ -1,6 +1,6 @@
 // Capital site config. Fill these in at launch.
 window.CapConfig = {
-  TOKEN_CA: '',            // $CPTL contract address
+  TOKEN_CA: 'Bf441M9wpejLgEX2zUK6jkXAvy5NPDYDd3F9AuaLZwNr',            // $CPTL contract address
   X_HANDLE: 'Capital_CPTL',            // X account, without @
   RPC_URL: '',             // Solana RPC used to read $CPTL balances (defaults to the public one)
   POOL_ADDRESS: '',        // onchain payout pool

@@ -89,3 +89,36 @@ $$("[data-ext]").forEach(b => b.addEventListener("click", e => { e.preventDefaul
 $$("[data-ca]").forEach(c => c.textContent = CA || "Posted here at launch");
 $$("[data-copy]").forEach(b => b.addEventListener("click", () => { if (!CA) return toast("No contract address yet. It will be posted at launch."); navigator.clipboard.writeText(CA).then(() => toast("Contract address copied")); }));
 $$("img.model").forEach(i => i.addEventListener("error", () => i.style.visibility = "hidden"));
+
+/* launch form: live preview */
+$$("[data-launch]").forEach(f => {
+  const pv = $(f.dataset.launch) || document, g = n => $(`[name=${n}]`, f);
+  const set = (sel, v) => $$(sel, pv).forEach(e => e.textContent = v);
+  function sync() {
+    const nm = (g("name").value || "Your coin").trim(), tk = (g("ticker").value || "TICKER").replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 10);
+    set("[data-p=name]", nm); set("[data-p=ticker]", "$" + tk);
+    if (g("desc")) set("[data-p=desc]", g("desc").value.trim() || "Your description shows here.");
+    $$("[data-p=ava]", pv).forEach(a => { if (!a.dataset.img) a.textContent = nm[0].toUpperCase(); });
+  }
+  f.addEventListener("input", sync); sync();
+  const file = g("image");
+  file && file.addEventListener("change", () => { const x = file.files[0]; if (!x) return; const u = URL.createObjectURL(x); $$("[data-p=ava]", pv).forEach(a => { a.style.backgroundImage = `url(${u})`; a.textContent = ""; a.dataset.img = 1; }); $("[data-file]", f).textContent = x.name; });
+  f.addEventListener("submit", e => { e.preventDefault(); if (!g("name").value.trim() || !g("ticker").value.trim()) { toast("Add a name and a ticker to continue."); (g("name").value.trim() ? g("ticker") : g("name")).focus(); return; } toast("Launching opens soon. Your coin is ready in the preview."); });
+});
+
+/* coins board (example data until launch) */
+const board = $("#coins");
+if (board) {
+  const D = [["Pinky", "PINKY", 412, 18.4, "trending"], ["Flip", "FLIP", 96, 6.1, "new"], ["Loop Cat", "LOOP", 1240, -3.2, "graduated"], ["Two Arrows", "ARROW", 58, 41.7, "new"], ["Slippage", "SLIP", 233, -8.9, "trending"], ["Route", "ROUTE", 870, 12.3, "graduated"], ["Tap", "TAP", 31, 2.4, "new"], ["Rosé", "ROSE", 149, 27.5, "trending"], ["Pool Boy", "POOL", 2010, 4.8, "graduated"]];
+  const hues = [322, 268, 18, 340, 290, 200, 46, 330, 250];
+  const spark = (i, up) => { let y = 30, p = ""; for (let x = 0; x <= 20; x++) { y += Math.sin(i * 7 + x * 1.7) * 5 + (up ? -1 : 1) * .9; y = Math.max(6, Math.min(48, y)); p += (x ? "L" : "M") + x * 10 + " " + y.toFixed(1); } return `<svg viewBox="0 0 200 54" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" fill="none" stroke="${up ? "#ff37c7" : "#c9a9be"}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
+  let tab = "all", q = "";
+  function render() {
+    const rows = D.map((d, i) => [d, i]).filter(([d]) => (tab === "all" || d[4] === tab) && (d[0] + d[1]).toLowerCase().includes(q));
+    board.innerHTML = rows.length ? rows.map(([d, i]) => `<article class="coin"><div class="head"><span class="ava" style="background:hsl(${hues[i]} 95% 72%)">${d[0][0]}</span><div><div class="nm">${d[0]}</div><div class="tk">$${d[1]}</div></div><span class="chip">${d[4]}</span></div>${spark(i, d[3] > 0)}<div class="nums"><span>Market cap</span><b>$${d[2] >= 1000 ? (d[2] / 1000).toFixed(2) + "M" : d[2] + "K"}</b></div><div class="nums"><span>24h</span><b class="${d[3] > 0 ? "up" : "dn"}">${d[3] > 0 ? "+" : ""}${d[3]}%</b></div><button class="btn ghost full" data-ex>Trade on Uniswap</button></article>`).join("") : `<div class="empty">No coins match that search. Try a different name.</div>`;
+  }
+  $$(".pills button").forEach(b => b.addEventListener("click", () => { tab = b.dataset.tab; $$(".pills button").forEach(x => x.setAttribute("aria-pressed", x === b)); render(); }));
+  $("#q").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); render(); });
+  board.addEventListener("click", e => { if (e.target.closest("[data-ex]")) toast("This is an example coin. Real coins show here when the launchpad opens."); });
+  render();
+}

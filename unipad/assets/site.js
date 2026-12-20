@@ -13,7 +13,7 @@ let tt; function toast(m) { const t = $(".toast"); t.textContent = m; t.classLis
 
 /* scroll-changing background: pink glows over the cloud sky */
 const cv = $("#bg"), cx = cv.getContext("2d"), sky = $(".sky");
-const PAL = [["#ff2d95", "#7a1fff", "#ff6db6"], ["#c01fff", "#ff2d95", "#5a2bff"], ["#ff5a5a", "#ff2d95", "#a01fff"], ["#ff2d95", "#3a1fff", "#ff8cc6"]];
+const PAL = [["#ff9ad0", "#ffc4e6", "#ff3d9e"], ["#ffb38a", "#ff9ad0", "#d98cff"], ["#e5a8ff", "#ffc09a", "#ff7ab8"], ["#ff9ad0", "#ff3d9e", "#ffc4e6"]];
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",")})`; };
 let sp = 0;
@@ -28,7 +28,7 @@ function draw(ms) {
     const r = w * (.34 + .07 * Math.sin(t * .3 + b));
     const g = cx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, mix(PAL[i][b], PAL[i + 1][b], k)); g.addColorStop(1, "rgba(0,0,0,0)");
-    cx.globalAlpha = .42; cx.fillStyle = g; cx.fillRect(0, 0, w, h);
+    cx.globalAlpha = .5; cx.fillStyle = g; cx.fillRect(0, 0, w, h);
   }
   cx.globalAlpha = 1;
   if (!calm) requestAnimationFrame(draw);
@@ -122,4 +122,33 @@ if (board) {
   $("#q").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); render(); });
   board.addEventListener("click", e => { if (e.target.closest("[data-ex]")) toast("This is an example coin. Real coins show here when the launchpad opens."); });
   render();
+}
+
+/* hero: halftone shooting star drawn in dots */
+const sc = $("#star");
+if (sc) {
+  const c = sc.getContext("2d"); let W = 0, mx = 0, my = 0;
+  const fit = () => { const d = Math.min(devicePixelRatio || 1, 2); W = sc.clientWidth; sc.width = sc.height = W * d; c.setTransform(d, 0, 0, d, 0, 0); };
+  fit(); addEventListener("resize", fit);
+  addEventListener("pointermove", e => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; });
+  function inStar(dx, dy, R) { // 5-point star, tip up: > 0 inside, 1 at the center
+    const k = Math.PI / 5, ri = .42, a = Math.atan2(dy, dx) + Math.PI / 2;
+    const m = Math.abs((((a + k) % (2 * k)) + 2 * k) % (2 * k) - k);
+    const re = 1 / (Math.cos(m) + Math.sin(m) * (1 - ri * Math.cos(k)) / (ri * Math.sin(k)));
+    return 1 - Math.hypot(dx, dy) / (R * re);
+  }
+  function frame(ms) {
+    const t = ms / 1000, g = Math.max(9, W / 44), cxp = W * .66 + mx * 14, cyp = W * .33 + my * 14, R = W * .21, L = W * .78, ux = -.78, uy = .626;
+    c.clearRect(0, 0, W, W);
+    for (let y = g / 2; y < W; y += g) for (let x = g / 2; x < W; x += g) {
+      const dx = x - cxp, dy = y - cyp; let v = Math.max(0, inStar(dx, dy, R));
+      v = v > 0 ? .55 + .45 * Math.min(1, v * 2.2) : 0;
+      const pr = dx * ux + dy * uy, q = Math.abs(dx * uy - dy * ux);
+      if (pr > 0 && pr < L) { const f = 1 - pr / L, wdt = R * (.2 + .62 * f); if (q < wdt) v = Math.max(v, f * (1 - q / wdt) * (.8 + .2 * Math.sin(t * 3 - pr * .045))); }
+      if (v > .03) { c.globalAlpha = Math.min(1, .35 + v); c.beginPath(); c.arc(x, y, g * .48 * Math.pow(v, .7), 0, 6.283); c.fillStyle = "#fff"; c.fill(); }
+    }
+    c.globalAlpha = 1;
+    if (!calm) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
 }

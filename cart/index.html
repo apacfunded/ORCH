@@ -67,26 +67,16 @@ h1{font-size:clamp(44px,7vw,96px);line-height:.98;letter-spacing:-.045em;font-we
 .hero-stats b{display:block;font-size:24px;font-weight:600;letter-spacing:-.02em}
 .hero-stats small{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 
-/* hero stage: real product + live receipt */
-.stage{position:relative;aspect-ratio:1/1.02;perspective:1200px}
-.frame{position:absolute;inset:0 8% 14% 0;border-radius:28px;overflow:hidden;background:var(--surface);box-shadow:0 40px 80px -40px rgba(0,0,0,.35);transform-style:preserve-3d;transition:transform .3s ease-out}
+/* hero stage: real product */
+.burn{color:#e0344a}
+.stage{position:relative;aspect-ratio:1/1;perspective:1200px}
+.frame{position:absolute;inset:0;border-radius:28px;overflow:hidden;background:var(--surface);box-shadow:0 40px 80px -40px rgba(0,0,0,.35);transform-style:preserve-3d;transition:transform .3s ease-out}
 .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.08);transition:opacity .9s var(--ease),transform 5s linear}
 .frame img.on{opacity:1;transform:scale(1)}
 .frame::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.55))}
 .frame-tag{position:absolute;left:20px;bottom:18px;z-index:2;color:#fff}
 .frame-tag small{font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.1em}
 .frame-tag div{font-size:22px;font-weight:600;letter-spacing:-.02em}
-.receipt{position:absolute;right:0;bottom:0;width:min(270px,58%);background:#fff;color:#0b0b0b;border-radius:14px 14px 4px 4px;padding:18px 18px 22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.35);font-family:"Geist Mono",monospace;font-size:13px;z-index:3;transform:rotate(3deg);
-  -webkit-mask:radial-gradient(circle 6px at 50% 100%,transparent 98%,#000) 0 0/14px 100% repeat-x;mask:radial-gradient(circle 6px at 50% 100%,transparent 98%,#000) bottom/14px 12px repeat-x,linear-gradient(#000,#000) top/100% calc(100% - 11px) no-repeat}
-.receipt h4{font-family:Sora,sans-serif;font-weight:600;font-size:14px;display:flex;justify-content:space-between;margin-bottom:10px}
-.receipt .row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
-.receipt .row span:first-child{color:#6b6b68}
-.receipt hr{border:0;border-top:1px dashed #cfcfca;margin:8px 0}
-.receipt .tot{font-weight:500;font-size:15px}
-.burn{color:#e0344a}
-.stamp{margin-top:10px;display:inline-block;border:1.5px solid var(--live);color:var(--live);padding:2px 8px;border-radius:6px;font-size:12px;transform:rotate(-4deg)}
-.typing::after{content:"▍";animation:blink 1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
 
 /* marquee */
 .marquee{border-block:1px solid var(--line);overflow:hidden;background:var(--surface)}
@@ -291,16 +281,6 @@ footer{padding:60px clamp(16px,4vw,40px) 30px;max-width:1320px;margin:0 auto}
 
   <div class="stage" id="stage">
     <div class="frame" id="frame"></div>
-    <div class="receipt" id="receipt" aria-live="polite">
-      <h4><span>CART RECEIPT</span><span class="mono" id="rNo">#0001</span></h4>
-      <div class="row"><span>Item</span><span id="rItem" class="typing"></span></div>
-      <div class="row"><span>Price</span><span id="rUsd">—</span></div>
-      <div class="row"><span>Holder disc.</span><span id="rDisc">—</span></div>
-      <hr>
-      <div class="row tot"><span>Paid</span><span id="rSol">—</span></div>
-      <div class="row"><span>Burned</span><span class="burn" id="rBurn">—</span></div>
-      <span class="stamp" id="rStamp">SHIPPED</span>
-    </div>
   </div>
 </div>
 
@@ -466,7 +446,7 @@ async function loadSol(){
     if (j.solana && j.solana.usd) SOL = j.solana.usd;
   }catch(e){}
   $('#stSol').textContent = '$' + SOL.toFixed(2);
-  renderGrid(); calc(); solReady = true; printReceipt(ITEMS.find(x=>x.id===HERO[(hi-1+HERO.length)%HERO.length]));
+  renderGrid(); calc();
 }
 
 /* header */
@@ -476,7 +456,7 @@ addEventListener('scroll', () => hdr.classList.toggle('scrolled', scrollY > 10),
 /* toast */
 let tt; function toast(m){ const el=$('#toast'); el.textContent=m; el.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('on'),2600); }
 
-/* hero word swap + photo frame + receipt */
+/* hero word swap + photo frame */
 const HERO = ['vette','airpods','gwagon','sub','birkin','urus','ps5','p911'];
 const heroWords = {vette:'a Corvette',airpods:'AirPods',gwagon:'a G-Wagon',sub:'a Rolex',birkin:'a Birkin',urus:'a Lambo',ps5:'a PS5',p911:'a Porsche'};
 const frame = $('#frame');
@@ -487,7 +467,7 @@ HERO.forEach((id,k) => {
   frame.appendChild(im);
 });
 const tag = document.createElement('div'); tag.className='frame-tag'; tag.innerHTML='<small>Listed now</small><div id="fName"></div>'; frame.appendChild(tag);
-let hi = 0, rno = 1;
+let hi = 0;
 function heroStep(){
   const id = HERO[hi % HERO.length], it = ITEMS.find(x=>x.id===id);
   frame.querySelectorAll('img').forEach((im,k)=>im.classList.toggle('on', k === hi % HERO.length));
@@ -497,21 +477,7 @@ function heroStep(){
     old.classList.add('out');
     setTimeout(()=>{ old.textContent = heroWords[id]; old.classList.remove('out'); old.classList.add('in'); requestAnimationFrame(()=>requestAnimationFrame(()=>old.classList.remove('in'))); }, 380);
   } else old.textContent = heroWords[id];
-  printReceipt(it);
   hi++;
-}
-function printReceipt(it){
-  const disc = [0,3,5,7,10][Math.floor(Math.random()*5)];
-  const paid = toSol(it.usd) * (1 - disc/100);
-  $('#rNo').textContent = '#' + String(rno++).padStart(4,'0');
-  $('#rUsd').textContent = fmtUsd(it.usd);
-  $('#rDisc').textContent = disc ? '−' + disc + '%' : '—';
-  $('#rSol').textContent = fmtSol(paid);
-  $('#rBurn').textContent = '🔥 ' + Math.round(it.usd * 0.01 / 0.0042).toLocaleString() + ' $CART';
-  const el = $('#rItem'); el.textContent = ''; el.classList.add('typing');
-  const s = it.name.length > 18 ? it.name.slice(0,17) + '…' : it.name; let c = 0;
-  const st = $('#rStamp'); st.style.opacity = 0;
-  const iv = setInterval(()=>{ el.textContent = s.slice(0, ++c); if (c >= s.length){ clearInterval(iv); el.classList.remove('typing'); st.style.opacity = 1; } }, reduce ? 0 : 35);
 }
 heroStep(); setInterval(heroStep, 3600);
 

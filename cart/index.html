@@ -214,8 +214,8 @@ footer{padding:60px clamp(16px,4vw,40px) 30px;max-width:1320px;margin:0 auto}
 .line-item .rm{margin-left:auto;font-size:13px;color:var(--muted);min-height:44px;padding:0 6px}
 .line-item .rm:hover{color:var(--ink)}
 
-.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140%);background:var(--ink);color:var(--bg);padding:14px 20px;border-radius:999px;font-size:14px;z-index:90;transition:transform .45s var(--ease);max-width:calc(100% - 32px);text-align:center}
-.toast.on{transform:translate(-50%,0)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,calc(100% + 40px));visibility:hidden;background:var(--ink);color:var(--bg);padding:14px 20px;border-radius:999px;font-size:14px;z-index:90;transition:transform .45s var(--ease);max-width:calc(100% - 32px);text-align:center}
+.toast.on{transform:translate(-50%,0);visibility:visible}
 
 .reveal{opacity:0;transform:translateY(24px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
 .reveal.in{opacity:1;transform:none}
@@ -451,7 +451,7 @@ const ITEMS = [
   {id:'mavic', name:'DJI Mavic Pro', cat:'Tech', cond:'Used', usd:449, meta:'Fly More kit', img:t('2/2f','DJI_Mavic_Pro.jpg'), specs:[['Camera','4K'],['Flight','27 min'],['Batteries','3'],['Warranty','90 days']]},
 ];
 
-let SOL = 190;
+let SOL = 190, solReady = false;
 const $ = s => document.querySelector(s);
 const fmtUsd = n => '$' + Math.round(n).toLocaleString('en-US');
 const fmtSol = n => (n >= 100 ? n.toLocaleString('en-US',{maximumFractionDigits:0}) : n.toLocaleString('en-US',{maximumFractionDigits:2})) + ' SOL';
@@ -466,7 +466,7 @@ async function loadSol(){
     if (j.solana && j.solana.usd) SOL = j.solana.usd;
   }catch(e){}
   $('#stSol').textContent = '$' + SOL.toFixed(2);
-  renderGrid(); calc();
+  renderGrid(); calc(); solReady = true; printReceipt(ITEMS.find(x=>x.id===HERO[(hi-1+HERO.length)%HERO.length]));
 }
 
 /* header */
@@ -659,7 +659,8 @@ $('#dropImg').src = drop.img; $('#dropImg').style.objectFit='contain'; $('#dropI
 $('#dropName').textContent = drop.name;
 function nextFri(){ const d = new Date(); const n = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 18)); let add = (5 - n.getUTCDay() + 7) % 7; if (add===0 && d > n) add = 7; n.setUTCDate(n.getUTCDate()+add); return n; }
 const fri = nextFri();
-setInterval(()=>{ let s = Math.max(0, Math.floor((fri - Date.now())/1000)); const d = Math.floor(s/86400); s%=86400; const pad = n=>String(n).padStart(2,'0'); $('#clock').textContent = (d? d+'d ':'') + pad(Math.floor(s/3600)) + ':' + pad(Math.floor(s%3600/60)) + ':' + pad(s%60); }, 1000);
+function tickClock(){ let s = Math.max(0, Math.floor((fri - Date.now())/1000)); const d = Math.floor(s/86400); s%=86400; const pad = n=>String(n).padStart(2,'0'); $('#clock').textContent = (d? d+'d ':'') + pad(Math.floor(s/3600)) + ':' + pad(Math.floor(s%3600/60)) + ':' + pad(s%60); }
+tickClock(); setInterval(tickClock, 1000);
 
 /* CA copy */
 $('#copy').onclick = () => { const v = $('#ca').textContent; if (v.includes('launch')) return toast('CA drops at launch. Follow along.'); navigator.clipboard && navigator.clipboard.writeText(v); toast('Copied'); };

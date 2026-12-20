@@ -152,3 +152,15 @@ if (sc) {
   }
   requestAnimationFrame(frame);
 }
+
+/* melting sniper fee demo */
+const mb = $("[data-melt-bar]");
+if (mb) {
+  const num = $("[data-melt-num]"), tm = $("[data-melt-time]"); let raf = 0;
+  const fee = s => 1 + 49 * Math.pow(1 - s / 60, 2.1); // 50% at 0s, about 12% at 30s, 1% at 60s
+  const show = s => { const f = s >= 60 ? 1 : fee(s); num.textContent = Math.round(f) + "%"; mb.style.transform = `scaleX(${f / 50})`; tm.textContent = Math.round(s) + "s"; };
+  function run() { cancelAnimationFrame(raf); if (calm) return show(60); const t0 = performance.now(); (function step(now) { const s = Math.min(60, (now - t0) / 1000 * 10); show(s); if (s < 60) raf = requestAnimationFrame(step); })(t0); }
+  $("[data-melt]").addEventListener("click", run);
+  new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { run(); o.disconnect(); } }), { threshold: .5 }).observe(mb);
+  show(0);
+}

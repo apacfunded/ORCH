@@ -100,11 +100,33 @@ $$("[data-launch]").forEach(f => {
     set("[data-p=name]", nm); set("[data-p=ticker]", "$" + tk);
     if (g("desc")) set("[data-p=desc]", g("desc").value.trim() || "Your description shows here.");
     $$("[data-p=ava]", pv).forEach(a => { if (!a.dataset.img) a.textContent = nm[0].toUpperCase(); });
+    const so = $("[data-p=socs]", pv);
+    if (so && g("x")) {
+      const L = [["x", "X"], ["tg", "Telegram"], ["web", "Website"]].filter(([k]) => g(k).value.trim());
+      so.innerHTML = L.length ? L.map(([k, n]) => `<span class="soc">${$(`#f-${k}`, f).closest(".field").querySelector(".pre-i").innerHTML}${n}</span>`).join("") : '<span class="soc-empty">Add X, Telegram or a website and they show here.</span>';
+    }
+    const ck = n => { const e = $(`[name=${n}]:checked`, f); return e ? e.value : ""; };
+    const M = { standard: "Standard launch", fair: "Fair launch", stealth: "Stealth launch" }, F = { melt: "Melting sniper fee", soft: "Soft sniper fee", flat: "Flat 1% fee" };
+    if (ck("mode")) set("[data-p=mode]", M[ck("mode")]);
+    if (ck("fee")) set("[data-p=fee]", F[ck("fee")]);
+    if (g("dev")) {
+      let d = Math.max(0, parseFloat(g("dev").value) || 0);
+      if (ck("mode") === "fair" && d > 1) d = 1;
+      const ds = (Math.round(d * 100) / 100) + " SOL";
+      set("[data-s=dev]", ds); set("[data-s=total]", ds + " + network fee"); set("[data-p=devc]", "Dev buy " + ds);
+      $$("[data-p=devc]", pv).forEach(c => c.hidden = !d);
+      $$("[data-dev]", f).forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.dev === d)));
+    }
   }
+  $$("[data-dev]", f).forEach(b => b.addEventListener("click", () => { g("dev").value = b.dataset.dev === "0" ? "" : b.dataset.dev; sync(); }));
+  f.addEventListener("change", e => {
+    if (e.target.name === "mode" && e.target.value === "fair") { const l = g("lock"); if (l) l.checked = true; if ((parseFloat(g("dev").value) || 0) > 1) { g("dev").value = "1"; toast("Fair launch caps the dev buy at 1 SOL."); } }
+    sync();
+  });
   f.addEventListener("input", sync); sync();
   const file = g("image");
   file && file.addEventListener("change", () => { const x = file.files[0]; if (!x) return; const u = URL.createObjectURL(x); $$("[data-p=ava]", pv).forEach(a => { a.style.backgroundImage = `url(${u})`; a.textContent = ""; a.dataset.img = 1; }); $("[data-file]", f).textContent = x.name; });
-  f.addEventListener("submit", e => { e.preventDefault(); if (!g("name").value.trim() || !g("ticker").value.trim()) { toast("Add a name and a ticker to continue."); (g("name").value.trim() ? g("ticker") : g("name")).focus(); return; } toast("Launching opens soon. Your coin is ready in the preview."); });
+  f.addEventListener("submit", e => { e.preventDefault(); if (!g("name").value.trim() || !g("ticker").value.trim()) { toast("Add a name and a ticker to continue."); (g("name").value.trim() ? g("ticker") : g("name")).focus(); return; } const bad = ["x", "tg", "web"].map(g).find(i => i && i.value.trim() && !/^https?:\/\/\S+\.\S+/i.test(i.value.trim())); if (bad) { toast("Links need to start with https:// so people can open them."); bad.focus(); return; } toast("Launching opens soon. Your coin is ready in the preview."); });
 });
 
 /* coins board (example data until launch) */

@@ -118,16 +118,23 @@ h3{font-weight:500;font-size:19px;letter-spacing:-.01em}
 
 /* loop */
 .loop .wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:50px;align-items:center}
-.orbit{position:relative;aspect-ratio:1;max-width:460px;width:100%;margin:0 auto}
-.orbit svg{width:100%;height:100%;overflow:visible}
-.orbit .track{fill:none;stroke:var(--line);stroke-width:1.5}
-.orbit .flow{fill:none;stroke:url(#lg);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:90 978;animation:dash 6s linear infinite}
-@keyframes dash{to{stroke-dashoffset:-1068}}
-.node{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:92px;height:92px;border-radius:50%;background:var(--surface);border:1px solid var(--line);font-size:12px;text-align:center;line-height:1.25;color:var(--muted);transition:.4s var(--ease)}
-.node.on{border-color:var(--accent);color:var(--text);box-shadow:0 0 0 6px rgba(255,90,31,.10),0 10px 40px rgba(255,90,31,.18)}
-.orbit .core{position:absolute;inset:30%;display:grid;place-items:center;text-align:center}
-.orbit .core b{font-family:"Geist Mono",monospace;font-weight:500;font-size:30px;display:block}
-.orbit .core span{font-size:12px;color:var(--muted)}
+.orbit{position:relative;aspect-ratio:1;max-width:480px;width:100%;margin:0 auto}
+.orbit>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.orbit .track{fill:none;stroke:#262633;stroke-width:1.5}
+.orbit .ticks{fill:none;stroke:#3a3a4c;stroke-width:6;stroke-dasharray:1 22.56;opacity:.5}
+.orbit .prog{fill:none;stroke:url(#lg);stroke-width:3;stroke-linecap:round;stroke-dasharray:0 942.5;transition:stroke-dasharray 1.1s var(--ease)}
+.spin-a{transform-origin:200px 200px;animation:spin 60s linear infinite}
+.spin-b{transform-origin:200px 200px;animation:spin 24s linear infinite reverse}
+.node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:clamp(64px,19%,90px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 30%,#1d1d29,#111118);border:1px solid #2a2a38;font-size:12px;line-height:1.1;text-align:center;color:var(--muted);transition:color .4s,border-color .4s,box-shadow .5s,transform .5s var(--ease);z-index:2}
+.node svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.node span{padding:0 6px}
+.node.on{color:var(--text);border-color:transparent;transform:translate(-50%,-50%) scale(1.08);box-shadow:0 0 0 1.5px var(--accent),0 0 0 8px rgba(255,90,31,.10),0 12px 40px rgba(255,90,31,.28)}
+.node.on svg{stroke:var(--accent)}
+.node.done{color:#cfcbd6;border-color:#4a3a5c}
+.orbit .core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44%;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.orbit .core img{width:46%;aspect-ratio:1;object-fit:cover;border-radius:50%;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(circle,#000 45%,transparent 70%);mask-image:radial-gradient(circle,#000 45%,transparent 70%);animation:float 6s ease-in-out infinite;margin-bottom:4px}
+.orbit .core b{font-weight:500;font-size:clamp(22px,4vw,30px);line-height:1;letter-spacing:-.02em}
+.orbit .core span{font-size:13px;color:var(--muted);min-height:2.6em;transition:opacity .3s}
 .steps{display:grid;gap:10px;margin-top:28px}
 .step{display:grid;grid-template-columns:44px 1fr;gap:14px;padding:16px 18px;align-items:start;transition:border-color .4s,background .4s;position:relative;overflow:hidden;text-align:left;width:100%}
 .step::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:0;background:linear-gradient(90deg,var(--accent),var(--violet))}
@@ -238,7 +245,7 @@ footer{padding:60px 20px 30px;border-top:1px solid var(--line);overflow:hidden}
 }
 @media (max-width:600px){
   .stats{grid-template-columns:1fr 1fr 1fr;gap:8px}.stat{padding:12px}.stat b{font-size:20px}.stat span{font-size:12px}
-  .node{width:74px;height:74px}
+  .node span{font-size:11px}.node svg{width:18px;height:18px}
   .pool{padding:16px}.pool-stats{grid-template-columns:1fr}
   .bins{gap:2px}
   .cta .btn{flex:1}
@@ -319,17 +326,30 @@ footer{padding:60px 20px 30px;border-top:1px solid var(--line);overflow:hidden}
 <!-- 02 loop -->
 <section class="page loop" id="loop">
   <div class="wrap">
-    <div class="orbit rv">
+    <div class="orbit rv" id="orbit">
       <svg viewBox="0 0 400 400" aria-hidden="true">
-        <defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#8b6cff"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient></defs>
-        <circle class="track" cx="200" cy="200" r="170"/>
-        <circle class="flow" cx="200" cy="200" r="170" transform="rotate(-90 200 200)"/>
+        <defs>
+          <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b6cff"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient>
+          <radialGradient id="core" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff5a1f" stop-opacity=".22"/><stop offset=".6" stop-color="#8b6cff" stop-opacity=".08"/><stop offset="1" stop-color="#8b6cff" stop-opacity="0"/></radialGradient>
+          <filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <circle cx="200" cy="200" r="120" fill="url(#core)"/>
+        <g class="spin-a"><circle cx="200" cy="200" r="112" fill="none" stroke="#2a2a38" stroke-width="1" stroke-dasharray="2 7"/></g>
+        <g class="spin-b"><circle cx="200" cy="200" r="96" fill="none" stroke="#22222e" stroke-width="1"/><circle cx="200" cy="104" r="2.5" fill="#8b6cff"/></g>
+        <circle class="track" cx="200" cy="200" r="150"/>
+        <circle class="ticks" cx="200" cy="200" r="150"/>
+        <circle class="prog" id="prog" cx="200" cy="200" r="150" transform="rotate(-90 200 200)" filter="url(#gl)"/>
+        <g id="parts" filter="url(#gl)"></g>
       </svg>
-      <div class="node" style="left:50%;top:7.5%" data-i="0">Trade</div>
-      <div class="node" style="left:92.5%;top:50%" data-i="1">Creator<br>fee</div>
-      <div class="node" style="left:50%;top:92.5%" data-i="2">DLMM<br>pool</div>
-      <div class="node" style="left:7.5%;top:50%" data-i="3">Holders</div>
-      <div class="core"><div><b id="loopN">01</b><span>of 04</span></div></div>
+      <div class="node" style="left:50%;top:12.5%" data-i="0"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg><span>Trade</span></div>
+      <div class="node" style="left:87.5%;top:50%" data-i="1"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c0-1 1-1.5 2.5-1.5s2.5.6 2.5 1.6-1 1.4-2.5 1.4-2.5.5-2.5 1.5 1 1.5 2.5 1.5 2.5-.5 2.5-1.5"/></svg><span>Creator fee</span></div>
+      <div class="node" style="left:50%;top:87.5%" data-i="2"><svg viewBox="0 0 24 24"><path d="M5 19V13M9 19V9M13 19V5M17 19V10M21 19v-4M3 19h19"/></svg><span>DLMM pool</span></div>
+      <div class="node" style="left:12.5%;top:50%" data-i="3"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2 5 5"/></svg><span>Holders</span></div>
+      <div class="core">
+        <img src="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261220_134705_b9c5ed0e-ff64-4efd-b110-58b88f1ef167.0692c75c3c41fc8dd6728ac5428998871fba8fa487c56785467def6759b5eaca.png" alt="">
+        <b id="loopN" class="mono">01</b>
+        <span id="loopT">Someone trades</span>
+      </div>
     </div>
     <div>
       <div class="eyebrow rv"><b class="mono">02</b>The loop</div>
@@ -557,11 +577,28 @@ if(!RM && matchMedia('(hover:hover)').matches){
 }
 
 /* ---------- loop ---------- */
-var steps=$$('.step'), nodes=$$('.node'), loopN=$('#loopN'), li=-1, loopT;
-function setStep(k){li=k;steps.forEach(function(s,i){s.classList.toggle('on',i===k)});nodes.forEach(function(n,i){n.classList.toggle('on',i===k)});loopN.textContent='0'+(k+1)}
-function runLoop(){clearInterval(loopT);loopT=setInterval(function(){setStep((li+1)%4)},2400)}
+var steps=$$('.step'), nodes=$$('.node'), loopN=$('#loopN'), loopT=$('#loopT'), prog=$('#prog'), li=-1, loopTimer;
+var titles=['Someone trades','The fee is claimed','It becomes liquidity','Holders get paid'], C=942.48;
+function setStep(k){li=k;
+  steps.forEach(function(s,i){s.classList.toggle('on',i===k)});
+  nodes.forEach(function(n,i){n.classList.toggle('on',i===k);n.classList.toggle('done',i<k)});
+  loopN.textContent='0'+(k+1); loopT.textContent=titles[k];
+  var len=k===0?0.0001:C*k/4; prog.style.strokeDasharray=len+' '+C;
+}
+function runLoop(){clearInterval(loopTimer);loopTimer=setInterval(function(){setStep((li+1)%4)},2600)}
 steps.forEach(function(s,i){s.addEventListener('click',function(){setStep(i);runLoop()})});
+nodes.forEach(function(n,i){n.style.cursor='pointer';n.addEventListener('click',function(){setStep(i);runLoop()})});
 setStep(0); if(!RM) runLoop();
+/* particles riding the ring */
+var parts=$('#parts'), NS='http://www.w3.org/2000/svg', P=[];
+for(var q=0;q<22;q++){var c=document.createElementNS(NS,'circle');var t=q/22;
+  c.setAttribute('r',(1.2+Math.random()*1.8).toFixed(1));c.setAttribute('fill',t<.5?'#ff7a3d':'#a58bff');
+  parts.appendChild(c);P.push({el:c,a:Math.random()*6.283,v:.004+Math.random()*.006,o:.35+Math.random()*.65,w:(Math.random()-.5)*6})}
+function drawParts(){P.forEach(function(p){p.a+=p.v;var r=150+p.w*Math.sin(p.a*3);
+  p.el.setAttribute('cx',(200+r*Math.cos(p.a-1.5708)).toFixed(1));p.el.setAttribute('cy',(200+r*Math.sin(p.a-1.5708)).toFixed(1));
+  var near=((p.a%6.283)/6.283*4)%1;p.el.setAttribute('opacity',(p.o*(.55+.45*Math.sin(near*3.14))).toFixed(2))});
+  if(!RM) requestAnimationFrame(drawParts)}
+drawParts();
 
 /* ---------- bins ---------- */
 var binsEl=$('#bins'), N=innerWidth<600?29:45, A=Math.floor(N/2), hs=[], bins=[];

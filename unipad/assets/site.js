@@ -1,4 +1,4 @@
-/* $SWAP site. Set CA when the coin is live. */
+/* Unipad site. Set CA when the coin is live. */
 const CA = "";
 const RATE = 1250000; // example rate until launch
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -77,7 +77,7 @@ $$(".swap").forEach(card => {
     const ta = $(".tok", rows[0]), tb = $(".tok", rows[1]), tmp = ta.innerHTML; ta.innerHTML = tb.innerHTML; tb.innerHTML = tmp;
     const v = a.value; a.value = b.value; b.value = v;
     if (!calm) rows.forEach((r, i) => r.animate([{ transform: `translateY(${i ? -40 : 40}px)`, opacity: .4 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.3,1.4,.5,1)" }));
-    rate.textContent = flipped ? `1,000,000 SWAP = ${(1e6 / RATE).toFixed(2)} SOL` : `1 SOL = ${RATE.toLocaleString("en-US")} SWAP`;
+    rate.textContent = flipped ? `1,000,000 UNIPAD = ${(1e6 / RATE).toFixed(2)} SOL` : `1 SOL = ${RATE.toLocaleString("en-US")} UNIPAD`;
   });
   a.value = "1"; calc(a);
 });

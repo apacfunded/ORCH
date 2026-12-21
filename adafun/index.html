@@ -41,9 +41,10 @@ button,input,textarea{font:inherit;color:inherit}
 /* top bar */
 .top{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
 .top>.wrap{display:flex;align-items:center;gap:10px;min-height:60px}
-.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:17px;text-decoration:none;min-height:44px;margin-right:6px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:17px;text-decoration:none;min-height:44px;margin-right:2px;flex:none}
 .brand svg{width:28px;height:28px}
-.search{flex:1;max-width:420px;margin-left:auto;position:relative}
+.search{flex:1;min-width:190px;max-width:320px;margin-left:auto;position:relative}
+.top .tabs{min-width:0;flex-shrink:1}
 .search input{width:100%;min-height:40px;border-radius:99px;border:1px solid var(--line);background:var(--surface);padding:0 14px 0 38px;font-size:14px}
 .search>svg{position:absolute;left:13px;top:11px;width:18px;height:18px;color:var(--muted)}
 .top .btn{min-height:40px;border-radius:99px}
@@ -56,7 +57,7 @@ button,input,textarea{font:inherit;color:inherit}
 @media (max-width:820px){.top{position:static}.top>.wrap{flex-wrap:wrap;padding:8px 0;row-gap:6px}.search{order:5;flex-basis:100%;max-width:none}.brand{margin-right:auto}.brand span{display:none}.tabs{order:6;flex-basis:100%}.search input{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.tk{width:auto;overflow-x:auto}}
 .tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
-.tabs a{min-height:44px;display:inline-flex;align-items:center;padding:0 12px;font-size:15px;font-weight:500;color:var(--muted);text-decoration:none;white-space:nowrap}
+.tabs a{min-height:44px;display:inline-flex;align-items:center;padding:0 10px;font-size:14px;font-weight:500;color:var(--muted);text-decoration:none;white-space:nowrap}
 .tabs a:hover,.tabs a.on{color:var(--text)}
 .drop{position:absolute;left:0;right:0;top:46px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;z-index:20;max-height:70vh;overflow:auto;box-shadow:0 18px 40px rgba(0,0,0,.45)}
 .drop button{display:flex;gap:10px;align-items:center;width:100%;min-height:52px;padding:6px 8px;border:0;border-radius:8px;background:transparent;text-align:left;cursor:pointer}
@@ -82,6 +83,18 @@ button,input,textarea{font:inherit;color:inherit}
 #pChart{width:100%;height:380px;display:block}
 @media (max-width:900px){.cols2{grid-template-columns:1fr}}
 @media (max-width:700px){.mrow{grid-template-columns:1.2fr 1fr .8fr 1fr}.mrow>:nth-child(4),.mrow>:nth-child(5){display:none}}
+
+/* pages */
+.ph{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:26px 0 14px}
+.ph h1{font-size:clamp(24px,3.6vw,32px);font-weight:600;letter-spacing:-.02em}
+.seg.out{padding:0;margin-bottom:14px;flex-wrap:wrap}
+.seg.out button{min-height:40px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.g2>*{min-width:0}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px}
+.doc{max-width:720px;display:grid;gap:14px}
+.doc .box{padding:18px}.doc h2{font-size:17px;font-weight:600;margin-bottom:6px}.doc p,.doc li{color:var(--muted)}.doc ol{margin:0;padding-left:20px;display:grid;gap:6px}
+.doc b{color:var(--text);font-weight:500}
+@media (max-width:820px){.g2{grid-template-columns:1fr}}
 
 /* home */
 .home{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:22px;align-items:start;padding-top:22px}
@@ -219,7 +232,7 @@ footer p{max-width:60em}
       <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="var(--acc)"/><path d="M12 28 20 11l8 17M15.5 22h9" stroke="var(--ink)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>ada.fun</span>
     </a>
-    <nav class="tabs" aria-label="Sections"><a href="#board" data-tab="board">Home</a><a href="#pairs" data-tab="pairs">New pairs</a><a href="#perps" data-tab="perps">Perps</a></nav>
+    <nav class="tabs" aria-label="Sections"><a href="#board" data-tab="board">Home</a><a href="#coins" data-tab="coins">Coins</a><a href="#pairs" data-tab="pairs">New pairs</a><a href="#perps" data-tab="perps">Perps</a><a href="#movers" data-tab="movers">Movers</a><a href="#watch" data-tab="watch">Watchlist</a><a href="#portfolio" data-tab="portfolio">Portfolio</a><a href="#how" data-tab="how">Docs</a></nav>
     <form class="search" id="searchForm" role="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" autocomplete="off" aria-label="Search coins, perps or paste a contract address" placeholder="Search coins, perps or paste an address">
@@ -252,6 +265,52 @@ footer p{max-width:60em}
       <div class="seg"><button type="button" data-hap="pairs" class="on">New pairs</button><button type="button" data-hap="perps">Perps</button></div>
       <div id="hapList"><div class="lmsg">Connecting to the live feed…</div></div>
     </aside>
+  </div>
+</section>
+
+<!-- ============ COINS ============ -->
+<section class="view" id="v-coins">
+  <div class="ph"><h1>Coins</h1><span class="tag" id="coinsSub"></span></div>
+  <div class="seg out" id="coinSeg"><button type="button" data-list="trend" class="on">Trending</button><button type="button" data-list="fresh">Latest boosts</button><button type="button" data-list="prof">New profiles</button><button type="button" data-list="here">Launched here</button></div>
+  <div class="box"><div class="two" id="coinsList"></div></div>
+  <p class="note">Trending and boost lists come from DexScreener, where projects pay to be boosted. A spot on these lists is not a recommendation.</p>
+</section>
+
+<!-- ============ MOVERS ============ -->
+<section class="view" id="v-movers">
+  <div class="ph"><h1>Movers</h1><span class="tag">Biggest 24h moves</span></div>
+  <div class="g2">
+    <div class="box"><div class="bh"><h2>Perp gainers</h2><a href="#perps">All perps</a></div><div id="mvUp"></div></div>
+    <div class="box"><div class="bh"><h2>Perp losers</h2><a href="#perps">All perps</a></div><div id="mvDn"></div></div>
+    <div class="box"><div class="bh"><h2>Coin gainers</h2><a href="#coins">All coins</a></div><div id="mvCu"></div></div>
+    <div class="box"><div class="bh"><h2>Coin losers</h2><a href="#coins">All coins</a></div><div id="mvCd"></div></div>
+  </div>
+  <p class="note">Perps are Hyperliquid markets with over $250K in 24h volume. Coins are the ones on the trending lists.</p>
+</section>
+
+<!-- ============ WATCHLIST ============ -->
+<section class="view" id="v-watch">
+  <div class="ph"><h1>Watchlist</h1><span class="tag">Saved in this browser</span></div>
+  <div class="box"><div id="watchList"></div></div>
+</section>
+
+<!-- ============ PORTFOLIO ============ -->
+<section class="view" id="v-portfolio">
+  <div class="ph"><h1>Portfolio</h1><span class="tag" id="portSub"></span></div>
+  <div class="sum" id="portSum"></div>
+  <div class="box"><div id="portBody"></div></div>
+</section>
+
+<!-- ============ HOW IT WORKS ============ -->
+<section class="view" id="v-how">
+  <div class="ph"><h1>How it works</h1></div>
+  <div class="doc">
+    <div class="box"><h2>Launch a coin</h2><ol><li><b>Describe it.</b> One sentence on the home page is enough.</li><li><b>Review the draft.</b> You get a name, ticker, description and a mark. Change anything, or upload your own image.</li><li><b>Launch.</b> Connect a wallet and approve one transaction. The coin goes live on pump.fun and shows up under Coins, Launched here.</li></ol></div>
+    <div class="box"><h2>Trade</h2><p>Open any coin from Coins, New pairs or search, or paste a contract address. Buy with SOL or sell a percent of your bag. You approve every trade in your own wallet, and ada.fun never holds your funds.</p></div>
+    <div class="box"><h2>Fees</h2><p>ada.fun charges no fee of its own. Trades and launches route through PumpPortal, which takes <b>0.5%</b>, plus pump.fun's own fees and Solana network fees.</p></div>
+    <div class="box"><h2>Is GPT-Ada drafting the coins?</h2><p>Not yet. OpenAI offers GPT-Ada to invited partners only through its Voyager program. Until access opens, drafts come from ada.fun's built-in drafter.</p></div>
+    <div class="box"><h2>Perps</h2><p>The Perps and Movers pages show live Hyperliquid markets. Perp orders are placed on Hyperliquid, not here.</p></div>
+    <div class="box"><h2>Risk</h2><p>Memecoins and perps are volatile and you can lose everything you put in. Brand-new coins are the riskiest. ada.fun is independent and is not affiliated with OpenAI, pump.fun, Hyperliquid or DexScreener.</p></div>
   </div>
 </section>
 
@@ -288,7 +347,7 @@ footer p{max-width:60em}
 
 <!-- ============ COIN ============ -->
 <section class="view" id="v-coin">
-  <a class="back" href="#board">← All coins</a>
+  <a class="back" href="#coins">← All coins</a>
   <div class="chead" id="cHead"></div>
   <div class="cgrid">
     <div class="side" style="order:0;display:grid;gap:16px">
@@ -435,7 +494,7 @@ const WALLETS = {
 };
 const openModal = () => { $('#scrim').classList.add('on'); $('.wallets button').focus(); }, closeModal = () => $('#scrim').classList.remove('on');
 async function setWallet() {
-  const b = $('#connectBtn'); b.textContent = wallet ? short(wallet) : 'Connect wallet'; b.title = wallet ? 'Disconnect' : '';
+  const b = $('#connectBtn'); b.textContent = wallet ? short(wallet) : 'Connect wallet'; b.title = wallet ? 'Disconnect' : ''; if (route === 'portfolio') renderPort();
   if (wallet) try { const r = await rpc('getBalance', [wallet]); if (wallet) b.textContent = short(wallet) + ' · ' + (r.value / 1e9).toFixed(2) + ' SOL'; } catch (e) {}
 }
 async function connectWallet(name, silent) {
@@ -479,11 +538,12 @@ function row(c, cls) {
   const d = dex[c.mint], ch = d && d.priceChange && d.priceChange.h24, mc = d && (d.marketCap || d.fdv);
   return `<button class="rowc ${cls || ''}" type="button" data-mint="${esc(c.mint)}">${avatar(c)}<span class="b"><span class="nm">${esc(c.name)}</span><span class="sm">$${esc(c.symbol)}${c.createdAt ? ' · ' + ago(c.createdAt) : ''}</span></span><span class="r"><b>${mc ? fmtUsd(mc) : c.mcSol ? c.mcSol.toFixed(1) + ' SOL' : 'new'}</b>${ch != null ? `<span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${ch.toFixed(0)}%</span>` : ''}</span></button>`;
 }
+const perpRow = m => `<button class="rowc" type="button" data-go="perp-${esc(m.name)}"><span class="b"><span class="nm">${esc(m.name)}<span class="pill">PERP</span></span><span class="sm">up to ${m.lev}x · ${fmtUsd(m.vol)} vol</span></span><span class="r"><b>$${fmtPx(m.px)}</b><span class="${m.px >= m.prev ? 'up' : 'dn'}">${pct(m)}</span></span></button>`;
 let hap = 'pairs';
 function renderHap() {
   $('#hapAll').href = '#' + hap;
   if (hap === 'pairs') { const l = feed.slice(0, 7); $('#hapList').innerHTML = l.length ? l.map(c => row(c, fresh.has(c.mint) ? 'new' : '')).join('') : '<div class="lmsg">Waiting for the next launch…</div>'; l.forEach(feedImage); }
-  else $('#hapList').innerHTML = PERPS.length ? PERPS.slice(0, 7).map(m => `<button class="rowc" type="button" data-go="perp-${esc(m.name)}"><span class="b"><span class="nm">${esc(m.name)}</span><span class="sm">up to ${m.lev}x · ${fmtUsd(m.vol)} vol</span></span><span class="r"><b>$${fmtPx(m.px)}</b><span class="${m.px >= m.prev ? 'up' : 'dn'}">${pct(m)}</span></span></button>`).join('') : `<div class="lmsg">${perpErr ? 'Hyperliquid is not reachable right now.' : 'Loading markets…'}</div>`;
+  else $('#hapList').innerHTML = PERPS.length ? PERPS.slice(0, 7).map(perpRow).join('') : `<div class="lmsg">${perpErr ? 'Hyperliquid is not reachable right now.' : 'Loading markets…'}</div>`;
 }
 $$('[data-hap]').forEach(b => b.onclick = () => { hap = b.dataset.hap; $$('[data-hap]').forEach(z => z.classList.toggle('on', z === b)); renderHap(); });
 
@@ -533,14 +593,70 @@ function renderTick() {
   const b = trend.map(c => { const d = dex[c.mint], ch = d && d.priceChange && d.priceChange.h24; return `<button type="button" data-mint="${esc(c.mint)}">${avatar(c)}$${esc(c.symbol)}${ch != null ? ` <span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${ch.toFixed(0)}%</span>` : ''}</button>`; });
   const all = a.concat(b).join(''); if (!all) return; $('#tickIn').innerHTML = all + all; $('#tick').hidden = false;
 }
+const LISTS = { trend: ['https://api.dexscreener.com/token-boosts/top/v1', 'Most boosted right now'], fresh: ['https://api.dexscreener.com/token-boosts/latest/v1', 'Latest boosts'], prof: ['https://api.dexscreener.com/token-profiles/latest/v1', 'Newest token profiles'], here: [null, 'Launched on ada.fun'] };
+const listCache = {}; let coinTab = 'trend';
+async function loadList(k) {
+  if (k === 'here') return live;
+  if (listCache[k] && Date.now() - listCache[k].t < 60000) return listCache[k].l;
+  const j = await (await fetch(LISTS[k][0])).json(), seen = new Set();
+  const toks = (Array.isArray(j) ? j : []).filter(t => t.chainId === 'solana' && B58.test(t.tokenAddress || '') && !seen.has(t.tokenAddress) && seen.add(t.tokenAddress)).slice(0, 30);
+  await enrich(toks.map(t => t.tokenAddress));
+  const l = toks.filter(t => dex[t.tokenAddress]).map(t => { const d = dex[t.tokenAddress]; return known[t.tokenAddress] = known[t.tokenAddress] || { mint: t.tokenAddress, name: d.baseToken.name, symbol: d.baseToken.symbol, image: (d.info && d.info.imageUrl) || t.icon || '' }; });
+  listCache[k] = { t: Date.now(), l }; return l;
+}
 async function loadTrending() {
+  try { const cs = await loadList('trend'); if (!cs.length) return; trend = cs.slice(0, 9); $('#trendList').innerHTML = trend.slice(0, 8).map(c => row(c)).join(''); $('#trendSec').hidden = false; renderTick(); } catch (e) {}
+}
+async function renderCoins() {
+  const k = coinTab; $('#coinsSub').textContent = LISTS[k][1]; $$('#coinSeg button').forEach(b => b.classList.toggle('on', b.dataset.list === k));
+  $('#coinsList').innerHTML = '<div class="lmsg">Loading…</div>'; let l = [], fail = false;
+  try { l = await loadList(k); } catch (e) { fail = true; }
+  if (k !== coinTab || route !== 'coins') return;
+  $('#coinsList').innerHTML = l.length ? l.map(c => row(c)).join('') : `<div class="lmsg">${fail ? 'This list is not reachable right now. Try again in a moment.' : k === 'here' ? 'No coins launched here yet. <a href="#create">Launch the first one</a>' : 'Nothing on this list right now.'}</div>`;
+}
+$$('#coinSeg button').forEach(b => b.onclick = () => { coinTab = b.dataset.list; renderCoins(); });
+
+/* ---------- movers ---------- */
+async function renderMovers() {
+  const none = t => `<div class="lmsg">${t}</div>`;
+  const liq = PERPS.filter(m => m.vol > 250000 && m.prev > 0).map(m => ({ m, c: m.px / m.prev - 1 }));
+  $('#mvUp').innerHTML = liq.length ? [...liq].sort((a, b) => b.c - a.c).slice(0, 8).map(x => perpRow(x.m)).join('') : none(perpErr ? 'Hyperliquid is not reachable right now.' : 'Loading markets…');
+  $('#mvDn').innerHTML = liq.length ? [...liq].sort((a, b) => a.c - b.c).slice(0, 8).map(x => perpRow(x.m)).join('') : none(perpErr ? 'Hyperliquid is not reachable right now.' : 'Loading markets…');
+  const h = c => dex[c.mint].priceChange.h24;
+  const paint = () => { const cs = Object.values(known).filter(c => !c.feed && dex[c.mint] && dex[c.mint].priceChange && dex[c.mint].priceChange.h24 != null && ((dex[c.mint].liquidity && dex[c.mint].liquidity.usd) || 0) > 3000);
+    $('#mvCu').innerHTML = cs.length ? [...cs].sort((a, b) => h(b) - h(a)).slice(0, 8).map(c => row(c)).join('') : none('Loading coins…');
+    $('#mvCd').innerHTML = cs.length ? [...cs].sort((a, b) => h(a) - h(b)).slice(0, 8).map(c => row(c)).join('') : none('Loading coins…'); };
+  paint(); try { await Promise.all([loadList('trend'), loadList('fresh')]); } catch (e) {} if (route === 'movers') paint();
+}
+
+/* ---------- watchlist (this browser only) ---------- */
+let watch = []; try { watch = JSON.parse(localStorage.getItem('adafun-watch') || '[]'); } catch (e) {} if (!Array.isArray(watch)) watch = [];
+const isW = id => watch.includes(id);
+function togW(id) { watch = isW(id) ? watch.filter(x => x !== id) : [id, ...watch].slice(0, 60); try { localStorage.setItem('adafun-watch', JSON.stringify(watch)); } catch (e) {} toast(isW(id) ? 'Added to your watchlist' : 'Removed from your watchlist'); }
+const starBtn = id => `<button class="ca" type="button" data-star="${esc(id)}" aria-pressed="${isW(id)}">${isW(id) ? '★ Watching' : '☆ Watch'}</button>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-star]'); if (!b) return; togW(b.dataset.star); b.outerHTML = starBtn(b.dataset.star); });
+async function renderWatch() {
+  const paint = () => { $('#watchList').innerHTML = watch.length ? watch.map(id => { if (id.startsWith('perp-')) { const m = PERPS.find(x => x.name === id.slice(5)); return m ? perpRow(m) : ''; } const mint = id.slice(5), d = dex[mint]; const c = known[mint] || (d ? (known[mint] = { mint, name: d.baseToken.name, symbol: d.baseToken.symbol, image: (d.info && d.info.imageUrl) || '' }) : { mint, name: short(mint), symbol: '?' }); return row(c); }).join('') || '<div class="lmsg">Loading…</div>' : '<div class="lmsg">Nothing saved yet. Open a coin or a perp and press Watch to keep it here.</div>'; };
+  paint(); await enrich(watch.filter(id => id.startsWith('mint-')).map(id => id.slice(5))); if (route === 'watch') paint();
+}
+
+/* ---------- portfolio (connected wallet) ---------- */
+async function renderPort() {
+  const body = $('#portBody'), sum = $('#portSum'), w = wallet; sum.innerHTML = ''; $('#portSub').textContent = w ? short(w) : '';
+  if (!w) { body.innerHTML = '<div class="lmsg" style="border-top:0">Connect a wallet to see your SOL and your coins. <a href="#portfolio" id="portConnect">Connect wallet</a></div>'; $('#portConnect').onclick = e => { e.preventDefault(); openModal(); }; return; }
+  body.innerHTML = '<div class="lmsg" style="border-top:0">Loading your coins…</div>';
   try {
-    const j = await (await fetch('https://api.dexscreener.com/token-boosts/top/v1')).json();
-    const seen = new Set(), list = (Array.isArray(j) ? j : []).filter(t => t.chainId === 'solana' && B58.test(t.tokenAddress || '') && !seen.has(t.tokenAddress) && seen.add(t.tokenAddress)).slice(0, 9);
-    if (!list.length) return; await enrich(list.map(t => t.tokenAddress));
-    const cs = list.filter(t => dex[t.tokenAddress]).map(t => { const d = dex[t.tokenAddress]; return known[t.tokenAddress] = known[t.tokenAddress] || { mint: t.tokenAddress, name: d.baseToken.name, symbol: d.baseToken.symbol, image: (d.info && d.info.imageUrl) || t.icon || '' }; });
-    if (!cs.length) return; trend = cs; $('#trendList').innerHTML = cs.slice(0, 8).map(c => row(c)).join(''); $('#trendSec').hidden = false; renderTick();
-  } catch (e) {}
+    const q = prog => rpc('getTokenAccountsByOwner', [w, { programId: prog }, { encoding: 'jsonParsed' }]);
+    const [bal, a, b] = await Promise.all([rpc('getBalance', [w]), q('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'), q('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb')]);
+    const hold = {}; [a, b].forEach(r => ((r && r.value) || []).forEach(x => { const i = x.account.data.parsed.info, amt = Number(i.tokenAmount.uiAmount) || 0; if (amt > 0) hold[i.mint] = (hold[i.mint] || 0) + amt; }));
+    const mints = Object.keys(hold).slice(0, 90); for (let i = 0; i < mints.length; i += 30) await enrich(mints.slice(i, i + 30));
+    if (w !== wallet || route !== 'portfolio') return;
+    const sol = bal.value / 1e9, solPx = (PERPS.find(m => m.name === 'SOL') || {}).px || 0;
+    const rows = mints.filter(m => dex[m]).map(m => { const d = dex[m]; known[m] = known[m] || { mint: m, name: d.baseToken.name, symbol: d.baseToken.symbol, image: (d.info && d.info.imageUrl) || '' }; return { c: known[m], amt: hold[m], val: hold[m] * Number(d.priceUsd || 0) }; }).sort((x, y) => y.val - x.val);
+    const coinsVal = rows.reduce((t, r) => t + r.val, 0), unpriced = Object.keys(hold).length - rows.length;
+    sum.innerHTML = [['SOL', sol.toFixed(3) + (solPx ? ' · ' + fmtUsd(sol * solPx) : '')], ['Coins', fmtUsd(coinsVal)], ['Total', solPx ? fmtUsd(coinsVal + sol * solPx) : '—']].map(([k, v]) => `<div class="stat"><span class="tag">${k}</span><b>${v}</b></div>`).join('');
+    body.innerHTML = (rows.length ? rows.slice(0, 50).map((r, i) => `<button class="rowc" type="button" data-mint="${esc(r.c.mint)}"${i ? '' : ' style="border-top:0"'}>${avatar(r.c)}<span class="b"><span class="nm">${esc(r.c.name)}</span><span class="sm">${Number(r.amt.toPrecision(4)).toLocaleString('en-US')} $${esc(r.c.symbol)}</span></span><span class="r"><b>${fmtUsd(r.val)}</b></span></button>`).join('') : '<div class="lmsg" style="border-top:0">No coins with a market price in this wallet yet.</div>') + (unpriced > 0 ? `<div class="lmsg">${unpriced} other token${unpriced === 1 ? '' : 's'} without a market price ${unpriced === 1 ? 'is' : 'are'} not shown.</div>` : '');
+  } catch (e) { if (route === 'portfolio') body.innerHTML = '<div class="lmsg" style="border-top:0">Your coins could not be loaded right now. Try again in a moment.</div>'; }
 }
 
 /* ---------- search: coins (DexScreener) + perps ---------- */
@@ -574,7 +690,7 @@ async function loadPerps() {
     PERPS = meta.universe.map((u, i) => { const c = ctx[i] || {}; return { name: u.name, lev: u.maxLeverage, del: u.isDelisted, px: +c.markPx, prev: +c.prevDayPx, fund: +c.funding, oi: +c.openInterest * +c.markPx, vol: +c.dayNtlVlm }; }).filter(m => !m.del && m.px > 0).sort((a, b) => b.vol - a.vol);
     perpErr = false;
   } catch (e) { perpErr = true; }
-  if (route === 'perps') renderPerps(); if (route === 'perp') paintPerp(); if (route === 'board' && hap === 'perps') renderHap(); if (PERPS.length && !tickP) { tickP = true; renderTick(); }
+  if (route === 'perps') renderPerps(); if (route === 'perp') paintPerp(); if (route === 'board' && hap === 'perps') renderHap(); if (route === 'movers') renderMovers(); if (PERPS.length && !tickP) { tickP = true; renderTick(); }
 }
 function renderPerps() {
   if (!PERPS.length) { $('#perpList').innerHTML = `<div class="empty">${perpErr ? 'Hyperliquid is not reachable right now. Try again in a moment.' : 'Loading markets…'}</div>`; return; }
@@ -586,7 +702,7 @@ function paintPerp() {
   const m = PERPS.find(x => x.name === curPerp);
   $('#pTrade').href = 'https://app.hyperliquid.xyz/trade/' + encodeURIComponent(curPerp); $('#pTrade').textContent = 'Trade ' + curPerp + ' on Hyperliquid ↗';
   if (!m) { $('#pHead').innerHTML = `<div><h1>${esc(curPerp)}<span>PERP</span></h1><div class="sub">${PERPS.length ? 'This market is not listed on Hyperliquid.' : perpErr ? 'Hyperliquid is not reachable right now.' : 'Loading…'}</div></div>`; $('#pStats').innerHTML = ''; return; }
-  $('#pHead').innerHTML = `<div><h1>${esc(m.name)}<span>PERP</span></h1><div class="sub"><span>Hyperliquid</span><span>up to ${m.lev}x</span></div></div><div class="px"><b>$${fmtPx(m.px)}</b><span class="tag ${m.px >= m.prev ? 'up' : 'dn'}">${pct(m)} 24h</span></div>`;
+  $('#pHead').innerHTML = `<div><h1>${esc(m.name)}<span>PERP</span></h1><div class="sub"><span>Hyperliquid</span><span>up to ${m.lev}x</span>${starBtn('perp-' + m.name)}</div></div><div class="px"><b>$${fmtPx(m.px)}</b><span class="tag ${m.px >= m.prev ? 'up' : 'dn'}">${pct(m)} 24h</span></div>`;
   $('#pStats').innerHTML = [['Funding / hr', (m.fund * 100).toFixed(4) + '%'], ['Funding, yearly', (m.fund * 24 * 365 * 100).toFixed(1) + '%'], ['Open interest', fmtUsd(m.oi)], ['24h volume', fmtUsd(m.vol)]].map(([k, v]) => `<div class="stat"><span class="tag">${k}</span><b>${v}</b></div>`).join('');
 }
 const SPAN = { '5m': 8 * 36e5, '15m': 24 * 36e5, '1h': 96 * 36e5, '4h': 384 * 36e5 };
@@ -619,7 +735,7 @@ async function renderCoin(mint) {
     const d = dex[mint], k = known[mint] || {}, bt = d && d.baseToken || {};
     const c = { mint, name: k.name || bt.name || 'Unknown coin', symbol: k.symbol || bt.symbol || '?', image: k.image || (d && d.info && d.info.imageUrl) || '', description: k.description || '', creator: k.creator, signature: k.signature, createdAt: k.createdAt || (d && d.pairCreatedAt) };
     const ch = d && d.priceChange && d.priceChange.h24, mc = d && (d.marketCap || d.fdv);
-    $('#cHead').innerHTML = `${avatar(c)}<div style="min-width:0"><h1>${esc(c.name)}<span>$${esc(c.symbol)}</span></h1><div class="sub"><button class="ca" id="cCa" type="button" title="Copy contract address">${esc(short(mint))} · copy</button>${c.creator ? `<span>by ${esc(short(c.creator))}</span>` : ''}${c.createdAt ? `<span>${ago(c.createdAt)} ago</span>` : ''}${/^ada:/.test(k.model || '') ? '<span style="color:var(--acc)">launched on ada.fun</span>' : ''}</div></div><div class="px"><b>${mc ? fmtUsd(mc) : k.mcSol ? k.mcSol.toFixed(1) + ' SOL' : '—'}</b><span class="tag">market cap${ch != null ? ` · <span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${ch.toFixed(0)}% 24h</span>` : ''}</span></div>`;
+    $('#cHead').innerHTML = `${avatar(c)}<div style="min-width:0"><h1>${esc(c.name)}<span>$${esc(c.symbol)}</span></h1><div class="sub"><button class="ca" id="cCa" type="button" title="Copy contract address">${esc(short(mint))} · copy</button>${starBtn('mint-' + mint)}${c.creator ? `<span>by ${esc(short(c.creator))}</span>` : ''}${c.createdAt ? `<span>${ago(c.createdAt)} ago</span>` : ''}${/^ada:/.test(k.model || '') ? '<span style="color:var(--acc)">launched on ada.fun</span>' : ''}</div></div><div class="px"><b>${mc ? fmtUsd(mc) : k.mcSol ? k.mcSol.toFixed(1) + ' SOL' : '—'}</b><span class="tag">market cap${ch != null ? ` · <span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${ch.toFixed(0)}% 24h</span>` : ''}</span></div>`;
     $('#cCa').onclick = () => navigator.clipboard && navigator.clipboard.writeText(mint).then(() => toast('Contract address copied'), () => toast(mint));
     if (d && !$('#cChart iframe')) $('#cChart').innerHTML = `<iframe title="${esc(c.symbol)} price chart" src="https://dexscreener.com/solana/${encodeURIComponent(mint)}?embed=1&loadChartSettings=0&trades=0&tabs=0&info=0&chartLeftToolbar=0&chartTheme=dark&theme=dark&chartStyle=1&chartType=usd&interval=5"></iframe>`;
     else if (!d) $('#cChart').innerHTML = '<div class="wait"><div><b style="color:var(--text)">The chart shows after the first trades</b><br>New pump.fun coins usually appear within a few minutes.</div></div>';
@@ -728,14 +844,18 @@ $('#createForm').onsubmit = async e => {
 var route = 'board';
 function go() {
   const h = location.hash.slice(1) || 'board';
-  route = h.startsWith('mint-') ? 'coin' : h.startsWith('perp-') ? 'perp' : ['create', 'pairs', 'perps'].includes(h) ? h : 'board';
+  route = h.startsWith('mint-') ? 'coin' : h.startsWith('perp-') ? 'perp' : ['create', 'pairs', 'perps', 'coins', 'movers', 'watch', 'portfolio', 'how'].includes(h) ? h : 'board';
   $$('.view').forEach(v => v.classList.remove('on')); $('#v-' + route).classList.add('on');
-  const tab = route === 'coin' ? 'board' : route === 'perp' ? 'perps' : route; $$('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  const tab = route === 'coin' ? 'coins' : route === 'perp' ? 'perps' : route; $$('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   if (route === 'coin') renderCoin(h.slice(5)); else curMint = null;
   if (route === 'create') renderPrev();
   if (route === 'board') { renderLive(); renderHap(); }
   if (route === 'pairs') { renderFeed(); renderClimb(); climb(); }
   if (route === 'perps') { renderPerps(); loadPerps(); }
+  if (route === 'coins') renderCoins();
+  if (route === 'movers') { renderMovers(); loadPerps(); }
+  if (route === 'watch') { renderWatch(); loadPerps().then(() => route === 'watch' && renderWatch()); }
+  if (route === 'portfolio') renderPort();
   if (route === 'perp') { curPerp = decodeURIComponent(h.slice(5)).slice(0, 20); candles = []; drawCandles(); paintPerp(); loadPerps(); loadCandles(); } else curPerp = null;
   closeDrop(); scrollTo(0, 0);
 }

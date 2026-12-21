@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ada.fun — launch and trade coins</title>
 <meta name="description" content="ada.fun: describe a coin in one sentence, get a draft, launch it on pump.fun and trade it here.">
-<meta name="theme-color" content="#101113">
+<meta name="theme-color" content="#0b0c0e">
 <link rel="icon" type="image/png" href="pfp.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,7 +13,7 @@
 <script src="https://unpkg.com/@solana/web3.js@1/lib/index.iife.min.js" defer></script>
 <style>
 /* ada.fun app: App Shell (home / coin / pairs / perps / create) · neutral dark + one gold accent · Inter + Geist Mono */
-:root{--bg:#101113;--surface:#17181c;--raise:#1f2127;--text:#eceef2;--muted:#8b909c;--line:#26282f;--acc:#e6b84a;--ink:#14110a;--up:#4fd08f;--dn:#ff6b61;
+:root{--bg:#0b0c0e;--surface:#111316;--raise:#1a1d22;--text:#e8eaee;--muted:#7d8491;--line:#20232a;--acc:#e6b84a;--ink:#14110a;--up:#4fd08f;--dn:#ff6b61;
   --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.55 var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased}
@@ -43,7 +43,7 @@ button,input,textarea{font:inherit;color:inherit}
 .top>.wrap{display:flex;align-items:center;gap:10px;min-height:60px}
 .brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:17px;text-decoration:none;min-height:44px;margin-right:2px;flex:none}
 .brand svg{width:28px;height:28px}
-.search{flex:1;min-width:190px;max-width:320px;margin-left:auto;position:relative}
+.search{flex:1;min-width:190px;max-width:380px;margin-left:auto;position:relative}
 .top .tabs{min-width:0;flex-shrink:1}
 .search input{width:100%;min-height:40px;border-radius:99px;border:1px solid var(--line);background:var(--surface);padding:0 14px 0 38px;font-size:14px}
 .search>svg{position:absolute;left:13px;top:11px;width:18px;height:18px;color:var(--muted)}
@@ -83,6 +83,56 @@ button,input,textarea{font:inherit;color:inherit}
 #pChart{width:100%;height:380px;display:block}
 @media (max-width:900px){.cols2{grid-template-columns:1fr}}
 @media (max-width:700px){.mrow{grid-template-columns:1.2fr 1fr .8fr 1fr}.mrow>:nth-child(4),.mrow>:nth-child(5){display:none}}
+
+/* trenches */
+.hb{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 12px}
+.hb h1{font-size:18px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.hb .sp{flex:1}
+.qbx{display:inline-flex;align-items:center;gap:8px;font:400 12px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:9px;padding:0 10px;min-height:40px;background:var(--surface)}
+.qbx input{width:56px;border:0;background:transparent;font:500 14px var(--mono);text-align:right;min-height:38px}
+.sbtn{min-height:40px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-size:13px;font-weight:500;cursor:pointer}
+.sbtn:hover{border-color:var(--muted)}
+.cseg{display:none;gap:4px;margin-bottom:10px}
+.cseg button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--muted);font-weight:500;font-size:13px;cursor:pointer}
+.cseg button.on{color:var(--text);border-color:var(--acc)}
+.tr3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.col{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;height:clamp(420px,calc(100vh - 170px),720px)}
+.col .ch{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
+.col .ch span{font:400 12px var(--mono);color:var(--muted)}
+.col .cl{overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.tk2{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s}
+.tk2:hover,.tk2:focus-visible{background:var(--raise)}
+.tk2.new{animation:slide .4s ease}
+@keyframes slide{from{opacity:0;transform:translateY(-10px);background:rgba(230,184,74,.12)}}
+.tk2 .av,.tk2 .glyph{width:46px;height:46px;border-radius:10px;flex:none}
+.tb{flex:1;min-width:0}
+.t1{display:flex;gap:6px;align-items:baseline;white-space:nowrap}
+.t1 b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.t1 span{font:400 12px var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;flex-shrink:2}
+.t1 time{margin-left:auto;font:500 12px var(--mono);color:var(--up);flex:none}
+.t2{display:flex;gap:10px;font:400 12px var(--mono);color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden}
+.t2 b{color:var(--text);font-weight:500}
+.t3{font:400 12px var(--mono);color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qb{flex:none;min-height:40px;min-width:52px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--raise);color:var(--acc);font:600 13px var(--sans);cursor:pointer}
+.qb:hover{border-color:var(--acc)}
+.fu{animation:fu .7s ease}.fd{animation:fd .7s ease}
+@keyframes fu{from{color:var(--up);text-shadow:0 0 10px var(--up)}}@keyframes fd{from{color:var(--dn);text-shadow:0 0 10px var(--dn)}}
+.cmsg{padding:26px 14px;color:var(--muted);font-size:13px;text-align:center}
+.ttw{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ttw .ch{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-weight:600;font-size:14px}
+.ttw .ch span{font:400 12px var(--mono);color:var(--muted)}
+.tts{overflow-x:auto}
+.tt{width:100%;min-width:900px;border-collapse:collapse;font:400 13px var(--mono)}
+.tt th{font:400 12px var(--mono);color:var(--muted);text-align:right;padding:8px 10px;border-top:1px solid var(--line);white-space:nowrap}
+.tt td{padding:7px 10px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+.tt th:first-child,.tt td:first-child{text-align:left;padding-left:14px}
+.tt tr[data-mint]{cursor:pointer}.tt tr[data-mint]:hover{background:var(--raise)}
+.tt .tok{display:flex;gap:10px;align-items:center;min-width:0}
+.tt .tok .av,.tt .tok .glyph{width:32px;height:32px;border-radius:8px;flex:none}
+.tt .tok b{font:600 14px var(--sans);display:block;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+.tt .tok span{color:var(--muted);font-size:12px}
+.spk{width:96px;height:28px;display:block;margin-left:auto}
+@media (max-width:900px){.cseg{display:flex}.tr3{grid-template-columns:1fr}.col{display:none;height:auto;max-height:none}.col.on{display:flex}.col .cl{overflow:visible}}
 
 /* pages */
 .ph{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:26px 0 14px}
@@ -232,40 +282,36 @@ footer p{max-width:60em}
       <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="var(--acc)"/><path d="M12 28 20 11l8 17M15.5 22h9" stroke="var(--ink)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>ada.fun</span>
     </a>
-    <nav class="tabs" aria-label="Sections"><a href="#board" data-tab="board">Home</a><a href="#coins" data-tab="coins">Coins</a><a href="#pairs" data-tab="pairs">New pairs</a><a href="#perps" data-tab="perps">Perps</a><a href="#movers" data-tab="movers">Movers</a><a href="#watch" data-tab="watch">Watchlist</a><a href="#portfolio" data-tab="portfolio">Portfolio</a><a href="#how" data-tab="how">Docs</a></nav>
+    <nav class="tabs" aria-label="Sections"><a href="#board" data-tab="board">Trenches</a><a href="#coins" data-tab="coins">Coins</a><a href="#perps" data-tab="perps">Perps</a><a href="#movers" data-tab="movers">Movers</a><a href="#watch" data-tab="watch">Watchlist</a><a href="#portfolio" data-tab="portfolio">Portfolio</a><a href="#how" data-tab="how">Docs</a></nav>
     <form class="search" id="searchForm" role="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" autocomplete="off" aria-label="Search coins, perps or paste a contract address" placeholder="Search coins, perps or paste an address">
       <div class="drop" id="drop" hidden></div>
     </form>
-    <a class="btn ghost" href="#create">Create</a>
-    <button class="btn" id="connectBtn" type="button">Connect wallet</button>
+    <button class="btn ghost" id="connectBtn" type="button">Connect wallet</button>
+    <a class="btn" href="#create">Launch</a>
   </div>
-  <div class="tick" id="tick" hidden><div class="wrap"><div class="tk" id="tickIn"></div></div></div>
 </header>
 
 <main class="wrap">
 <!-- ============ BOARD ============ -->
 <section class="view on" id="v-board">
-  <div class="home">
-    <div>
-      <h1>Launch a coin in one sentence</h1>
-      <form class="composer" id="composer">
-        <input id="idea" autocomplete="off" maxlength="140" aria-label="Describe your coin" placeholder="a robot that designs its own chips">
-        <button class="btn" type="submit" id="draftBtn">Draft it</button>
-      </form>
-      <p class="note">ada.fun drafts the name, ticker, story and mark, and you launch on pump.fun. GPT-Ada is invite-only today, so drafts use the built-in drafter for now.</p>
-      <div class="stack">
-        <div class="box"><div class="bh"><h2>Launched on ada.fun</h2><a href="#create">Create a coin</a></div><div id="liveList"><div class="lmsg">Loading coins…</div></div></div>
-        <div class="box" id="trendSec" hidden><div class="bh"><h2>Trending on Solana</h2><span class="tag">Boosted on DexScreener</span></div><div class="two" id="trendList"></div></div>
-      </div>
-    </div>
-    <aside class="box sticky" aria-label="What's happening">
-      <div class="bh"><h2 class="live"><i class="dot" data-feed-dot></i>What's happening</h2><a href="#pairs" id="hapAll">View all</a></div>
-      <div class="seg"><button type="button" data-hap="pairs" class="on">New pairs</button><button type="button" data-hap="perps">Perps</button></div>
-      <div id="hapList"><div class="lmsg">Connecting to the live feed…</div></div>
-    </aside>
+  <div class="hb">
+    <h1><i class="dot" data-feed-dot></i>Trenches</h1><span class="tag">pump.fun, live</span>
+    <span class="sp"></span>
+    <label class="qbx">Quick buy<input id="qbAmt" inputmode="decimal" value="0.1" aria-label="Quick buy amount in SOL">SOL</label>
+    <button class="sbtn" id="feedPause" type="button" aria-pressed="false">Pause</button>
   </div>
+  <div class="cseg" id="cseg"><button type="button" data-col="new" class="on">New</button><button type="button" data-col="up">Coming up</button><button type="button" data-col="mig">Migrated</button></div>
+  <div class="tr3">
+    <div class="col on" data-col="new"><div class="ch">New pairs<span id="nNew"></span></div><div class="cl" id="colNew"><div class="cmsg">Connecting to the live feed…</div></div></div>
+    <div class="col" data-col="up"><div class="ch">Coming up<span>by market cap</span></div><div class="cl" id="colUp"><div class="cmsg">Finding coins on the curve…</div></div></div>
+    <div class="col" data-col="mig"><div class="ch">Migrated<span>off the curve</span></div><div class="cl" id="colMig"><div class="cmsg">Finding migrated coins…</div></div></div>
+  </div>
+  <div class="ttw"><div class="ch">Trending<span>updates every few seconds</span></div>
+    <div class="tts"><table class="tt"><thead><tr><th>Token</th><th>Age</th><th>MC</th><th>Liq</th><th>Vol 24h</th><th>TXs 24h</th><th>5m</th><th>1h</th><th>24h</th><th>24h chart</th><th></th></tr></thead><tbody id="ttBody"><tr><td colspan="11" style="text-align:center;color:var(--muted);padding:22px">Loading trending coins…</td></tr></tbody></table></div>
+  </div>
+  <p class="note">Quick buy sends that much SOL into the coin after you approve it in your wallet. Brand-new coins are the riskiest there are. Trending coins are DexScreener boosts, which projects pay for.</p>
 </section>
 
 <!-- ============ COINS ============ -->
@@ -311,16 +357,6 @@ footer p{max-width:60em}
     <div class="box"><h2>Is GPT-Ada drafting the coins?</h2><p>Not yet. OpenAI offers GPT-Ada to invited partners only through its Voyager program. Until access opens, drafts come from ada.fun's built-in drafter.</p></div>
     <div class="box"><h2>Perps</h2><p>The Perps and Movers pages show live Hyperliquid markets. Perp orders are placed on Hyperliquid, not here.</p></div>
     <div class="box"><h2>Risk</h2><p>Memecoins and perps are volatile and you can lose everything you put in. Brand-new coins are the riskiest. ada.fun is independent and is not affiliated with OpenAI, pump.fun, Hyperliquid or DexScreener.</p></div>
-  </div>
-</section>
-
-<!-- ============ NEW PAIRS ============ -->
-<section class="view" id="v-pairs">
-  <div class="sh" style="margin-top:26px"><h2 style="font-size:clamp(26px,4vw,38px);letter-spacing:-.03em">New pairs</h2><button class="btn ghost" id="feedPause" type="button">Pause feed</button></div>
-  <p class="note" style="margin:-6px 0 18px">Brand-new coins are the riskiest there are. Check before you buy.</p>
-  <div class="cols2">
-    <div><div class="sh"><h2 class="live" style="font-size:18px"><i class="dot" data-feed-dot></i>Just created</h2><span class="tag">pump.fun, live</span></div><div class="grid" id="feedGrid"><div class="empty">Connecting to the live feed…</div></div></div>
-    <div><div class="sh"><h2 style="font-size:18px">Coming up</h2><span class="tag">New coins gaining market cap</span></div><div class="grid" id="climbGrid"><div class="empty">Watching new coins. The ones gaining market cap show up here after a few minutes.</div></div></div>
   </div>
 </section>
 
@@ -371,7 +407,7 @@ footer p{max-width:60em}
 <!-- ============ CREATE ============ -->
 <section class="view" id="v-create">
   <a class="back" href="#board">← All coins</a>
-  <div class="sh" style="margin-top:4px"><h2 style="font-size:clamp(26px,4vw,38px);letter-spacing:-.03em">Create a coin</h2></div>
+  <div class="sh" style="margin-top:4px"><h2 style="font-size:clamp(24px,3.6vw,32px);letter-spacing:-.02em">Launch a coin</h2></div>
   <div class="create">
     <form class="panel form" id="createForm" novalidate>
       <div class="f">
@@ -447,7 +483,15 @@ function glyphPNG(seed) {
   cells(seed).forEach((o, i) => { if (!o) return; const cx = 96 + (i % 5) * 66, cy = 96 + ((i / 5) | 0) * 66; x.beginPath(); x.roundRect(cx, cy, 56, 56, 8); x.fill(); });
   return c.toDataURL('image/png').split(',')[1];
 }
-const avatar = c => safeUrl(c.image) ? `<img class="av" src="${esc(c.image)}" alt="" loading="lazy" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(glyphHTML(c.mint))}">` : glyphHTML(c.mint);
+const pumpImg = m => 'https://images.pump.fun/coin-image/' + m + '?variant=86x86';
+const avatar = c => { const src = safeUrl(c.image) || (/pump$/.test(c.mint) ? pumpImg(c.mint) : ''); return src ? `<img class="av" src="${esc(src)}" alt="" loading="lazy" data-m="${esc(c.mint)}" onerror="__imgFail(this)">` : glyphHTML(c.mint); };
+window.__imgFail = async img => {
+  const m = img.dataset.m, c = known[m], tried = (img.dataset.t || '').split('|').filter(Boolean); tried.push(img.getAttribute('src')); img.dataset.t = tried.join('|');
+  const cands = []; if (c && safeUrl(c.image)) cands.push(c.image); if (/pump$/.test(m)) cands.push(pumpImg(m));
+  let nx = cands.find(u => !tried.includes(u));
+  if (!nx && c && safeUrl(c.uri) && !c.metaTried) { c.metaTried = true; try { const j = await (await fetch(c.uri)).json(); if (safeUrl(j.image) && !tried.includes(j.image)) { nx = c.image = j.image; } } catch (e) {} }
+  if (nx) img.src = nx; else img.outerHTML = glyphHTML(m);
+};
 
 /* ---------- backend + chain helpers ---------- */
 const API = 'https://plug-launchpad-aislopv1-8230.vercel.app', TAG = 'ada:draft';
@@ -526,73 +570,146 @@ function card(c, cls) {
   const d = dex[c.mint], ch = d && d.priceChange && d.priceChange.h24, mc = d && (d.marketCap || d.fdv);
   return `<button class="card ${cls || ''}" data-mint="${esc(c.mint)}">${avatar(c)}<div class="b"><div class="nm">${esc(c.name)}<span>$${esc(c.symbol)}</span></div>${c.description ? `<div class="ds">${esc(c.description)}</div>` : ''}<div class="meta"><span>MC <b>${mc ? fmtUsd(mc) : c.mcSol ? c.mcSol.toFixed(1) + ' SOL' : 'new'}</b></span>${ch != null ? `<span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${ch.toFixed(0)}%</span>` : ''}<span>${ago(c.createdAt)} ago</span>${c.creator ? `<span>by ${esc(short(c.creator))}</span>` : ''}</div></div></button>`;
 }
-function renderLive() {
-  $('#liveList').innerHTML = live.length ? live.slice(0, 8).map(c => row(c)).join('') : '<div class="lmsg">No coins launched here yet. <a href="#create">Launch the first one</a></div>';
-}
+function renderLive() { if (route === 'coins' && coinTab === 'here') renderCoins(); }
 async function loadLive() {
   try { const j = await (await fetch(API + '/api/coins')).json(); live = (j.coins || []).filter(c => /^ada:/.test(c.model || '')); } catch (e) { live = []; }
   live.forEach(c => known[c.mint] = c); await enrich(live.map(c => c.mint)); renderLive();
 }
-document.addEventListener('click', e => { const c = e.target.closest('[data-mint]'); if (c) return void (location.hash = 'mint-' + c.dataset.mint); const g = e.target.closest('.rowc[data-go],.tk [data-go]'); if (g) location.hash = g.dataset.go; });
+document.addEventListener('click', e => { const q = e.target.closest('[data-qb]'); if (q) { e.preventDefault(); return void quickBuy(q.dataset.qb, q); } const c = e.target.closest('[data-mint]'); if (c) return void (location.hash = 'mint-' + c.dataset.mint); const g = e.target.closest('.rowc[data-go],.tk [data-go]'); if (g) location.hash = g.dataset.go; });
 function row(c, cls) {
   const d = dex[c.mint], ch = d && d.priceChange && d.priceChange.h24, mc = d && (d.marketCap || d.fdv);
   return `<button class="rowc ${cls || ''}" type="button" data-mint="${esc(c.mint)}">${avatar(c)}<span class="b"><span class="nm">${esc(c.name)}</span><span class="sm">$${esc(c.symbol)}${c.createdAt ? ' · ' + ago(c.createdAt) : ''}</span></span><span class="r"><b>${mc ? fmtUsd(mc) : c.mcSol ? c.mcSol.toFixed(1) + ' SOL' : 'new'}</b>${ch != null ? `<span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${ch.toFixed(0)}%</span>` : ''}</span></button>`;
 }
 const perpRow = m => `<button class="rowc" type="button" data-go="perp-${esc(m.name)}"><span class="b"><span class="nm">${esc(m.name)}<span class="pill">PERP</span></span><span class="sm">up to ${m.lev}x · ${fmtUsd(m.vol)} vol</span></span><span class="r"><b>$${fmtPx(m.px)}</b><span class="${m.px >= m.prev ? 'up' : 'dn'}">${pct(m)}</span></span></button>`;
-let hap = 'pairs';
-function renderHap() {
-  $('#hapAll').href = '#' + hap;
-  if (hap === 'pairs') { const l = feed.slice(0, 7); $('#hapList').innerHTML = l.length ? l.map(c => row(c, fresh.has(c.mint) ? 'new' : '')).join('') : '<div class="lmsg">Waiting for the next launch…</div>'; l.forEach(feedImage); }
-  else $('#hapList').innerHTML = PERPS.length ? PERPS.slice(0, 7).map(perpRow).join('') : `<div class="lmsg">${perpErr ? 'Hyperliquid is not reachable right now.' : 'Loading markets…'}</div>`;
-}
-$$('[data-hap]').forEach(b => b.onclick = () => { hap = b.dataset.hap; $$('[data-hap]').forEach(z => z.classList.toggle('on', z === b)); renderHap(); });
 
-/* ---------- live pump.fun feed, coming up, trending ---------- */
-let feed = [], pool = [], cursor = 0, paused = false, dirty = false, ws = null, fresh = new Set();
+/* ---------- home: live trenches (new / coming up / migrated) + trending table ---------- */
+const solPx = () => (PERPS.find(m => m.name === 'SOL') || {}).px || 0;
+const mcUsd = c => { const d = dex[c.mint], v = d && (d.marketCap || d.fdv); if (v) return v; const p = solPx(); return c.mcSol && p ? c.mcSol * p : 0; };
+const mcTxt = c => { const v = mcUsd(c); return v ? fmtUsd(v) : c.mcSol ? c.mcSol.toFixed(1) + ' SOL' : '—'; };
+const pcTxt = v => v == null ? '' : (v >= 0 ? '+' : '') + (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)) + '%';
 const setDots = on => $$('[data-feed-dot]').forEach(d => d.classList.toggle('on', on));
-async function feedImage(c) {
-  if (c.imgTried || !safeUrl(c.uri)) return; c.imgTried = true;
-  try { const j = await (await fetch(c.uri)).json(); if (safeUrl(j.image)) { c.image = j.image; c.description = c.description || j.description || ''; dirty = true; } } catch (e) {}
+let feed = [], pool = [], migs = [], seedUp = [], paused = false, held = [], ws = null, subbed = [];
+const COL = { new: new Map(), up: new Map(), mig: new Map() }, colEl = { new: $('#colNew'), up: $('#colUp'), mig: $('#colMig') };
+function setF(el, txt, num) { if (el.textContent === txt) return; const old = el._n; el.textContent = txt; el._n = num; if (old != null && num != null && num !== old) { el.classList.remove('fu', 'fd'); void el.offsetWidth; el.classList.add(num > old ? 'fu' : 'fd'); } }
+function updT(r) {
+  const c = r.c, d = dex[c.mint], f = r.f, tx = d && d.txns && d.txns.h24, vol = d && d.volume && d.volume.h24, p = solPx();
+  setF(f.mc, mcTxt(c), mcUsd(c) || c.mcSol || 0);
+  const v = vol != null ? vol : (c.volSol && p ? c.volSol * p : 0); setF(f.vol, v ? fmtUsd(v) : '—', v);
+  const n = tx ? tx.buys + tx.sells : (c.tx || 0); setF(f.tx, String(n), n);
+  const ch = d && d.priceChange && d.priceChange.m5; f.ch.textContent = ch != null ? '5m ' + pcTxt(ch) : ''; f.ch.className = ch != null ? (ch >= 0 ? 'up' : 'dn') : '';
+  f.t.textContent = c.createdAt ? ago(c.createdAt) : '';
 }
-function renderFeed() {
-  dirty = false; const wait = '<div class="empty">Waiting for the next launch…</div>';
-  if (route === 'pairs') { const l = feed.slice(0, 14); $('#feedGrid').innerHTML = l.length ? l.map(c => card(c, fresh.has(c.mint) ? 'new' : '')).join('') : wait; l.forEach(feedImage); }
-  if (route === 'board' && hap === 'pairs') renderHap();
-  fresh.clear();
+function tEl(col, c) {
+  let r = COL[col].get(c.mint); if (r) return r;
+  const el = document.createElement('div'); el.className = 'tk2'; el.dataset.mint = c.mint; el.tabIndex = 0; el.setAttribute('role', 'link'); el.setAttribute('aria-label', c.name + ' $' + c.symbol);
+  el.innerHTML = `${avatar(c)}<div class="tb"><div class="t1"><b>${esc(c.name)}</b><span>$${esc(c.symbol)}</span><time></time></div><div class="t2"><span>MC <b></b></span><span>V <b></b></span><span>TX <b></b></span><span></span></div><div class="t3">${c.creator ? 'by ' + esc(short(c.creator)) : esc(short(c.mint))}</div></div><button class="qb" type="button" data-qb="${esc(c.mint)}" aria-label="Quick buy ${esc(c.symbol)}">Buy</button>`;
+  const b = el.querySelectorAll('.t2 b'); r = { el, c, f: { mc: b[0], vol: b[1], tx: b[2], ch: el.querySelector('.t2 span:last-child'), t: el.querySelector('time') } };
+  COL[col].set(c.mint, r); updT(r); return r;
+}
+function syncCol(col, list, emptyMsg) {
+  const box = colEl[col], keep = new Set(list.map(c => c.mint));
+  COL[col].forEach((r, m) => { if (!keep.has(m)) { r.el.remove(); COL[col].delete(m); } });
+  if (!list.length) { if (!box.querySelector('.cmsg')) box.innerHTML = `<div class="cmsg">${emptyMsg}</div>`; return; }
+  const msg = box.querySelector('.cmsg'); if (msg) msg.remove();
+  list.forEach((c, i) => { const r = tEl(col, c); if (box.children[i] !== r.el) box.insertBefore(r.el, box.children[i] || null); updT(r); });
+}
+function showNew(c) {
+  const box = colEl.new, msg = box.querySelector('.cmsg'); if (msg) msg.remove();
+  const r = tEl('new', c); r.el.classList.add('new'); box.prepend(r.el);
+  while (box.children.length > 30) { const last = box.lastElementChild; COL.new.delete(last.dataset.mint); last.remove(); }
+}
+function subTrades(mint) {
+  if (!ws || ws.readyState !== 1) return; try { ws.send(JSON.stringify({ method: 'subscribeTokenTrade', keys: [mint] })); subbed.unshift(mint);
+    if (subbed.length > 80) ws.send(JSON.stringify({ method: 'unsubscribeTokenTrade', keys: subbed.splice(80) })); } catch (e) {}
 }
 function pushFeed(m) {
-  if (!m || !B58.test(m.mint || '') || !m.name) return;
-  const c = { mint: m.mint, name: String(m.name).slice(0, 32), symbol: String(m.symbol || '').replace(/^\$+/, '').slice(0, 10), uri: m.uri, creator: m.traderPublicKey, mcSol: Number(m.marketCapSol) || 0, createdAt: Date.now(), feed: true };
-  known[c.mint] = known[c.mint] || c; feed.unshift(c); feed.length = Math.min(feed.length, 40); pool.unshift(c); pool.length = Math.min(pool.length, 300); fresh.add(c.mint); dirty = true;
+  if (!m || !B58.test(m.mint || '') || !m.name || known[m.mint] && known[m.mint].feed) return;
+  const c = { mint: m.mint, name: String(m.name).slice(0, 32), symbol: String(m.symbol || '').replace(/^\$+/, '').slice(0, 10), uri: m.uri, creator: m.traderPublicKey, mcSol: Number(m.marketCapSol) || 0, volSol: Number(m.solAmount) || 0, tx: 1, createdAt: Date.now(), feed: true };
+  known[c.mint] = c; feed.unshift(c); feed.length = Math.min(feed.length, 40); pool.unshift(c); pool.length = Math.min(pool.length, 300); subTrades(c.mint);
+  if (paused) { held.push(c); $('#nNew').textContent = held.length + ' waiting'; } else showNew(c);
 }
-window.__feed = pushFeed;
+function onTrade(m) {
+  const c = known[m.mint]; if (!c || !c.feed) return;
+  if (Number(m.marketCapSol) > 0) c.mcSol = Number(m.marketCapSol); c.tx = (c.tx || 0) + 1; c.volSol = (c.volSol || 0) + (Number(m.solAmount) || 0);
+  ['new', 'up'].forEach(k => { const r = COL[k].get(c.mint); if (r) updT(r); });
+}
+async function onMigrate(m) {
+  if (!B58.test(m.mint || '')) return; const k = known[m.mint]; if (k) k.migrated = true;
+  await enrich([m.mint]); const d = dex[m.mint]; const c = k || (d ? (known[m.mint] = { mint: m.mint, name: d.baseToken.name, symbol: d.baseToken.symbol, image: (d.info && d.info.imageUrl) || '' }) : null); if (!c) return;
+  c.migrated = true; c.createdAt = Date.now(); migs = [c, ...migs.filter(x => x.mint !== c.mint)].slice(0, 25); renderCols();
+}
+window.__feed = pushFeed; window.__trade = onTrade;
 function connectFeed() {
   try { ws = new WebSocket('wss://pumpportal.fun/api/data'); } catch (e) { return; }
-  ws.onopen = () => { ws.send(JSON.stringify({ method: 'subscribeNewToken' })); setDots(true); };
-  ws.onmessage = e => { try { pushFeed(JSON.parse(e.data)); } catch (err) {} };
-  ws.onclose = () => { setDots(false); setTimeout(connectFeed, 4000); };
-  ws.onerror = () => { if (!feed.length) { $('#feedGrid').innerHTML = '<div class="empty">The live feed is not reachable right now. Search for a coin or paste a contract address instead.</div>'; if (hap === 'pairs') $('#hapList').innerHTML = '<div class="lmsg">The live feed is not reachable right now.</div>'; } };
+  ws.onopen = () => { ws.send(JSON.stringify({ method: 'subscribeNewToken' })); ws.send(JSON.stringify({ method: 'subscribeMigration' })); subbed = []; setDots(true); };
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } if (!m || !m.mint) return; if (m.txType === 'create') pushFeed(m); else if (m.txType === 'buy' || m.txType === 'sell') onTrade(m); else if (m.txType === 'migrate' || m.txType === 'migration') onMigrate(m); else if (m.name) pushFeed(m); };
+  ws.onclose = () => { setDots(false); setTimeout(connectFeed, 3000); };
+  ws.onerror = () => { if (!feed.length) colEl.new.innerHTML = '<div class="cmsg">The live feed is not reachable right now. Search for a coin or paste a contract address instead.</div>'; };
 }
-setInterval(() => { if (dirty && !paused && !document.hidden) renderFeed(); }, 1800);
-$('#feedPause').onclick = () => { paused = !paused; $('#feedPause').textContent = paused ? 'Resume feed' : 'Pause feed'; if (!paused) renderFeed(); };
-const mcOf = m => { const d = dex[m]; return (d && (d.marketCap || d.fdv)) || 0; };
-function renderClimb() {
-  const l = pool.filter(c => mcOf(c.mint) > 0).sort((a, b) => mcOf(b.mint) - mcOf(a.mint)).slice(0, 12);
-  if (l.length) { $('#climbGrid').innerHTML = l.map(c => card(c)).join(''); l.forEach(feedImage); }
+$('#feedPause').onclick = () => { paused = !paused; const b = $('#feedPause'); b.textContent = paused ? 'Resume' : 'Pause'; b.setAttribute('aria-pressed', paused); if (!paused) { held.forEach(showNew); held = []; $('#nNew').textContent = ''; } };
+function renderCols() {
+  const seen = new Set(), up = pool.filter(c => !c.migrated && Date.now() - c.createdAt > 15000).concat(seedUp).filter(c => !seen.has(c.mint) && seen.add(c.mint) && (!dex[c.mint] || dex[c.mint].dexId === 'pumpfun')).sort((a, b) => (mcUsd(b) || b.mcSol || 0) - (mcUsd(a) || a.mcSol || 0)).slice(0, 15);
+  syncCol('up', up, 'Watching new coins. The ones gaining market cap show up here.');
+  syncCol('mig', migs.slice(0, 20), 'No migrations seen yet. They show up here as they happen.');
 }
-async function climb() {
-  if (route !== 'pairs' || document.hidden) return;
-  const old = pool.filter(c => Date.now() - c.createdAt > 40000); if (!old.length) return;
-  const batch = []; for (let i = 0; i < Math.min(30, old.length); i++) batch.push(old[(cursor + i) % old.length].mint);
-  cursor = (cursor + 30) % old.length; await enrich(batch); renderClimb();
+setInterval(() => { if (document.hidden || route !== 'board') return; renderCols(); COL.new.forEach(updT); }, 2000);
+let pollN = 0;
+async function pollDex() {
+  if (document.hidden || route !== 'board') return; pollN++;
+  const ids = [...new Set([...COL.up.keys(), ...COL.mig.keys(), ...TT.keys()])]; if (ids.length) { const off = ((pollN - 1) * 30) % ids.length; await enrich(ids.slice(off, off + 30).concat(off + 30 > ids.length ? ids.slice(0, (off + 30) % ids.length) : []).slice(0, 30)); }
+  if (pollN % 2 === 0) { const old = pool.filter(c => !COL.up.has(c.mint) && Date.now() - c.createdAt > 30000); if (old.length) { const o = (pollN / 2 * 30) % old.length; await enrich(old.slice(o, o + 30).map(c => c.mint)); } }
+  renderCols(); renderTT();
 }
-setInterval(climb, 15000);
-let trend = [];
-function renderTick() {
-  const a = PERPS.slice(0, 4).map(m => `<button type="button" data-go="perp-${esc(m.name)}">${esc(m.name)} <span class="${m.px >= m.prev ? 'up' : 'dn'}">$${fmtPx(m.px)} ${pct(m)}</span></button>`);
-  const b = trend.map(c => { const d = dex[c.mint], ch = d && d.priceChange && d.priceChange.h24; return `<button type="button" data-mint="${esc(c.mint)}">${avatar(c)}$${esc(c.symbol)}${ch != null ? ` <span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${ch.toFixed(0)}%</span>` : ''}</button>`; });
-  const all = a.concat(b).join(''); if (!all) return; $('#tickIn').innerHTML = all + all; $('#tick').hidden = false;
+setInterval(pollDex, 4000);
+$$('#cseg button').forEach(b => b.onclick = () => { $$('#cseg button').forEach(z => z.classList.toggle('on', z === b)); $$('.col').forEach(c => c.classList.toggle('on', c.dataset.col === b.dataset.col)); });
+addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('tk2')) location.hash = 'mint-' + e.target.dataset.mint; });
+try { const q = localStorage.getItem('adafun-qb'); if (q) $('#qbAmt').value = q; } catch (e) {}
+$('#qbAmt').addEventListener('change', () => { try { localStorage.setItem('adafun-qb', $('#qbAmt').value); } catch (e) {} });
+async function quickBuy(mint, btn) {
+  const amt = parseFloat($('#qbAmt').value) || 0, sym = (known[mint] && known[mint].symbol) || 'coin';
+  if (!provider) { openModal(); return toast('Connect a wallet to buy'); }
+  if (!window.solanaWeb3) return toast("The Solana library didn't load. Refresh and try again.");
+  if (amt <= 0) return toast('Set a quick buy amount first');
+  const lbl = btn.textContent; btn.disabled = true; btn.textContent = '…';
+  try { const { tx } = await api('/api/tx', { action: 'buy', publicKey: wallet, mint, amount: amt }); toast('Approve the buy in your wallet'); const signed = await signTx(tx, []); const sig = await sendTx(signed); toast('Sent. Confirming…'); await confirmSig(sig); toast('Bought ' + amt + ' SOL of $' + sym); setWallet(); }
+  catch (e) { toast(friendly(e)); } finally { btn.disabled = false; btn.textContent = lbl; }
 }
+
+/* trending table with 24h sparkline */
+const TT = new Map(); let trend = [];
+function spark(d) {
+  const pc = d.priceChange || {}, pts = [[0, pc.h24], [48, pc.h6], [76, pc.h1], [88, pc.m5]].filter(p => p[1] != null && p[1] > -100).map(p => [p[0], 1 / (1 + p[1] / 100)]); pts.push([96, 1]);
+  if (pts.length < 2) return ''; const ys = pts.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys), y = v => 25 - (v - lo) / ((hi - lo) || 1) * 22, up = pts[0][1] <= 1;
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + y(p[1]).toFixed(1)).join('');
+  return `<svg class="spk" viewBox="0 0 96 28" aria-hidden="true"><path d="${line}L96 28L0 28Z" fill="${up ? 'var(--up)' : 'var(--dn)'}" opacity=".12"/><path d="${line}" fill="none" stroke="${up ? 'var(--up)' : 'var(--dn)'}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+function renderTT() {
+  const body = $('#ttBody'); if (!trend.length) return;
+  if (!TT.size) body.innerHTML = '';
+  trend.forEach(c => {
+    const d = dex[c.mint]; if (!d) return; let r = TT.get(c.mint);
+    if (!r) { const tr = document.createElement('tr'); tr.dataset.mint = c.mint;
+      tr.innerHTML = `<td><div class="tok">${avatar(c)}<div><b>${esc(c.name)}</b><span>$${esc(c.symbol)}</span></div></div></td>` + '<td></td>'.repeat(9) + `<td><button class="qb" type="button" data-qb="${esc(c.mint)}" aria-label="Quick buy ${esc(c.symbol)}">Buy</button></td>`;
+      body.appendChild(tr); r = { td: tr.children }; TT.set(c.mint, r); }
+    const pc = d.priceChange || {}, tx = d.txns && d.txns.h24, t = r.td, mc = d.marketCap || d.fdv || 0, vol = (d.volume && d.volume.h24) || 0, n = tx ? tx.buys + tx.sells : 0;
+    t[1].textContent = d.pairCreatedAt ? ago(d.pairCreatedAt) : '—'; setF(t[2], mc ? fmtUsd(mc) : '—', mc); t[3].textContent = d.liquidity && d.liquidity.usd ? fmtUsd(d.liquidity.usd) : '—'; setF(t[4], fmtUsd(vol), vol); setF(t[5], n.toLocaleString('en-US'), n);
+    [['m5', 6], ['h1', 7], ['h24', 8]].forEach(([k, i]) => { const v = pc[k]; t[i].textContent = v == null ? '—' : pcTxt(v); t[i].className = v == null ? '' : v >= 0 ? 'up' : 'dn'; });
+    const key = [pc.m5, pc.h1, pc.h6, pc.h24].join(); if (r.k !== key) { r.k = key; t[9].innerHTML = spark(d); }
+  });
+}
+async function loadTrending() {
+  try {
+    const [a, b, c] = await Promise.all([loadList('trend'), loadList('fresh').catch(() => []), loadList('prof').catch(() => [])]), seen = new Set();
+    const all = a.concat(b, c).filter(x => !seen.has(x.mint) && seen.add(x.mint));
+    trend = a.concat(b).filter((x, i, l) => l.findIndex(z => z.mint === x.mint) === i).filter(x => ((dex[x.mint].liquidity && dex[x.mint].liquidity.usd) || 0) > 2000).slice(0, 20);
+    all.forEach(x => { x.createdAt = x.createdAt || dex[x.mint].pairCreatedAt; });
+    seedUp = all.filter(x => dex[x.mint].dexId === 'pumpfun');
+    const sm = all.filter(x => /pump$/.test(x.mint) && dex[x.mint].dexId !== 'pumpfun').sort((x, y) => (dex[y.mint].pairCreatedAt || 0) - (dex[x.mint].pairCreatedAt || 0)); sm.forEach(x => x.migrated = true);
+    migs = migs.concat(sm.filter(x => !migs.some(z => z.mint === x.mint))).slice(0, 25);
+    renderTT(); renderCols();
+  } catch (e) { if (!TT.size) $('#ttBody').innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:22px">Trending is not reachable right now.</td></tr>'; }
+}
+setInterval(() => { if (!document.hidden && route === 'board') { delete listCache.trend; delete listCache.fresh; delete listCache.prof; loadTrending(); } }, 90000);
 const LISTS = { trend: ['https://api.dexscreener.com/token-boosts/top/v1', 'Most boosted right now'], fresh: ['https://api.dexscreener.com/token-boosts/latest/v1', 'Latest boosts'], prof: ['https://api.dexscreener.com/token-profiles/latest/v1', 'Newest token profiles'], here: [null, 'Launched on ada.fun'] };
 const listCache = {}; let coinTab = 'trend';
 async function loadList(k) {
@@ -603,9 +720,6 @@ async function loadList(k) {
   await enrich(toks.map(t => t.tokenAddress));
   const l = toks.filter(t => dex[t.tokenAddress]).map(t => { const d = dex[t.tokenAddress]; return known[t.tokenAddress] = known[t.tokenAddress] || { mint: t.tokenAddress, name: d.baseToken.name, symbol: d.baseToken.symbol, image: (d.info && d.info.imageUrl) || t.icon || '' }; });
   listCache[k] = { t: Date.now(), l }; return l;
-}
-async function loadTrending() {
-  try { const cs = await loadList('trend'); if (!cs.length) return; trend = cs.slice(0, 9); $('#trendList').innerHTML = trend.slice(0, 8).map(c => row(c)).join(''); $('#trendSec').hidden = false; renderTick(); } catch (e) {}
 }
 async function renderCoins() {
   const k = coinTab; $('#coinsSub').textContent = LISTS[k][1]; $$('#coinSeg button').forEach(b => b.classList.toggle('on', b.dataset.list === k));
@@ -690,7 +804,7 @@ async function loadPerps() {
     PERPS = meta.universe.map((u, i) => { const c = ctx[i] || {}; return { name: u.name, lev: u.maxLeverage, del: u.isDelisted, px: +c.markPx, prev: +c.prevDayPx, fund: +c.funding, oi: +c.openInterest * +c.markPx, vol: +c.dayNtlVlm }; }).filter(m => !m.del && m.px > 0).sort((a, b) => b.vol - a.vol);
     perpErr = false;
   } catch (e) { perpErr = true; }
-  if (route === 'perps') renderPerps(); if (route === 'perp') paintPerp(); if (route === 'board' && hap === 'perps') renderHap(); if (route === 'movers') renderMovers(); if (PERPS.length && !tickP) { tickP = true; renderTick(); }
+  if (route === 'perps') renderPerps(); if (route === 'perp') paintPerp(); if (route === 'movers') renderMovers();
 }
 function renderPerps() {
   if (!PERPS.length) { $('#perpList').innerHTML = `<div class="empty">${perpErr ? 'Hyperliquid is not reachable right now. Try again in a moment.' : 'Loading markets…'}</div>`; return; }
@@ -776,7 +890,7 @@ $('#tGo').onclick = async () => {
 /* ---------- AI draft ---------- */
 let markSeed = 'ada';
 async function draft(idea, btn) {
-  idea = idea.trim(); if (!idea) { location.hash = 'create'; setTimeout(() => $('#cIdea').focus(), 60); return; }
+  idea = idea.trim(); if (!idea) return;
   const label = btn.textContent; btn.disabled = true; btn.textContent = 'Drafting…'; let out = null;
   try { out = await api('/api/prompt', { idea, model: 'ada.fun' }); } catch (e) {}
   btn.disabled = false; btn.textContent = label;
@@ -785,7 +899,6 @@ async function draft(idea, btn) {
   markSeed = idea + Date.now(); renderPrev(); location.hash = 'create';
   const m = $('#cMsg'); m.className = 'formmsg'; m.textContent = out ? (out.source === 'fallback' ? 'Quick draft from your words. Change anything, then launch.' : 'Drafted from your idea. Change anything, then launch.') : 'The drafter is not reachable right now. Fill in the name and ticker yourself.';
 }
-$('#composer').onsubmit = e => { e.preventDefault(); draft($('#idea').value || $('#idea').placeholder, $('#draftBtn')); };
 $('#cDraft').onclick = () => draft($('#cIdea').value || $('#cIdea').placeholder, $('#cDraft'));
 $('#cIdea').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#cDraft').click(); } });
 
@@ -844,13 +957,12 @@ $('#createForm').onsubmit = async e => {
 var route = 'board';
 function go() {
   const h = location.hash.slice(1) || 'board';
-  route = h.startsWith('mint-') ? 'coin' : h.startsWith('perp-') ? 'perp' : ['create', 'pairs', 'perps', 'coins', 'movers', 'watch', 'portfolio', 'how'].includes(h) ? h : 'board';
+  route = h.startsWith('mint-') ? 'coin' : h.startsWith('perp-') ? 'perp' : ['create', 'perps', 'coins', 'movers', 'watch', 'portfolio', 'how'].includes(h) ? h : 'board';
   $$('.view').forEach(v => v.classList.remove('on')); $('#v-' + route).classList.add('on');
   const tab = route === 'coin' ? 'coins' : route === 'perp' ? 'perps' : route; $$('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   if (route === 'coin') renderCoin(h.slice(5)); else curMint = null;
   if (route === 'create') renderPrev();
-  if (route === 'board') { renderLive(); renderHap(); }
-  if (route === 'pairs') { renderFeed(); renderClimb(); climb(); }
+  if (route === 'board') { renderCols(); renderTT(); }
   if (route === 'perps') { renderPerps(); loadPerps(); }
   if (route === 'coins') renderCoins();
   if (route === 'movers') { renderMovers(); loadPerps(); }

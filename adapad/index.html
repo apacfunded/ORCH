@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adapad — the GPT-Ada launchpad</title>
+<meta name="claude:search" content="Adapad is a memecoin launchpad landing page themed on OpenAI's GPT-Ada model. Type one sentence and it drafts a coin name, ticker, tagline and icon as a browser preview. Dark page with gold circuit traces, an exploding 3D chip, a punch card that punches as you scroll, a bento grid, a launch form and an FAQ.">
+<meta name="description" content="Adapad: describe a coin in one sentence, get the name, ticker, art and lore drafted, then launch it on pump.fun.">
+<meta name="theme-color" content="#0d0b06">
+<link rel="icon" type="image/png" href="pfp.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Sora:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Adapad: Bento Board template · Gold leaf palette (accent drifts gold → mint → ice on scroll) · Sora + Geist Mono */
+:root{--bg:#0d0b06;--surface:#18140b;--text:#f5efdf;--muted:#a89f8a;--line:#2e2716;--acc:#e6b84a;--ink:#0d0b06;
+  --sans:"Sora",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.6 var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+a{color:inherit}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+.mono{font-family:var(--mono)}
+.eyebrow{font:500 13px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border:0;border-radius:10px;background:var(--acc);color:var(--ink);font:600 15px/1 var(--sans);text-decoration:none;cursor:pointer;transition:transform .15s ease}
+.btn:hover{transform:translateY(-2px)}
+.btn:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.btn.ghost{background:transparent;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.rv{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+.rv.in{opacity:1;transform:none}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<style>
+.rail{position:fixed;left:0;top:0;bottom:0;width:3px;z-index:5;background:transparent}
+.rail i{display:block;width:100%;height:calc(var(--p,0)*100%);background:var(--acc)}
+header{padding:20px 0}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;text-decoration:none;min-height:44px}
+.brand svg{width:30px;height:30px}
+nav{display:flex;align-items:center;gap:26px}
+nav a.l{font-size:14px;color:var(--muted);text-decoration:none;min-height:44px;display:inline-flex;align-items:center;transition:color .15s}
+nav a.l:hover{color:var(--text)}
+@media (max-width:760px){nav a.l{display:none}}
+</style>
+<div class="rail" aria-hidden="true"><i></i></div>
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Adapad home">
+      <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="8" stroke="var(--acc)" stroke-width="2"/><path d="M12 28 20 11l8 17M15.5 22h9" stroke="var(--acc)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Adapad
+    </a>
+    <nav>
+      <a class="l" href="#drafts">What it drafts</a>
+      <a class="l" href="#how">How it works</a>
+      <a class="l" href="#token">$ADAPAD</a>
+      <a class="l" href="#faq">FAQ</a>
+      <a class="btn" href="#launch">Launch a coin</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+.hero{padding:36px 0 90px;position:relative}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
+.hero .wrap>*{min-width:0}
+.hero h1{font-size:clamp(42px,7.2vw,92px);line-height:.98;letter-spacing:-.045em;font-weight:600;margin:18px 0 22px}
+.hero h1 span{display:inline-block;opacity:0;transform:translateY(.5em) rotate(3deg);animation:word .8s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i)*90ms + 150ms)}
+.hero h1 em{font-style:normal;color:var(--acc)}
+@keyframes word{to{opacity:1;transform:none}}
+.lede{font-size:18px;color:var(--muted);max-width:30em}
+.prompt{margin-top:30px;display:flex;gap:8px;padding:8px;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);max-width:560px}
+.prompt label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.prompt input{flex:1;min-width:0;background:transparent;border:0;color:var(--text);font:400 16px var(--sans);padding:0 12px;min-height:48px;border-radius:8px}
+.prompt input::placeholder{color:#857c68}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips button{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--muted);font:400 13px var(--mono);cursor:pointer;transition:color .15s,border-color .15s}
+.chips button:hover{color:var(--text);border-color:var(--acc)}
+.stage{perspective:1300px;display:grid;place-items:center;min-height:460px}
+.chip{position:relative;width:min(72vw,470px);aspect-ratio:1;transform-style:preserve-3d;transform:rotateX(calc(56deg + var(--ry,0deg))) rotateZ(calc(45deg + var(--rz,0deg))) scale(.86);transition:transform .25s ease-out}
+.chip svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:transform .12s linear}
+.chip .l1{transform:translateZ(calc(var(--e,.12)*70px))}
+.chip .l2{transform:translateZ(calc(var(--e,.12)*150px))}
+.tr{fill:none;stroke:var(--acc);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.6s ease forwards;animation-delay:calc(var(--i)*35ms + .4s)}
+@keyframes draw{to{stroke-dashoffset:0}}
+.draft{grid-column:1/-1;display:none;grid-template-columns:auto 1fr auto;gap:20px;align-items:center;padding:20px;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.draft.show{display:grid}
+.glyph{width:84px;height:84px;border-radius:18px;background:var(--bg);display:grid;grid-template-columns:repeat(5,1fr);padding:14px;gap:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.glyph i{border-radius:2px;background:transparent;transition:background .35s ease}
+.glyph i.on{background:var(--acc)}
+.draft .out{font:400 14px/1.75 var(--mono);min-height:100px;white-space:pre-wrap;word-break:break-word}
+.draft .out b{font-weight:500;color:var(--acc)}
+.note{grid-column:1/-1;font-size:13px;color:var(--muted)}
+@media (max-width:900px){.hero .wrap{grid-template-columns:1fr;gap:10px}.stage{min-height:340px;order:-1}.hero{padding-top:8px}.draft{grid-template-columns:auto 1fr}.draft .btn{grid-column:1/-1}}
+</style>
+<main id="top">
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">A launchpad built around GPT-Ada</p>
+      <h1 id="h1">One sentence in. <em>A coin out.</em></h1>
+      <p class="lede">Say what the coin is. The model drafts the name, ticker, art and lore, then Adapad launches it on pump.fun.</p>
+      <form class="prompt" id="promptForm">
+        <label for="idea">Describe your coin</label>
+        <input id="idea" name="idea" autocomplete="off" placeholder="a robot that designs its own chips" maxlength="90">
+        <button class="btn" type="submit">Draft it</button>
+      </form>
+      <div class="chips" aria-label="Try an idea">
+        <button type="button">a frog that mines silicon</button>
+        <button type="button">grandma's robot arm</button>
+        <button type="button">the last punch card</button>
+      </div>
+    </div>
+    <div class="stage" aria-hidden="true"><div class="chip" id="chip"></div></div>
+    <div class="draft" id="draft" aria-live="polite">
+      <div class="glyph" id="glyph"></div>
+      <div class="out" id="out"></div>
+      <a class="btn" href="#launch" id="useDraft">Use this draft</a>
+      <p class="note">Example output. This preview runs in your browser, not on a live model.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.card-sec{padding:110px 0}
+.card-sec h2,.sec h2{font-size:clamp(30px,4.6vw,56px);line-height:1.05;letter-spacing:-.035em;font-weight:600;margin:14px 0 16px;max-width:16em}
+.sub{color:var(--muted);max-width:34em;font-size:17px}
+.pc{margin-top:48px;background:#f5efdf;color:#241c12;border-radius:14px 14px 14px 46px;padding:18px 18px 16px;transform:rotate(calc((1 - var(--k,0))*-5deg)) translateY(calc((1 - var(--k,0))*40px));transform-origin:20% 100%;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.pc .top{display:flex;justify-content:space-between;font:500 12px var(--mono);letter-spacing:.06em;margin-bottom:12px;text-transform:uppercase}
+.holes{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:clamp(2px,.5vw,5px)}
+.holes i{aspect-ratio:.52;border-radius:2px;background:rgba(36,28,18,.09);transition:background .25s ease,transform .25s ease}
+.holes i.on{background:#0d0b06;transform:scaleY(1.06)}
+.pc .read{margin-top:12px;font:500 13px var(--mono);min-height:1.6em;letter-spacing:.04em}
+</style>
+<section class="card-sec" id="card">
+  <div class="wrap">
+    <p class="eyebrow rv">Program 001</p>
+    <h2 class="rv">The first program was written for punched cards. Yours takes one sentence.</h2>
+    <p class="sub rv">Keep scrolling. The card punches itself.</p>
+    <div class="pc" id="pc">
+      <div class="top"><span>Adapad · coin card</span><span id="pcPct">0%</span></div>
+      <div class="holes" id="holes"></div>
+      <div class="read" id="pcRead">&nbsp;</div>
+    </div>
+  </div>
+</section>
+
+<style>
+.sec{padding:100px 0}
+.bento{margin-top:44px;display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.tile{background:var(--surface);border-radius:18px;padding:24px;box-shadow:inset 0 0 0 1px var(--line);min-height:210px;display:flex;flex-direction:column;justify-content:space-between;gap:20px;transition:transform .3s ease}
+.tile:hover{transform:translateY(-4px)}
+.tile h3{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.tile p{color:var(--muted);font-size:14px}
+.t1{grid-column:span 4}.t2{grid-column:span 2}.t3{grid-column:span 2}.t4{grid-column:span 2}.t5{grid-column:span 2}.t6{grid-column:span 6;min-height:0}
+.big{font:500 clamp(28px,5vw,52px)/1.05 var(--mono);letter-spacing:-.03em;min-height:1.1em}
+.big .tk{color:var(--acc)}
+.caret::after{content:"";display:inline-block;width:.5em;height:.9em;margin-left:4px;background:var(--acc);vertical-align:-.08em;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.art{align-self:flex-start;width:112px;height:112px;border-radius:22px;padding:18px}
+.lore{font:400 14px/1.7 var(--mono);color:var(--text)}
+.status{list-style:none;margin:0;padding:0;font:400 14px var(--mono);display:grid;gap:12px}
+.status li{display:flex;align-items:center;gap:10px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+.dot.live{background:var(--acc);animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px transparent}0%{box-shadow:0 0 0 0 var(--acc)}}
+.bars{display:grid;gap:12px}
+.bar{font:400 13px var(--mono)}
+.bar span{display:flex;justify-content:space-between;margin-bottom:6px}
+.bar u{display:block;height:8px;border-radius:99px;background:var(--line);overflow:hidden;text-decoration:none}
+.bar u b{display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width 1.2s cubic-bezier(.2,.7,.2,1) .2s}
+.in .bar u b{width:var(--w)}
+.feed{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.feed div{padding:14px;border-radius:12px;background:var(--bg);font:400 13px/1.5 var(--mono)}
+.feed b{display:block;font-weight:500;color:var(--acc)}
+.tag{font:400 12px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+@media (max-width:860px){.bento{grid-template-columns:1fr 1fr}.t1,.t6{grid-column:span 2}.t2,.t3,.t4,.t5{grid-column:span 1}.feed{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.bento{grid-template-columns:1fr}.t1,.t2,.t3,.t4,.t5,.t6{grid-column:span 1}}
+</style>
+<section class="sec" id="drafts">
+  <div class="wrap">
+    <p class="eyebrow rv">What it drafts</p>
+    <h2 class="rv">Everything a launch needs, before you finish your coffee.</h2>
+    <div class="bento">
+      <div class="tile t1 rv"><div><h3>Name and ticker</h3><p>Short, sayable, and inside the ticker limit.</p></div><div class="big caret" id="cycle"></div></div>
+      <div class="tile t2 rv" style="--d:.08s"><div><h3>Art</h3><p>A clean mark, drawn fresh for every coin.</p></div><div class="glyph art" id="art"></div></div>
+      <div class="tile t3 rv"><div><h3>Lore</h3><p>Three lines a holder can repeat.</p></div><div class="lore" id="lore"></div></div>
+      <div class="tile t4 rv" style="--d:.08s"><div><h3>Model status</h3><p>GPT-Ada is invite-only through OpenAI's Voyager program today.</p></div>
+        <ul class="status"><li><i class="dot"></i>GPT-Ada · waiting for access</li><li><i class="dot live"></i>Best public model · drafting</li></ul></div>
+      <div class="tile t5 rv" style="--d:.16s"><div><h3>Fee split</h3><p class="tag">Example split until launch</p></div>
+        <div class="bars">
+          <div class="bar"><span>Creator<em style="font-style:normal">50%</em></span><u><b style="--w:50%"></b></u></div>
+          <div class="bar"><span>$ADAPAD buyback<em style="font-style:normal">30%</em></span><u><b style="--w:30%"></b></u></div>
+          <div class="bar"><span>Model costs<em style="font-style:normal">20%</em></span><u><b style="--w:20%"></b></u></div>
+        </div></div>
+      <div class="tile t6 rv"><div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap"><h3>Recent drafts</h3><span class="tag">Example data until launch</span></div>
+        <div class="feed">
+          <div><b>$WAFER</b>Wafer Wizard<br>"he etches at night"</div>
+          <div><b>$LOOM</b>Loom Cat<br>"weaves the chart"</div>
+          <div><b>$TAPEOUT</b>Tape Out<br>"ship the mask"</div>
+          <div><b>$SERVO</b>Servo Frog<br>"one hop per block"</div>
+        </div></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.steps{position:relative;margin-top:50px;display:grid;gap:64px;padding-left:56px}
+.steps::before,.steps .fill{content:"";position:absolute;left:17px;top:8px;width:2px;border-radius:2px}
+.steps::before{bottom:8px;background:var(--line)}
+.steps .fill{height:calc(var(--s,0)*(100% - 16px));background:var(--acc)}
+.step{position:relative}
+.step::before{content:"";position:absolute;left:-47px;top:6px;width:18px;height:18px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 2px var(--line);transition:box-shadow .3s,background .3s}
+.step.on::before{background:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.step .n{font:500 13px var(--mono);color:var(--acc);letter-spacing:.08em}
+.step h3{font-size:clamp(22px,3vw,32px);font-weight:600;letter-spacing:-.02em;margin:6px 0 8px}
+.step p{color:var(--muted);max-width:32em}
+</style>
+<section class="sec" id="how">
+  <div class="wrap">
+    <p class="eyebrow rv">How it works</p>
+    <h2 class="rv">Three steps. One of them is typing.</h2>
+    <div class="steps" id="steps">
+      <i class="fill"></i>
+      <div class="step"><span class="n">01 · PROMPT</span><h3>Describe the coin</h3><p>One sentence is enough. Add a vibe, a mascot or a joke if you have one.</p></div>
+      <div class="step"><span class="n">02 · DRAFT</span><h3>Review what comes back</h3><p>Name, ticker, mark and lore arrive together. Keep them, edit them, or draft again.</p></div>
+      <div class="step"><span class="n">03 · LAUNCH</span><h3>Send it to pump.fun</h3><p>Connect a wallet and launch. The coin is live with its page, art and story already attached.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.launch{display:grid;grid-template-columns:1fr 360px;gap:28px;margin-top:44px;align-items:start}
+.form{display:grid;gap:18px;background:var(--surface);padding:26px;border-radius:18px;box-shadow:inset 0 0 0 1px var(--line)}
+.f label{display:block;font-size:14px;font-weight:500;margin-bottom:8px}
+.f input,.f textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:400 16px var(--sans);padding:13px 14px;min-height:48px}
+.f textarea{min-height:96px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 150px;gap:14px}
+.pv{position:sticky;top:20px;background:var(--surface);border-radius:18px;padding:22px;box-shadow:inset 0 0 0 1px var(--line);display:grid;gap:14px}
+.pv .glyph{width:96px;height:96px}
+.pv .nm{font-size:22px;font-weight:600;letter-spacing:-.02em;word-break:break-word}
+.pv .tk{font:500 14px var(--mono);color:var(--acc)}
+.pv .ds{color:var(--muted);font-size:14px;word-break:break-word}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:var(--text);color:var(--ink);padding:14px 20px;border-radius:12px;font-weight:500;font-size:14px;transition:.3s;z-index:20;max-width:calc(100% - 32px);text-align:center;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:860px){.launch{grid-template-columns:1fr}.pv{position:static}}
+@media (max-width:480px){.row2{grid-template-columns:1fr}}
+</style>
+<section class="sec" id="launch">
+  <div class="wrap">
+    <p class="eyebrow rv">Launch</p>
+    <h2 class="rv">Your coin, ready to send.</h2>
+    <div class="launch">
+      <form class="form rv" id="launchForm" novalidate>
+        <div class="row2">
+          <div class="f"><label for="fName">Coin name</label><input id="fName" maxlength="32" placeholder="Wafer Wizard"></div>
+          <div class="f"><label for="fTick">Ticker</label><input id="fTick" maxlength="10" placeholder="WAFER"></div>
+        </div>
+        <div class="f"><label for="fDesc">Description</label><textarea id="fDesc" maxlength="200" placeholder="He etches at night."></textarea></div>
+        <button class="btn" type="submit">Launch on pump.fun</button>
+      </form>
+      <aside class="pv rv" style="--d:.1s" aria-label="Coin preview">
+        <span class="tag">Preview</span>
+        <div class="glyph" id="pvGlyph"></div>
+        <div><div class="nm" id="pvName">Wafer Wizard</div><div class="tk" id="pvTick">$WAFER</div></div>
+        <div class="ds" id="pvDesc">He etches at night.</div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<style>
+.token{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center;background:var(--surface);border-radius:22px;padding:30px;box-shadow:inset 0 0 0 1px var(--line);margin-top:40px}
+.token img{width:120px;height:120px;border-radius:26px;display:block}
+.token h3{font:500 clamp(30px,5vw,48px)/1 var(--mono);letter-spacing:-.03em;color:var(--acc)}
+.ca{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font:400 14px var(--mono);color:var(--muted)}
+.ca code{font:inherit;padding:12px 14px;border-radius:10px;background:var(--bg);color:var(--text)}
+@media (max-width:560px){.token{grid-template-columns:1fr}}
+details{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:16px;align-items:center;padding:22px 0;font-size:18px;font-weight:500;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:400 24px var(--mono);color:var(--acc);transition:transform .25s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--muted);padding:0 0 22px;max-width:44em}
+footer{padding:60px 0 50px;color:var(--muted);font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:26px}
+footer p{max-width:46em}
+</style>
+<section class="sec" id="token">
+  <div class="wrap">
+    <p class="eyebrow rv">The coin</p>
+    <h2 class="rv">One coin behind every draft.</h2>
+    <div class="token rv">
+      <img src="pfp.png" alt="Adapad logo: a gold letter A drawn as a circuit trace" width="120" height="120">
+      <div>
+        <h3>$ADAPAD</h3>
+        <p class="sub" style="margin-top:10px">Launches on pump.fun. A share of every launch fee is set aside to buy it back.</p>
+        <div class="ca"><code id="ca">Contract address added at launch</code></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="faq">
+  <div class="wrap">
+    <p class="eyebrow rv">FAQ</p>
+    <h2 class="rv">Straight answers.</h2>
+    <div class="rv" style="margin-top:30px">
+      <details><summary>Does Adapad run on GPT-Ada right now?</summary><p>Not yet. OpenAI is offering GPT-Ada to a small group of invited partners through its Voyager program, and it is not public. Adapad drafts with the best model it can reach today and is built to switch to GPT-Ada when access opens.</p></details>
+      <details><summary>Is Adapad made by OpenAI?</summary><p>No. Adapad is an independent project. It is not affiliated with, endorsed by or sponsored by OpenAI.</p></details>
+      <details><summary>Where do coins launch?</summary><p>On pump.fun, from your own wallet. You are the creator of the coin.</p></details>
+      <details><summary>Can I edit a draft?</summary><p>Yes. Every field is yours to change before you launch, and you can draft again as many times as you like.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Adapad is an independent memecoin project and is not affiliated with OpenAI. GPT-Ada is a model by OpenAI. Memecoins are volatile and can go to zero. Nothing here is financial advice.</p>
+    <p class="mono">$ADAPAD</p>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s), root = document.documentElement;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- helpers ---------- */
+const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const rng = seed => () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) ^ Math.imul(seed ^ (seed >>> 13), 3266489909), (seed ^= seed >>> 16) >>> 0) / 4294967296);
+function glyph(el, seed) {
+  if (!el.children.length) el.innerHTML = '<i></i>'.repeat(25);
+  const r = rng(hash(String(seed)) || 1), half = [];
+  for (let i = 0; i < 15; i++) half.push(r() > .48);
+  [...el.children].forEach((c, i) => { const x = i % 5, y = (i / 5) | 0; c.classList.toggle('on', half[y * 3 + (x > 2 ? 4 - x : x)]); });
+}
+const STOP = new Set('a an the that this its his her their of for to in on and or with who which is are it own my your from into by at as be'.split(' '));
+const TAGS = ['built in one prompt', 'drafted, not copied', 'ships before lunch', 'one sentence, one coin', 'routed straight to the chart'];
+function makeDraft(text) {
+  const words = text.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w)).map(w => w.replace(/'s?$/, ''));
+  const picks = (words.length ? words : ['ada', 'coin']).slice().sort((a, b) => b.length - a.length).slice(0, 2);
+  picks.sort((a, b) => words.indexOf(a) - words.indexOf(b));
+  const cap = w => w[0].toUpperCase() + w.slice(1);
+  return { name: picks.map(cap).join(' '), tick: picks[0].slice(0, 7).toUpperCase(), tag: TAGS[hash(text) % TAGS.length], seed: text };
+}
+function type(el, html, speed = 16) {
+  if (calm) { el.innerHTML = html; return Promise.resolve(); }
+  return new Promise(done => { let i = 0; const t = setInterval(() => { i++; if (html[i] === '<') i = html.indexOf('>', i) + 1; el.innerHTML = html.slice(0, i); if (i >= html.length) { clearInterval(t); done(); } }, speed); });
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- hero headline words ---------- */
+const h1 = $('#h1'); let wi = 0;
+(function split(node) { [...node.childNodes].forEach(n => { if (n.nodeType === 3) { const f = document.createDocumentFragment(); n.textContent.split(/(\s+)/).forEach(w => { if (!w.trim()) return f.append(w); const s = document.createElement('span'); s.style.setProperty('--i', wi++); s.textContent = w; f.append(s); }); n.replaceWith(f); } else split(n); }); })(h1);
+
+/* ---------- hero chip: three stacked SVG layers ---------- */
+const chip = $('#chip');
+(function buildChip() {
+  const S = 520, C = 260; let pins = '', traces = '', pulses = '', i = 0;
+  for (let side = 0; side < 4; side++) {
+    let p = '', t = '';
+    for (let k = 0; k < 12; k++) {
+      const x = 100 + k * (320 / 11), tx = 205 + k * (110 / 11), dx = Math.abs(x - tx), y1 = 74 + (105 - dx) * .45;
+      const d = `M${x.toFixed(1)} 62V${y1.toFixed(1)}L${tx.toFixed(1)} ${(y1 + dx).toFixed(1)}V198`;
+      p += `<rect x="${(x - 5).toFixed(1)}" y="34" width="10" height="26" rx="2" fill="var(--acc)" opacity=".85"/>`;
+      t += `<path id="t${i}" class="tr" pathLength="1" style="--i:${i}" d="${d}"/><circle cx="${tx.toFixed(1)}" cy="198" r="2.6" fill="var(--acc)"/>`;
+      if (!calm && k % 3 === side % 3) pulses += `<g transform="rotate(${side * 90} ${C} ${C})"><circle r="3.4" fill="var(--text)"><animateMotion dur="${2.2 + (i % 5) * .5}s" begin="${1.6 + (i % 7) * .4}s" repeatCount="indefinite" path="${d}"/></circle></g>`;
+      i++;
+    }
+    pins += `<g transform="rotate(${side * 90} ${C} ${C})">${p}</g>`; traces += `<g transform="rotate(${side * 90} ${C} ${C})">${t}</g>`;
+  }
+  const svg = inner => `<svg viewBox="0 0 ${S} ${S}">${inner}</svg>`;
+  chip.innerHTML =
+    svg(`<rect x="60" y="60" width="400" height="400" rx="26" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>${pins}<circle cx="92" cy="92" r="7" fill="none" stroke="var(--acc)" stroke-width="2"/>`).replace('<svg', '<svg class="l0"') +
+    svg(traces + pulses).replace('<svg', '<svg class="l1"') +
+    svg(`<rect x="196" y="196" width="128" height="128" rx="18" fill="var(--bg)" stroke="var(--acc)" stroke-width="2"/><g transform="rotate(-45 ${C} ${C})"><path d="M232 292 260 226l28 66M243.5 268h33" fill="none" stroke="var(--acc)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>`).replace('<svg', '<svg class="l2"');
+})();
+if (!calm) addEventListener('pointermove', e => { chip.style.setProperty('--ry', ((e.clientY / innerHeight - .5) * -10).toFixed(2) + 'deg'); chip.style.setProperty('--rz', ((e.clientX / innerWidth - .5) * 14).toFixed(2) + 'deg'); }, { passive: true });
+
+/* ---------- prompt → draft ---------- */
+const out = $('#out'), draftBox = $('#draft'), idea = $('#idea'); let current = null;
+async function runDraft(text) {
+  text = text.trim() || idea.placeholder; current = makeDraft(text);
+  draftBox.classList.add('show'); glyph($('#glyph'), 'x'); out.textContent = '';
+  await type(out, `<b>name</b>    ${esc(current.name)}\n<b>ticker</b>  $${esc(current.tick)}\n<b>lore</b>    ${current.tag}\n<b>supply</b>  1,000,000,000`);
+  glyph($('#glyph'), current.seed);
+}
+$('#promptForm').addEventListener('submit', e => { e.preventDefault(); runDraft(idea.value); });
+document.querySelectorAll('.chips button').forEach(b => b.addEventListener('click', () => { idea.value = b.textContent; runDraft(b.textContent); }));
+$('#useDraft').addEventListener('click', () => { if (!current) return; fName.value = current.name; fTick.value = current.tick; fDesc.value = current.tag[0].toUpperCase() + current.tag.slice(1) + '.'; syncPreview(); });
+
+/* ---------- launch form + preview ---------- */
+const fName = $('#fName'), fTick = $('#fTick'), fDesc = $('#fDesc');
+function syncPreview() {
+  const n = fName.value.trim() || 'Wafer Wizard', t = (fTick.value.trim() || 'WAFER').replace(/^\$/, '').toUpperCase();
+  $('#pvName').textContent = n; $('#pvTick').textContent = '$' + t; $('#pvDesc').textContent = fDesc.value.trim() || 'He etches at night.'; glyph($('#pvGlyph'), n + t);
+}
+[fName, fTick, fDesc].forEach(f => f.addEventListener('input', syncPreview)); syncPreview();
+const toast = $('#toast'); let tt;
+$('#launchForm').addEventListener('submit', e => { e.preventDefault(); toast.textContent = 'Launches open when $ADAPAD goes live. Your draft is saved on this page.'; toast.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('show'), 3600); });
+
+/* ---------- bento: cycling name, art, lore ---------- */
+const EX = [['Wafer Wizard', 'WAFER', ['He etches at night.', 'He never sleeps.', 'He ships the mask.']], ['Loom Cat', 'LOOM', ['She weaves the chart.', 'One thread per holder.', 'No loose ends.']], ['Servo Frog', 'SERVO', ['One hop per block.', 'Never misses a step.', 'Lands every time.']]];
+let ei = 0; const cyc = $('#cycle'), lore = $('#lore');
+async function cycle() {
+  const [n, t, l] = EX[ei++ % EX.length]; glyph($('#art'), n); lore.innerHTML = l.map(esc).join('<br>');
+  await type(cyc, `${esc(n)} <span class="tk">$${t}</span>`, 45);
+  if (!calm) setTimeout(cycle, 2600);
+}
+cycle();
+
+/* ---------- punch card ---------- */
+const holes = $('#holes'), pc = $('#pc'), COLS = innerWidth < 600 ? 24 : 44, ROWS = 8, MSG = 'NAME  TICKER  ART  LORE  LAUNCH';
+holes.style.setProperty('--cols', COLS);
+const pr = rng(7), pattern = Array.from({ length: COLS }, () => { const a = (pr() * ROWS) | 0, b = (pr() * ROWS) | 0; return [a, pr() > .45 ? b : a]; });
+holes.innerHTML = '<i></i>'.repeat(COLS * ROWS); const cells = [...holes.children]; let punched = -1;
+function punch(k) {
+  const n = Math.round(k * COLS); if (n === punched) return; punched = n;
+  cells.forEach((c, i) => { const x = i % COLS, y = (i / COLS) | 0; c.classList.toggle('on', x < n && pattern[x].includes(y)); });
+  $('#pcPct').textContent = Math.round(k * 100) + '%'; $('#pcRead').textContent = MSG.slice(0, Math.round(k * MSG.length)) || '\u00a0';
+}
+
+/* ---------- scroll: accent drift, chip explode, card, steps ---------- */
+const STOPS = [[230, 184, 74, 13, 11, 6], [63, 224, 192, 6, 17, 16], [122, 168, 255, 8, 11, 22]];
+const steps = $('#steps'), stepEls = [...steps.querySelectorAll('.step')], card = $('#card');
+let acc = [230, 184, 74], sp = 0, ticking = false;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+function onScroll() {
+  ticking = false; const vh = innerHeight, max = document.documentElement.scrollHeight - vh; sp = clamp(scrollY / (max || 1));
+  const f = sp * (STOPS.length - 1), a = STOPS[Math.min(f | 0, STOPS.length - 2)], b = STOPS[Math.min((f | 0) + 1, STOPS.length - 1)], u = f - (f | 0);
+  const m = a.map((v, i) => Math.round(v + (b[i] - v) * u)); acc = m.slice(0, 3);
+  root.style.setProperty('--acc', `rgb(${m[0]},${m[1]},${m[2]})`); root.style.setProperty('--bg', `rgb(${m[3]},${m[4]},${m[5]})`); root.style.setProperty('--p', sp);
+  chip.style.setProperty('--e', (.12 + clamp(scrollY / (vh * .75)) * .88).toFixed(3));
+  const r = card.getBoundingClientRect(), k = clamp((vh * .85 - r.top) / (r.height * .75)); pc.style.setProperty('--k', k.toFixed(3)); punch(k);
+  const sr = steps.getBoundingClientRect(), s = clamp((vh * .6 - sr.top) / sr.height); steps.style.setProperty('--s', s.toFixed(3));
+  stepEls.forEach(el => el.classList.toggle('on', el.offsetTop <= s * sr.height + 4));
+}
+addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+addEventListener('resize', onScroll); onScroll();
+
+/* ---------- reveal ---------- */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll('.rv').forEach(el => io.observe(el));
+
+/* ---------- background: circuit traces that reroute as you scroll ---------- */
+const cv = $('#bg'), cx = cv.getContext('2d'); let W, H, dpr, traces = [];
+const G = 34, DIR = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+function size() { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+function spawn() {
+  const ortho = sp > .33 && sp < .7; let d = ((Math.random() * 8) | 0); if (ortho) d &= 6;
+  return { pts: [[((Math.random() * W / G) | 0) * G, ((Math.random() * (H + 200) / G) | 0) * G]], d, ortho, len: 8 + ((Math.random() * 22) | 0), age: 0, life: 260 + Math.random() * 240 };
+}
+function frame() {
+  cx.clearRect(0, 0, W, H); const max = W < 700 ? 16 : 34; while (traces.length < max) traces.push(spawn());
+  const shift = -(scrollY * .12) % G; cx.lineWidth = 1.2; cx.lineCap = 'round'; cx.lineJoin = 'round';
+  cx.fillStyle = `rgba(${acc},.10)`; for (let x = G; x < W; x += G * 2) for (let y = shift; y < H; y += G * 2) cx.fillRect(x, y, 1.5, 1.5);
+  traces = traces.filter(t => {
+    t.age++;
+    if (t.pts.length < t.len && t.age % 5 === 0) { if (Math.random() < .28) t.d = (t.d + (Math.random() < .5 ? 1 : 7) * (t.ortho ? 2 : 1)) % 8; const l = t.pts[t.pts.length - 1]; t.pts.push([l[0] + DIR[t.d][0] * G, l[1] + DIR[t.d][1] * G]); }
+    const a = Math.min(1, t.age / 40) * Math.min(1, (t.life - t.age) / 60) * .34; if (a <= 0) return false;
+    cx.strokeStyle = cx.fillStyle = `rgba(${acc},${a.toFixed(3)})`; cx.beginPath(); t.pts.forEach((p, i) => i ? cx.lineTo(p[0], p[1] + shift) : cx.moveTo(p[0], p[1] + shift)); cx.stroke();
+    const s = t.pts[0], e = t.pts[t.pts.length - 1]; cx.beginPath(); cx.arc(s[0], s[1] + shift, 3, 0, 7); cx.fill(); cx.beginPath(); cx.arc(e[0], e[1] + shift, 2, 0, 7); cx.fill();
+    return t.age < t.life;
+  });
+  if (!calm) requestAnimationFrame(frame);
+}
+size(); addEventListener('resize', size);
+if (calm) { for (let i = 0; i < 30; i++) { const t = spawn(); t.age = 100; for (let k = 0; k < t.len; k++) { const l = t.pts[k]; if (Math.random() < .28) t.d = (t.d + 1) % 8; t.pts.push([l[0] + DIR[t.d][0] * G, l[1] + DIR[t.d][1] * G]); } traces.push(t); } }
+frame();
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

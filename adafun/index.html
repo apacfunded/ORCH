@@ -3,480 +3,634 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ada.fun — the GPT-Ada launchpad</title>
-<meta name="claude:search" content="ada.fun is a memecoin launchpad landing page themed on OpenAI's GPT-Ada model. Type one sentence and it drafts a coin name, ticker, tagline and icon as a browser preview. Dark page with gold circuit traces, an exploding 3D chip, a punch card that punches as you scroll, a bento grid, a launch form and an FAQ.">
-<meta name="description" content="ada.fun: describe a coin in one sentence, get the name, ticker, art and lore drafted, then launch it on pump.fun.">
+<title>ada.fun — launch and trade coins</title>
+<meta name="description" content="ada.fun: describe a coin in one sentence, get it drafted, launch it on pump.fun and trade it here.">
 <meta name="theme-color" content="#0d0b06">
 <link rel="icon" type="image/png" href="pfp.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Sora:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@solana/web3.js@1/lib/index.iife.min.js" defer></script>
 <style>
-/* ada.fun: Bento Board template · Gold leaf palette (accent drifts gold → mint → ice on scroll) · Sora + Geist Mono */
-:root{--bg:#0d0b06;--surface:#18140b;--text:#f5efdf;--muted:#a89f8a;--line:#2e2716;--acc:#e6b84a;--ink:#0d0b06;
+/* ada.fun app: App Shell (board / coin / create) · Gold leaf palette, accent drifts on scroll · Sora + Geist Mono */
+:root{--bg:#0d0b06;--surface:#18140b;--raise:#211b0f;--text:#f5efdf;--muted:#a89f8a;--line:#2e2716;--acc:#e6b84a;--ink:#0d0b06;--up:#5fd39a;--dn:#ff7a6b;
   --sans:"Sora",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;color-scheme:dark}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.6 var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased}
-h1,h2,h3,p{margin:0}
+body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.55 var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p{margin:0}
 a{color:inherit}
-.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+button,input,textarea{font:inherit;color:inherit}
+.wrap{width:min(1180px,100% - 32px);margin-inline:auto}
 .mono{font-family:var(--mono)}
-.eyebrow{font:500 13px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border:0;border-radius:10px;background:var(--acc);color:var(--ink);font:600 15px/1 var(--sans);text-decoration:none;cursor:pointer;transition:transform .15s ease}
-.btn:hover{transform:translateY(-2px)}
-.btn:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.tag{font:400 12px var(--mono);color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--acc);color:var(--ink);font:600 14px/1 var(--sans);text-decoration:none;cursor:pointer;transition:transform .15s ease,opacity .15s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px)}
+.btn:disabled{opacity:.55;cursor:default;transform:none}
 .btn.ghost{background:transparent;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
-.rv{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
-.rv.in{opacity:1;transform:none}
+.btn.sell{background:var(--dn)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
+.view{display:none}.view.on{display:block;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}}
+.glyph{display:block;width:100%;aspect-ratio:1;background:var(--bg);border-radius:22%;box-shadow:inset 0 0 0 1px var(--line)}
+.glyph rect{fill:var(--acc)}
+.av{width:56px;height:56px;border-radius:14px;object-fit:cover;flex:none;background:var(--bg)}
+.empty{grid-column:1/-1;padding:38px 20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:16px}
+.empty a{color:var(--acc);font-weight:500}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:12px;min-height:64px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:18px;text-decoration:none;min-height:44px}
+.brand svg{width:30px;height:30px}
+.search{flex:1;max-width:460px;margin-inline:auto;position:relative}
+.search input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 14px 0 40px}
+.search svg{position:absolute;left:13px;top:13px;width:18px;height:18px;color:var(--muted)}
+.rail{position:fixed;left:0;top:0;bottom:0;width:3px;z-index:11}
+.rail i{display:block;width:100%;height:calc(var(--p,0)*100%);background:var(--acc)}
+@media (max-width:760px){.top .wrap{flex-wrap:wrap;padding:8px 0}.search{order:5;flex-basis:100%;max-width:none}.brand{margin-right:auto}.brand span{display:none}}
+
+/* board hero */
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:center;padding:34px 0 10px}
+.hero>*{min-width:0}
+.hero h1{font-size:clamp(34px,5.4vw,64px);line-height:1;letter-spacing:-.04em;font-weight:600;margin:12px 0 14px}
+.hero h1 em{font-style:normal;color:var(--acc)}
+.hero p.l{color:var(--muted);font-size:16px;max-width:30em}
+.composer{margin-top:20px;display:flex;gap:8px;padding:8px;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);max-width:560px}
+.composer input{flex:1;min-width:0;background:transparent;border:0;padding:0 12px;min-height:44px;font-size:16px}
+.composer input::placeholder,.search input::placeholder{color:#857c68}
+.note{font-size:13px;color:var(--muted);margin-top:10px;max-width:44em}
+.stage{perspective:1300px;display:grid;place-items:center;min-height:330px}
+.chip{position:relative;width:min(60vw,360px);aspect-ratio:1;transform-style:preserve-3d;transform:rotateX(calc(56deg + var(--ry,0deg))) rotateZ(calc(45deg + var(--rz,0deg))) scale(.9);transition:transform .25s ease-out}
+.chip svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:transform .12s linear}
+.chip .l1{transform:translateZ(calc(var(--e,.12)*70px))}.chip .l2{transform:translateZ(calc(var(--e,.12)*150px))}
+.tr{fill:none;stroke:var(--acc);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.6s ease forwards;animation-delay:calc(var(--i)*35ms + .3s)}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media (max-width:900px){.hero{grid-template-columns:1fr;padding-top:22px}.stage{display:none}}
+
+/* sections + cards */
+.sec{padding:30px 0 10px}
+.sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sh h2{font-size:22px;font-weight:600;letter-spacing:-.02em}
+.live{display:inline-flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--up);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--up)}60%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.card{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);cursor:pointer;transition:transform .2s ease,border-color .2s;min-width:0;width:100%}
+.card:hover{transform:translateY(-3px);border-color:var(--acc)}
+.card.new{animation:pop .5s cubic-bezier(.2,.9,.2,1)}
+@keyframes pop{from{opacity:0;transform:scale(.94)}}
+.card .glyph{width:56px;height:56px;flex:none}
+.card .b{min-width:0;flex:1}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm span{font:500 13px var(--mono);color:var(--acc);margin-left:4px}
+.ds{font-size:13px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
+.meta{display:flex;gap:12px;flex-wrap:wrap;font:400 12px var(--mono);color:var(--muted);margin-top:8px}
+.meta b{font-weight:500;color:var(--text)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+
+/* coin view */
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--muted);text-decoration:none;font-size:14px;margin-top:10px}
+.chead{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 18px}
+.chead .av,.chead .glyph{width:72px;height:72px;border-radius:18px}
+.chead h1{font-size:clamp(24px,4vw,36px);font-weight:600;letter-spacing:-.03em;line-height:1.1;word-break:break-word}
+.chead h1 span{font:500 16px var(--mono);color:var(--acc);margin-left:8px}
+.sub{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font:400 13px var(--mono);color:var(--muted);margin-top:6px}
+.ca{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font:400 13px var(--mono)}
+.px{margin-left:auto;text-align:right}
+.px b{display:block;font:500 24px var(--mono);letter-spacing:-.02em}
+.cgrid{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+.cgrid>*{min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h4{font-size:13px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-family:var(--mono);margin-bottom:10px}
+.chart{height:440px;padding:0;overflow:hidden}
+.chart iframe{width:100%;height:100%;border:0;display:block}
+.chart .wait{height:100%;display:grid;place-items:center;text-align:center;color:var(--muted);padding:24px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.row span{color:var(--muted)}.row b{font:500 14px var(--mono)}.row a{color:var(--acc)}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:var(--bg);border-radius:12px;margin-bottom:14px}
+.sides button{min-height:40px;border:0;border-radius:9px;background:transparent;font-weight:600;cursor:pointer;color:var(--muted)}
+.sides button.on{background:var(--raise);color:var(--text)}
+.amt{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 14px}
+.amt input{flex:1;min-width:0;border:0;background:transparent;min-height:52px;font:500 22px var(--mono)}
+.amt span{font:500 13px var(--mono);color:var(--muted)}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 14px}
+.presets button{min-height:44px;border-radius:9px;border:1px solid var(--line);background:transparent;font:400 12px var(--mono);cursor:pointer}
+.presets button:hover{border-color:var(--acc)}
+.msg{font-size:13px;color:var(--muted);margin-top:10px;min-height:1.4em;word-break:break-word}
+.msg a{color:var(--acc)}
+.side{display:grid;gap:16px}.side>*{min-width:0}
+@media (max-width:900px){.cgrid{grid-template-columns:1fr}.side{order:-1}.px{margin-left:0;text-align:left}.chart{height:360px}}
+
+/* create */
+.create{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+.create>*{min-width:0}
+.form{display:grid;gap:16px}.form>*,.r2>*,.r3>*{min-width:0}
+.f label.btn{display:inline-flex;margin:0 6px 6px 0}
+.f label,.f .lb{display:block;font-size:13px;font-weight:500;margin-bottom:7px}
+.f input[type=text],.f input[type=url],.f input[type=number],.f textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-height:46px;font-size:16px}
+.f textarea{min-height:92px;resize:vertical}
+.f input.err{border-color:var(--dn)}
+.r2{display:grid;grid-template-columns:1fr 150px;gap:12px}.r3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.art{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.art .pv{width:84px;height:84px;border-radius:18px;overflow:hidden;flex:none}
+.art .pv img{width:100%;height:100%;object-fit:cover;display:block}
+.art .pv .glyph{width:100%}
+.file{position:absolute;width:1px;height:1px;opacity:0}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px}
+.steps li{display:flex;gap:10px;align-items:center;color:var(--muted)}
+.steps li i{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:500 11px var(--mono);font-style:normal;flex:none}
+.steps li.done{color:var(--text)}.steps li.done i{background:var(--acc);color:var(--ink);border-color:var(--acc)}
+.steps li.on{color:var(--text)}.steps li.on i{border-color:var(--acc);animation:pulse2 1s ease-in-out infinite}
+.steps li.fail i{background:var(--dn);color:var(--ink);border-color:var(--dn)}
+@keyframes pulse2{50%{opacity:.4}}
+.formmsg{font-size:14px;min-height:1.4em;word-break:break-word}.formmsg.bad{color:var(--dn)}.formmsg.good{color:var(--up)}.formmsg a{color:var(--acc)}
+.prev{position:sticky;top:84px}
+@media (max-width:900px){.create{grid-template-columns:1fr}.prev{position:static}.r3{grid-template-columns:1fr}}
+@media (max-width:480px){.r2{grid-template-columns:1fr}}
+
+/* modal, toast, footer */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:30;padding:16px}
+.scrim.on{display:grid}
+.modal{width:min(380px,100%);background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
+.modal h3{font-size:18px;font-weight:600;margin-bottom:12px}
+.wallets{display:grid;gap:8px}
+.wallets button{min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--bg);text-align:left;padding:0 16px;font-weight:500;cursor:pointer}
+.wallets button:hover{border-color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;background:var(--text);color:var(--ink);padding:12px 18px;border-radius:12px;font-weight:500;font-size:14px;transition:.3s;z-index:40;max-width:calc(100% - 32px);text-align:center;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+footer{margin-top:50px;border-top:1px solid var(--line);padding:22px 0 40px;color:var(--muted);font-size:13px}
+footer p{max-width:60em}
 </style>
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
-
-<style>
-.rail{position:fixed;left:0;top:0;bottom:0;width:3px;z-index:5;background:transparent}
-.rail i{display:block;width:100%;height:calc(var(--p,0)*100%);background:var(--acc)}
-header{padding:20px 0}
-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;text-decoration:none;min-height:44px}
-.brand svg{width:30px;height:30px}
-nav{display:flex;align-items:center;gap:26px}
-nav a.l{font-size:14px;color:var(--muted);text-decoration:none;min-height:44px;display:inline-flex;align-items:center;transition:color .15s}
-nav a.l:hover{color:var(--text)}
-@media (max-width:760px){nav a.l{display:none}}
-</style>
 <div class="rail" aria-hidden="true"><i></i></div>
-<header>
+
+<header class="top">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="ada.fun home">
+    <a class="brand" href="#board" aria-label="ada.fun home">
       <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="8" stroke="var(--acc)" stroke-width="2"/><path d="M12 28 20 11l8 17M15.5 22h9" stroke="var(--acc)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      ada.fun
+      <span>ada.fun</span>
     </a>
-    <nav>
-      <a class="l" href="#drafts">What it drafts</a>
-      <a class="l" href="#how">How it works</a>
-      <a class="l" href="#token">$ADAFUN</a>
-      <a class="l" href="#faq">FAQ</a>
-      <a class="btn" href="#launch">Launch a coin</a>
-    </nav>
+    <form class="search" id="searchForm" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" autocomplete="off" aria-label="Search coins or paste a contract address" placeholder="Search coins or paste a contract address">
+    </form>
+    <a class="btn ghost" href="#create">Create coin</a>
+    <button class="btn" id="connectBtn" type="button">Connect wallet</button>
   </div>
 </header>
 
-<style>
-.hero{padding:36px 0 90px;position:relative}
-.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
-.hero .wrap>*{min-width:0}
-.hero h1{font-size:clamp(42px,7.2vw,92px);line-height:.98;letter-spacing:-.045em;font-weight:600;margin:18px 0 22px}
-.hero h1 span{display:inline-block;opacity:0;transform:translateY(.5em) rotate(3deg);animation:word .8s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i)*90ms + 150ms)}
-.hero h1 em{font-style:normal;color:var(--acc)}
-@keyframes word{to{opacity:1;transform:none}}
-.lede{font-size:18px;color:var(--muted);max-width:30em}
-.prompt{margin-top:30px;display:flex;gap:8px;padding:8px;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);max-width:560px}
-.prompt label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.prompt input{flex:1;min-width:0;background:transparent;border:0;color:var(--text);font:400 16px var(--sans);padding:0 12px;min-height:48px;border-radius:8px}
-.prompt input::placeholder{color:#857c68}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chips button{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--muted);font:400 13px var(--mono);cursor:pointer;transition:color .15s,border-color .15s}
-.chips button:hover{color:var(--text);border-color:var(--acc)}
-.stage{perspective:1300px;display:grid;place-items:center;min-height:460px}
-.chip{position:relative;width:min(72vw,470px);aspect-ratio:1;transform-style:preserve-3d;transform:rotateX(calc(56deg + var(--ry,0deg))) rotateZ(calc(45deg + var(--rz,0deg))) scale(.86);transition:transform .25s ease-out}
-.chip svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:transform .12s linear}
-.chip .l1{transform:translateZ(calc(var(--e,.12)*70px))}
-.chip .l2{transform:translateZ(calc(var(--e,.12)*150px))}
-.tr{fill:none;stroke:var(--acc);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.6s ease forwards;animation-delay:calc(var(--i)*35ms + .4s)}
-@keyframes draw{to{stroke-dashoffset:0}}
-.draft{grid-column:1/-1;display:none;grid-template-columns:auto 1fr auto;gap:20px;align-items:center;padding:20px;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
-.draft.show{display:grid}
-.glyph{width:84px;height:84px;border-radius:18px;background:var(--bg);display:grid;grid-template-columns:repeat(5,1fr);padding:14px;gap:3px;box-shadow:inset 0 0 0 1px var(--line)}
-.glyph i{border-radius:2px;background:transparent;transition:background .35s ease}
-.glyph i.on{background:var(--acc)}
-.draft .out{font:400 14px/1.75 var(--mono);min-height:100px;white-space:pre-wrap;word-break:break-word}
-.draft .out b{font-weight:500;color:var(--acc)}
-.note{grid-column:1/-1;font-size:13px;color:var(--muted)}
-@media (max-width:900px){.hero .wrap{grid-template-columns:1fr;gap:10px}.stage{min-height:340px;order:-1}.hero{padding-top:8px}.draft{grid-template-columns:auto 1fr}.draft .btn{grid-column:1/-1}}
-</style>
-<main id="top">
-<section class="hero">
-  <div class="wrap">
+<main class="wrap">
+<!-- ============ BOARD ============ -->
+<section class="view on" id="v-board">
+  <div class="hero">
     <div>
-      <p class="eyebrow">A launchpad built around GPT-Ada</p>
-      <h1 id="h1">One sentence in. <em>A coin out.</em></h1>
-      <p class="lede">Say what the coin is. The model drafts the name, ticker, art and lore, then ada.fun launches it on pump.fun.</p>
-      <form class="prompt" id="promptForm">
-        <label for="idea">Describe your coin</label>
-        <input id="idea" name="idea" autocomplete="off" placeholder="a robot that designs its own chips" maxlength="90">
-        <button class="btn" type="submit">Draft it</button>
+      <p class="tag" style="color:var(--acc)">The launchpad built around GPT-Ada</p>
+      <h1>One sentence in. <em>A coin out.</em></h1>
+      <p class="l">Say what the coin is. AI drafts the name, ticker, story and mark. You launch it on pump.fun and trade it right here.</p>
+      <form class="composer" id="composer">
+        <input id="idea" autocomplete="off" maxlength="140" aria-label="Describe your coin" placeholder="a robot that designs its own chips">
+        <button class="btn" type="submit" id="draftBtn">Draft it</button>
       </form>
-      <div class="chips" aria-label="Try an idea">
-        <button type="button">a frog that mines silicon</button>
-        <button type="button">grandma's robot arm</button>
-        <button type="button">the last punch card</button>
-      </div>
+      <p class="note">GPT-Ada is invite-only through OpenAI's Voyager program today. Drafts run on the best model ada.fun can reach until access opens.</p>
     </div>
     <div class="stage" aria-hidden="true"><div class="chip" id="chip"></div></div>
-    <div class="draft" id="draft" aria-live="polite">
-      <div class="glyph" id="glyph"></div>
-      <div class="out" id="out"></div>
-      <a class="btn" href="#launch" id="useDraft">Use this draft</a>
-      <p class="note">Example output. This preview runs in your browser, not on a live model.</p>
+  </div>
+
+  <div class="sec">
+    <div class="sh"><h2>Launched on ada.fun</h2><span class="tag" id="liveCount"></span></div>
+    <div class="grid" id="liveGrid"><div class="empty">Loading coins…</div></div>
+  </div>
+
+  <div class="sec">
+    <div class="sh">
+      <h2 class="live"><i class="dot" id="feedDot"></i>Just launched on pump.fun</h2>
+      <button class="btn ghost" id="feedPause" type="button">Pause feed</button>
     </div>
+    <p class="note" style="margin:-6px 0 14px">Every new pump.fun coin, as it is created. Brand-new coins are the riskiest there are. Check before you buy.</p>
+    <div class="grid" id="feedGrid"><div class="empty">Connecting to the live feed…</div></div>
   </div>
 </section>
 
-<style>
-.card-sec{padding:110px 0}
-.card-sec h2,.sec h2{font-size:clamp(30px,4.6vw,56px);line-height:1.05;letter-spacing:-.035em;font-weight:600;margin:14px 0 16px;max-width:16em}
-.sub{color:var(--muted);max-width:34em;font-size:17px}
-.pc{margin-top:48px;background:#f5efdf;color:#241c12;border-radius:14px 14px 14px 46px;padding:18px 18px 16px;transform:rotate(calc((1 - var(--k,0))*-5deg)) translateY(calc((1 - var(--k,0))*40px));transform-origin:20% 100%;box-shadow:0 24px 60px rgba(0,0,0,.35)}
-.pc .top{display:flex;justify-content:space-between;font:500 12px var(--mono);letter-spacing:.06em;margin-bottom:12px;text-transform:uppercase}
-.holes{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:clamp(2px,.5vw,5px)}
-.holes i{aspect-ratio:.52;border-radius:2px;background:rgba(36,28,18,.09);transition:background .25s ease,transform .25s ease}
-.holes i.on{background:#0d0b06;transform:scaleY(1.06)}
-.pc .read{margin-top:12px;font:500 13px var(--mono);min-height:1.6em;letter-spacing:.04em}
-</style>
-<section class="card-sec" id="card">
-  <div class="wrap">
-    <p class="eyebrow rv">Program 001</p>
-    <h2 class="rv">The first program was written for punched cards. Yours takes one sentence.</h2>
-    <p class="sub rv">Keep scrolling. The card punches itself.</p>
-    <div class="pc" id="pc">
-      <div class="top"><span>ada.fun · coin card</span><span id="pcPct">0%</span></div>
-      <div class="holes" id="holes"></div>
-      <div class="read" id="pcRead">&nbsp;</div>
+<!-- ============ COIN ============ -->
+<section class="view" id="v-coin">
+  <a class="back" href="#board">← All coins</a>
+  <div class="chead" id="cHead"></div>
+  <div class="cgrid">
+    <div class="side" style="order:0;display:grid;gap:16px">
+      <div class="panel chart" id="cChart"></div>
+      <div class="panel" id="cAbout"></div>
     </div>
-  </div>
-</section>
-
-<style>
-.sec{padding:100px 0}
-.bento{margin-top:44px;display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
-.tile{background:var(--surface);border-radius:18px;padding:24px;box-shadow:inset 0 0 0 1px var(--line);min-height:210px;display:flex;flex-direction:column;justify-content:space-between;gap:20px;transition:transform .3s ease}
-.tile:hover{transform:translateY(-4px)}
-.tile h3{font-size:18px;font-weight:600;letter-spacing:-.01em}
-.tile p{color:var(--muted);font-size:14px}
-.t1{grid-column:span 4}.t2{grid-column:span 2}.t3{grid-column:span 2}.t4{grid-column:span 2}.t5{grid-column:span 2}.t6{grid-column:span 6;min-height:0}
-.big{font:500 clamp(28px,5vw,52px)/1.05 var(--mono);letter-spacing:-.03em;min-height:1.1em}
-.big .tk{color:var(--acc)}
-.caret::after{content:"";display:inline-block;width:.5em;height:.9em;margin-left:4px;background:var(--acc);vertical-align:-.08em;animation:blink 1s steps(2) infinite}
-@keyframes blink{50%{opacity:0}}
-.art{align-self:flex-start;width:112px;height:112px;border-radius:22px;padding:18px}
-.lore{font:400 14px/1.7 var(--mono);color:var(--text)}
-.status{list-style:none;margin:0;padding:0;font:400 14px var(--mono);display:grid;gap:12px}
-.status li{display:flex;align-items:center;gap:10px}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
-.dot.live{background:var(--acc);animation:pulse 1.8s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 7px transparent}0%{box-shadow:0 0 0 0 var(--acc)}}
-.bars{display:grid;gap:12px}
-.bar{font:400 13px var(--mono)}
-.bar span{display:flex;justify-content:space-between;margin-bottom:6px}
-.bar u{display:block;height:8px;border-radius:99px;background:var(--line);overflow:hidden;text-decoration:none}
-.bar u b{display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width 1.2s cubic-bezier(.2,.7,.2,1) .2s}
-.in .bar u b{width:var(--w)}
-.feed{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.feed div{padding:14px;border-radius:12px;background:var(--bg);font:400 13px/1.5 var(--mono)}
-.feed b{display:block;font-weight:500;color:var(--acc)}
-.tag{font:400 12px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
-@media (max-width:860px){.bento{grid-template-columns:1fr 1fr}.t1,.t6{grid-column:span 2}.t2,.t3,.t4,.t5{grid-column:span 1}.feed{grid-template-columns:1fr 1fr}}
-@media (max-width:560px){.bento{grid-template-columns:1fr}.t1,.t2,.t3,.t4,.t5,.t6{grid-column:span 1}}
-</style>
-<section class="sec" id="drafts">
-  <div class="wrap">
-    <p class="eyebrow rv">What it drafts</p>
-    <h2 class="rv">Everything a launch needs, before you finish your coffee.</h2>
-    <div class="bento">
-      <div class="tile t1 rv"><div><h3>Name and ticker</h3><p>Short, sayable, and inside the ticker limit.</p></div><div class="big caret" id="cycle"></div></div>
-      <div class="tile t2 rv" style="--d:.08s"><div><h3>Art</h3><p>A clean mark, drawn fresh for every coin.</p></div><div class="glyph art" id="art"></div></div>
-      <div class="tile t3 rv"><div><h3>Lore</h3><p>Three lines a holder can repeat.</p></div><div class="lore" id="lore"></div></div>
-      <div class="tile t4 rv" style="--d:.08s"><div><h3>Model status</h3><p>GPT-Ada is invite-only through OpenAI's Voyager program today.</p></div>
-        <ul class="status"><li><i class="dot"></i>GPT-Ada · waiting for access</li><li><i class="dot live"></i>Best public model · drafting</li></ul></div>
-      <div class="tile t5 rv" style="--d:.16s"><div><h3>Fee split</h3><p class="tag">Example split until launch</p></div>
-        <div class="bars">
-          <div class="bar"><span>Creator<em style="font-style:normal">50%</em></span><u><b style="--w:50%"></b></u></div>
-          <div class="bar"><span>$ADAFUN buyback<em style="font-style:normal">30%</em></span><u><b style="--w:30%"></b></u></div>
-          <div class="bar"><span>Model costs<em style="font-style:normal">20%</em></span><u><b style="--w:20%"></b></u></div>
-        </div></div>
-      <div class="tile t6 rv"><div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap"><h3>Recent drafts</h3><span class="tag">Example data until launch</span></div>
-        <div class="feed">
-          <div><b>$WAFER</b>Wafer Wizard<br>"he etches at night"</div>
-          <div><b>$LOOM</b>Loom Cat<br>"weaves the chart"</div>
-          <div><b>$TAPEOUT</b>Tape Out<br>"ship the mask"</div>
-          <div><b>$SERVO</b>Servo Frog<br>"one hop per block"</div>
-        </div></div>
-    </div>
-  </div>
-</section>
-
-<style>
-.steps{position:relative;margin-top:50px;display:grid;gap:64px;padding-left:56px}
-.steps::before,.steps .fill{content:"";position:absolute;left:17px;top:8px;width:2px;border-radius:2px}
-.steps::before{bottom:8px;background:var(--line)}
-.steps .fill{height:calc(var(--s,0)*(100% - 16px));background:var(--acc)}
-.step{position:relative}
-.step::before{content:"";position:absolute;left:-47px;top:6px;width:18px;height:18px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 2px var(--line);transition:box-shadow .3s,background .3s}
-.step.on::before{background:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
-.step .n{font:500 13px var(--mono);color:var(--acc);letter-spacing:.08em}
-.step h3{font-size:clamp(22px,3vw,32px);font-weight:600;letter-spacing:-.02em;margin:6px 0 8px}
-.step p{color:var(--muted);max-width:32em}
-</style>
-<section class="sec" id="how">
-  <div class="wrap">
-    <p class="eyebrow rv">How it works</p>
-    <h2 class="rv">Three steps. One of them is typing.</h2>
-    <div class="steps" id="steps">
-      <i class="fill"></i>
-      <div class="step"><span class="n">01 · PROMPT</span><h3>Describe the coin</h3><p>One sentence is enough. Add a vibe, a mascot or a joke if you have one.</p></div>
-      <div class="step"><span class="n">02 · DRAFT</span><h3>Review what comes back</h3><p>Name, ticker, mark and lore arrive together. Keep them, edit them, or draft again.</p></div>
-      <div class="step"><span class="n">03 · LAUNCH</span><h3>Send it to pump.fun</h3><p>Connect a wallet and launch. The coin is live with its page, art and story already attached.</p></div>
-    </div>
-  </div>
-</section>
-
-<style>
-.launch{display:grid;grid-template-columns:1fr 360px;gap:28px;margin-top:44px;align-items:start}
-.form{display:grid;gap:18px;background:var(--surface);padding:26px;border-radius:18px;box-shadow:inset 0 0 0 1px var(--line)}
-.f label{display:block;font-size:14px;font-weight:500;margin-bottom:8px}
-.f input,.f textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font:400 16px var(--sans);padding:13px 14px;min-height:48px}
-.f textarea{min-height:96px;resize:vertical}
-.row2{display:grid;grid-template-columns:1fr 150px;gap:14px}
-.pv{position:sticky;top:20px;background:var(--surface);border-radius:18px;padding:22px;box-shadow:inset 0 0 0 1px var(--line);display:grid;gap:14px}
-.pv .glyph{width:96px;height:96px}
-.pv .nm{font-size:22px;font-weight:600;letter-spacing:-.02em;word-break:break-word}
-.pv .tk{font:500 14px var(--mono);color:var(--acc)}
-.pv .ds{color:var(--muted);font-size:14px;word-break:break-word}
-.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:var(--text);color:var(--ink);padding:14px 20px;border-radius:12px;font-weight:500;font-size:14px;transition:.3s;z-index:20;max-width:calc(100% - 32px);text-align:center;pointer-events:none}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-@media (max-width:860px){.launch{grid-template-columns:1fr}.pv{position:static}}
-@media (max-width:480px){.row2{grid-template-columns:1fr}}
-</style>
-<section class="sec" id="launch">
-  <div class="wrap">
-    <p class="eyebrow rv">Launch</p>
-    <h2 class="rv">Your coin, ready to send.</h2>
-    <div class="launch">
-      <form class="form rv" id="launchForm" novalidate>
-        <div class="row2">
-          <div class="f"><label for="fName">Coin name</label><input id="fName" maxlength="32" placeholder="Wafer Wizard"></div>
-          <div class="f"><label for="fTick">Ticker</label><input id="fTick" maxlength="10" placeholder="WAFER"></div>
-        </div>
-        <div class="f"><label for="fDesc">Description</label><textarea id="fDesc" maxlength="200" placeholder="He etches at night."></textarea></div>
-        <button class="btn" type="submit">Launch on pump.fun</button>
-      </form>
-      <aside class="pv rv" style="--d:.1s" aria-label="Coin preview">
-        <span class="tag">Preview</span>
-        <div class="glyph" id="pvGlyph"></div>
-        <div><div class="nm" id="pvName">Wafer Wizard</div><div class="tk" id="pvTick">$WAFER</div></div>
-        <div class="ds" id="pvDesc">He etches at night.</div>
-      </aside>
-    </div>
-  </div>
-</section>
-
-<style>
-.token{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center;background:var(--surface);border-radius:22px;padding:30px;box-shadow:inset 0 0 0 1px var(--line);margin-top:40px}
-.token img{width:120px;height:120px;border-radius:26px;display:block}
-.token h3{font:500 clamp(30px,5vw,48px)/1 var(--mono);letter-spacing:-.03em;color:var(--acc)}
-.ca{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font:400 14px var(--mono);color:var(--muted)}
-.ca code{font:inherit;padding:12px 14px;border-radius:10px;background:var(--bg);color:var(--text)}
-@media (max-width:560px){.token{grid-template-columns:1fr}}
-details{border-bottom:1px solid var(--line)}
-summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:16px;align-items:center;padding:22px 0;font-size:18px;font-weight:500;min-height:44px}
-summary::-webkit-details-marker{display:none}
-summary::after{content:"+";font:400 24px var(--mono);color:var(--acc);transition:transform .25s}
-details[open] summary::after{transform:rotate(45deg)}
-details p{color:var(--muted);padding:0 0 22px;max-width:44em}
-footer{padding:60px 0 50px;color:var(--muted);font-size:13px}
-footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:26px}
-footer p{max-width:46em}
-</style>
-<section class="sec" id="token">
-  <div class="wrap">
-    <p class="eyebrow rv">The coin</p>
-    <h2 class="rv">One coin behind every draft.</h2>
-    <div class="token rv">
-      <img src="pfp.png" alt="ada.fun logo: a gold letter A drawn as a circuit trace" width="120" height="120">
-      <div>
-        <h3>$ADAFUN</h3>
-        <p class="sub" style="margin-top:10px">Launches on pump.fun. A share of every launch fee is set aside to buy it back.</p>
-        <div class="ca"><code id="ca">Contract address added at launch</code></div>
+    <div class="side">
+      <div class="panel">
+        <div class="sides"><button type="button" data-side="buy" class="on">Buy</button><button type="button" data-side="sell">Sell</button></div>
+        <label class="amt"><input id="tAmt" inputmode="decimal" value="0.1" aria-label="Amount"><span id="tUnit">SOL</span></label>
+        <div class="presets" id="tPresets"></div>
+        <button class="btn" id="tGo" type="button" style="width:100%;min-height:50px">Buy</button>
+        <p class="msg" id="tMsg" role="status"></p>
+        <p class="note">You approve every trade in your own wallet. Trades route through PumpPortal, which takes 0.5%, on top of pump.fun and network fees.</p>
       </div>
+      <div class="panel" id="cStats"></div>
     </div>
   </div>
 </section>
 
-<section class="sec" id="faq">
-  <div class="wrap">
-    <p class="eyebrow rv">FAQ</p>
-    <h2 class="rv">Straight answers.</h2>
-    <div class="rv" style="margin-top:30px">
-      <details><summary>Does ada.fun run on GPT-Ada right now?</summary><p>Not yet. OpenAI is offering GPT-Ada to a small group of invited partners through its Voyager program, and it is not public. ada.fun drafts with the best model it can reach today and is built to switch to GPT-Ada when access opens.</p></details>
-      <details><summary>Is ada.fun made by OpenAI?</summary><p>No. ada.fun is an independent project. It is not affiliated with, endorsed by or sponsored by OpenAI.</p></details>
-      <details><summary>Where do coins launch?</summary><p>On pump.fun, from your own wallet. You are the creator of the coin.</p></details>
-      <details><summary>Can I edit a draft?</summary><p>Yes. Every field is yours to change before you launch, and you can draft again as many times as you like.</p></details>
-    </div>
+<!-- ============ CREATE ============ -->
+<section class="view" id="v-create">
+  <a class="back" href="#board">← All coins</a>
+  <div class="sh" style="margin-top:4px"><h2 style="font-size:clamp(26px,4vw,38px);letter-spacing:-.03em">Create a coin</h2></div>
+  <div class="create">
+    <form class="panel form" id="createForm" novalidate>
+      <div class="f">
+        <label for="cIdea">Describe it and let AI fill the rest</label>
+        <div class="composer" style="margin:0;max-width:none;background:var(--bg)">
+          <input id="cIdea" autocomplete="off" maxlength="140" placeholder="grandma's robot arm">
+          <button class="btn ghost" type="button" id="cDraft">Draft it</button>
+        </div>
+      </div>
+      <div class="r2">
+        <div class="f"><label for="cName">Coin name</label><input type="text" id="cName" maxlength="32" placeholder="Wafer Wizard"></div>
+        <div class="f"><label for="cTick">Ticker</label><input type="text" id="cTick" maxlength="10" placeholder="WAFER"></div>
+      </div>
+      <div class="f"><label for="cDesc">Description</label><textarea id="cDesc" maxlength="280" placeholder="He etches at night."></textarea></div>
+      <div class="f">
+        <span class="lb">Image</span>
+        <div class="art">
+          <div class="pv" id="cImgPrev"></div>
+          <div>
+            <label class="btn ghost" for="cImg" tabindex="0">Upload your own</label>
+            <input class="file" id="cImg" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+            <button class="btn ghost" type="button" id="cRemark">New mark</button>
+            <p class="note">No image? The drafted mark is used. PNG, JPG, GIF or WEBP up to 3 MB.</p>
+          </div>
+        </div>
+      </div>
+      <div class="r3">
+        <div class="f"><label for="cX">X link (optional)</label><input type="url" id="cX" placeholder="https://x.com/…"></div>
+        <div class="f"><label for="cTg">Telegram (optional)</label><input type="url" id="cTg" placeholder="https://t.me/…"></div>
+        <div class="f"><label for="cWeb">Website (optional)</label><input type="url" id="cWeb" placeholder="https://…"></div>
+      </div>
+      <div class="f"><label for="cDev">Your first buy, in SOL</label><input type="number" id="cDev" min="0" step="0.01" value="0.1"><p class="note">You are the creator. Launching costs your first buy plus pump.fun and network fees.</p></div>
+      <button class="btn" type="submit" style="min-height:50px">Launch on pump.fun</button>
+      <ul class="steps" id="cSteps" hidden></ul>
+      <p class="formmsg" id="cMsg" role="status"></p>
+    </form>
+    <aside class="panel prev" aria-label="Coin preview"><span class="tag">Preview</span><div id="cPrev" style="margin-top:12px"></div></aside>
   </div>
 </section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <p>ada.fun is an independent memecoin project and is not affiliated with OpenAI. GPT-Ada is a model by OpenAI. Memecoins are volatile and can go to zero. Nothing here is financial advice.</p>
-    <p class="mono">$ADAFUN</p>
-  </div>
-</footer>
+<footer><div class="wrap">
+  <p>ada.fun is an independent memecoin project and is not affiliated with OpenAI or pump.fun. GPT-Ada is a model by OpenAI. Coins listed here are created by their own creators, not by ada.fun. Memecoins are volatile and can go to zero. Nothing here is financial advice.</p>
+</div></footer>
+
+<div class="scrim" id="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mT">
+  <h3 id="mT">Connect a wallet</h3>
+  <div class="wallets"><button type="button" data-w="Phantom">Phantom</button><button type="button" data-w="Solflare">Solflare</button><button type="button" data-w="Backpack">Backpack</button></div>
+  <button class="btn ghost" id="mClose" type="button" style="width:100%;margin-top:12px">Close</button>
+</div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
 (() => {
-const $ = s => document.querySelector(s), root = document.documentElement;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const short = a => a ? a.slice(0, 4) + '…' + a.slice(-4) : '';
+const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const fmtUsd = n => n >= 1e9 ? '$' + (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? '$' + (n / 1e3).toFixed(1) + 'K' : '$' + Math.round(n);
+const ago = t => { const s = Math.max(1, Math.floor((Date.now() - t) / 1000)); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd'; };
+const safeUrl = u => /^https:\/\//i.test(u || '') ? u : '';
+let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 3200); };
 
-/* ---------- helpers ---------- */
-const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+/* ---------- drafted mark (5x5 symmetric glyph) ---------- */
+const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const rng = seed => () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) ^ Math.imul(seed ^ (seed >>> 13), 3266489909), (seed ^= seed >>> 16) >>> 0) / 4294967296);
-function glyph(el, seed) {
-  if (!el.children.length) el.innerHTML = '<i></i>'.repeat(25);
-  const r = rng(hash(String(seed)) || 1), half = [];
-  for (let i = 0; i < 15; i++) half.push(r() > .48);
-  [...el.children].forEach((c, i) => { const x = i % 5, y = (i / 5) | 0; c.classList.toggle('on', half[y * 3 + (x > 2 ? 4 - x : x)]); });
+function cells(seed) { const r = rng(hash(seed) || 1), half = []; for (let i = 0; i < 15; i++) half.push(r() > .48); return Array.from({ length: 25 }, (_, i) => { const x = i % 5, y = (i / 5) | 0; return half[y * 3 + (x > 2 ? 4 - x : x)]; }); }
+const glyphHTML = seed => `<svg class="glyph" viewBox="0 0 100 100" aria-hidden="true">${cells(seed).map((o, i) => o ? `<rect x="${17 + (i % 5) * 14}" y="${17 + ((i / 5) | 0) * 14}" width="11" height="11" rx="2"/>` : '').join('')}</svg>`;
+function glyphPNG(seed) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+  x.fillStyle = '#0d0b06'; x.fillRect(0, 0, 512, 512); x.fillStyle = '#e6b84a';
+  cells(seed).forEach((o, i) => { if (!o) return; const cx = 96 + (i % 5) * 66, cy = 96 + ((i / 5) | 0) * 66; x.beginPath(); x.roundRect(cx, cy, 56, 56, 8); x.fill(); });
+  return c.toDataURL('image/png').split(',')[1];
 }
-const STOP = new Set('a an the that this its his her their of for to in on and or with who which is are it own my your from into by at as be'.split(' '));
-const TAGS = ['built in one prompt', 'drafted, not copied', 'ships before lunch', 'one sentence, one coin', 'routed straight to the chart'];
-function makeDraft(text) {
-  const words = text.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w)).map(w => w.replace(/'s?$/, ''));
-  const picks = (words.length ? words : ['ada', 'coin']).slice().sort((a, b) => b.length - a.length).slice(0, 2);
-  picks.sort((a, b) => words.indexOf(a) - words.indexOf(b));
-  const cap = w => w[0].toUpperCase() + w.slice(1);
-  return { name: picks.map(cap).join(' '), tick: picks[0].slice(0, 7).toUpperCase(), tag: TAGS[hash(text) % TAGS.length], seed: text };
-}
-function type(el, html, speed = 16) {
-  if (calm) { el.innerHTML = html; return Promise.resolve(); }
-  return new Promise(done => { let i = 0; const t = setInterval(() => { i++; if (html[i] === '<') i = html.indexOf('>', i) + 1; el.innerHTML = html.slice(0, i); if (i >= html.length) { clearInterval(t); done(); } }, speed); });
-}
-const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const avatar = c => safeUrl(c.image) ? `<img class="av" src="${esc(c.image)}" alt="" loading="lazy" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(glyphHTML(c.mint))}">` : glyphHTML(c.mint);
 
-/* ---------- hero headline words ---------- */
-const h1 = $('#h1'); let wi = 0;
-(function split(node) { [...node.childNodes].forEach(n => { if (n.nodeType === 3) { const f = document.createDocumentFragment(); n.textContent.split(/(\s+)/).forEach(w => { if (!w.trim()) return f.append(w); const s = document.createElement('span'); s.style.setProperty('--i', wi++); s.textContent = w; f.append(s); }); n.replaceWith(f); } else split(n); }); })(h1);
+/* ---------- backend + chain helpers ---------- */
+const API = 'https://plug-launchpad-aislopv1-8230.vercel.app', TAG = 'ada:draft';
+async function api(path, body) {
+  const r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(j.error || ('Request failed (' + r.status + ')'));
+  return j;
+}
+async function rpc(method, params) { const j = await api('/api/rpc', { jsonrpc: '2.0', id: 1, method, params }); if (j.error) throw new Error(j.error.message || 'RPC error'); return j.result; }
+const u8b64 = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
+const b64u8 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+let wallet = null, provider = null;
+async function signTx(b64, extra) {
+  const { VersionedTransaction } = window.solanaWeb3;
+  const signed = await provider.signTransaction(VersionedTransaction.deserialize(b64u8(b64)));
+  const out = VersionedTransaction.deserialize(signed.serialize());
+  if (extra && extra.length) out.sign(extra);
+  return out;
+}
+const sendTx = tx => rpc('sendTransaction', [u8b64(tx.serialize()), { encoding: 'base64', skipPreflight: false, maxRetries: 3 }]);
+async function confirmSig(sig, timeout = 90000) {
+  const t = Date.now();
+  while (Date.now() - t < timeout) {
+    const r = await rpc('getSignatureStatuses', [[sig]]), st = r && r.value && r.value[0];
+    if (st) { if (st.err) throw new Error('The transaction failed on-chain. Nothing was bought or sold.'); if (st.confirmationStatus === 'confirmed' || st.confirmationStatus === 'finalized') return true; }
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  throw new Error('Not confirmed yet. Check the transaction on Solscan.');
+}
+function friendly(e) {
+  const m = (e && (e.message || String(e))) || 'Something went wrong. Try again.';
+  if ((e && e.code === 4001) || /reject|cancel|denied|declined/i.test(m)) return 'Cancelled in your wallet. Nothing was sent.';
+  if (/insufficient|0x1\b|lamports/i.test(m)) return 'This wallet needs more SOL for that.';
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Could not reach the network. Check your connection and try again.';
+  return m;
+}
 
-/* ---------- hero chip: three stacked SVG layers ---------- */
+/* ---------- wallet ---------- */
+const WALLETS = {
+  Phantom: { get: () => (window.phantom && window.phantom.solana) || (window.solana && window.solana.isPhantom ? window.solana : null), url: 'https://phantom.com/' },
+  Solflare: { get: () => window.solflare && window.solflare.isSolflare ? window.solflare : null, url: 'https://solflare.com/' },
+  Backpack: { get: () => (window.backpack && (window.backpack.solana || window.backpack)) || null, url: 'https://backpack.app/' },
+};
+const openModal = () => { $('#scrim').classList.add('on'); $('.wallets button').focus(); }, closeModal = () => $('#scrim').classList.remove('on');
+async function setWallet() {
+  const b = $('#connectBtn'); b.textContent = wallet ? short(wallet) : 'Connect wallet'; b.title = wallet ? 'Disconnect' : '';
+  if (wallet) try { const r = await rpc('getBalance', [wallet]); if (wallet) b.textContent = short(wallet) + ' · ' + (r.value / 1e9).toFixed(2) + ' SOL'; } catch (e) {}
+}
+async function connectWallet(name, silent) {
+  const w = WALLETS[name], p = w && w.get();
+  if (!p) { if (!silent) { toast(name + " isn't installed in this browser"); window.open(w.url, '_blank', 'noopener'); } return; }
+  try {
+    const r = await p.connect(silent ? { onlyIfTrusted: true } : undefined), pk = (r && r.publicKey) || p.publicKey; if (!pk) throw new Error('No account');
+    provider = p; wallet = pk.toString(); try { localStorage.setItem('adafun-wallet', name); } catch (e) {}
+    setWallet(); renderPrev(); if (!silent) { closeModal(); toast(name + ' connected'); }
+    if (p.on) p.on('accountChanged', k => { if (k) { wallet = k.toString(); setWallet(); } else disconnect(); });
+  } catch (e) { if (!silent) toast('Connection cancelled'); }
+}
+function disconnect() { try { provider && provider.disconnect && provider.disconnect(); } catch (e) {} provider = null; wallet = null; try { localStorage.removeItem('adafun-wallet'); } catch (e) {} setWallet(); toast('Wallet disconnected'); }
+$('#connectBtn').onclick = () => wallet ? disconnect() : openModal();
+$$('.wallets button').forEach(b => b.onclick = () => connectWallet(b.dataset.w));
+$('#mClose').onclick = closeModal; $('#scrim').onclick = e => { if (e.target.id === 'scrim') closeModal(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+/* ---------- coins launched here + market data ---------- */
+let live = [], known = {}, filter = ''; const dex = {};
+async function enrich(mints) {
+  mints = mints.filter(Boolean); if (!mints.length) return;
+  try {
+    const j = await (await fetch('https://api.dexscreener.com/latest/dex/tokens/' + mints.slice(0, 30).join(','))).json();
+    (j.pairs || []).forEach(p => { const a = p.baseToken && p.baseToken.address; if (!a) return; const b = dex[a]; if (!b || ((p.liquidity && p.liquidity.usd) || 0) > ((b.liquidity && b.liquidity.usd) || 0)) dex[a] = p; });
+  } catch (e) {}
+}
+const match = c => !filter || (c.name + ' ' + c.symbol + ' ' + c.mint).toLowerCase().includes(filter);
+function card(c, cls) {
+  const d = dex[c.mint], ch = d && d.priceChange && d.priceChange.h24, mc = d && (d.marketCap || d.fdv);
+  return `<button class="card ${cls || ''}" data-mint="${esc(c.mint)}">${avatar(c)}<div class="b"><div class="nm">${esc(c.name)}<span>$${esc(c.symbol)}</span></div>${c.description ? `<div class="ds">${esc(c.description)}</div>` : ''}<div class="meta"><span>MC <b>${mc ? fmtUsd(mc) : c.mcSol ? c.mcSol.toFixed(1) + ' SOL' : 'new'}</b></span>${ch != null ? `<span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${ch.toFixed(0)}%</span>` : ''}<span>${ago(c.createdAt)} ago</span>${c.creator ? `<span>by ${esc(short(c.creator))}</span>` : ''}</div></div></button>`;
+}
+function renderLive() {
+  const list = live.filter(match);
+  $('#liveCount').textContent = live.length ? live.length + (live.length === 1 ? ' coin' : ' coins') : '';
+  $('#liveGrid').innerHTML = list.length ? list.map(c => card(c)).join('') : `<div class="empty">${live.length ? 'No coins match that search.' : 'No coins launched here yet. <a href="#create">Launch the first one</a>'}</div>`;
+}
+async function loadLive() {
+  try { const j = await (await fetch(API + '/api/coins')).json(); live = (j.coins || []).filter(c => /^ada:/.test(c.model || '')); } catch (e) { live = []; }
+  live.forEach(c => known[c.mint] = c); await enrich(live.map(c => c.mint)); renderLive();
+}
+document.addEventListener('click', e => { const c = e.target.closest('.card[data-mint]'); if (c) location.hash = 'mint-' + c.dataset.mint; });
+
+/* ---------- live pump.fun feed ---------- */
+let feed = [], paused = false, dirty = false, ws = null, fresh = new Set();
+async function feedImage(c) {
+  if (c.imgTried || !safeUrl(c.uri)) return; c.imgTried = true;
+  try { const j = await (await fetch(c.uri)).json(); if (safeUrl(j.image)) { c.image = j.image; c.description = c.description || j.description || ''; dirty = true; } } catch (e) {}
+}
+function renderFeed() {
+  dirty = false; const list = feed.filter(match).slice(0, 18);
+  $('#feedGrid').innerHTML = list.length ? list.map(c => card(c, fresh.has(c.mint) ? 'new' : '')).join('') : `<div class="empty">${feed.length ? 'No new coins match that search.' : 'Waiting for the next launch…'}</div>`;
+  fresh.clear(); list.slice(0, 12).forEach(feedImage);
+}
+function pushFeed(m) {
+  if (!m || !B58.test(m.mint || '') || !m.name) return;
+  const c = { mint: m.mint, name: String(m.name).slice(0, 32), symbol: String(m.symbol || '').slice(0, 10), uri: m.uri, creator: m.traderPublicKey, mcSol: Number(m.marketCapSol) || 0, createdAt: Date.now(), feed: true };
+  known[c.mint] = known[c.mint] || c; feed.unshift(c); feed.length = Math.min(feed.length, 60); fresh.add(c.mint); dirty = true;
+}
+window.__feed = pushFeed;
+function connectFeed() {
+  try { ws = new WebSocket('wss://pumpportal.fun/api/data'); } catch (e) { return; }
+  ws.onopen = () => { ws.send(JSON.stringify({ method: 'subscribeNewToken' })); $('#feedDot').classList.add('on'); };
+  ws.onmessage = e => { try { pushFeed(JSON.parse(e.data)); } catch (err) {} };
+  ws.onclose = () => { $('#feedDot').classList.remove('on'); if (!paused) setTimeout(connectFeed, 4000); };
+  ws.onerror = () => { if (!feed.length) $('#feedGrid').innerHTML = '<div class="empty">The live feed is not reachable right now. Paste a contract address in the search bar to open any coin.</div>'; };
+}
+setInterval(() => { if (dirty && !paused && route === 'board' && !document.hidden) renderFeed(); }, 1800);
+$('#feedPause').onclick = () => { paused = !paused; $('#feedPause').textContent = paused ? 'Resume feed' : 'Pause feed'; if (!paused) renderFeed(); };
+
+/* ---------- search ---------- */
+$('#searchForm').onsubmit = e => { e.preventDefault(); const v = $('#q').value.trim(); if (B58.test(v)) { location.hash = 'mint-' + v; $('#q').value = ''; filter = ''; } };
+$('#q').addEventListener('input', () => { const v = $('#q').value.trim(); if (B58.test(v)) return; filter = v.toLowerCase(); if (route !== 'board') location.hash = 'board'; renderLive(); renderFeed(); });
+
+/* ---------- coin view + trading ---------- */
+let curMint = null, side = 'buy';
+async function renderCoin(mint) {
+  curMint = mint; $('#tMsg').textContent = '';
+  if (!B58.test(mint)) { $('#cHead').innerHTML = '<div><h1>That is not a valid contract address</h1></div>'; $('#cChart').innerHTML = $('#cAbout').innerHTML = $('#cStats').innerHTML = ''; return; }
+  const paint = () => {
+    if (curMint !== mint) return;
+    const d = dex[mint], k = known[mint] || {}, bt = d && d.baseToken || {};
+    const c = { mint, name: k.name || bt.name || 'Unknown coin', symbol: k.symbol || bt.symbol || '?', image: k.image || (d && d.info && d.info.imageUrl) || '', description: k.description || '', creator: k.creator, signature: k.signature, createdAt: k.createdAt || (d && d.pairCreatedAt) };
+    const ch = d && d.priceChange && d.priceChange.h24, mc = d && (d.marketCap || d.fdv);
+    $('#cHead').innerHTML = `${avatar(c)}<div style="min-width:0"><h1>${esc(c.name)}<span>$${esc(c.symbol)}</span></h1><div class="sub"><button class="ca" id="cCa" type="button" title="Copy contract address">${esc(short(mint))} · copy</button>${c.creator ? `<span>by ${esc(short(c.creator))}</span>` : ''}${c.createdAt ? `<span>${ago(c.createdAt)} ago</span>` : ''}${/^ada:/.test(k.model || '') ? '<span style="color:var(--acc)">launched on ada.fun</span>' : ''}</div></div><div class="px"><b>${mc ? fmtUsd(mc) : k.mcSol ? k.mcSol.toFixed(1) + ' SOL' : '—'}</b><span class="tag">market cap${ch != null ? ` · <span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '+' : ''}${ch.toFixed(0)}% 24h</span>` : ''}</span></div>`;
+    $('#cCa').onclick = () => navigator.clipboard && navigator.clipboard.writeText(mint).then(() => toast('Contract address copied'), () => toast(mint));
+    if (d && !$('#cChart iframe')) $('#cChart').innerHTML = `<iframe title="${esc(c.symbol)} price chart" src="https://dexscreener.com/solana/${encodeURIComponent(mint)}?embed=1&loadChartSettings=0&trades=0&tabs=0&info=0&chartLeftToolbar=0&chartTheme=dark&theme=dark&chartStyle=1&chartType=usd&interval=5"></iframe>`;
+    else if (!d) $('#cChart').innerHTML = '<div class="wait"><div><b style="color:var(--text)">The chart shows after the first trades</b><br>New pump.fun coins usually appear within a few minutes.</div></div>';
+    $('#cAbout').innerHTML = `<h4>About</h4><p style="margin-bottom:10px;word-break:break-word">${esc(c.description || 'No description yet.')}</p><div class="row"><span>Contract</span><a href="https://solscan.io/token/${encodeURIComponent(mint)}" target="_blank" rel="noopener">Solscan ↗</a></div><div class="row"><span>pump.fun page</span><a href="https://pump.fun/coin/${encodeURIComponent(mint)}" target="_blank" rel="noopener">Open ↗</a></div>${c.signature ? `<div class="row"><span>Launch transaction</span><a href="https://solscan.io/tx/${esc(c.signature)}" target="_blank" rel="noopener">Solscan ↗</a></div>` : ''}`;
+    const tx = d && d.txns && d.txns.h24;
+    $('#cStats').innerHTML = `<h4>Market</h4>${d ? `<div class="row"><span>Price</span><b>$${Number(d.priceUsd || 0).toPrecision(3)}</b></div><div class="row"><span>Volume 24h</span><b>${fmtUsd((d.volume && d.volume.h24) || 0)}</b></div><div class="row"><span>Buys / sells 24h</span><b>${tx ? tx.buys + ' / ' + tx.sells : '—'}</b></div><div class="row"><span>Trades on</span><b>${d.dexId === 'pumpfun' ? 'Bonding curve' : esc(d.dexId)}</b></div>` : '<p class="note" style="margin:0">No market data yet. It appears once the coin has trades.</p>'}`;
+    setSide(side, true);
+  };
+  $('#cChart').innerHTML = ''; paint(); await enrich([mint]); paint();
+}
+function setSide(x, keep) {
+  side = x; $$('[data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === x));
+  const k = known[curMint] || {}, d = dex[curMint], sym = k.symbol || (d && d.baseToken && d.baseToken.symbol);
+  $('#tGo').className = 'btn' + (x === 'sell' ? ' sell' : ''); $('#tGo').textContent = (x === 'buy' ? 'Buy' : 'Sell') + (sym ? ' $' + sym : '');
+  $('#tUnit').textContent = x === 'buy' ? 'SOL' : '% of your bag';
+  if (!keep) $('#tAmt').value = x === 'buy' ? '0.1' : '50';
+  $('#tPresets').innerHTML = (x === 'buy' ? ['0.05', '0.1', '0.5', '1'] : ['25', '50', '75', '100']).map(v => `<button type="button" data-v="${v}">${v}${x === 'buy' ? ' SOL' : '%'}</button>`).join('');
+  $$('#tPresets button').forEach(b => b.onclick = () => { $('#tAmt').value = b.dataset.v; });
+}
+$$('[data-side]').forEach(b => b.onclick = () => { setSide(b.dataset.side); $('#tMsg').textContent = ''; });
+$('#tGo').onclick = async () => {
+  const msg = $('#tMsg'), btn = $('#tGo');
+  if (!provider) { openModal(); msg.textContent = 'Connect a wallet to trade.'; return; }
+  if (!window.solanaWeb3) { msg.textContent = "The Solana library didn't load. Refresh the page and try again."; return; }
+  const v = parseFloat($('#tAmt').value) || 0; if (v <= 0) { msg.textContent = 'Enter an amount first.'; return; }
+  btn.disabled = true; let sig = null;
+  try {
+    msg.textContent = 'Building the transaction…';
+    const { tx } = await api('/api/tx', { action: side, publicKey: wallet, mint: curMint, amount: v });
+    msg.textContent = 'Approve it in your wallet…'; const signed = await signTx(tx, []);
+    msg.textContent = 'Sending…'; sig = await sendTx(signed);
+    msg.textContent = 'Confirming…'; await confirmSig(sig);
+    msg.innerHTML = `Done. <a href="https://solscan.io/tx/${sig}" target="_blank" rel="noopener">View on Solscan ↗</a>`; setWallet();
+  } catch (e) { msg.innerHTML = esc(friendly(e)) + (sig ? ` <a href="https://solscan.io/tx/${sig}" target="_blank" rel="noopener">Solscan ↗</a>` : ''); }
+  finally { btn.disabled = false; }
+};
+
+/* ---------- AI draft ---------- */
+let markSeed = 'ada';
+async function draft(idea, btn) {
+  idea = idea.trim(); if (!idea) { location.hash = 'create'; setTimeout(() => $('#cIdea').focus(), 60); return; }
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Drafting…'; let out = null;
+  try { out = await api('/api/prompt', { idea, model: 'ada.fun' }); } catch (e) {}
+  btn.disabled = false; btn.textContent = label;
+  $('#cIdea').value = idea; $('#cName').value = (out && out.name) || ''; $('#cTick').value = ((out && out.symbol) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  $('#cDesc').value = ((out && out.description) || idea).replace(/\s*Its agent runs on Anthropad\.?/i, '').trim();
+  markSeed = idea + Date.now(); renderPrev(); location.hash = 'create';
+  const m = $('#cMsg'); m.className = 'formmsg'; m.textContent = out ? 'Drafted from your idea. Change anything, then launch.' : 'The drafter is not reachable right now. Fill in the name and ticker yourself.';
+}
+$('#composer').onsubmit = e => { e.preventDefault(); draft($('#idea').value || $('#idea').placeholder, $('#draftBtn')); };
+$('#cDraft').onclick = () => draft($('#cIdea').value || $('#cIdea').placeholder, $('#cDraft'));
+$('#cIdea').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#cDraft').click(); } });
+
+/* ---------- create ---------- */
+const cf = { name: $('#cName'), tick: $('#cTick'), desc: $('#cDesc'), dev: $('#cDev') }; let imgURL = null;
+function renderPrev() {
+  const n = cf.name.value.trim() || 'Your coin', t = cf.tick.value.trim().toUpperCase() || 'TICKER', d = cf.desc.value.trim() || 'Your description shows here.';
+  const art = imgURL ? `<img class="av" src="${imgURL}" alt="">` : `<div style="width:56px;flex:none">${glyphHTML(markSeed)}</div>`;
+  $('#cImgPrev').innerHTML = imgURL ? `<img src="${imgURL}" alt="Coin image preview">` : glyphHTML(markSeed);
+  $('#cPrev').innerHTML = `<div class="card" style="cursor:default;transform:none">${art}<div class="b"><div class="nm">${esc(n)}<span>$${esc(t)}</span></div><div class="ds">${esc(d)}</div><div class="meta"><span>just now</span><span>by ${wallet ? esc(short(wallet)) : 'you'}</span></div></div></div><p class="note">First buy: ${Math.max(0, parseFloat(cf.dev.value) || 0)} SOL</p>`;
+}
+Object.values(cf).forEach(el => el.addEventListener('input', renderPrev));
+cf.tick.addEventListener('input', () => { const p = cf.tick.selectionStart; cf.tick.value = cf.tick.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); cf.tick.setSelectionRange(p, p); });
+$('#cImg').onchange = e => { const f = e.target.files[0]; if (imgURL) URL.revokeObjectURL(imgURL); imgURL = f ? URL.createObjectURL(f) : null; renderPrev(); };
+$('#cRemark').onclick = () => { $('#cImg').value = ''; if (imgURL) URL.revokeObjectURL(imgURL); imgURL = null; markSeed = 'm' + Math.random(); renderPrev(); };
+const fileB64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+const STEPS = ['Upload image and details', 'Build the launch transaction', 'Approve in your wallet', 'Send to Solana', 'Confirm and list on ada.fun'];
+function stepUI(i, state) { const el = $('#cSteps'); el.hidden = false; el.innerHTML = STEPS.map((x, k) => { const st = k < i ? 'done' : k === i ? state : ''; return `<li class="${st}"><i>${st === 'done' ? '✓' : st === 'fail' ? '✕' : k + 1}</i>${x}</li>`; }).join(''); }
+let busy = false;
+$('#createForm').onsubmit = async e => {
+  e.preventDefault(); if (busy) return;
+  const m = $('#cMsg'), bad = t => { m.className = 'formmsg bad'; m.textContent = t; }; m.className = 'formmsg'; m.textContent = '';
+  [cf.name, cf.tick].forEach(x => x.classList.remove('err'));
+  const miss = [cf.name, cf.tick].filter(x => !x.value.trim());
+  if (miss.length) { miss.forEach(x => x.classList.add('err')); bad('Add a name and ticker to launch.'); miss[0].focus(); return; }
+  const file = $('#cImg').files[0];
+  if (file && !['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type)) return bad('Use a PNG, JPG, GIF or WEBP image.');
+  if (file && file.size > 3 * 1024 * 1024) return bad('That image is over 3 MB. Try a smaller one.');
+  if (!provider) { openModal(); return bad('Connect a wallet, then launch.'); }
+  if (!window.solanaWeb3) return bad("The Solana library didn't load. Refresh the page and try again.");
+  const name = cf.name.value.trim(), symbol = cf.tick.value.trim(), description = cf.desc.value.trim(), dev = Math.max(0, parseFloat(cf.dev.value) || 0);
+  const btn = $('#createForm [type=submit]'); busy = true; btn.disabled = true; btn.textContent = 'Launching…';
+  let step = 0, sig = null, mintAddr = null;
+  try {
+    stepUI(0, 'on');
+    const up = await api('/api/upload', { name, symbol, description, twitter: $('#cX').value, telegram: $('#cTg').value, website: $('#cWeb').value, model: TAG, image: file ? await fileB64(file) : glyphPNG(markSeed), imageType: file ? file.type : 'image/png' });
+    step = 1; stepUI(1, 'on');
+    const mint = window.solanaWeb3.Keypair.generate(); mintAddr = mint.publicKey.toBase58();
+    const { tx } = await api('/api/tx', { action: 'create', publicKey: wallet, mint: mintAddr, name, symbol, uri: up.uri, amount: dev });
+    step = 2; stepUI(2, 'on'); const signed = await signTx(tx, [mint]);
+    step = 3; stepUI(3, 'on'); sig = await sendTx(signed);
+    step = 4; stepUI(4, 'on'); await confirmSig(sig);
+    let coin = { mint: mintAddr, signature: sig, creator: wallet, name, symbol, description, image: up.image, uri: up.uri, model: TAG, createdAt: Date.now() };
+    try { coin = (await api('/api/coins', { mint: mintAddr, signature: sig, name, symbol, description, image: up.image, uri: up.uri, model: TAG })).coin || coin; }
+    catch (err) { stepUI(4, 'fail'); m.className = 'formmsg bad'; m.innerHTML = `$${esc(symbol)} launched, but listing it here failed (${esc(err.message)}). <a href="https://pump.fun/coin/${mintAddr}" target="_blank" rel="noopener">Open on pump.fun ↗</a>`; return; }
+    stepUI(5, ''); known[mintAddr] = coin; live = [coin, ...live.filter(c => c.mint !== mintAddr)];
+    m.className = 'formmsg good'; m.innerHTML = `$${esc(symbol)} is live. <a href="https://solscan.io/tx/${sig}" target="_blank" rel="noopener">View transaction ↗</a>`; setWallet();
+    setTimeout(() => { location.hash = 'mint-' + mintAddr; $('#createForm').reset(); imgURL = null; $('#cSteps').hidden = true; m.textContent = ''; renderPrev(); }, 1500);
+  } catch (err) {
+    stepUI(step, 'fail'); m.className = 'formmsg bad';
+    m.innerHTML = esc(friendly(err)) + (sig ? ` <a href="https://solscan.io/tx/${sig}" target="_blank" rel="noopener">Check on Solscan ↗</a>` : '');
+  } finally { busy = false; btn.disabled = false; btn.textContent = 'Launch on pump.fun'; }
+};
+
+/* ---------- routing ---------- */
+let route = 'board';
+function go() {
+  const h = location.hash.slice(1) || 'board';
+  route = h.startsWith('mint-') ? 'coin' : h === 'create' ? 'create' : 'board';
+  $$('.view').forEach(v => v.classList.remove('on')); $('#v-' + route).classList.add('on');
+  if (route === 'coin') renderCoin(h.slice(5)); else curMint = null;
+  if (route === 'create') renderPrev();
+  if (route === 'board') { renderLive(); renderFeed(); }
+  scrollTo(0, 0); onScroll();
+}
+addEventListener('hashchange', go);
+
+/* ---------- hero chip ---------- */
 const chip = $('#chip');
-(function buildChip() {
+(function () {
   const S = 520, C = 260; let pins = '', traces = '', pulses = '', i = 0;
-  for (let side = 0; side < 4; side++) {
+  for (let s = 0; s < 4; s++) {
     let p = '', t = '';
     for (let k = 0; k < 12; k++) {
       const x = 100 + k * (320 / 11), tx = 205 + k * (110 / 11), dx = Math.abs(x - tx), y1 = 74 + (105 - dx) * .45;
       const d = `M${x.toFixed(1)} 62V${y1.toFixed(1)}L${tx.toFixed(1)} ${(y1 + dx).toFixed(1)}V198`;
       p += `<rect x="${(x - 5).toFixed(1)}" y="34" width="10" height="26" rx="2" fill="var(--acc)" opacity=".85"/>`;
-      t += `<path id="t${i}" class="tr" pathLength="1" style="--i:${i}" d="${d}"/><circle cx="${tx.toFixed(1)}" cy="198" r="2.6" fill="var(--acc)"/>`;
-      if (!calm && k % 3 === side % 3) pulses += `<g transform="rotate(${side * 90} ${C} ${C})"><circle r="3.4" fill="var(--text)"><animateMotion dur="${2.2 + (i % 5) * .5}s" begin="${1.6 + (i % 7) * .4}s" repeatCount="indefinite" path="${d}"/></circle></g>`;
+      t += `<path class="tr" pathLength="1" style="--i:${i}" d="${d}"/><circle cx="${tx.toFixed(1)}" cy="198" r="2.6" fill="var(--acc)"/>`;
+      if (!calm && k % 3 === s % 3) pulses += `<g transform="rotate(${s * 90} ${C} ${C})"><circle r="3.4" fill="var(--text)"><animateMotion dur="${2.2 + (i % 5) * .5}s" begin="${1.4 + (i % 7) * .4}s" repeatCount="indefinite" path="${d}"/></circle></g>`;
       i++;
     }
-    pins += `<g transform="rotate(${side * 90} ${C} ${C})">${p}</g>`; traces += `<g transform="rotate(${side * 90} ${C} ${C})">${t}</g>`;
+    pins += `<g transform="rotate(${s * 90} ${C} ${C})">${p}</g>`; traces += `<g transform="rotate(${s * 90} ${C} ${C})">${t}</g>`;
   }
-  const svg = inner => `<svg viewBox="0 0 ${S} ${S}">${inner}</svg>`;
-  chip.innerHTML =
-    svg(`<rect x="60" y="60" width="400" height="400" rx="26" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>${pins}<circle cx="92" cy="92" r="7" fill="none" stroke="var(--acc)" stroke-width="2"/>`).replace('<svg', '<svg class="l0"') +
-    svg(traces + pulses).replace('<svg', '<svg class="l1"') +
-    svg(`<rect x="196" y="196" width="128" height="128" rx="18" fill="var(--bg)" stroke="var(--acc)" stroke-width="2"/><g transform="rotate(-45 ${C} ${C})"><path d="M232 292 260 226l28 66M243.5 268h33" fill="none" stroke="var(--acc)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>`).replace('<svg', '<svg class="l2"');
+  const svg = (c, inner) => `<svg class="${c}" viewBox="0 0 ${S} ${S}">${inner}</svg>`;
+  chip.innerHTML = svg('l0', `<rect x="60" y="60" width="400" height="400" rx="26" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>${pins}`) + svg('l1', traces + pulses) +
+    svg('l2', `<rect x="196" y="196" width="128" height="128" rx="18" fill="var(--bg)" stroke="var(--acc)" stroke-width="2"/><g transform="rotate(-45 ${C} ${C})"><path d="M232 292 260 226l28 66M243.5 268h33" fill="none" stroke="var(--acc)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>`);
 })();
 if (!calm) addEventListener('pointermove', e => { chip.style.setProperty('--ry', ((e.clientY / innerHeight - .5) * -10).toFixed(2) + 'deg'); chip.style.setProperty('--rz', ((e.clientX / innerWidth - .5) * 14).toFixed(2) + 'deg'); }, { passive: true });
 
-/* ---------- prompt → draft ---------- */
-const out = $('#out'), draftBox = $('#draft'), idea = $('#idea'); let current = null;
-async function runDraft(text) {
-  text = text.trim() || idea.placeholder; current = makeDraft(text);
-  draftBox.classList.add('show'); glyph($('#glyph'), 'x'); out.textContent = '';
-  await type(out, `<b>name</b>    ${esc(current.name)}\n<b>ticker</b>  $${esc(current.tick)}\n<b>lore</b>    ${current.tag}\n<b>supply</b>  1,000,000,000`);
-  glyph($('#glyph'), current.seed);
-}
-$('#promptForm').addEventListener('submit', e => { e.preventDefault(); runDraft(idea.value); });
-document.querySelectorAll('.chips button').forEach(b => b.addEventListener('click', () => { idea.value = b.textContent; runDraft(b.textContent); }));
-$('#useDraft').addEventListener('click', () => { if (!current) return; fName.value = current.name; fTick.value = current.tick; fDesc.value = current.tag[0].toUpperCase() + current.tag.slice(1) + '.'; syncPreview(); });
-
-/* ---------- launch form + preview ---------- */
-const fName = $('#fName'), fTick = $('#fTick'), fDesc = $('#fDesc');
-function syncPreview() {
-  const n = fName.value.trim() || 'Wafer Wizard', t = (fTick.value.trim() || 'WAFER').replace(/^\$/, '').toUpperCase();
-  $('#pvName').textContent = n; $('#pvTick').textContent = '$' + t; $('#pvDesc').textContent = fDesc.value.trim() || 'He etches at night.'; glyph($('#pvGlyph'), n + t);
-}
-[fName, fTick, fDesc].forEach(f => f.addEventListener('input', syncPreview)); syncPreview();
-const toast = $('#toast'); let tt;
-$('#launchForm').addEventListener('submit', e => { e.preventDefault(); toast.textContent = 'Launches open when $ADAFUN goes live. Your draft is saved on this page.'; toast.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('show'), 3600); });
-
-/* ---------- bento: cycling name, art, lore ---------- */
-const EX = [['Wafer Wizard', 'WAFER', ['He etches at night.', 'He never sleeps.', 'He ships the mask.']], ['Loom Cat', 'LOOM', ['She weaves the chart.', 'One thread per holder.', 'No loose ends.']], ['Servo Frog', 'SERVO', ['One hop per block.', 'Never misses a step.', 'Lands every time.']]];
-let ei = 0; const cyc = $('#cycle'), lore = $('#lore');
-async function cycle() {
-  const [n, t, l] = EX[ei++ % EX.length]; glyph($('#art'), n); lore.innerHTML = l.map(esc).join('<br>');
-  await type(cyc, `${esc(n)} <span class="tk">$${t}</span>`, 45);
-  if (!calm) setTimeout(cycle, 2600);
-}
-cycle();
-
-/* ---------- punch card ---------- */
-const holes = $('#holes'), pc = $('#pc'), COLS = innerWidth < 600 ? 24 : 44, ROWS = 8, MSG = 'NAME  TICKER  ART  LORE  LAUNCH';
-holes.style.setProperty('--cols', COLS);
-const pr = rng(7), pattern = Array.from({ length: COLS }, () => { const a = (pr() * ROWS) | 0, b = (pr() * ROWS) | 0; return [a, pr() > .45 ? b : a]; });
-holes.innerHTML = '<i></i>'.repeat(COLS * ROWS); const cells = [...holes.children]; let punched = -1;
-function punch(k) {
-  const n = Math.round(k * COLS); if (n === punched) return; punched = n;
-  cells.forEach((c, i) => { const x = i % COLS, y = (i / COLS) | 0; c.classList.toggle('on', x < n && pattern[x].includes(y)); });
-  $('#pcPct').textContent = Math.round(k * 100) + '%'; $('#pcRead').textContent = MSG.slice(0, Math.round(k * MSG.length)) || '\u00a0';
-}
-
-/* ---------- scroll: accent drift, chip explode, card, steps ---------- */
+/* ---------- scroll: accent drift + chip explode ---------- */
 const STOPS = [[230, 184, 74, 13, 11, 6], [63, 224, 192, 6, 17, 16], [122, 168, 255, 8, 11, 22]];
-const steps = $('#steps'), stepEls = [...steps.querySelectorAll('.step')], card = $('#card');
-let acc = [230, 184, 74], sp = 0, ticking = false;
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+let acc = [230, 184, 74], sp = 0, ticking = false; const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 function onScroll() {
-  ticking = false; const vh = innerHeight, max = document.documentElement.scrollHeight - vh; sp = clamp(scrollY / (max || 1));
-  const f = sp * (STOPS.length - 1), a = STOPS[Math.min(f | 0, STOPS.length - 2)], b = STOPS[Math.min((f | 0) + 1, STOPS.length - 1)], u = f - (f | 0);
-  const m = a.map((v, i) => Math.round(v + (b[i] - v) * u)); acc = m.slice(0, 3);
-  root.style.setProperty('--acc', `rgb(${m[0]},${m[1]},${m[2]})`); root.style.setProperty('--bg', `rgb(${m[3]},${m[4]},${m[5]})`); root.style.setProperty('--p', sp);
-  chip.style.setProperty('--e', (.12 + clamp(scrollY / (vh * .75)) * .88).toFixed(3));
-  const r = card.getBoundingClientRect(), k = clamp((vh * .85 - r.top) / (r.height * .75)); pc.style.setProperty('--k', k.toFixed(3)); punch(k);
-  const sr = steps.getBoundingClientRect(), s = clamp((vh * .6 - sr.top) / sr.height); steps.style.setProperty('--s', s.toFixed(3));
-  stepEls.forEach(el => el.classList.toggle('on', el.offsetTop <= s * sr.height + 4));
+  ticking = false; const vh = innerHeight, max = root.scrollHeight - vh; sp = max > 40 ? clamp(scrollY / max) : 0;
+  const f = sp * (STOPS.length - 1), a = STOPS[Math.min(f | 0, STOPS.length - 2)], b = STOPS[Math.min((f | 0) + 1, STOPS.length - 1)], u = f - (f | 0), m = a.map((v, i) => Math.round(v + (b[i] - v) * u));
+  acc = m.slice(0, 3); root.style.setProperty('--acc', `rgb(${m[0]},${m[1]},${m[2]})`); root.style.setProperty('--bg', `rgb(${m[3]},${m[4]},${m[5]})`); root.style.setProperty('--p', sp);
+  chip.style.setProperty('--e', (.12 + clamp(scrollY / (vh * .6)) * .88).toFixed(3));
 }
-addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
-addEventListener('resize', onScroll); onScroll();
-
-/* ---------- reveal ---------- */
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
-document.querySelectorAll('.rv').forEach(el => io.observe(el));
+addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true }); addEventListener('resize', onScroll);
 
 /* ---------- background: circuit traces that reroute as you scroll ---------- */
-const cv = $('#bg'), cx = cv.getContext('2d'); let W, H, dpr, traces = [];
+const cv = $('#bg'), cx = cv.getContext('2d'); let W, H, traces = [];
 const G = 34, DIR = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
-function size() { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
-function spawn() {
-  const ortho = sp > .33 && sp < .7; let d = ((Math.random() * 8) | 0); if (ortho) d &= 6;
-  return { pts: [[((Math.random() * W / G) | 0) * G, ((Math.random() * (H + 200) / G) | 0) * G]], d, ortho, len: 8 + ((Math.random() * 22) | 0), age: 0, life: 260 + Math.random() * 240 };
-}
+function size() { const dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+function spawn() { const ortho = sp > .33 && sp < .7; let d = (Math.random() * 8) | 0; if (ortho) d &= 6; return { pts: [[((Math.random() * W / G) | 0) * G, ((Math.random() * (H + 200) / G) | 0) * G]], d, ortho, len: 8 + ((Math.random() * 22) | 0), age: 0, life: 260 + Math.random() * 240 }; }
 function frame() {
-  cx.clearRect(0, 0, W, H); const max = W < 700 ? 16 : 34; while (traces.length < max) traces.push(spawn());
-  const shift = -(scrollY * .12) % G; cx.lineWidth = 1.2; cx.lineCap = 'round'; cx.lineJoin = 'round';
-  cx.fillStyle = `rgba(${acc},.10)`; for (let x = G; x < W; x += G * 2) for (let y = shift; y < H; y += G * 2) cx.fillRect(x, y, 1.5, 1.5);
-  traces = traces.filter(t => {
-    t.age++;
-    if (t.pts.length < t.len && t.age % 5 === 0) { if (Math.random() < .28) t.d = (t.d + (Math.random() < .5 ? 1 : 7) * (t.ortho ? 2 : 1)) % 8; const l = t.pts[t.pts.length - 1]; t.pts.push([l[0] + DIR[t.d][0] * G, l[1] + DIR[t.d][1] * G]); }
-    const a = Math.min(1, t.age / 40) * Math.min(1, (t.life - t.age) / 60) * .34; if (a <= 0) return false;
-    cx.strokeStyle = cx.fillStyle = `rgba(${acc},${a.toFixed(3)})`; cx.beginPath(); t.pts.forEach((p, i) => i ? cx.lineTo(p[0], p[1] + shift) : cx.moveTo(p[0], p[1] + shift)); cx.stroke();
-    const s = t.pts[0], e = t.pts[t.pts.length - 1]; cx.beginPath(); cx.arc(s[0], s[1] + shift, 3, 0, 7); cx.fill(); cx.beginPath(); cx.arc(e[0], e[1] + shift, 2, 0, 7); cx.fill();
-    return t.age < t.life;
-  });
+  if (!document.hidden) {
+    cx.clearRect(0, 0, W, H); const max = W < 700 ? 12 : 28; while (traces.length < max) traces.push(spawn());
+    const shift = -(scrollY * .12) % G; cx.lineWidth = 1.2; cx.lineCap = cx.lineJoin = 'round';
+    cx.fillStyle = `rgba(${acc},.09)`; for (let x = G; x < W; x += G * 2) for (let y = shift; y < H; y += G * 2) cx.fillRect(x, y, 1.5, 1.5);
+    traces = traces.filter(t => {
+      t.age++;
+      if (t.pts.length < t.len && t.age % 5 === 0) { if (Math.random() < .28) t.d = (t.d + (Math.random() < .5 ? 1 : 7) * (t.ortho ? 2 : 1)) % 8; const l = t.pts[t.pts.length - 1]; t.pts.push([l[0] + DIR[t.d][0] * G, l[1] + DIR[t.d][1] * G]); }
+      const a = Math.min(1, t.age / 40) * Math.min(1, (t.life - t.age) / 60) * .26; if (a <= 0) return false;
+      cx.strokeStyle = cx.fillStyle = `rgba(${acc},${a.toFixed(3)})`; cx.beginPath(); t.pts.forEach((p, i) => i ? cx.lineTo(p[0], p[1] + shift) : cx.moveTo(p[0], p[1] + shift)); cx.stroke();
+      const s = t.pts[0], e = t.pts[t.pts.length - 1]; cx.beginPath(); cx.arc(s[0], s[1] + shift, 3, 0, 7); cx.fill(); cx.beginPath(); cx.arc(e[0], e[1] + shift, 2, 0, 7); cx.fill();
+      return t.age < t.life;
+    });
+  }
   if (!calm) requestAnimationFrame(frame);
 }
 size(); addEventListener('resize', size);
-if (calm) { for (let i = 0; i < 30; i++) { const t = spawn(); t.age = 100; for (let k = 0; k < t.len; k++) { const l = t.pts[k]; if (Math.random() < .28) t.d = (t.d + 1) % 8; t.pts.push([l[0] + DIR[t.d][0] * G, l[1] + DIR[t.d][1] * G]); } traces.push(t); } }
+if (calm) for (let i = 0; i < 24; i++) { const t = spawn(); t.age = 100; for (let k = 0; k < t.len; k++) { const l = t.pts[k]; if (Math.random() < .28) t.d = (t.d + 1) % 8; t.pts.push([l[0] + DIR[t.d][0] * G, l[1] + DIR[t.d][1] * G]); } traces.push(t); }
 frame();
+
+/* ---------- boot ---------- */
+go(); loadLive(); connectFeed(); setInterval(loadLive, 60000);
+let saved = null; try { saved = localStorage.getItem('adafun-wallet'); } catch (e) {}
+if (saved && WALLETS[saved]) setTimeout(() => connectWallet(saved, true), 400);
 })();
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

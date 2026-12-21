@@ -1018,7 +1018,7 @@ $('#createForm').onsubmit = async e => {
 var live = [], curMint = null, lside = 'buy';
 const dex = {};
 async function loadLive(){
-  try { const r = await fetch(API + '/api/coins'); const j = await r.json(); live = (j.coins || []).filter(c => !/^abl:/.test(c.model||'')); } catch(e){ live = []; }
+  try { const r = await fetch(API + '/api/coins'); const j = await r.json(); live = (j.coins || []).filter(c => !/^(abl|ada):/.test(c.model||'')); } catch(e){ live = []; }
   await enrichLive(live.slice(0,30)); renderLive(); renderTicker(); renderRecents();
 }
 async function enrichLive(list){

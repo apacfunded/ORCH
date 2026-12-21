@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Toybox — every trade puts a toy in the box</title>
+<meta name="description" content="Toybox is a memecoin where 100% of creator fees are donated to buy toys for children in need at Christmas. Every donation is posted with a receipt.">
+<meta property="og:title" content="Toybox — every trade puts a toy in the box">
+<meta property="og:description" content="100% of creator fees are donated to buy toys for children in need. Every donation is posted with a receipt.">
+<meta name="theme-color" content="#070b1d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b1d'/%3E%3Crect x='14' y='28' width='36' height='24' rx='4' fill='%23ffcf5c'/%3E%3Crect x='11' y='20' width='42' height='10' rx='3' fill='%23ffe19a'/%3E%3Crect x='29' y='20' width='6' height='32' fill='%23e5383b'/%3E%3Cpath d='M32 20c-8-12-18-4-8 0zm0 0c8-12 18-4 8 0z' fill='%23e5383b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600&family=DM+Sans:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sky-a:#070b1d;--sky-b:#0f1a3a;
+  --ink:#fbf3e4;--mute:#c9c3b6;--gold:#ffcf5c;--gold-ink:#1b1305;--red:#e5383b;--teal:#3fd0c0;--blue:#6f9bff;
+  --card:rgba(255,255,255,.055);--line:rgba(255,255,255,.14);
+  --disp:"Gabarito",system-ui,sans-serif;--body:"DM Sans",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;
+  --w:1120px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{font-family:var(--body);color:var(--ink);background:#070b1d;line-height:1.55;font-size:16px;overflow-x:hidden;min-height:100vh}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:6px}
+.sky{position:fixed;inset:0;z-index:-3;background:linear-gradient(180deg,var(--sky-a),var(--sky-b))}
+.glow{position:fixed;z-index:-2;width:90vmax;height:90vmax;left:50%;top:0;margin-left:-45vmax;border-radius:50%;background:radial-gradient(circle,rgba(255,207,92,.16),rgba(255,207,92,0) 60%);will-change:transform;pointer-events:none}
+#snow{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
+.bar{position:fixed;top:0;left:0;height:3px;width:100%;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);z-index:60}
+
+/* header */
+header{position:sticky;top:0;z-index:50;background:var(--sky-a);border-bottom:1px solid var(--line)}
+.hd{max-width:var(--w);margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:18px}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--disp);font-weight:600;font-size:20px;min-height:44px}
+.logo svg{width:30px;height:30px}
+nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{white-space:nowrap;padding:0 14px;min-height:44px;display:flex;align-items:center;border-radius:999px;font-size:15px;color:var(--mute);transition:color .2s,background .2s}
+nav a:hover{color:var(--ink)}
+nav a.on{color:var(--gold-ink);background:var(--gold);font-weight:500}
+
+/* layout */
+.wrap{max-width:var(--w);margin:0 auto;padding:0 20px}
+.page{display:none}
+.page.on{display:block}
+section{padding:88px 0}
+.eyebrow{font-family:var(--mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.eyebrow::before{content:"";width:22px;height:2px;background:var(--gold)}
+h1,h2,h3{font-family:var(--disp);font-weight:600;line-height:1.04;letter-spacing:-.02em}
+h1{font-size:clamp(42px,8.4vw,96px)}
+h2{font-size:clamp(32px,5.2vw,60px);max-width:16ch}
+h3{font-size:22px;line-height:1.2}
+.lead{font-size:clamp(17px,2vw,21px);color:var(--mute);max-width:54ch;margin-top:22px}
+.gold{color:var(--gold)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 26px;border-radius:14px;font-family:var(--disp);font-weight:600;font-size:17px;transition:transform .18s,background .18s}
+.btn:active{transform:scale(.97)}
+.btn.p{background:var(--gold);color:var(--gold-ink)}
+.btn.p:hover{background:#ffdb82}
+.btn.s{border:1.5px solid var(--line);color:var(--ink)}
+.btn.s:hover{border-color:var(--ink)}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-top:32px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px}
+.tag{display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:5px 10px;border-radius:999px;border:1px dashed var(--gold);color:var(--gold)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* reveal */
+[data-r]{opacity:0;transform:translateY(34px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+[data-r="l"]{transform:translateX(-40px)}[data-r="s"]{transform:scale(.92)}
+[data-r].in{opacity:1;transform:none}
+
+/* hero */
+.hero{padding:44px 20px 72px;min-height:calc(100vh - 66px);display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
+.hero h1 span{display:inline-block;opacity:0;transform:translateY(60px) rotate(4deg);transition:opacity .7s,transform .9s cubic-bezier(.2,.8,.2,1)}
+body.ready .hero h1 span{opacity:1;transform:none}
+.stage{position:relative;aspect-ratio:1/1.08;width:100%;max-width:520px;justify-self:end;margin-bottom:44px}
+#box{width:100%;height:100%;display:block;touch-action:manipulation;cursor:pointer}
+.stage .hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;pointer-events:none}
+.hud .chip{background:rgba(7,11,29,.72);min-width:112px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:13px;color:var(--mute)}
+.hud .chip b{display:block;font-family:var(--mono);font-weight:500;font-size:24px;color:var(--ink)}
+.feed{position:absolute;left:0;right:0;bottom:-40px;text-align:center;font-family:var(--mono);font-size:13px;color:var(--mute);min-height:20px}
+.feed i{font-style:normal;color:var(--gold)}
+.tap{font-size:13px;color:var(--mute);margin-top:18px}
+
+/* marquee */
+.mq{border-block:1px solid var(--line);overflow:hidden;padding:16px 0;font-family:var(--disp);font-weight:600;font-size:22px;white-space:nowrap}
+.mq div{display:inline-block;animation:mq 30s linear infinite}
+.mq span{margin:0 22px}.mq span:nth-child(even){color:var(--gold)}
+@keyframes mq{to{transform:translateX(-50%)}}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:48px}
+.step .n{font-family:var(--mono);font-size:13px;color:var(--gold);margin-bottom:38px;display:block}
+.step p,.card p{color:var(--mute);margin-top:10px;font-size:15.5px}
+.big{font-family:var(--disp);font-weight:600;font-size:clamp(34px,6.4vw,80px);line-height:1.02;letter-spacing:-.02em;max-width:18ch}
+.big em{font-style:normal;color:var(--gold)}
+.next{display:flex;align-items:center;justify-content:space-between;gap:20px;border:1px solid var(--line);border-radius:26px;padding:30px;margin-top:20px;transition:background .25s,border-color .25s}
+.next:hover{background:var(--card);border-color:var(--gold)}
+.next small{font-family:var(--mono);font-size:13px;color:var(--gold);text-transform:uppercase;letter-spacing:.08em}
+.next strong{display:block;font-family:var(--disp);font-weight:600;font-size:clamp(26px,4.4vw,44px);line-height:1.1;margin-top:6px}
+.next svg{width:44px;height:44px;flex:none;transition:transform .25s}
+.next:hover svg{transform:translateX(8px)}
+
+/* how: track */
+.track{position:relative;margin-top:56px;padding-left:64px}
+.track .rail{position:absolute;left:21px;top:0;bottom:0;width:3px;background:var(--line);border-radius:3px}
+.track .fill{position:absolute;left:21px;top:0;width:3px;height:0;background:var(--gold);border-radius:3px}
+.track .sled{position:absolute;left:4px;top:0;width:38px;height:38px;border-radius:12px;background:var(--gold);display:grid;place-items:center;will-change:transform;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.track .sled svg{width:22px;height:22px}
+.stop{padding:6px 0 62px;max-width:620px}
+.stop:last-child{padding-bottom:6px}
+.stop .k{font-family:var(--mono);font-size:13px;color:var(--gold);letter-spacing:.06em;text-transform:uppercase}
+.stop h3{font-size:clamp(24px,3.4vw,34px);margin-top:8px}
+.stop p{color:var(--mute);margin-top:10px}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:44px}
+.fld{margin-bottom:26px}
+.fld label{display:flex;justify-content:space-between;gap:12px;font-size:15px;margin-bottom:10px}
+.fld label b{font-family:var(--mono);font-weight:500;color:var(--gold)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:var(--line)}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--gold);margin-top:-11px;border:4px solid #14182c}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--gold);border:4px solid #14182c}
+.out{display:flex;flex-direction:column;justify-content:space-between;gap:22px}
+.out .o small{color:var(--mute);font-size:14px}
+.out .o b{display:block;font-family:var(--disp);font-weight:600;font-size:clamp(40px,7vw,72px);line-height:1;color:var(--gold);margin-top:4px}
+.out .o.m b{font-size:30px;color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+
+/* impact */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px}
+.stat b{display:block;font-family:var(--disp);font-weight:600;font-size:clamp(40px,6vw,68px);line-height:1}
+.stat span{color:var(--mute);font-size:15px;display:block;margin-top:8px}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:8px;margin-top:28px}
+.wall i{aspect-ratio:1;border-radius:10px;background:var(--line);transform:scale(.6);opacity:.35;transition:transform .5s cubic-bezier(.3,1.6,.5,1),opacity .4s,background .4s}
+.wall i.f{transform:none;opacity:1}
+.ladder{margin-top:44px;display:grid;gap:12px}
+.rung{display:grid;grid-template-columns:120px 1fr auto;gap:18px;align-items:center;padding:20px 24px;border:1px solid var(--line);border-radius:18px}
+.rung b{font-family:var(--disp);font-weight:600;font-size:28px}
+.rung p{color:var(--mute);font-size:15px}
+.rung .st{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+
+/* receipts */
+.wallet{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:40px}
+.wallet code{font-family:var(--mono);font-size:15px;word-break:break-all}
+.tbl{margin-top:16px;border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.tr{display:grid;grid-template-columns:110px 1fr 120px 110px;gap:14px;padding:18px 22px;border-top:1px solid var(--line);align-items:center;font-size:15px}
+.tr:first-child{border-top:0;font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.tr .num{color:var(--gold)}
+.tr a{text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}
+.prom{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:44px}
+.prom .card h3{display:flex;gap:12px;align-items:center}
+.prom .card h3::before{content:"";flex:none;width:12px;height:12px;border-radius:4px;background:var(--gold);transform:rotate(45deg)}
+
+/* faq */
+.faq{margin-top:40px;border-top:1px solid var(--line)}
+.q{border-bottom:1px solid var(--line)}
+.q button{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:18px;padding:22px 0;min-height:64px;font-family:var(--disp);font-weight:600;font-size:clamp(18px,2.4vw,24px)}
+.q button::after{content:"+";font-family:var(--mono);font-weight:400;font-size:26px;color:var(--gold);transition:transform .3s}
+.q.open button::after{transform:rotate(45deg)}
+.q .a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s}
+.q.open .a{grid-template-rows:1fr}
+.q .a>div{overflow:hidden}
+.q .a p{color:var(--mute);padding:0 0 24px;max-width:66ch}
+.q .a a{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+.join{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+.join .card{display:flex;flex-direction:column;gap:10px;min-height:170px}
+.join .card .btn{margin-top:auto;align-self:flex-start;min-height:46px;font-size:15px;padding:0 18px}
+
+footer{border-top:1px solid var(--line);padding:44px 0 60px;margin-top:40px}
+.word{font-family:var(--disp);font-weight:600;font-size:clamp(70px,19vw,250px);line-height:.85;letter-spacing:-.04em;color:transparent;-webkit-text-stroke:1.5px var(--line);user-select:none}
+.fine{font-size:13px;color:var(--mute);max-width:80ch;margin-top:26px}
+.fine a{text-decoration:underline;text-underline-offset:3px}
+
+/* intro */
+#intro{position:fixed;inset:0;z-index:100;background:#070b1d;display:grid;place-items:center;transition:opacity .6s,visibility .6s}
+#intro.done{opacity:0;visibility:hidden}
+.gift{position:relative;width:190px;height:190px;animation:drop .9s cubic-bezier(.3,1.5,.5,1) both}
+.gift .bx{position:absolute;left:14px;right:14px;bottom:0;height:120px;border-radius:12px;background:var(--gold)}
+.gift .lid{position:absolute;left:0;right:0;top:46px;height:36px;border-radius:10px;background:#ffe19a;transform-origin:50% 100%}
+.gift .rv{position:absolute;left:50%;margin-left:-14px;width:28px;bottom:0;height:120px;background:var(--red)}
+.gift .lid::after{content:"";position:absolute;left:50%;margin-left:-14px;width:28px;top:0;bottom:0;background:var(--red)}
+.gift .bow{position:absolute;left:50%;top:14px;width:0;height:0}
+.gift .bow::before,.gift .bow::after{content:"";position:absolute;top:0;width:46px;height:34px;border-radius:50% 50% 50% 0;background:var(--red)}
+.gift .bow::before{right:0;transform-origin:100% 100%;transform:rotate(-8deg)}
+.gift .bow::after{left:0;border-radius:50% 50% 0 50%;transform-origin:0 100%;transform:rotate(8deg)}
+.burst{position:absolute;left:50%;top:60px;width:20px;height:20px;margin:-10px;border-radius:50%;background:#fff3cf;opacity:0}
+#intro.go .gift{animation:wig .5s ease-in-out}
+#intro.open .lid{animation:lid .8s cubic-bezier(.3,.7,.2,1) forwards}
+#intro.open .bow{animation:lid .8s cubic-bezier(.3,.7,.2,1) forwards}
+#intro.open .burst{animation:burst 1s ease-out forwards}
+#intro p{position:absolute;bottom:14vh;left:0;right:0;text-align:center;font-family:var(--disp);font-weight:600;font-size:22px;letter-spacing:-.01em}
+#skip{position:absolute;top:16px;right:16px;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;font-size:14px;color:var(--mute)}
+@keyframes drop{from{transform:translateY(-70vh) rotate(-14deg)}to{transform:none}}
+@keyframes wig{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+@keyframes lid{to{transform:translateY(-55vh) rotate(-28deg);opacity:0}}
+@keyframes burst{0%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(160)}}
+
+/* page wipe */
+#wipe{position:fixed;inset:0;z-index:90;background:var(--gold);transform:translateX(-101%);pointer-events:none}
+#wipe::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:44px;margin-left:-22px;background:var(--red)}
+#wipe.a{animation:wipe .8s cubic-bezier(.7,0,.3,1)}
+@keyframes wipe{0%{transform:translateX(-101%)}45%,55%{transform:none}100%{transform:translateX(101%)}}
+
+@media(max-width:900px){
+  .hd{flex-wrap:wrap;gap:4px;padding:6px 14px 8px}
+  nav{margin-left:-6px;width:calc(100% + 12px);order:3}
+  .hero{grid-template-columns:1fr;gap:28px;padding-top:28px;min-height:0}
+  .stage{justify-self:center;max-width:440px}
+  .steps,.calc,.stats,.prom,.join{grid-template-columns:1fr}
+  section{padding:64px 0}
+  .rung{grid-template-columns:1fr;gap:6px}
+  .tr{grid-template-columns:1fr auto;gap:6px 14px}
+  .tr:first-child{display:none}
+  .tr>:nth-child(1){color:var(--mute);font-size:13px}
+  .tr>:nth-child(3){text-align:right}
+  .track{padding-left:56px}
+  .next{padding:22px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  [data-r]{opacity:1;transform:none}.hero h1 span{opacity:1;transform:none}
+  #intro{display:none}
+}
+</style>
+</head>
+<body>
+<div class="sky"></div><div class="glow" id="glow"></div><canvas id="snow"></canvas><div class="bar" id="bar"></div>
+
+<div id="intro" aria-hidden="true">
+  <button id="skip">Skip intro</button>
+  <div class="gift"><div class="burst"></div><div class="bx"></div><div class="rv"></div><div class="lid"></div><div class="bow"></div></div>
+  <p>Something for every kid.</p>
+</div>
+<div id="wipe"></div>
+
+<header>
+  <div class="hd">
+    <a class="logo" href="#/" aria-label="Toybox home">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="28" width="40" height="26" rx="5" fill="#ffcf5c"/><rect x="8" y="19" width="48" height="11" rx="4" fill="#ffe19a"/><rect x="28.5" y="19" width="7" height="35" fill="#e5383b"/><path d="M32 19c-9-13-20-4-9 0zm0 0c9-13 20-4 9 0z" fill="#e5383b"/></svg>
+      Toybox
+    </a>
+    <nav aria-label="Pages">
+      <a href="#/" data-nav="home">Home</a>
+      <a href="#/how" data-nav="how">How it works</a>
+      <a href="#/impact" data-nav="impact">Impact</a>
+      <a href="#/receipts" data-nav="receipts">Receipts</a>
+      <a href="#/faq" data-nav="faq">FAQ</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- HOME -->
+<div class="page" data-page="home">
+  <div class="wrap hero">
+    <div>
+      <div class="eyebrow">$TOYBOX · a memecoin that gives</div>
+      <h1><span>Every</span> <span style="transition-delay:.08s">trade</span> <span style="transition-delay:.16s">puts</span> <span style="transition-delay:.24s">a</span> <span class="gold" style="transition-delay:.32s">toy</span> <span style="transition-delay:.4s">in</span> <span style="transition-delay:.48s">the</span> <span style="transition-delay:.56s">box.</span></h1>
+      <p class="lead">Toybox sends 100% of its creator fees to Toys for Tots, so children in need have something to open on Christmas morning. Every donation is posted with a receipt.</p>
+      <div class="row">
+        <a class="btn p" href="#/how">See how it works</a>
+        <a class="btn s" href="#/receipts">View receipts</a>
+      </div>
+      <p class="tap">Tap the box to drop a toy in.</p>
+    </div>
+    <div class="stage">
+      <canvas id="box" aria-label="A toy box filling with toys. Tap to add one."></canvas>
+      <div class="hud">
+        <div class="chip"><b id="hToys">0</b>toys in this box</div>
+        <div class="chip" style="text-align:right"><b id="hBoxes">0</b>boxes packed</div>
+      </div>
+      <div class="feed" id="feed"><span class="tag">Example data until launch</span></div>
+    </div>
+  </div>
+
+  <div class="mq" aria-hidden="true"><div>
+    <span>Fees become toys</span><span>✦</span><span>Receipts for everything</span><span>✦</span><span>Nothing kept by the dev</span><span>✦</span><span>A toy for every kid</span><span>✦</span>
+    <span>Fees become toys</span><span>✦</span><span>Receipts for everything</span><span>✦</span><span>Nothing kept by the dev</span><span>✦</span><span>A toy for every kid</span><span>✦</span>
+  </div></div>
+
+  <section><div class="wrap">
+    <div class="eyebrow" data-r>The idea</div>
+    <h2 data-r>Trading already makes fees. We point them at kids.</h2>
+    <div class="steps">
+      <div class="card step" data-r style="--d:.05s"><span class="n">01</span><h3>People trade $TOYBOX</h3><p>Every buy and sell on pump.fun pays a small creator fee. That part happens on its own.</p></div>
+      <div class="card step" data-r style="--d:.15s"><span class="n">02</span><h3>Fees fill the toy fund</h3><p>All of it lands in one public wallet anyone can watch. The dev takes none of it.</p></div>
+      <div class="card step" data-r style="--d:.25s"><span class="n">03</span><h3>The fund buys toys</h3><p>The wallet is cashed out and donated to Toys for Tots. The receipt goes up the same day.</p></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <p class="big" data-r>No child should wake up on Christmas morning to <em>nothing under the tree.</em></p>
+    <p class="lead" data-r style="--d:.1s">Toys for Tots has been run by the U.S. Marine Corps Reserve since 1947, collecting new toys and giving them to children whose families can't afford gifts. Toybox exists to send them more.</p>
+  </div></section>
+
+  <section><div class="wrap">
+    <a class="next" href="#/how" data-r><div><small>Next</small><strong>Follow one trade all the way to a toy</strong></div><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  </div></section>
+</div>
+
+<!-- HOW -->
+<div class="page" data-page="how">
+  <section><div class="wrap">
+    <div class="eyebrow" data-r>How it works</div>
+    <h1 data-r style="font-size:clamp(40px,7vw,84px);max-width:13ch">From a trade to a toy, in five stops.</h1>
+    <p class="lead" data-r style="--d:.1s">Scroll to ride along. Nothing here needs trust: each stop is either on-chain or backed by a receipt.</p>
+
+    <div class="track" id="track">
+      <div class="rail"></div><div class="fill" id="fill"></div>
+      <div class="sled" id="sled"><svg viewBox="0 0 24 24" fill="none" stroke="#1b1305" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 22V7M12 7S9 2 6.5 4 12 7 12 7zm0 0s3-5 5.5-3S12 7 12 7z"/></svg></div>
+      <div class="stop" data-r><span class="k">Stop 1 · The trade</span><h3>Someone buys or sells $TOYBOX</h3><p>It doesn't matter which. Every trade on pump.fun carries a creator fee, paid by the trade itself.</p></div>
+      <div class="stop" data-r><span class="k">Stop 2 · The fee</span><h3>The creator fee is collected</h3><p>On most coins this is the dev's income. On Toybox it is the toy fund, all of it.</p></div>
+      <div class="stop" data-r><span class="k">Stop 3 · The wallet</span><h3>It sits in one public wallet</h3><p>The address is posted on the Receipts page. Anyone can check the balance and every transfer, at any time.</p></div>
+      <div class="stop" data-r><span class="k">Stop 4 · The donation</span><h3>The wallet is donated to Toys for Tots</h3><p>Fees are converted to dollars and given through toysfortots.org. The on-chain transfer and the donation receipt are posted together.</p></div>
+      <div class="stop" data-r><span class="k">Stop 5 · The toy</span><h3>A child gets a new toy</h3><p>Toys for Tots buys and distributes toys through its local campaigns. That part is theirs, and they've been doing it for decades.</p></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="eyebrow" data-r>Do the math</div>
+    <h2 data-r>How many toys does a day of trading buy?</h2>
+    <div class="calc">
+      <div class="card" data-r>
+        <div class="fld"><label for="cVol">Daily trading volume <b id="vVol">$250,000</b></label><input type="range" id="cVol" min="0" max="100" value="52"></div>
+        <div class="fld"><label for="cFee">Creator fee rate <b id="vFee">0.30%</b></label><input type="range" id="cFee" min="5" max="95" value="30" step="5"></div>
+        <div class="fld" style="margin-bottom:0"><label for="cToy">Average cost of a toy <b id="vToy">$10</b></label><input type="range" id="cToy" min="5" max="30" value="10"></div>
+        <p class="note">An estimate, not a promise. pump.fun's creator fee rate changes with a coin's market cap, and toy cost is our assumption.</p>
+      </div>
+      <div class="card out" data-r style="--d:.12s">
+        <div class="o"><small>Toys funded per day</small><b class="num" id="oToys">75</b></div>
+        <div class="o m"><small>Donated per day</small><b class="num" id="oUsd">$750</b></div>
+        <div class="o m"><small>Toys funded in 30 days</small><b class="num" id="oMonth">2,250</b></div>
+      </div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <a class="next" href="#/impact" data-r><div><small>Next</small><strong>See what it adds up to</strong></div><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  </div></section>
+</div>
+
+<!-- IMPACT -->
+<div class="page" data-page="impact">
+  <section><div class="wrap">
+    <div class="eyebrow" data-r>Impact</div>
+    <h1 data-r style="font-size:clamp(40px,7vw,84px);max-width:12ch">One square, one toy.</h1>
+    <p class="lead" data-r style="--d:.1s">This wall fills as donations are made. The numbers switch from example data to real totals at launch, and each one links back to a receipt.</p>
+    <div class="stats">
+      <div class="card stat" data-r><b class="num gold" data-count="1284">0</b><span>toys funded</span></div>
+      <div class="card stat" data-r style="--d:.1s"><b class="num" data-count="12840" data-pre="$">0</b><span>donated so far</span></div>
+      <div class="card stat" data-r style="--d:.2s"><b class="num" data-count="9">0</b><span>donations posted</span></div>
+    </div>
+    <p style="margin-top:18px"><span class="tag">Example data until launch</span></p>
+    <div class="wall" id="wall" aria-hidden="true"></div>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="eyebrow" data-r>Milestones</div>
+    <h2 data-r>Where we're trying to get to.</h2>
+    <div class="ladder">
+      <div class="rung" data-r="l"><b class="gold">100</b><p>The first hundred toys. Proof the loop works end to end.</p><span class="st">First goal</span></div>
+      <div class="rung" data-r="l" style="--d:.08s"><b class="gold">1,000</b><p>A thousand toys. Enough to matter to a whole local campaign.</p><span class="st">Next</span></div>
+      <div class="rung" data-r="l" style="--d:.16s"><b class="gold">10,000</b><p>Ten thousand toys. A memecoin out-giving most toy drives.</p><span class="st">The big one</span></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <a class="next" href="#/receipts" data-r><div><small>Next</small><strong>Check the receipts yourself</strong></div><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  </div></section>
+</div>
+
+<!-- RECEIPTS -->
+<div class="page" data-page="receipts">
+  <section><div class="wrap">
+    <div class="eyebrow" data-r>Receipts</div>
+    <h1 data-r style="font-size:clamp(40px,7vw,84px);max-width:12ch">Don't trust us. Check.</h1>
+    <p class="lead" data-r style="--d:.1s">A charity coin is only worth anything if you can verify it. Every donation is listed here with the on-chain transfer and the receipt from Toys for Tots.</p>
+
+    <div class="card wallet" data-r>
+      <div><div class="eyebrow" style="margin-bottom:8px">Toy fund wallet</div><code id="addr">Posted here at launch</code></div>
+      <button class="btn s" id="copy" style="min-height:46px;font-size:15px;padding:0 18px">Copy address</button>
+    </div>
+
+    <div class="tbl" data-r>
+      <div class="tr"><span>Date</span><span>Donation</span><span>Amount</span><span>Proof</span></div>
+      <div class="tr"><span>Dec 24</span><span>Toys for Tots, online donation</span><span class="num">$2,400.00</span><span>Receipt · Tx</span></div>
+      <div class="tr"><span>Dec 23</span><span>Toys for Tots, online donation</span><span class="num">$1,860.00</span><span>Receipt · Tx</span></div>
+      <div class="tr"><span>Dec 22</span><span>Toys for Tots, online donation</span><span class="num">$3,120.00</span><span>Receipt · Tx</span></div>
+      <div class="tr"><span>Dec 21</span><span>Toys for Tots, online donation</span><span class="num">$940.00</span><span>Receipt · Tx</span></div>
+    </div>
+    <p style="margin-top:14px"><span class="tag">Example data until launch</span></p>
+
+    <div class="prom">
+      <div class="card" data-r><h3>100% of creator fees</h3><p>Not a share, not "after costs". Everything the coin earns in creator fees is donated.</p></div>
+      <div class="card" data-r style="--d:.08s"><h3>One wallet, in public</h3><p>Fees collect in a single address you can watch. No side wallets.</p></div>
+      <div class="card" data-r style="--d:.16s"><h3>A receipt every time</h3><p>Each donation is posted with its transfer and the charity's own receipt.</p></div>
+      <div class="card" data-r style="--d:.24s"><h3>Straight to the charity</h3><p>Donations go through toysfortots.org. We never hold toys or pick who gets them.</p></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <a class="next" href="#/faq" data-r><div><small>Next</small><strong>Questions, and how to help</strong></div><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  </div></section>
+</div>
+
+<!-- FAQ -->
+<div class="page" data-page="faq">
+  <section><div class="wrap">
+    <div class="eyebrow" data-r>FAQ</div>
+    <h1 data-r style="font-size:clamp(40px,7vw,84px);max-width:12ch">Fair questions.</h1>
+    <div class="faq" data-r>
+      <div class="q"><button aria-expanded="false">Is Toybox an official Toys for Tots project?</button><div class="a"><div><p>No. Toybox is an independent community fundraiser. It donates its creator fees to Toys for Tots, but it is not run, sponsored or endorsed by the Marine Toys for Tots Foundation or the U.S. Marine Corps.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Where exactly does the money go?</button><div class="a"><div><p>Creator fees collect in the public toy fund wallet. That wallet is converted to dollars and donated at toysfortots.org. The dev keeps none of the creator fees.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">How do I know the donations are real?</button><div class="a"><div><p>Every donation on the <a href="#/receipts">Receipts</a> page shows the on-chain transfer out of the toy fund wallet and the receipt issued by the charity. If a transfer has no receipt, call it out.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Is buying $TOYBOX a donation?</button><div class="a"><div><p>No. Buying the coin is not a charitable gift and is not tax-deductible. Memecoins are risky and can go to zero. Only spend what you can afford to lose. If you just want to give, <a href="https://www.toysfortots.org" target="_blank" rel="noopener">donate to Toys for Tots directly</a>.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">What happens after Christmas?</button><div class="a"><div><p>The fees keep going to the toy fund for as long as the coin trades, and donations keep getting posted.</p></div></div></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="eyebrow" data-r>Help out</div>
+    <h2 data-r>Three ways to put a toy in the box.</h2>
+    <div class="join">
+      <div class="card" data-r><h3>Trade it</h3><p>Every trade adds to the toy fund. The coin address is posted here at launch.</p><span class="btn s" aria-disabled="true">Live at launch</span></div>
+      <div class="card" data-r style="--d:.1s"><h3>Check it</h3><p>Read the receipts and hold us to them. That's what keeps this honest.</p><a class="btn s" href="#/receipts">Open receipts</a></div>
+      <div class="card" data-r style="--d:.2s"><h3>Give directly</h3><p>Skip the coin and donate to Toys for Tots yourself. It all ends up in the same place.</p><a class="btn p" href="https://www.toysfortots.org" target="_blank" rel="noopener">Donate directly</a></div>
+    </div>
+  </div></section>
+</div>
+</main>
+
+<footer><div class="wrap">
+  <div class="word" aria-hidden="true">Toybox</div>
+  <p class="fine">Toybox is an independent community fundraiser and is not affiliated with, sponsored by or endorsed by the Marine Toys for Tots Foundation or the U.S. Marine Corps. Toys for Tots® is a registered trademark of the Marine Toys for Tots Foundation. $TOYBOX is a memecoin with no promise of value; buying it is not a charitable donation and is not tax-deductible. To give directly, visit <a href="https://www.toysfortots.org" target="_blank" rel="noopener">toysfortots.org</a>.</p>
+</div></footer>
+
+<script>
+(function(){
+"use strict";
+var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+var reduce=window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+var fmt=function(n){return Math.round(n).toLocaleString("en-US")};
+
+/* ---------- intro ---------- */
+var intro=$("#intro"),seen=false;
+try{seen=sessionStorage.getItem("tb-intro")==="1"}catch(e){}
+function endIntro(){intro.classList.add("done");document.body.classList.add("ready");try{sessionStorage.setItem("tb-intro","1")}catch(e){}}
+if(reduce||seen){intro.style.display="none";document.body.classList.add("ready")}
+else{
+  setTimeout(function(){intro.classList.add("go")},950);
+  setTimeout(function(){intro.classList.add("open")},1500);
+  setTimeout(endIntro,2350);
+  $("#skip").addEventListener("click",endIntro);
+}
+
+/* ---------- router ---------- */
+var pages=$$(".page"),wipe=$("#wipe"),cur=null;
+function route(){var h=(location.hash||"#/").replace(/^#\/?/,"");return $('.page[data-page="'+h+'"]')?h:"home"}
+function show(name){
+  pages.forEach(function(p){p.classList.toggle("on",p.dataset.page===name)});
+  $$("nav a").forEach(function(a){var on=a.dataset.nav===name;a.classList.toggle("on",on);if(on){a.setAttribute("aria-current","page");a.scrollIntoView({block:"nearest",inline:"center"})}else a.removeAttribute("aria-current")});
+  window.scrollTo(0,0);cur=name;observe();onScroll();
+  if(name==="impact")fillWall();
+}
+function go(){
+  var name=route();if(name===cur)return;
+  if(cur===null||reduce){show(name);return}
+  wipe.classList.remove("a");void wipe.offsetWidth;wipe.classList.add("a");
+  setTimeout(function(){show(name)},380);
+}
+window.addEventListener("hashchange",go);
+
+/* ---------- reveal ---------- */
+var io="IntersectionObserver" in window?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);if(e.target.querySelector)$$("[data-count]",e.target).concat(e.target.matches("[data-count]")?[e.target]:[]).forEach(count)}})},{threshold:.14}):null;
+function observe(){$$(".page.on [data-r]").forEach(function(el){if(!io){el.classList.add("in");return}if(!el.classList.contains("in"))io.observe(el)})}
+function count(el){
+  if(el._c)return;el._c=1;var to=+el.dataset.count,pre=el.dataset.pre||"",t0=performance.now();
+  if(reduce){el.textContent=pre+fmt(to);return}
+  (function f(t){var p=Math.min(1,(t-t0)/1400);p=1-Math.pow(1-p,3);el.textContent=pre+fmt(to*p);if(p<1)requestAnimationFrame(f)})(t0);
+}
+
+/* ---------- scroll: sky, glow, bar, track ---------- */
+var stops=[[[7,11,29],[15,26,58]],[[8,27,25],[15,52,44]],[[38,9,18],[82,20,32]],[[40,22,8],[102,58,20]]];
+var root=document.documentElement,glow=$("#glow"),bar=$("#bar"),track=$("#track"),fill=$("#fill"),sled=$("#sled"),scrollP=0;
+function mix(a,b,t){return "rgb("+a.map(function(v,i){return Math.round(v+(b[i]-v)*t)}).join(",")+")"}
+function onScroll(){
+  var max=Math.max(1,document.documentElement.scrollHeight-innerHeight),p=Math.min(1,Math.max(0,scrollY/max));scrollP=p;
+  var s=p*(stops.length-1),i=Math.min(stops.length-2,Math.floor(s)),t=s-i;
+  root.style.setProperty("--sky-a",mix(stops[i][0],stops[i+1][0],t));
+  root.style.setProperty("--sky-b",mix(stops[i][1],stops[i+1][1],t));
+  bar.style.transform="scaleX("+p+")";
+  glow.style.transform="translate("+(Math.sin(p*3.1)*18)+"vw,"+(-30+p*90)+"vh) scale("+(1+p*.4)+")";
+  if(cur==="how"&&track){
+    var r=track.getBoundingClientRect(),q=Math.min(1,Math.max(0,(innerHeight*.5-r.top)/r.height)),h=q*r.height;
+    fill.style.height=h+"px";sled.style.transform="translateY("+Math.max(0,Math.min(r.height-38,h-19))+"px) rotate("+(q*360)+"deg)";
+  }
+}
+var tick=false;addEventListener("scroll",function(){if(!tick){tick=true;requestAnimationFrame(function(){onScroll();tick=false})}},{passive:true});
+addEventListener("resize",onScroll);
+
+/* ---------- snow ---------- */
+(function(){
+  var c=$("#snow"),x=c.getContext("2d"),W,H,d=Math.min(2,devicePixelRatio||1),fl=[],lastY=0;
+  function size(){W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+  size();addEventListener("resize",size);
+  var n=innerWidth<700?38:80;
+  for(var i=0;i<n;i++)fl.push({x:Math.random(),y:Math.random(),r:.6+Math.random()*2.2,s:.15+Math.random()*.5,w:Math.random()*6.28});
+  if(reduce){draw(0);return}
+  function draw(dy){
+    x.clearRect(0,0,W,H);
+    for(var i=0;i<fl.length;i++){var f=fl[i];f.w+=.008;f.y+=(f.s*.0016)+dy*f.r*.00022;f.x+=Math.sin(f.w)*.0004;
+      if(f.y>1.03)f.y=-.03;if(f.y<-.03)f.y=1.03;if(f.x>1.03)f.x=-.03;if(f.x<-.03)f.x=1.03;
+      x.globalAlpha=.25+f.r*.22;x.fillStyle=scrollP>.6?"#ffe7b0":"#ffffff";x.beginPath();x.arc(f.x*W,f.y*H,f.r,0,6.28);x.fill()}
+  }
+  (function loop(){var dy=lastY-scrollY;lastY=scrollY;if(!document.hidden)draw(dy);requestAnimationFrame(loop)})();
+})();
+
+/* ---------- hero toy box ---------- */
+(function(){
+  var c=$("#box");if(!c)return;var x=c.getContext("2d"),d=Math.min(2,devicePixelRatio||1),W=0,H=0,toys=[],boxes=0,ship=0,shipping=false;
+  var cols=["#e5383b","#ffcf5c","#3fd0c0","#6f9bff","#fbf3e4","#ff8fb1"],types=["ball","block","star","bear","ring"];
+  var hT=$("#hToys"),hB=$("#hBoxes"),feed=$("#feed"),CAP=34;
+  function size(){var r=c.getBoundingClientRect();W=r.width;H=r.height;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+  size();addEventListener("resize",size);
+  function geo(){var bw=W*.76,bh=H*.52;return {l:(W-bw)/2,r:(W+bw)/2,t:H-bh-H*.07,b:H-H*.07,w:bw,h:bh}}
+  function drop(px){
+    if(shipping)return;var g=geo(),r=W*(.05+Math.random()*.028);
+    toys.push({x:px!=null?Math.min(g.r-r-4,Math.max(g.l+r+4,px)):g.l+r+6+Math.random()*(g.w-2*r-12),y:-r-Math.random()*40,vx:(Math.random()-.5)*2,vy:1,r:r,a:Math.random()*6.28,va:(Math.random()-.5)*.12,c:cols[Math.random()*cols.length|0],t:types[Math.random()*types.length|0],k:"ABC123"[Math.random()*6|0]});
+    hT.textContent=toys.length;
+    if(toys.length===CAP)setTimeout(function(){if(toys.length>=CAP)shipping=true},1100);
+  }
+  function step(){
+    var g=geo(),i,j,k,a,b;
+    for(i=0;i<toys.length;i++){a=toys[i];a.vy+=.42;a.vx*=.992;a.x+=a.vx;a.y+=a.vy;a.a+=a.va;}
+    for(k=0;k<4;k++){
+      for(i=0;i<toys.length;i++){a=toys[i];
+        if(a.x-a.r<g.l+6){a.x=g.l+6+a.r;a.vx=Math.abs(a.vx)*.35}
+        if(a.x+a.r>g.r-6){a.x=g.r-6-a.r;a.vx=-Math.abs(a.vx)*.35}
+        if(a.y+a.r>g.b-8){a.y=g.b-8-a.r;a.vy=-Math.abs(a.vy)*.22;a.vx*=.8;a.va*=.7;if(Math.abs(a.vy)<.9)a.vy=0}
+        for(j=i+1;j<toys.length;j++){b=toys[j];var dx=b.x-a.x,dy=b.y-a.y,m=a.r+b.r,q=dx*dx+dy*dy;
+          if(q<m*m&&q>0){var dist=Math.sqrt(q),o=(m-dist)/2,nx=dx/dist,ny=dy/dist;a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o;
+            var rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rv<0){var im=-rv*.6;a.vx-=nx*im;a.vy-=ny*im;b.vx+=nx*im;b.vy+=ny*im;a.va*=.9;b.va*=.9}}}}
+    }
+    if(shipping){ship+=(ship<1?1.5:ship*.16);if(ship>W*1.3){toys=[];ship=-W*1.3;shipping=false;boxes++;hB.textContent=boxes;hT.textContent=0}}
+    else if(ship<0){ship*=.86;if(ship>-.6)ship=0}
+  }
+  function rr(px,py,w,h,r){x.beginPath();x.moveTo(px+r,py);x.arcTo(px+w,py,px+w,py+h,r);x.arcTo(px+w,py+h,px,py+h,r);x.arcTo(px,py+h,px,py,r);x.arcTo(px,py,px+w,py,r);x.closePath()}
+  function toy(t){
+    x.save();x.translate(t.x,t.y);x.rotate(t.a);var r=t.r;x.fillStyle=t.c;
+    if(t.t==="ball"){x.beginPath();x.arc(0,0,r,0,6.28);x.fill();x.save();x.clip();x.fillStyle="rgba(255,255,255,.85)";x.fillRect(-r,-r*.22,r*2,r*.44);x.restore();x.fillStyle="rgba(255,255,255,.35)";x.beginPath();x.arc(-r*.35,-r*.4,r*.2,0,6.28);x.fill()}
+    else if(t.t==="block"){var s=r*1.7;rr(-s/2,-s/2,s,s,r*.3);x.fill();x.fillStyle="rgba(0,0,0,.16)";rr(-s/2+r*.2,-s/2+r*.2,s-r*.4,s-r*.4,r*.2);x.fill();x.fillStyle="#fff";x.font="600 "+(r*1.05)+"px Gabarito,system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(t.k,0,r*.06)}
+    else if(t.t==="star"){x.beginPath();for(var i=0;i<10;i++){var q=i*Math.PI/5-Math.PI/2,rad=i%2?r*.5:r*1.05;x.lineTo(Math.cos(q)*rad,Math.sin(q)*rad)}x.closePath();x.lineJoin="round";x.lineWidth=r*.22;x.strokeStyle=t.c;x.stroke();x.fill()}
+    else if(t.t==="bear"){x.fillStyle="#c98a4b";x.beginPath();x.arc(-r*.68,-r*.68,r*.36,0,6.28);x.arc(r*.68,-r*.68,r*.36,0,6.28);x.fill();x.beginPath();x.arc(0,0,r,0,6.28);x.fill();x.fillStyle="#f1d3a8";x.beginPath();x.ellipse(0,r*.3,r*.46,r*.36,0,0,6.28);x.fill();x.fillStyle="#2a1a0c";x.beginPath();x.arc(-r*.36,-r*.16,r*.1,0,6.28);x.arc(r*.36,-r*.16,r*.1,0,6.28);x.arc(0,r*.2,r*.12,0,6.28);x.fill()}
+    else{x.beginPath();x.arc(0,0,r,0,6.28);x.arc(0,0,r*.45,0,6.28,true);x.fill("evenodd");x.strokeStyle="rgba(255,255,255,.4)";x.lineWidth=r*.1;x.beginPath();x.arc(0,0,r*.72,3.6,5);x.stroke()}
+    x.restore();
+  }
+  function draw(){
+    var g=geo();x.clearRect(0,0,W,H);
+    x.fillStyle="rgba(0,0,0,.28)";x.beginPath();x.ellipse(W/2+ship,g.b+H*.012,g.w*.56,H*.03,0,0,6.28);x.fill();
+    x.save();x.translate(ship,0);
+    x.fillStyle="#b8862c";rr(g.l,g.t,g.w,g.h,16);x.fill();
+    x.fillStyle="rgba(0,0,0,.22)";rr(g.l+8,g.t+8,g.w-16,g.h-8,10);x.fill();
+    for(var i=0;i<toys.length;i++)toy(toys[i]);
+    var ft=g.t+g.h*.68;
+    x.fillStyle="#ffcf5c";rr(g.l,ft,g.w,g.b-ft,16);x.fill();
+    x.fillStyle="#ffe19a";rr(g.l-8,ft-6,g.w+16,20,8);x.fill();
+    x.fillStyle="#e5383b";x.fillRect(W/2-g.w*.055,ft-6,g.w*.11,g.b-ft+6);
+    x.fillStyle="#1b1305";x.font="600 "+(W*.05)+"px Gabarito,system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";
+    x.fillText("TOY",W/2-g.w*.26,ft+10+(g.b-ft-10)*.56);x.fillText("BOX",W/2+g.w*.26,ft+10+(g.b-ft-10)*.56);
+    x.restore();
+  }
+  var tapPt=function(e){var r=c.getBoundingClientRect();drop(e.clientX-r.left);e.preventDefault()};
+  c.addEventListener("pointerdown",tapPt);
+  c.tabIndex=0;c.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){drop();e.preventDefault()}});
+  if(reduce){for(var i=0;i<14;i++)drop();for(var s=0;s<400;s++)step();draw();return}
+  var buys=[.4,1.2,.15,2.5,.8,.06,3.1,.5],bi=0,last=0;
+  function auto(t){
+    if(t-last>1500&&!shipping&&ship===0){last=t;var b=buys[bi++%buys.length];drop();
+      if(bi>2)feed.innerHTML="Example · "+b+" SOL "+(bi%3?"buy":"sell")+" → <i>fee to the toy fund</i>"}
+  }
+  var vis=true;if("IntersectionObserver" in window)new IntersectionObserver(function(e){vis=e[0].isIntersecting}).observe(c);
+  (function loop(t){if(vis&&cur==="home"&&!document.hidden){if(!W)size();auto(t||0);step();draw()}requestAnimationFrame(loop)})();
+})();
+
+/* ---------- calculator ---------- */
+(function(){
+  var v=$("#cVol"),f=$("#cFee"),t=$("#cToy");if(!v)return;
+  function calc(){
+    var raw=Math.pow(10,4+(+v.value/100)*2.7),vol=raw<1e5?Math.round(raw/5e3)*5e3:raw<1e6?Math.round(raw/25e3)*25e3:Math.round(raw/25e4)*25e4;
+    var fee=+f.value/100,toy=+t.value,usd=vol*fee/100,toys=usd/toy;
+    $("#vVol").textContent="$"+fmt(vol);$("#vFee").textContent=fee.toFixed(2)+"%";$("#vToy").textContent="$"+toy;
+    $("#oToys").textContent=fmt(Math.floor(toys));$("#oUsd").textContent="$"+fmt(usd);$("#oMonth").textContent=fmt(Math.floor(toys)*30);
+  }
+  [v,f,t].forEach(function(el){el.addEventListener("input",calc)});calc();
+})();
+
+/* ---------- wall ---------- */
+var wallDone=false;
+function fillWall(){
+  var w=$("#wall");if(wallDone||!w)return;wallDone=true;
+  var n=innerWidth<700?84:168,cols=["#e5383b","#ffcf5c","#3fd0c0","#6f9bff","#fbf3e4"],h="";
+  for(var i=0;i<n;i++)h+="<i></i>";w.innerHTML=h;
+  var cells=$$("i",w),filled=Math.round(n*.62);
+  function run(){cells.slice(0,filled).forEach(function(c,i){setTimeout(function(){c.style.background=cols[(i*7+3)%cols.length];c.classList.add("f")},reduce?0:i*22)})}
+  if(!io){run();return}
+  new IntersectionObserver(function(e,o){if(e[0].isIntersecting){run();o.disconnect()}},{threshold:.2}).observe(w);
+}
+
+/* ---------- faq + copy ---------- */
+$$(".q button").forEach(function(b){b.addEventListener("click",function(){var q=b.parentNode,o=q.classList.toggle("open");b.setAttribute("aria-expanded",o)})});
+var cp=$("#copy");cp.addEventListener("click",function(){
+  var a=$("#addr").textContent;
+  if(/launch/i.test(a)){cp.textContent="Posted at launch";setTimeout(function(){cp.textContent="Copy address"},1600);return}
+  (navigator.clipboard?navigator.clipboard.writeText(a):Promise.reject()).then(function(){cp.textContent="Address copied"},function(){cp.textContent="Press and hold to copy"});
+  setTimeout(function(){cp.textContent="Copy address"},1600);
+});
+
+go();
+})();
+</script>
+</body>
+</html>

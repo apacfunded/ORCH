@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ada.fun — launch and trade coins</title>
-<meta name="description" content="ada.fun: describe a coin in one sentence, get it drafted, launch it on pump.fun and trade it here.">
+<meta name="description" content="ada.fun: describe a coin in one sentence, get a draft, launch it on pump.fun and trade it here.">
 <meta name="theme-color" content="#0d0b06">
 <link rel="icon" type="image/png" href="pfp.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -191,12 +191,12 @@ footer p{max-width:60em}
     <div>
       <p class="tag" style="color:var(--acc)">The launchpad built around GPT-Ada</p>
       <h1>One sentence in. <em>A coin out.</em></h1>
-      <p class="l">Say what the coin is. AI drafts the name, ticker, story and mark. You launch it on pump.fun and trade it right here.</p>
+      <p class="l">Say what the coin is. ada.fun drafts the name, ticker, story and mark. You launch it on pump.fun and trade it right here.</p>
       <form class="composer" id="composer">
         <input id="idea" autocomplete="off" maxlength="140" aria-label="Describe your coin" placeholder="a robot that designs its own chips">
         <button class="btn" type="submit" id="draftBtn">Draft it</button>
       </form>
-      <p class="note">GPT-Ada is invite-only through OpenAI's Voyager program today. Drafts run on the best model ada.fun can reach until access opens.</p>
+      <p class="note">GPT-Ada is invite-only through OpenAI's Voyager program today, so it is not drafting here yet. Until access opens, drafts come from ada.fun's built-in drafter.</p>
     </div>
     <div class="stage" aria-hidden="true"><div class="chip" id="chip"></div></div>
   </div>
@@ -246,7 +246,7 @@ footer p{max-width:60em}
   <div class="create">
     <form class="panel form" id="createForm" novalidate>
       <div class="f">
-        <label for="cIdea">Describe it and let AI fill the rest</label>
+        <label for="cIdea">Describe it and let ada.fun fill the rest</label>
         <div class="composer" style="margin:0;max-width:none;background:var(--bg)">
           <input id="cIdea" autocomplete="off" maxlength="140" placeholder="grandma's robot arm">
           <button class="btn ghost" type="button" id="cDraft">Draft it</button>
@@ -498,7 +498,7 @@ async function draft(idea, btn) {
   $('#cIdea').value = idea; $('#cName').value = (out && out.name) || ''; $('#cTick').value = ((out && out.symbol) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   $('#cDesc').value = ((out && out.description) || idea).replace(/\s*Its agent runs on Anthropad\.?/i, '').trim();
   markSeed = idea + Date.now(); renderPrev(); location.hash = 'create';
-  const m = $('#cMsg'); m.className = 'formmsg'; m.textContent = out ? 'Drafted from your idea. Change anything, then launch.' : 'The drafter is not reachable right now. Fill in the name and ticker yourself.';
+  const m = $('#cMsg'); m.className = 'formmsg'; m.textContent = out ? (out.source === 'fallback' ? 'Quick draft from your words. Change anything, then launch.' : 'Drafted from your idea. Change anything, then launch.') : 'The drafter is not reachable right now. Fill in the name and ticker yourself.';
 }
 $('#composer').onsubmit = e => { e.preventDefault(); draft($('#idea').value || $('#idea').placeholder, $('#draftBtn')); };
 $('#cDraft').onclick = () => draft($('#cIdea').value || $('#cIdea').placeholder, $('#cDraft'));

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Toybox — every trade puts a toy in the box</title>
-<meta name="description" content="Toybox is a memecoin that sends 100% of its creator fees to Toys for Tots, so children in need get a gift at Christmas. Every donation is posted with a receipt.">
+<meta name="description" content="Toybox is a memecoin where all creator fees go to Toys for Tots, so children in need get a gift at Christmas. Every donation is posted with a receipt.">
 <meta property="og:title" content="Toybox — every trade puts a toy in the box">
-<meta property="og:description" content="100% of creator fees go to Toys for Tots. Every donation is posted with a receipt.">
+<meta property="og:description" content="All creator fees go to Toys for Tots. Every donation is posted with a receipt.">
 <meta property="og:image" content="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_045148_9ef9ce3b-e7ae-4a69-8049-3585187f2b99.9b651612863587741da39efd033d0c38f2b0a09263bf103ae6fecab9c57826d5.png">
 <meta name="theme-color" content="#f4f1ea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d42b2b'/%3E%3Crect x='15' y='29' width='34' height='22' rx='3' fill='%23fff'/%3E%3Crect x='12' y='21' width='40' height='10' rx='3' fill='%23fff'/%3E%3Crect x='29' y='21' width='6' height='30' fill='%23f2c14e'/%3E%3Cpath d='M32 21c-8-11-17-3-7 0zm0 0c8-11 17-3 7 0z' fill='%23f2c14e'/%3E%3C/svg%3E">
@@ -87,6 +87,17 @@ body.ready .chip{opacity:1;translate:0 0}
 .chip img{width:40px;height:40px;border-radius:10px;object-fit:cover;background:#ebe6da}
 .chip small{display:block;font-family:var(--mono);font-size:12px;color:var(--muted);font-weight:400}
 .chip.a{left:-7%;top:14%;transition-delay:.7s}.chip.b{right:-5%;top:46%;transition-delay:.85s}.chip.c{left:4%;bottom:7%;transition-delay:1s}
+.tft{display:grid;grid-template-columns:1fr 1fr auto;gap:clamp(16px,3vw,40px);align-items:center;background:var(--ink);color:var(--bg);border-radius:28px;padding:clamp(22px,3.4vw,40px);margin-top:8px;transition:transform .35s var(--ease),opacity .8s var(--ease)}
+.tft:hover{transform:translateY(-4px)}
+.tft-n b{display:block;font-size:clamp(36px,5.4vw,68px);font-weight:600;letter-spacing:-.04em;line-height:1}
+.tft-n span{display:block;margin-top:8px;font-size:14.5px;opacity:.72;max-width:30ch}
+.tft-go{display:flex;align-items:center;gap:12px;font-weight:600;font-size:16px;white-space:nowrap}
+.tft-go .ar{width:52px;height:52px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:22px}
+@media(max-width:900px){.tft{grid-template-columns:1fr}.tft-go{justify-content:space-between;border-top:1px solid rgba(255,255,255,.16);padding-top:16px}}
+.mq{overflow:hidden;white-space:nowrap;border-top:1px solid var(--line);padding:18px 0;font-weight:600;font-size:clamp(22px,3.4vw,40px);letter-spacing:-.03em}
+.mq div{display:inline-block;animation:mq 26s linear infinite}
+.mq span{margin:0 18px}
+@keyframes mq{to{transform:translateX(-50%)}}
 .strip{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid var(--line)}
 .strip div{padding:26px clamp(14px,3vw,34px);border-left:1px solid var(--line)}
 .strip div:first-child{border-left:0;padding-left:0}
@@ -233,12 +244,6 @@ footer{border-top:1px solid var(--line);padding:44px 0 110px}
 <body>
 <canvas id="bg"></canvas><div class="grain"></div><div class="bar" id="bar"></div>
 
-<div id="intro" aria-hidden="true">
-  <span class="cnt" id="cnt">000</span>
-  <button id="skip">Skip intro</button>
-  <div class="gbox"><div class="bx"></div><div class="rv"></div><div class="lid"></div><div class="bow"></div></div>
-  <p>Something for every kid.</p>
-</div>
 <div id="wipe"></div>
 
 <header id="hdr">
@@ -261,24 +266,31 @@ footer{border-top:1px solid var(--line);padding:44px 0 110px}
 <div class="page" data-page="home">
   <div class="wrap hero">
     <div>
-      <span class="kick"><span class="dot"></span>Fundraising for Toys for Tots</span>
+      <span class="kick"><span class="dot"></span>All creator fees go to Toys for Tots</span>
       <h1><span class="w"><i style="--d:.05s">Every</i></span> <span class="w"><i style="--d:.12s">trade</i></span> <span class="w"><i style="--d:.19s">puts</i></span> <span class="w"><i style="--d:.26s">a</i></span> <span class="w"><i class="red" style="--d:.33s">toy</i></span> <span class="w"><i style="--d:.4s">in</i></span> <span class="w"><i style="--d:.47s">the</i></span> <span class="w"><i style="--d:.54s">box.</i></span></h1>
-      <p class="lead">$TOYBOX sends 100% of its creator fees to Toys for Tots, so kids in need have something to open on Christmas morning. Every donation is posted with a receipt.</p>
+      <p class="lead">All creator fees go to Toys for Tots, so kids in need have something to open on Christmas morning. Every donation is posted with a receipt.</p>
       <div class="row">
         <a class="btn btn-red" href="#/gifts">See the gifts</a>
-        <a class="btn btn-line" href="#/how">How it works</a>
+        <a class="btn btn-line" href="https://www.toysfortots.org" target="_blank" rel="noopener">Visit Toys for Tots ↗</a>
       </div>
     </div>
     <div class="shot">
       <div class="ph"><img id="heroImg" src="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_045148_9ef9ce3b-e7ae-4a69-8049-3585187f2b99.9b651612863587741da39efd033d0c38f2b0a09263bf103ae6fecab9c57826d5.png" alt="An open gift box overflowing with new toys"></div>
       <div class="chip a" data-px="-.06"><img src="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_045150_124f0bce-b31c-471d-a8e2-22af8285fe5d.b32a55a7e16f1d12d1932b42062aa5932435bc36b868c5bd5db53c6ba219f23f.png" alt=""><span>Teddy bear<small>$12</small></span></div>
       <div class="chip b" data-px=".09"><img src="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_045147_ea5ff0a9-a05d-4b98-ba84-06a85d812870.ec0cb35e5ede279a357fc80ac00d1b7f025103952fce83731a0a0e73cb4cafe6.png" alt=""><span>First bike<small>$89</small></span></div>
-      <div class="chip c" data-px="-.04"><img src="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_045149_0b0f5012-a61a-443e-a576-d4d4cfee5a39.9f037332140cabcdcdc1621055b4b48e036d61a5aca365c46f1f04c21e85c711.png" alt=""><span>Toy train<small>$24</small></span></div>
+      <div class="chip c" data-px="-.04"><img src="https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_050238_936c0fd3-c3c4-4f3a-b494-20f2d4ac2c06.0b5fad3e31c0ac2173f41272a46627a3780a1bbe821af6477506d5e52a912c99.png" alt=""><span>Ride-on car<small>$249</small></span></div>
     </div>
   </div>
 
+  <div class="wrap"><a class="tft" href="https://www.toysfortots.org" target="_blank" rel="noopener" data-r>
+    <div class="tft-n"><b data-count="24000000">0</b><span>toys given out by Toys for Tots in 2025, a record year</span></div>
+    <div class="tft-n"><b data-count="732000000">0</b><span>toys, books and gifts since 1947</span></div>
+    <div class="tft-go"><span>toysfortots.org</span><span class="ar">↗</span></div>
+  </a>
+  <p class="note" style="margin-top:10px">Figures from the Toys for Tots 2025 annual report and toysfortots.org.</p></div>
+  <div class="mq" aria-hidden="true"><div><span>All creator fees go to Toys for Tots</span><span class="red">✦</span><span>All creator fees go to Toys for Tots</span><span class="red">✦</span><span>All creator fees go to Toys for Tots</span><span class="red">✦</span><span>All creator fees go to Toys for Tots</span><span class="red">✦</span></div></div>
   <div class="wrap"><div class="strip" data-r>
-    <div><b>100%</b><span>of creator fees donated</span></div>
+    <div><b>100%</b><span>of creator fees go to Toys for Tots</span></div>
     <div><b class="mono" data-count="1284">0</b><span>toys funded <em class="tag">example</em></span></div>
     <div><b>0%</b><span>kept by the dev</span></div>
   </div></div>
@@ -319,7 +331,7 @@ footer{border-top:1px solid var(--line);padding:44px 0 110px}
     <p class="lead" data-r style="--d:.08s">Tap gifts to put them in the box. We'll show how much trading it takes to pay for it.</p>
     <div class="sec-h" style="margin-top:34px;margin-bottom:20px">
       <div class="filters" id="filters" data-r>
-        <button class="on" data-f="all">All</button><button data-f="0-3">Ages 0–3</button><button data-f="4-8">Ages 4–8</button><button data-f="9-12">Ages 9–12</button>
+        <button class="on" data-f="all">All</button><button data-f="0-3">Ages 0–3</button><button data-f="4-8">Ages 4–8</button><button data-f="9-12">Ages 9–12</button><button data-f="big">Big gifts</button>
       </div>
       <span class="tag" data-r>Example gifts and prices</span>
     </div>
@@ -403,7 +415,7 @@ footer{border-top:1px solid var(--line);padding:44px 0 110px}
     <h1 data-r style="margin-top:0;font-size:clamp(42px,7vw,92px)">Fair questions.</h1>
     <div class="faq" data-r>
       <div class="q"><button aria-expanded="false">How is Toybox connected to Toys for Tots?</button><div class="a"><div><p>Toybox is authorized by Toys for Tots to raise money for them. The coin is run independently by its dev, and all of its creator fees are donated to them. Toys for Tots does not run the coin.</p></div></div></div>
-      <div class="q"><button aria-expanded="false">Where exactly does the money go?</button><div class="a"><div><p>Creator fees collect in the public toy fund wallet. That wallet is converted to dollars and donated to Toys for Tots. The dev keeps none of the creator fees.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Where exactly does the money go?</button><div class="a"><div><p>All creator fees go to Toys for Tots. They collect in the public toy fund wallet. That wallet is converted to dollars and donated to Toys for Tots. The dev keeps none of the creator fees.</p></div></div></div>
       <div class="q"><button aria-expanded="false">How do I know the donations are real?</button><div class="a"><div><p>Every donation on the <a href="#/receipts">Receipts</a> page shows the transfer out of the toy fund wallet and the receipt from the charity. If a transfer has no receipt, call it out.</p></div></div></div>
       <div class="q"><button aria-expanded="false">Is buying $TOYBOX a donation?</button><div class="a"><div><p>No. Buying the coin is not a charitable gift and is not tax-deductible. Memecoins are risky and can go to zero, so only spend what you can afford to lose. If you just want to give, <a href="https://www.toysfortots.org" target="_blank" rel="noopener">donate to Toys for Tots directly</a>.</p></div></div></div>
       <div class="q"><button aria-expanded="false">Are the gifts on this site the exact toys?</button><div class="a"><div><p>No. They are examples of what a donation pays for. Toys for Tots chooses, buys and gives out the toys through its local campaigns.</p></div></div></div>
@@ -439,6 +451,12 @@ var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){retu
 var reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
 var fmt=function(n){return Math.round(n).toLocaleString("en-US")};
 var GIFTS=[
+ {id:"ride",n:"Ride-on car",p:249,age:"4-8",img:"https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_050238_936c0fd3-c3c4-4f3a-b494-20f2d4ac2c06.0b5fad3e31c0ac2173f41272a46627a3780a1bbe821af6477506d5e52a912c99.png"},
+ {id:"console",n:"Handheld console",p:199,age:"9-12",img:"https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_050237_7e3dd213-bb79-4b50-93c9-58a22b6e4cf2.6fee2b2b1f7020cccf634e166bc4b56ed623bb7da86f4ed2f9c573077c0bf986.png"},
+ {id:"scooter",n:"Electric scooter",p:189,age:"9-12",img:"https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_050238_9a724868-88bc-4f49-bc04-2dd5cca4f323.42030d7097ee0e5ff88f4abb85fe689ccdde6275a081e09f9ddb73c0fab661ab.png"},
+ {id:"tablet",n:"Learning tablet",p:129,age:"4-8",img:"https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_050239_c1a5d464-150e-4586-b5bb-fd3da806a159.0235abf484f7cf8f6e1ad959c3a78c71b0683cc750ec542583c3e5fc20c46045.png"},
+ {id:"house",n:"Dollhouse",p:119,age:"4-8",img:"https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_050239_1fc01693-2612-432a-9662-ae5d938b9ea3.f1c1046553f740de6fa05b09ba50e25efcb2fb16f8d389458fd4786b66047efd.png"},
+ {id:"keys",n:"Keyboard piano",p:99,age:"9-12",img:"https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_050238_75addec6-745f-447b-a3c9-f86d25c33847.1e1a0f6111f3bf0456496ce3a59552725e3552ecb1da320dbc4e029953fd0bc8.png"},
  {id:"bear",n:"Teddy bear",p:12,age:"0-3",img:"https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_045150_124f0bce-b31c-471d-a8e2-22af8285fe5d.b32a55a7e16f1d12d1932b42062aa5932435bc36b868c5bd5db53c6ba219f23f.png"},
  {id:"blocks",n:"Wooden blocks",p:15,age:"0-3",img:"https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_045148_82172e5c-aac9-45d2-87f7-afe3d891db54.aa6bf0e80fe5d9c99d6bde5dbdf32007bdd9715749af5a2bcdd7e59bc5fe8cf5.png"},
  {id:"bike",n:"First bike",p:89,age:"4-8",img:"https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_045147_ea5ff0a9-a05d-4b98-ba84-06a85d812870.ec0cb35e5ede279a357fc80ac00d1b7f025103952fce83731a0a0e73cb4cafe6.png"},
@@ -451,20 +469,13 @@ var GIFTS=[
 ];
 var AGE={"0-3":"Ages 0–3","4-8":"Ages 4–8","9-12":"Ages 9–12"},FEE=.003,box={};
 
-var intro=$("#intro"),seen=false;try{seen=sessionStorage.getItem("tb2")==="1"}catch(e){}
-function endIntro(){intro.classList.add("done");document.body.classList.add("ready");try{sessionStorage.setItem("tb2","1")}catch(e){}}
-if(reduce||seen){intro.style.display="none";document.body.classList.add("ready")}
-else{
-  var c0=performance.now(),cnt=$("#cnt");(function f(t){var p=Math.min(1,Math.max(0,(t-c0)/1500));cnt.textContent=("00"+Math.round(p*100)).slice(-3);if(p<1)requestAnimationFrame(f)})(c0);
-  setTimeout(function(){intro.classList.add("go")},900);
-  setTimeout(function(){intro.classList.add("open")},1400);
-  setTimeout(endIntro,1950);
-  $("#skip").addEventListener("click",endIntro);
-}
+document.body.classList.add("ready");
 
-function card(g,i){return '<button class="gift'+(box[g.id]?" sel":"")+'" data-id="'+g.id+'" data-r style="--d:'+(i%3*.07)+'s" aria-pressed="'+(!!box[g.id])+'"><span class="im"><img src="'+g.img+'" alt="'+g.n+'" loading="lazy"></span><span class="add" aria-hidden="true">+</span><span class="bd"><span><b>'+g.n+'</b><small>'+AGE[g.age]+'</small></span><span class="pr">$'+g.p+'</span></span></button>'}
-function renderGifts(f){$("#giftGrid").innerHTML=GIFTS.filter(function(g){return f==="all"||g.age===f}).map(card).join("");observe()}
-$("#homeGrid").innerHTML=GIFTS.slice(0,6).map(card).join("");
+function im(u,w){return "https://wsrv.nl/?url="+encodeURIComponent(u.replace(/^https:\/\//,""))+"&w="+w+"&output=webp&q=82"}
+function card(g,i){return '<button class="gift in'+(box[g.id]?" sel":"")+'" data-id="'+g.id+'" aria-pressed="'+(!!box[g.id])+'"><span class="im"><img src="'+im(g.img,640)+'" data-o="'+g.img+'" onerror="this.onerror=null;this.src=this.dataset.o" alt="'+g.n+'" width="640" height="640" decoding="async"></span><span class="add" aria-hidden="true">+</span><span class="bd"><span><b>'+g.n+'</b><small>'+AGE[g.age]+'</small></span><span class="pr">$'+g.p+'</span></span></button>'}
+function renderGifts(f){$("#giftGrid").innerHTML=GIFTS.filter(function(g){return f==="all"||(f==="big"?g.p>=75:g.age===f)}).map(card).join("");observe()}
+$("#homeGrid").innerHTML=["bear","ride","bike","console","train","house"].map(function(id){return GIFTS.filter(function(g){return g.id===id})[0]}).map(card).join("");
+$$(".shot img").forEach(function(el){var o=el.getAttribute("src");el.dataset.o=o;el.onerror=function(){el.onerror=null;el.src=o};el.src=im(o,el.id?1040:160)});
 var tray=$("#tray");
 function updTray(){
   var ids=Object.keys(box),n=ids.length,usd=ids.reduce(function(s,id){return s+GIFTS.filter(function(g){return g.id===id})[0].p},0);

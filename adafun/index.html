@@ -502,7 +502,7 @@ function renderFeed() {
 }
 function pushFeed(m) {
   if (!m || !B58.test(m.mint || '') || !m.name) return;
-  const c = { mint: m.mint, name: String(m.name).slice(0, 32), symbol: String(m.symbol || '').slice(0, 10), uri: m.uri, creator: m.traderPublicKey, mcSol: Number(m.marketCapSol) || 0, createdAt: Date.now(), feed: true };
+  const c = { mint: m.mint, name: String(m.name).slice(0, 32), symbol: String(m.symbol || '').replace(/^\$+/, '').slice(0, 10), uri: m.uri, creator: m.traderPublicKey, mcSol: Number(m.marketCapSol) || 0, createdAt: Date.now(), feed: true };
   known[c.mint] = known[c.mint] || c; feed.unshift(c); feed.length = Math.min(feed.length, 40); pool.unshift(c); pool.length = Math.min(pool.length, 300); fresh.add(c.mint); dirty = true;
 }
 window.__feed = pushFeed;

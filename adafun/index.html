@@ -112,7 +112,7 @@ button,input,textarea{font:inherit;color:inherit}
 .t1 time{margin-left:auto;font:500 12px var(--mono);color:var(--up);flex:none}
 .t2{display:flex;gap:10px;font:400 12px var(--mono);color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden}
 .t2 b{color:var(--text);font-weight:500}
-.t3{font:400 12px var(--mono);color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t3{display:flex;justify-content:space-between;gap:8px;font:400 12px var(--mono);color:var(--muted);margin-top:3px;white-space:nowrap}
 .qb{flex:none;min-height:40px;min-width:52px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--raise);color:var(--acc);font:600 13px var(--sans);cursor:pointer}
 .qb:hover{border-color:var(--acc)}
 .fu{animation:fu .7s ease}.fd{animation:fd .7s ease}
@@ -483,6 +483,7 @@ function glyphPNG(seed) {
   cells(seed).forEach((o, i) => { if (!o) return; const cx = 96 + (i % 5) * 66, cy = 96 + ((i / 5) | 0) * 66; x.beginPath(); x.roundRect(cx, cy, 56, 56, 8); x.fill(); });
   return c.toDataURL('image/png').split(',')[1];
 }
+const glyphURI = seed => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#0b0c0e"/>${cells(seed).map((o, i) => o ? `<rect x="${17 + (i % 5) * 14}" y="${17 + ((i / 5) | 0) * 14}" width="11" height="11" rx="2" fill="#e6b84a"/>` : '').join('')}</svg>`);
 const pumpImg = m => 'https://images.pump.fun/coin-image/' + m + '?variant=86x86';
 const avatar = c => { const src = safeUrl(c.image) || (/pump$/.test(c.mint) ? pumpImg(c.mint) : ''); return src ? `<img class="av" src="${esc(src)}" alt="" loading="lazy" data-m="${esc(c.mint)}" onerror="__imgFail(this)">` : glyphHTML(c.mint); };
 window.__imgFail = async img => {
@@ -490,7 +491,9 @@ window.__imgFail = async img => {
   const cands = []; if (c && safeUrl(c.image)) cands.push(c.image); if (/pump$/.test(m)) cands.push(pumpImg(m));
   let nx = cands.find(u => !tried.includes(u));
   if (!nx && c && safeUrl(c.uri) && !c.metaTried) { c.metaTried = true; try { const j = await (await fetch(c.uri)).json(); if (safeUrl(j.image) && !tried.includes(j.image)) { nx = c.image = j.image; } } catch (e) {} }
-  if (nx) img.src = nx; else img.outerHTML = glyphHTML(m);
+  if (nx) return void (img.src = nx);
+  const n = +img.dataset.r || 0; img.onerror = null; img.src = glyphURI(m);
+  if (c && c.feed && /pump$/.test(m) && n < 3 && Date.now() - c.createdAt < 120000) { img.dataset.r = n + 1; setTimeout(() => { if (!img.isConnected) return; img.onerror = () => __imgFail(img); img.dataset.t = ''; c.metaTried = false; img.src = pumpImg(m) + '&r=' + (n + 1); }, 3500 * (n + 1)); }
 };
 
 /* ---------- backend + chain helpers ---------- */
@@ -563,7 +566,7 @@ async function enrich(mints) {
   mints = mints.filter(Boolean); if (!mints.length) return;
   try {
     const j = await (await fetch('https://api.dexscreener.com/latest/dex/tokens/' + mints.slice(0, 30).join(','))).json();
-    const best = {}; (j.pairs || []).forEach(p => { const a = p.baseToken && p.baseToken.address; if (!a) return; const b = best[a]; if (!b || ((p.liquidity && p.liquidity.usd) || 0) > ((b.liquidity && b.liquidity.usd) || 0)) best[a] = p; }); Object.assign(dex, best);
+    const best = {}, same = {}, sc = p => ((p.marketCap || p.fdv) ? 1e15 : 0) + ((p.liquidity && p.liquidity.usd) || 0); (j.pairs || []).forEach(p => { const a = p.baseToken && p.baseToken.address; if (!a) return; if (dex[a] && dex[a].pairAddress === p.pairAddress && (p.marketCap || p.fdv)) same[a] = p; const b = best[a]; if (!b || sc(p) > sc(b)) best[a] = p; }); Object.assign(dex, best, same);
   } catch (e) {}
 }
 function card(c, cls) {
@@ -602,8 +605,8 @@ function updT(r) {
 function tEl(col, c) {
   let r = COL[col].get(c.mint); if (r) return r;
   const el = document.createElement('div'); el.className = 'tk2'; el.dataset.mint = c.mint; el.tabIndex = 0; el.setAttribute('role', 'link'); el.setAttribute('aria-label', c.name + ' $' + c.symbol);
-  el.innerHTML = `${avatar(c)}<div class="tb"><div class="t1"><b>${esc(c.name)}</b><span>$${esc(c.symbol)}</span><time></time></div><div class="t2"><span>MC <b></b></span><span>V <b></b></span><span>TX <b></b></span><span></span></div><div class="t3">${c.creator ? 'by ' + esc(short(c.creator)) : esc(short(c.mint))}</div></div><button class="qb" type="button" data-qb="${esc(c.mint)}" aria-label="Quick buy ${esc(c.symbol)}">Buy</button>`;
-  const b = el.querySelectorAll('.t2 b'); r = { el, c, f: { mc: b[0], vol: b[1], tx: b[2], ch: el.querySelector('.t2 span:last-child'), t: el.querySelector('time') } };
+  el.innerHTML = `${avatar(c)}<div class="tb"><div class="t1"><b>${esc(c.name)}</b><span>$${esc(c.symbol)}</span><time></time></div><div class="t2"><span>MC <b></b></span><span>V <b></b></span><span>TX <b></b></span></div><div class="t3"><span>${c.creator ? 'by ' + esc(short(c.creator)) : esc(short(c.mint))}</span><span></span></div></div><button class="qb" type="button" data-qb="${esc(c.mint)}" aria-label="Quick buy ${esc(c.symbol)}">Buy</button>`;
+  const b = el.querySelectorAll('.t2 b'); r = { el, c, f: { mc: b[0], vol: b[1], tx: b[2], ch: el.querySelector('.t3 span:last-child'), t: el.querySelector('time') } };
   COL[col].set(c.mint, r); updT(r); return r;
 }
 function syncCol(col, list, emptyMsg) {
@@ -625,7 +628,7 @@ function subTrades(mint) {
 function pushFeed(m) {
   if (!m || !B58.test(m.mint || '') || !m.name || known[m.mint] && known[m.mint].feed) return;
   const c = { mint: m.mint, name: String(m.name).slice(0, 32), symbol: String(m.symbol || '').replace(/^\$+/, '').slice(0, 10), uri: m.uri, creator: m.traderPublicKey, mcSol: Number(m.marketCapSol) || 0, volSol: Number(m.solAmount) || 0, tx: 1, createdAt: Date.now(), feed: true };
-  known[c.mint] = c; feed.unshift(c); feed.length = Math.min(feed.length, 40); pool.unshift(c); pool.length = Math.min(pool.length, 300); subTrades(c.mint);
+  known[c.mint] = c; feed.unshift(c); feed.length = Math.min(feed.length, 40); pool.unshift(c); pool.length = Math.min(pool.length, 300);
   if (paused) { held.push(c); $('#nNew').textContent = held.length + ' waiting'; } else showNew(c);
 }
 function onTrade(m) {
@@ -657,8 +660,8 @@ let pollN = 0;
 async function pollDex() {
   if (document.hidden || route !== 'board') return; pollN++;
   const ids = [...new Set([...COL.up.keys(), ...COL.mig.keys(), ...TT.keys()])]; if (ids.length) { const off = ((pollN - 1) * 30) % ids.length; await enrich(ids.slice(off, off + 30).concat(off + 30 > ids.length ? ids.slice(0, (off + 30) % ids.length) : []).slice(0, 30)); }
-  if (pollN % 2 === 0) { const old = pool.filter(c => !COL.up.has(c.mint) && Date.now() - c.createdAt > 30000); if (old.length) { const o = (pollN / 2 * 30) % old.length; await enrich(old.slice(o, o + 30).map(c => c.mint)); } }
-  renderCols(); renderTT();
+  { const old = pool.filter(c => !COL.up.has(c.mint) && Date.now() - c.createdAt > 20000); if (old.length) { const o = (pollN * 30) % old.length; await enrich(old.slice(o, o + 30).map(c => c.mint)); } }
+  renderCols(); renderTT(); COL.new.forEach(updT);
 }
 setInterval(pollDex, 4000);
 $$('#cseg button').forEach(b => b.onclick = () => { $$('#cseg button').forEach(z => z.classList.toggle('on', z === b)); $$('.col').forEach(c => c.classList.toggle('on', c.dataset.col === b.dataset.col)); });
@@ -703,8 +706,8 @@ async function loadTrending() {
     const all = a.concat(b, c).filter(x => !seen.has(x.mint) && seen.add(x.mint));
     trend = a.concat(b).filter((x, i, l) => l.findIndex(z => z.mint === x.mint) === i).filter(x => ((dex[x.mint].liquidity && dex[x.mint].liquidity.usd) || 0) > 2000).slice(0, 20);
     all.forEach(x => { x.createdAt = x.createdAt || dex[x.mint].pairCreatedAt; });
-    seedUp = all.filter(x => dex[x.mint].dexId === 'pumpfun');
-    const sm = all.filter(x => /pump$/.test(x.mint) && dex[x.mint].dexId !== 'pumpfun').sort((x, y) => (dex[y.mint].pairCreatedAt || 0) - (dex[x.mint].pairCreatedAt || 0)); sm.forEach(x => x.migrated = true);
+    seedUp = all.filter(x => dex[x.mint].dexId === 'pumpfun' && (dex[x.mint].marketCap || dex[x.mint].fdv || 0) >= 8000);
+    const sm = all.filter(x => /pump$/.test(x.mint) && dex[x.mint].dexId !== 'pumpfun' && Date.now() - (dex[x.mint].pairCreatedAt || 0) < 72 * 36e5).sort((x, y) => (dex[y.mint].pairCreatedAt || 0) - (dex[x.mint].pairCreatedAt || 0)); sm.forEach(x => x.migrated = true);
     migs = migs.concat(sm.filter(x => !migs.some(z => z.mint === x.mint))).slice(0, 25);
     renderTT(); renderCols();
   } catch (e) { if (!TT.size) $('#ttBody').innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:22px">Trending is not reachable right now.</td></tr>'; }

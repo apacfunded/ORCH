@@ -153,7 +153,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:44px}
 .drop-card{display:flex;gap:14px;align-items:center;margin-top:16px}
 .drop-card img{width:84px;height:64px;border-radius:12px;object-fit:cover}
 .clock{font-family:"Geist Mono",monospace;font-size:28px;font-weight:500;margin-top:6px}
-.ca{display:flex;align-items:center;gap:10px;margin-top:24px;padding:10px 10px 10px 18px;border:1px solid var(--line);border-radius:999px;background:var(--surface);max-width:560px}
+.ca{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:24px;padding:10px 10px 10px 18px;border:1px solid var(--line);border-radius:999px;background:var(--surface);max-width:760px}
 .ca code{font-family:"Geist Mono",monospace;font-size:14px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
 
 /* faq */
@@ -357,8 +357,9 @@ footer{padding:60px clamp(16px,4vw,40px) 30px;max-width:1320px;margin:0 auto}
   </div>
   <div class="ca reveal">
     <img src="assets/logo.png" alt="$LUNO" style="width:36px;height:36px;border-radius:50%;margin-left:-10px;border:1px solid var(--line)">
-    <code id="ca">CA drops at launch</code>
+    <code id="ca">GnNnSNAzhzqshESAiSG7msourMSqxzPKiSbEmNboyfCb</code>
     <button class="btn btn-ink" id="copy">Copy</button>
+    <a class="btn btn-line" href="https://pump.fun/coin/GnNnSNAzhzqshESAiSG7msourMSqxzPKiSbEmNboyfCb" target="_blank" rel="noopener">Buy on pump.fun</a>
     <a class="btn btn-line" href="https://x.com/Luno_Store" target="_blank" rel="noopener">Follow on X</a>
   </div>
 </section>
@@ -634,7 +635,7 @@ function tickClock(){ let s = Math.max(0, Math.floor((fri - Date.now())/1000)); 
 tickClock(); setInterval(tickClock, 1000);
 
 /* CA copy */
-$('#copy').onclick = () => { const v = $('#ca').textContent; if (v.includes('launch')) return toast('CA drops at launch. Follow along.'); navigator.clipboard && navigator.clipboard.writeText(v); toast('Copied'); };
+$('#copy').onclick = () => { const v = $('#ca').textContent.trim(); try{ navigator.clipboard.writeText(v); }catch(e){} toast('CA copied'); };
 
 /* FAQ */
 const FAQ = [

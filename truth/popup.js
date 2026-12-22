@@ -2046,7 +2046,7 @@ function drawPnlCard(cv, d, img) {
     font(32, 700); x.fillStyle = '#fff'; x.fillText(v, cx, 572);
     cx += Math.max(x.measureText(v).width, 150) + 56;
   }
-  font(20, 500); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText((d.foot || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })) + '  ·  orch.lol/truth', 64, 632);
+  font(20, 500); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText((d.foot || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })), 64, 632);
 }
 function loadImg(src) { return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
 async function openPnlCard(which) {

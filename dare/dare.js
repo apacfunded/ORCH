@@ -430,7 +430,7 @@ function drawPnlCard(cv, d, img) {
     font(32, 700, '"DM Sans"'); x.fillStyle = '#fff'; x.fillText(v, cx, 572);
     cx += Math.max(x.measureText(v).width, 150) + 56;
   }
-  font(20, 500, '"DM Sans"'); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText(new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '  ·  orch.lol/dare', 64, 632);
+  font(20, 500, '"DM Sans"'); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText(new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), 64, 632);
 }
 async function openPnlCard(d) {
   $('#pnlcard')?.remove();

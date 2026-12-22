@@ -80,6 +80,8 @@ header.solid{background:var(--bg);border-bottom:1px solid var(--line)}
 .pill.ca b{display:block;color:var(--lime);font-size:12px;font-weight:800;line-height:1.1}
 .pill.ca small{display:block;font-size:10px;color:var(--mut);font-weight:600;line-height:1.2;letter-spacing:.02em}
 .pill.ca .i{width:16px;height:16px;color:var(--mut)}
+.pill.buy{background:var(--lime);color:var(--ink);font-weight:700}.pill.buy:hover{background:#ecff7a}
+@media(max-width:760px){.pill.buy{display:none}}
 .pill.x{width:40px;padding:0;justify-content:center}
 .pill .i{width:18px;height:18px}
 
@@ -356,7 +358,7 @@ details.o div{padding:0 14px 14px;display:grid;gap:10px}
   <a class="mlogo" href="#/" aria-label="AiTok home"><img src="pfp.png" alt="" width="32" height="32"></a>
   <div class="tabs" id="tabs"><a href="#/following" data-n="following">Following</a><a href="#/" data-n="fy">For You</a></div>
   <div class="hr">
-   <button class="pill ca" id="ca" aria-label="Copy $AITOK contract address"><span><b>$AITOK</b><small>CA at launch</small></span><svg class="i"><use href="#i-copy"/></svg></button>
+   <button class="pill ca" id="ca" aria-label="Copy $AITOK contract address"><span><b>$AITOK</b><small id="caS">CA at launch</small></span><svg class="i"><use href="#i-copy"/></svg></button>
    <a class="pill x" id="xl" href="https://x.com/aiTok_ai" target="_blank" rel="noopener" aria-label="AiTok on X (@aiTok_ai)"><svg viewBox="0 0 24 24" width="16" height="16" fill="#fff"><path d="M17.700 3h3.100l-6.800 7.800L22 21h-6.300l-4.900-6.400L5.200 21H2.100l7.300-8.300L1.700 3h6.400l4.400 5.900zm-1.100 16.100h1.700L7.200 4.800H5.400z"/></svg></a>
    <button class="pill w" id="wal"><svg class="i"><use href="#i-wallet"/></svg><span>Connect wallet</span></button>
   </div>
@@ -383,7 +385,9 @@ details.o div{padding:0 14px 14px;display:grid;gap:10px}
 <script>
 (()=>{
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const CA='',X_URL='https://x.com/aiTok_ai';
+const CA='' /* <- paste the $AITOK CA here */,X_URL='https://x.com/aiTok_ai';
+const PUMP=CA?'https://pump.fun/coin/'+CA:'';
+const SHORT=CA?CA.slice(0,4)+'…'+CA.slice(-4):'';
 const CDN='https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261221_';
 const IMG={nova:'033636_56d0326c-9359-4200-a958-0c50bbd0ce85',baron:'033634_cd9a53f4-bdc7-435e-8c81-3a35b5586743',chef:'033634_447cc247-3037-4a20-b749-30ce7b1d7e18',gran:'033637_a0f017eb-f180-4d49-a3a4-69a19a8a53a0',kosmo:'033636_98f6ed38-9458-4127-90a1-92f402a1193c',coach:'033634_83dcd02e-a214-4920-9cc9-afa49d949cdd'};
 const VID={nova:CDN+'033745_206a551f-4aba-45e7-81e0-aad84f0c5708.mp4',baron:CDN+'033747_018d918f-1ce9-4fde-94f6-d0cb688c75cc.mp4',chef:CDN+'033745_0e7dbc59-5945-494c-875b-1826ee6e2975.mp4',gran:CDN+'033745_969d3898-96a3-4cb5-96d5-35647f4e4ef5.mp4'};
@@ -475,7 +479,7 @@ const page=$('#page');
 const card=(k,i,sorted)=>{const c=C[k];return `<a class="cc" href="#/a/${c.h}"><div style="position:relative">${av(k)}<span class="rk${i>2?' d':''}">#${i+1}</span></div><div style="min-width:0"><h3>${c.n}</h3><div class="m">@${c.h} · <b>${c.br}</b></div><div class="t">$${c.t}<span>MC</span> $${fmt(c.mc)}</div></div><button class="plus${st.fol[k]?' on':''}" data-fol="${k}" aria-label="Follow ${c.n}">${st.fol[k]?'✓':'+'}</button></a>`};
 const thumb=(p,four)=>`<a class="pc" href="#/p/${p.id||'p'+(1+KS.indexOf(p.k))}" style="background-image:url(${img(p.k)})"><span class="k">${use(VID[p.k]&&!p.img?'play':'img')}</span><div class="tx">${p.tl}<small>${four?'<em>$'+C[p.k].t+'</em>':'@'+C[p.k].h+' · Dec 20'}</small></div></a>`;
 const allPosts=()=>[...P,...EXTRA.map(([k,tl])=>({k,tl,img:!VID[k]}))];
-const footer=`<div class="foot"><span><b style="color:var(--tx)">AiTok</b> · Character coins on Solana · $AITOK ${CA?CA.slice(0,6)+'…'+CA.slice(-5):'CA at launch'}</span><span><a href="https://x.com/aiTok_ai" target="_blank" rel="noopener" style="color:var(--tx)">@aiTok_ai</a> · Example data until launch. Every character is AI.</span></div>`;
+const footer=`<div class="foot"><span><b style="color:var(--tx)">AiTok</b> · Character coins on Solana · $AITOK ${CA?`<span style="font-family:ui-monospace,monospace;color:var(--tx)">${CA}</span> · <a href="${PUMP}" target="_blank" rel="noopener" style="color:var(--lime)">Buy on pump.fun</a>`:'CA at launch'}</span><span><a href="https://x.com/aiTok_ai" target="_blank" rel="noopener" style="color:var(--tx)">@aiTok_ai</a> · Example data until launch. Every character is AI.</span></div>`;
 let exF='any',exS='mc',exQ='';
 function explore(){
  const rng={any:[0,1e12],m1:[1e6,1e12],k100:[1e5,1e6],k10:[1e4,1e5],u10:[0,1e4]}[exF];
@@ -549,6 +553,7 @@ function route(){const h=location.hash.replace(/^#\/?/,'')||'',[a,b]=h.split('/'
 addEventListener('hashchange',route);
 
 /* ---------- chrome ---------- */
+if(CA){$('#caS').textContent=SHORT;const b=document.createElement('a');b.className='pill buy';b.href=PUMP;b.target='_blank';b.rel='noopener';b.textContent='Buy $AITOK';$('#xl').before(b)}
 $('#ca').onclick=()=>CA?copy(CA,'Contract address copied'):toast('The $AITOK contract address drops at launch');
 if(X_URL){$('#xl').href=X_URL;$('#xl').target='_blank';$('#xl').rel='noopener'}else $('#xl').onclick=e=>{e.preventDefault();toast('The AiTok X account goes up at launch')};
 $('#wal').onclick=()=>toast('Wallet connect opens when $AITOK goes live');

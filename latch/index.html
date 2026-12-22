@@ -473,7 +473,7 @@ function paint(){trend();$('#cAv').innerHTML=av(cur,'big-av');$('#cName').textCo
   $('#pool').textContent=cur.dex;
   $('#stats').innerHTML=[['24h volume',cur.live?'$'+fmt(cur.vol):'—'],['Liquidity',cur.live?'$'+fmt(cur.liq):'—'],['Buys, 24h',cur.live?cur.buys.toLocaleString():'—'],['Sells, 24h',cur.live?cur.sells.toLocaleString():'—'],['1h change',cur.live?pc(cur.h1):'—']].map(a=>`<div>${a[0]}<b>${a[1]}</b></div>`).join('');
   quote();drawChart()}
-async function loadMarket(){try{const r=await fetch('https://api.dexscreener.com/latest/dex/tokens/'+[SOLM,...COINS.map(c=>c.m)].join(','));const d=await r.json();const ps=(d.pairs||[]).filter(p=>p.chainId==='solana');
+async function loadMarket(){try{const rs=await Promise.all([SOLM,...COINS.map(c=>c.m)].map(m=>fetch('https://api.dexscreener.com/latest/dex/tokens/'+m).then(r=>r.json()).catch(()=>({}))));const ps=rs.flatMap(d=>d.pairs||[]).filter(p=>p.chainId==='solana');
   const sp=ps.filter(p=>p.baseToken.address===SOLM&&/USD/.test(p.quoteToken.symbol)).sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0))[0];if(sp)solUsd=+sp.priceUsd;
   COINS.forEach(c=>{const p=ps.filter(p=>p.baseToken.address===c.m).sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0))[0];if(!p)return;
     Object.assign(c,{live:true,px:+p.priceUsd,mc:p.marketCap||p.fdv||c.mc,ch:p.priceChange?.h24??c.ch,h1:p.priceChange?.h1??0,vol:p.volume?.h24||0,liq:p.liquidity?.usd||0,buys:p.txns?.h24?.buys||0,sells:p.txns?.h24?.sells||0,img:p.info?.imageUrl||c.img,pool:p.pairAddress,dex:p.dexId?p.dexId[0].toUpperCase()+p.dexId.slice(1):'—'})});

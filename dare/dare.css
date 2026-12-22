@@ -64,7 +64,7 @@ a.pill:hover, button.pill:hover { border-color: var(--muted); color: var(--text)
 
 /* layout */
 .grid { display: grid; grid-template-columns: 236px minmax(0, 1fr) 360px; gap: 16px; padding: 16px 16px 48px 12px; align-items: start; }
-.col-right { display: grid; gap: 12px; min-width: 0; position: sticky; top: 74px; height: calc(100vh - 90px); grid-template-rows: auto auto minmax(0, 1fr); }
+.col-right { display: grid; gap: 12px; min-width: 0; position: sticky; top: 74px; height: calc(100vh - 90px); grid-template-rows: auto minmax(170px, 3fr) minmax(140px, 2fr); overflow-y: auto; }
 .col-right .ticket { position: static; max-height: none; min-height: 0; }
 .card { background: linear-gradient(180deg, rgba(255, 255, 255, .035), transparent 120px), var(--plum); border: 1px solid var(--line-soft); border-radius: var(--r); padding: 18px; box-shadow: 0 24px 50px -34px rgba(0, 0, 0, .9); }
 .col-mid { min-width: 0; display: grid; gap: 18px; }
@@ -221,8 +221,9 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 
 @media (max-width: 1240px) {
   .grid { grid-template-columns: 220px minmax(0, 1fr); }
-  .grid > .col-right { grid-column: 1 / -1; grid-row: 1; position: static; max-height: none; height: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: auto auto; }
-  .grid > .col-right > .trades { grid-column: 1; grid-row: 1; } .grid > .col-right > .holders { grid-column: 1; grid-row: 2; } .grid > .col-right > .ticket { grid-column: 2; grid-row: 1 / span 2; }
+  .grid > .col-right { grid-column: 1 / -1; grid-row: 1; position: static; max-height: none; height: auto; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto auto; }
+  .grid > .col-right > .ticket { grid-column: 1; grid-row: 1 / span 2; } .grid > .col-right > .trades { grid-column: 2; grid-row: 1; } .grid > .col-right > .holders { grid-column: 2; grid-row: 2; }
+  .grid > .col-right > .trades .trt { max-height: 340px; } .grid > .col-right > .holders .hdt { max-height: 260px; }
   .fundgrid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
@@ -287,7 +288,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .trades .row { flex-wrap: wrap; gap: 6px 8px; }
 .trades .trsum { display: none; }
 .trades .seg.small button { padding: 4px 8px; font-size: 11.5px; }
-.trades .trt { max-height: 30vh; margin-top: 8px; resize: vertical; }
+.trades .trt { max-height: none; margin-top: 8px; flex: 1 1 0; min-height: 60px; }
 .trades .trr { grid-template-columns: 26px 30px 20px minmax(0, 1fr) 78px; gap: 6px; padding: 6px 8px; font-size: 12px; }
 .trades .trr > :last-child { display: none; }
 .trades .trr .appb { font-size: 0; gap: 0; }
@@ -304,9 +305,11 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .holders .hdr { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); }
 .holders .hdr input { width: 54px; padding: 3px 5px; font-size: 12px; }
 .holders .trsum { display: block !important; margin-top: 6px; font-size: 12px; }
-.holders .hdt { max-height: 24vh; min-height: 90px; margin-top: 8px; resize: vertical; }
+.holders .hdt { max-height: none; min-height: 60px; margin-top: 8px; flex: 1 1 0; }
 .holders .hdr-r { grid-template-columns: 26px minmax(0, 1fr) 70px 54px !important; gap: 8px; padding: 6px 10px; font-size: 12.5px; }
 .holders .hdr-r .r { text-align: right; }
 
 .card.holders { padding: 12px 12px 10px; min-height: 0; }
-.col-right .ticket { overflow: auto; }
+.col-right .ticket { overflow: visible; }
+/* buy/sell on top at its full height; live trades and holders share what's left and scroll inside */
+.col-right > .trades, .col-right > .holders { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }

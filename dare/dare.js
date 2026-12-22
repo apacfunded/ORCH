@@ -223,9 +223,9 @@ function renderView() {
         <section class="card" id="wallets"></section>
       </div>
       <div class="col-right">
+        <aside class="card ticket" id="side"></aside>
         <section class="card trades" id="trades"></section>
         <section class="card holders" id="holders"></section>
-        <aside class="card ticket" id="side"></aside>
       </div>
     </div>`;
   $('#impGo').onclick = importCoins;

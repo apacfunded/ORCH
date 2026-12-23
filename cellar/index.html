@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,7 +13,7 @@
 <link rel="icon" href="pfp.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Young+Serif&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Young+Serif&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#120607; --surface:#1e0c0e; --surface2:#2a1215; --line:rgba(246,233,234,.12);
@@ -271,6 +271,31 @@ header,.links{background:var(--hdr)!important}
 .tgl{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);font-size:18px;margin-left:auto;margin-right:10px}
 .pool dd.big{color:var(--accent)}
 @media(max-width:960px){.stats .sg{grid-template-columns:1fr 1fr}.stats .sg div{border-bottom:1px solid var(--line)}.stats .sg div:nth-child(even){border-right:0}.stats .sg div:last-child{grid-column:1/-1;border-bottom:0}.herocard{padding:24px;border-radius:26px}}
+
+/* v3: chunkier type, picture icons, stacked controls */
+h1,h2,.pt b,.btn,.seg button,.rate,.pool dd.big,.stats b,.read b,.age b,.age h3,.step h3,.token h3,.empty h3,.brand,.faq summary{font-family:"Fredoka",var(--sans);font-weight:600;letter-spacing:0}
+h1{line-height:1.06}.brand{font-size:24px}.brand img{width:40px;height:40px;border-radius:12px}
+.heroart{display:block;width:120px;height:120px;margin:-8px 0 14px -10px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35));animation:bob 5s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-3deg)}}
+.glyph{overflow:hidden;background:var(--surface2);width:52px;height:52px}.glyph img{width:100%;height:100%;object-fit:cover;display:block}
+.pair .glyph+.glyph{margin-left:-14px}.pt b{font-size:19px}.pt small{font-family:var(--sans);font-size:13px}
+.pool{border-radius:26px;padding:22px}.pool dd.big{font-size:34px}
+.badges span{font-family:"Fredoka",var(--sans);font-weight:500;font-size:13px;padding:6px 12px}
+.seg.wide{display:grid;grid-template-columns:repeat(3,1fr);width:100%;max-width:560px;padding:6px;margin-bottom:14px}
+.seg.wide button{min-height:50px;font-size:17px}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.row2{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:560px;margin-bottom:14px}
+.sw{display:inline-flex;align-items:center;gap:12px;min-height:46px;font-family:"Fredoka",var(--sans);font-weight:600;font-size:16px}
+.sw i{width:54px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--surface);position:relative;transition:background .2s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--mute);transition:transform .2s}
+.sw[aria-pressed=true] i{background:var(--accent)}.sw[aria-pressed=true] i::after{transform:translateX(24px);background:#fff}
+.chip{font-family:"Fredoka",var(--sans);font-weight:600;font-size:16px;color:var(--text)}
+.row3{display:flex;gap:12px;margin-bottom:16px;max-width:760px}
+.fl{display:flex;flex-direction:column;gap:6px;font-family:"Fredoka",var(--sans);font-weight:600;font-size:14px;color:var(--mute)}
+.fl.grow{flex:1;min-width:0}.fl select,.fl .search{height:52px;border-radius:999px;width:100%;font-family:var(--sans);font-weight:400}
+.fl select{min-width:150px}
+.head{align-items:center}
+@media(max-width:600px){.pt b{font-size:17px}.glyph{width:44px;height:44px}.heroart{width:96px;height:96px}.row3{gap:10px}.fl select{min-width:120px}}
 </style>
 </head>
 <body>
@@ -279,7 +304,7 @@ header,.links{background:var(--hdr)!important}
 <header>
   <div class="wrap nav">
     <a class="brand" href="#pools" aria-label="Cellar home">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#f6e9ea"/><path d="M4.5 22c4-3 7-3 10.500 0s7 3 10.500 0 6.500-3 10 0A15.500 15.500 0 0 1 4.500 22z" fill="#e0344a"/><circle cx="20" cy="20" r="15.500" fill="none" stroke="#120607" stroke-width="2.500"/></svg>
+      <img src="pfp.png" alt="" width="40" height="40">
       Cellar
     </a>
     <nav class="links" id="tabs" aria-label="Pages">
@@ -295,6 +320,7 @@ header,.links{background:var(--hdr)!important}
 <div class="view" id="v-pools">
   <div class="herocard"><div class="hero">
     <div>
+      <img class="heroart" src="art.svg" alt="" width="120" height="120">
       <span class="eyebrow"><i></i>Single-token staking on Solana</span>
       <h1>Lay your tokens down. Let them <em>age.</em></h1>
       <p class="lede">Stake one token, earn another. No LP, no lockup. Your rate climbs the longer a cask rests, and anyone can open a cask for their own coin.</p>
@@ -328,16 +354,12 @@ header,.links{background:var(--hdr)!important}
   <section>
     <div class="head">
       <h2>Casks</h2>
-      <span class="tag">Example data until launch</span>
-    </div>
-    <div class="bar-tools">
-      <div class="seg" id="status" role="group" aria-label="Cask status"><button aria-pressed="true" data-s="live">Live</button><button aria-pressed="false" data-s="ended">Ended</button><button aria-pressed="false" data-s="all">All</button></div>
-      <button class="chip" id="favOnly" aria-pressed="false">★ Saved</button>
-      <button class="chip" id="mineOnly" aria-pressed="false">Staked only</button>
-      <label class="sel">Sort <select id="sort"><option value="new">Newest</option><option value="rate">Rate</option><option value="tvl">Resting</option><option value="end">Ending soon</option></select></label>
-      <input class="search" id="q" type="search" placeholder="Search name or ticker" aria-label="Search casks">
       <div class="seg" id="layout" role="group" aria-label="Layout"><button aria-pressed="true" data-l="grid" aria-label="Grid">▦</button><button aria-pressed="false" data-l="list" aria-label="List">☰</button></div>
     </div>
+    <div class="seg wide" id="status" role="group" aria-label="Cask status"><button aria-pressed="true" data-s="live">Live</button><button aria-pressed="false" data-s="ended">Ended</button><button aria-pressed="false" data-s="all">All</button></div>
+    <div class="row2"><button class="sw" id="mineOnly" role="switch" aria-pressed="false"><i></i>Staked only</button><button class="chip" id="favOnly" aria-pressed="false">★ Saved</button></div>
+    <div class="row3"><label class="fl">Sort by<select id="sort"><option value="new">Newest</option><option value="rate">Rate</option><option value="tvl">Resting</option><option value="end">Ending soon</option></select></label>
+    <label class="fl grow">Search casks<input class="search" id="q" type="search" placeholder="Name or ticker"></label></div>
     <p class="count" id="count" role="status"></p>
     <div class="grid" id="grid"></div>
   </section>
@@ -484,16 +506,17 @@ cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();for(let
 
 /* casks */
 const G={drop:'<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',leaf:'<path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14zm0 0 8-8" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>',bolt:'<path d="M13 2 5 14h6l-1 8 8-12h-6z"/>',moon:'<path d="M20 14A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10z"/>',gem:'<path d="M6 4h12l4 6-10 11L2 10z"/>',wave:'<path d="M2 9c3-3 5-3 8 0s5 3 8 0 3-2 4-1M2 16c3-3 5-3 8 0s5 3 8 0 3-2 4-1" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>'};
-const TK={CELLAR:['#e0344a','#fff','drop'],FERN:['#2f8f5b','#eafff2','leaf'],VOLT:['#e6b84a','#231a05','bolt'],LUNE:['#3d3a8c','#e9e8ff','moon'],FACET:['#f6e9ea','#120607','gem'],TIDAL:['#1c7d8c','#e6fbff','wave']};
-const glyph=t=>{const k=TK[t]||['#3a1a1e','#f6e9ea',null];return `<span class="glyph" style="background:${k[0]};color:${k[1]}">${k[2]?`<svg viewBox="0 0 24 24" fill="currentColor">${G[k[2]]}</svg>`:`<em>${(t||'?').slice(0,2)}</em>`}</span>`};
+const TK={CELLAR:'pfp.png',STACK:'t-stack.jpg',ROYAL:'t-royal.jpg',POSTQ:'t-postq.jpg',CPTL:'t-cptl.jpg',LOAN:'t-loan.jpg',SIGIL:'t-sigil.jpg',PROP:'t-prop.jpg'};
+const glyph=t=>TK[t]?`<span class="glyph"><img src="${TK[t]}" alt="${t}" width="44" height="44" loading="lazy"></span>`:`<span class="glyph" style="background:#3a1a1e;color:#f6e9ea"><em>${(t||'?').slice(0,2)}</em></span>`;
 const POOLS=[
- {id:0,s:'CELLAR',r:'CELLAR',base:18,tvl:1920000,staked:74448000,end:29,house:1,auto:1,age:6},
- {id:1,s:'CELLAR',r:'FERN',base:124,tvl:640000,staked:10130000,end:27,age:5},
- {id:2,s:'CELLAR',r:'VOLT',base:291,tvl:410000,staked:1322000,end:21,age:4},
- {id:3,s:'CELLAR',r:'LUNE',base:58,tvl:880000,staked:1250000,end:14,age:3},
- {id:4,s:'FACET',r:'FACET',base:42,tvl:205000,staked:250000,end:44,auto:1,age:2},
- {id:5,s:'CELLAR',r:'TIDAL',base:76,tvl:765000,staked:1305000,end:9,age:1},
- {id:6,s:'CELLAR',r:'FERN',base:0,tvl:92000,staked:880000,end:0,age:0}
+ {id:0,s:'CELLAR',r:'CELLAR',base:18,tvl:1920000,staked:74448000,end:29,house:1,auto:1,age:7},
+ {id:1,s:'CELLAR',r:'STACK',base:124,tvl:640000,staked:10130000,end:27,age:6},
+ {id:2,s:'CELLAR',r:'POSTQ',base:291,tvl:410000,staked:1322000,end:21,age:5},
+ {id:3,s:'CELLAR',r:'ROYAL',base:58,tvl:880000,staked:1250000,end:14,age:4},
+ {id:4,s:'CELLAR',r:'CPTL',base:42,tvl:205000,staked:250000,end:44,age:3},
+ {id:5,s:'CELLAR',r:'LOAN',base:76,tvl:765000,staked:1305000,end:9,age:2},
+ {id:6,s:'CELLAR',r:'SIGIL',base:93,tvl:318000,staked:940000,end:18,age:1},
+ {id:7,s:'CELLAR',r:'PROP',base:0,tvl:92000,staked:880000,end:0,age:0}
 ];
 let fav=new Set();try{fav=new Set(JSON.parse(localStorage.getItem('cellar-fav')||'[]'))}catch(e){}
 const st={status:'live',fav:false,mine:false,sort:'new',q:'',layout:'grid'};

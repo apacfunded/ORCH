@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>zpad — Launch it in ZEC. Cash out to Zcash.</title>
+<meta name="claude:search" content="zpad is a dark, violet-to-peach landing page and demo app for a Solana coin launchpad that settles in ZEC. Visitors browse example coins, buy and sell on a simulated bonding curve, claim holder rewards and launch a demo coin, with sound effects and an animated grid background. A memecoin launchpad site in the style of pump.fun.">
+<meta name="description" content="zpad launches and trades coins whose every trade pays in ZEC: to holders, into liquidity nobody can pull, and into a buyback that burns.">
+<meta name="theme-color" content="#09080d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#09080d;--s1:#12101a;--s2:#1a1725;--s3:#221e30;--line:#2a2638;--tx:#f3f1f8;--mut:#aaa5ba;--dim:#7d788e;--v:#8f7dff;--p:#d489d2;--o:#f0a585;--up:#7fe0b0;--dn:#ff8f8f;--grad:linear-gradient(92deg,#8f7dff 0%,#c48be0 55%,#f0a585 100%);--r:18px;--f:'Familjen Grotesk',system-ui,sans-serif;--m:'IBM Plex Mono',ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--tx);font-family:var(--f);font-size:17px;line-height:1.5;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body.lock{overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--o);outline-offset:3px;border-radius:8px}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 22px}
+.mono{font-family:var(--m)}
+.g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* intro */
+#intro{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;text-align:center;clip-path:circle(150% at 50% 42%);transition:clip-path .9s cubic-bezier(.7,0,.2,1)}
+#intro.out{clip-path:circle(0% at 50% 42%)}
+#intro:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:72px 72px;mask-image:radial-gradient(circle at 50% 42%,#000 0,transparent 70%);-webkit-mask-image:radial-gradient(circle at 50% 42%,#000 0,transparent 70%)}
+.coinwrap{position:relative;width:148px;height:148px;perspective:700px}
+.ring{position:absolute;inset:-22px;border-radius:50%;border:1px solid rgba(143,125,255,.35);animation:ring 2.8s ease-out infinite}
+.ring:nth-child(2){animation-delay:.9s;border-color:rgba(212,137,210,.3)}
+.ring:nth-child(3){animation-delay:1.8s;border-color:rgba(240,165,133,.28)}
+@keyframes ring{0%{transform:scale(.7);opacity:0}30%{opacity:1}100%{transform:scale(1.7);opacity:0}}
+.coin{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 210deg,#8f7dff,#d489d2,#f0a585,#d489d2,#8f7dff);display:grid;place-items:center;animation:spinin 1.5s cubic-bezier(.2,.8,.2,1) both,bob 3.4s ease-in-out 1.5s infinite;box-shadow:0 24px 70px -18px rgba(143,125,255,.6)}
+.coin i{width:88%;height:88%;border-radius:50%;background:#0d0b14;display:grid;place-items:center;font:600 78px/1 var(--f);font-style:normal;padding-bottom:10px}
+@keyframes spinin{0%{transform:translateY(-70vh) rotateY(900deg) scale(.5)}70%{transform:translateY(8px) rotateY(20deg)}100%{transform:none}}
+@keyframes bob{50%{transform:translateY(-8px) rotateY(14deg)}}
+#intro.out .coin{animation:none;transform:scale(2.2) rotateY(360deg);opacity:0;transition:.8s}
+#intro h2{font-size:clamp(30px,7vw,46px);font-weight:600;letter-spacing:-.02em;line-height:1.05;position:relative;animation:up .7s .9s both}
+#intro p{color:var(--mut);max-width:330px;position:relative;animation:up .7s 1.05s both}
+.introbtns{display:flex;flex-direction:column;gap:10px;width:min(300px,100%);position:relative;animation:up .7s 1.2s both}
+@keyframes up{from{opacity:0;transform:translateY(16px)}}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:14px;font-weight:600;font-size:16px;transition:transform .15s,background .15s,box-shadow .2s;white-space:nowrap}
+.btn:active{transform:scale(.96)}
+.b1{background:var(--v);color:#0b0914;box-shadow:0 10px 30px -12px rgba(143,125,255,.8)}
+.b1:hover{background:#a394ff}
+.b2{background:var(--s2);color:var(--tx);border:1px solid var(--line)}
+.b2:hover{background:var(--s3)}
+.bs{background:var(--o);color:#1a0d06}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.chip{min-height:44px;padding:0 14px;border-radius:12px;background:var(--s2);border:1px solid var(--line);font:500 14px var(--m);transition:.15s}
+.chip:hover,.chip.on{border-color:var(--v);background:var(--s3)}
+.chip:active{transform:scale(.94)}
+
+/* header */
+header{position:sticky;top:0;z-index:30;background:rgba(9,8,13,.92);border-bottom:1px solid transparent;transition:border-color .3s}
+header.s{border-color:var(--line)}
+.hd{display:flex;align-items:center;gap:18px;height:66px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:600;font-size:23px;letter-spacing:-.02em}
+.logo b{width:30px;height:30px;border-radius:50%;background:conic-gradient(from 210deg,#8f7dff,#d489d2,#f0a585,#8f7dff);display:grid;place-items:center}
+.logo b:after{content:"z";width:24px;height:24px;border-radius:50%;background:#0d0b14;display:grid;place-items:center;font:600 16px/1 var(--f);padding-bottom:2px}
+nav{display:flex;gap:4px;margin-left:14px}
+nav a{padding:10px 12px;border-radius:10px;color:var(--mut);font-size:15px;font-weight:500;transition:.15s}
+nav a:hover{color:var(--tx);background:var(--s1)}
+.hr{margin-left:auto;display:flex;align-items:center;gap:8px}
+.ib{width:44px;height:44px;border-radius:12px;background:var(--s1);border:1px solid var(--line);display:grid;place-items:center}
+.ib svg{width:19px;height:19px}
+.bal{min-height:44px;padding:0 14px;border-radius:12px;background:var(--s1);border:1px solid var(--line);font:500 14px var(--m);display:flex;align-items:center;gap:8px}
+.bal i{width:8px;height:8px;border-radius:50%;background:var(--o)}
+
+/* hero */
+.hero{padding:74px 0 40px}
+.tag{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--s1);font:500 13px var(--m);color:var(--mut);margin-bottom:26px}
+.tag i{width:7px;height:7px;border-radius:50%;background:var(--up);animation:pulse 1.8s infinite}
+@keyframes pulse{50%{opacity:.3}}
+h1{font-size:clamp(46px,10.5vw,118px);font-weight:600;line-height:.98;letter-spacing:-.035em}
+h1 span{display:block}
+.lede{max-width:640px;margin-top:30px;font-size:clamp(17px,2.2vw,21px);color:#cfcadd;line-height:1.55}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+body:not(.in) .hero>*{opacity:0;transform:translateY(26px)}
+.hero>*{transition:opacity .8s,transform .8s cubic-bezier(.2,.8,.2,1)}
+.hero>*:nth-child(2){transition-delay:.12s}.hero>*:nth-child(3){transition-delay:.24s}.hero>*:nth-child(4){transition-delay:.36s}.hero>*:nth-child(5){transition-delay:.5s}
+
+/* flow */
+.flow{margin-top:60px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.lane{position:relative;background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:20px;overflow:hidden}
+.lane small{font:500 12px var(--m);color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+.lane h3{font-size:21px;font-weight:600;margin:6px 0 4px;letter-spacing:-.01em}
+.lane p{font-size:15px;color:var(--mut)}
+.lane .num{font:500 22px var(--m);margin-top:16px}
+.track{position:relative;height:3px;border-radius:3px;background:var(--line);margin-top:14px;overflow:hidden}
+.track i{position:absolute;top:0;left:-30%;width:30%;height:100%;border-radius:3px;animation:run 2.2s linear infinite}
+.lane:nth-child(1) .track i{background:var(--v)}.lane:nth-child(2) .track i{background:var(--p);animation-delay:.5s}.lane:nth-child(3) .track i{background:var(--o);animation-delay:1s}
+@keyframes run{to{left:100%}}
+
+section{padding:84px 0}
+.sh{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:28px}
+.sh h2{font-size:clamp(32px,5.6vw,58px);font-weight:600;letter-spacing:-.03em;line-height:1.02}
+.sh p{color:var(--mut);max-width:440px;margin-top:10px}
+.rv{opacity:0;transform:translateY(34px);transition:opacity .8s,transform .8s cubic-bezier(.2,.8,.2,1)}
+.rv.v{opacity:1;transform:none}
+.demo{display:inline-flex;align-items:center;gap:7px;font:500 12px var(--m);color:var(--o);border:1px dashed rgba(240,165,133,.5);padding:5px 10px;border-radius:8px}
+
+/* board */
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;align-items:center}
+.tools input{flex:1;min-width:180px;min-height:44px;border-radius:12px;background:var(--s1);border:1px solid var(--line);padding:0 14px;font-size:16px}
+.tools input:focus{border-color:var(--v);outline:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card{text-align:left;background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .25s;position:relative;overflow:hidden}
+.card:hover{transform:translateY(-4px);border-color:#4a4366;box-shadow:0 18px 40px -22px rgba(143,125,255,.55)}
+.card.fb{animation:fb .7s}.card.fs{animation:fs .7s}
+@keyframes fb{0%{border-color:var(--up);box-shadow:0 0 0 1px var(--up)}}
+@keyframes fs{0%{border-color:var(--dn);box-shadow:0 0 0 1px var(--dn)}}
+.ct{display:flex;gap:12px;align-items:center}
+.av{width:48px;height:48px;border-radius:14px;flex:none;display:grid;place-items:center;font:600 19px var(--f);color:#0b0914;background-size:cover;background-position:center}
+.ct h4{font-size:18px;font-weight:600;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct span{font:500 13px var(--m);color:var(--dim)}
+.ex{margin-left:auto;align-self:flex-start;font:500 12px var(--m);color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.row{display:flex;justify-content:space-between;font:500 13px var(--m);color:var(--mut)}
+.row b{color:var(--tx);font-weight:500}
+.up{color:var(--up)!important}.dn{color:var(--dn)!important}
+.bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--grad);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.spark{width:100%;height:44px;display:block}
+
+/* how */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.step{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:24px;min-height:220px;display:flex;flex-direction:column}
+.step .n{font:500 13px var(--m);color:var(--dim)}
+.step h3{font-size:26px;font-weight:600;letter-spacing:-.02em;margin:auto 0 8px;padding-top:40px}
+.step p{color:var(--mut);font-size:16px}
+.split{margin-top:14px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.split h3{font-size:22px;font-weight:600;margin-bottom:4px}
+.split>p{color:var(--mut);margin-bottom:20px;font-size:16px}
+.sb{display:grid;grid-template-columns:150px 1fr 52px;gap:14px;align-items:center;margin-top:12px;font-size:15px}
+.sb .bar{height:10px}.sb .bar i{width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.split.v .sb .bar i{width:var(--w)}
+.sb:nth-of-type(1) .bar i{background:var(--v)}.sb:nth-of-type(2) .bar i{background:var(--p)}.sb:nth-of-type(3) .bar i{background:var(--o)}
+.sb span:last-child{font:500 14px var(--m);text-align:right}
+
+/* launch */
+.lg{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;align-items:start}
+.form{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:24px;display:grid;gap:16px}
+label{display:grid;gap:7px;font-size:15px;font-weight:500}
+label small{font-weight:400;color:var(--dim);font-size:13px}
+.in{min-height:48px;border-radius:12px;background:var(--bg);border:1px solid var(--line);padding:12px 14px;font-size:16px;width:100%;transition:border-color .15s}
+.in:focus{border-color:var(--v);outline:0}
+.in.bad{border-color:var(--dn)}
+textarea.in{min-height:92px;resize:vertical}
+.er{color:var(--dn);font-size:13px;font-weight:400;min-height:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.file{display:flex;align-items:center;gap:12px;min-height:56px;border:1px dashed #4a4366;border-radius:12px;padding:8px 14px;color:var(--mut);font-weight:400;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.pv{position:sticky;top:86px}
+.pv .card{pointer-events:none}
+.pv>small{display:block;font:500 12px var(--m);color:var(--dim);letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}
+
+/* token */
+.tk{background:var(--s1);border:1px solid var(--line);border-radius:26px;padding:clamp(24px,5vw,52px);display:grid;grid-template-columns:1fr auto;gap:30px;align-items:center;position:relative;overflow:hidden}
+.tk h2{font-size:clamp(44px,9vw,104px);font-weight:600;letter-spacing:-.04em;line-height:.95}
+.tk p{color:var(--mut);max-width:520px;margin:16px 0 24px}
+.ca{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ca code{font:500 14px var(--m);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:13px 14px;color:var(--mut)}
+.big{width:clamp(130px,22vw,230px);aspect-ratio:1;border-radius:50%;background:conic-gradient(from 210deg,#8f7dff,#d489d2,#f0a585,#d489d2,#8f7dff);display:grid;place-items:center;animation:bob 4s ease-in-out infinite}
+.big i{width:88%;height:88%;border-radius:50%;background:#0d0b14;display:grid;place-items:center;font:600 clamp(70px,12vw,124px)/1 var(--f);font-style:normal;padding-bottom:.12em}
+
+/* faq */
+.faq{max-width:820px}
+.q{border-bottom:1px solid var(--line)}
+.q button{width:100%;text-align:left;display:flex;justify-content:space-between;gap:16px;align-items:center;padding:20px 0;font-size:19px;font-weight:500;min-height:56px}
+.q button:after{content:"+";font:400 26px var(--m);color:var(--o);transition:transform .3s}
+.q.o button:after{transform:rotate(45deg)}
+.q div{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s}
+.q.o div{grid-template-rows:1fr}
+.q p{overflow:hidden;color:var(--mut);font-size:16px}
+.q.o p{padding-bottom:20px}
+
+footer{padding:60px 0 30px;border-top:1px solid var(--line);position:relative;z-index:1;overflow:hidden}
+.wm{font-size:clamp(110px,30vw,400px);font-weight:600;letter-spacing:-.06em;line-height:.8;-webkit-text-stroke:1px #3a3450;color:transparent;text-align:center;user-select:none;margin-bottom:26px}
+.ft{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;color:var(--dim);font-size:13px}
+
+/* sheet */
+.ov{position:fixed;inset:0;z-index:60;background:rgba(5,4,8,.78);display:none;align-items:center;justify-content:center;padding:20px}
+.ov.on{display:flex;animation:fade .25s}
+@keyframes fade{from{opacity:0}}
+.sheet{background:var(--s1);border:1px solid var(--line);border-radius:24px;width:min(940px,100%);max-height:92vh;overflow:auto;animation:pop .4s cubic-bezier(.2,.9,.2,1.1);overscroll-behavior:contain}
+.sheet.sm{width:min(440px,100%)}
+@keyframes pop{from{transform:translateY(40px) scale(.96);opacity:0}}
+.shh{display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--s1);z-index:2}
+.shh h3{font-size:20px;font-weight:600;line-height:1.1}
+.shh .ib{margin-left:auto;background:var(--s2)}
+.tg{display:grid;grid-template-columns:1.2fr 1fr}
+.tl{padding:20px;border-right:1px solid var(--line);min-width:0}
+.tr{padding:20px;min-width:0}
+#chart{width:100%;height:210px;display:block;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.kp{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}
+.kp div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kp small{display:block;font:500 12px var(--m);color:var(--dim)}
+.kp b{font:500 15px var(--m)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:14px}
+.tabs button{min-height:44px;border-radius:10px;font-weight:600;color:var(--mut);transition:.15s}
+.tabs button.on{background:var(--s3);color:var(--tx)}
+.amt{position:relative}
+.amt .in{font:500 22px var(--m);padding-right:74px;min-height:60px}
+.amt span{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:500 14px var(--m);color:var(--dim)}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 14px}
+.quote{font:500 13px var(--m);color:var(--mut);margin-bottom:12px;min-height:20px}
+.pos{margin-top:16px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:8px}
+.tlog{margin-top:14px;max-height:170px;overflow:auto;display:grid;gap:2px}
+.tlog div{display:grid;grid-template-columns:44px 1fr auto;gap:8px;font:500 13px var(--m);padding:6px 0;border-bottom:1px solid var(--line);color:var(--mut)}
+.tlog div.new{animation:slide .4s}
+@keyframes slide{from{opacity:0;transform:translateX(-10px)}}
+.mb{padding:20px;display:grid;gap:14px}
+.mb p{color:var(--mut);font-size:15px}
+
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);z-index:90;background:var(--tx);color:#0b0914;padding:13px 18px;border-radius:14px;font-weight:500;font-size:15px;opacity:0;transition:.4s cubic-bezier(.2,.9,.2,1.2);max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
+#toast.on{transform:translate(-50%,0);opacity:1}
+
+@media(max-width:960px){nav{display:none}.lg{grid-template-columns:1fr}.pv{position:static;order:-1}.tg{grid-template-columns:1fr}.tl{border-right:0;border-bottom:1px solid var(--line)}}
+@media(max-width:700px){
+ .flow,.steps{grid-template-columns:1fr}.hero{padding:48px 0 20px}section{padding:60px 0}
+ .tk{grid-template-columns:1fr}.big{order:-1}.two{grid-template-columns:1fr}
+ .sb{grid-template-columns:104px 1fr 46px;gap:10px}
+ .ov{padding:0;align-items:flex-end}.sheet{border-radius:24px 24px 0 0;max-height:94vh;width:100%}
+ .hd{gap:10px}.bal span.l{display:none}.step{min-height:0}.step h3{padding-top:26px}
+ #chart{height:170px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body class="lock">
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<div id="intro" role="dialog" aria-label="Welcome to zpad">
+  <div class="coinwrap"><div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="coin"><i>z</i></div></div>
+  <h2>Launch it in <span class="g">ZEC.</span></h2>
+  <p>Coins that trade in ZEC, pay holders in ZEC and cash out to a Zcash wallet.</p>
+  <div class="introbtns">
+    <button class="btn b1" id="enterS">Enter with sound</button>
+    <button class="btn b2" id="enterM">Enter muted</button>
+  </div>
+</div>
+
+<header id="hdr"><div class="wrap hd">
+  <a class="logo" href="#top" aria-label="zpad home"><b></b>zpad</a>
+  <nav aria-label="Sections"><a href="#coins">Coins</a><a href="#how">How it pays</a><a href="#launch">Launch</a><a href="#zpad">$ZPAD</a><a href="#faq">FAQ</a></nav>
+  <div class="hr">
+    <button class="ib" id="snd" aria-label="Mute sound" title="Sound"></button>
+    <button class="bal" id="balBtn" aria-label="Open wallet"><i></i><span id="balT">0.0000</span> ZEC</button>
+  </div>
+</div></header>
+
+<main id="top">
+<div class="wrap">
+  <div class="hero">
+    <div class="tag"><i></i>Solana launchpad · settled in ZEC</div>
+    <h1><span>Launch it in ZEC.</span><span class="g">Cash out to Zcash.</span></h1>
+    <p class="lede">zpad launches and trades coins whose every trade pays in ZEC: to their holders, into liquidity nobody can pull, and into a buyback that burns. Bring ZEC in from your Zcash wallet, trade with one click, send it home when you are done.</p>
+    <div class="cta"><a class="btn b1" href="#launch">Launch a coin</a><a class="btn b2" href="#coins">Browse coins</a></div>
+    <div class="flow">
+      <div class="lane"><small>Every trade · 01</small><h3>Pays holders</h3><p>A cut of each trade lands with the coin's holders, in ZEC.</p><div class="num"><span id="tPaid">0.0000</span> ZEC</div><div class="track"><i></i></div></div>
+      <div class="lane"><small>Every trade · 02</small><h3>Locks liquidity</h3><p>A cut goes into the pool and stays. Nobody can pull it.</p><div class="num"><span id="tLock">0.0000</span> ZEC</div><div class="track"><i></i></div></div>
+      <div class="lane"><small>Every trade · 03</small><h3>Buys back and burns</h3><p>A cut buys the coin off the curve and burns it for good.</p><div class="num"><span id="tBurn">0.0000</span> ZEC</div><div class="track"><i></i></div></div>
+    </div>
+  </div>
+</div>
+
+<section id="coins"><div class="wrap">
+  <div class="sh rv"><div><h2>Coins on <span class="g">zpad</span></h2><p>Tap any coin to trade it. Every price here is in ZEC.</p></div><span class="demo">Demo market · example data until launch</span></div>
+  <div class="tools rv">
+    <button class="chip on" data-sort="vol">Trending</button><button class="chip" data-sort="new">New</button><button class="chip" data-sort="grad">Graduating</button>
+    <input id="search" type="search" placeholder="Search name or ticker" aria-label="Search coins">
+  </div>
+  <div class="grid rv" id="grid"></div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <div class="sh rv"><div><h2>In from Zcash.<br><span class="g">Home to Zcash.</span></h2><p>Three moves. You start and end in your own Zcash wallet.</p></div></div>
+  <div class="steps">
+    <div class="step rv"><span class="n mono">01</span><h3>Bring ZEC in</h3><p>Send ZEC from your Zcash wallet. It shows up as your zpad trading balance.</p></div>
+    <div class="step rv"><span class="n mono">02</span><h3>Trade with one click</h3><p>Pick a coin, pick a size, tap once. No pop-up for every buy and sell.</p></div>
+    <div class="step rv"><span class="n mono">03</span><h3>Send it home</h3><p>Cash out to any Zcash address when you are done. Rewards come with you.</p></div>
+  </div>
+  <div class="split rv">
+    <h3>Where the 1% trade fee goes</h3><p>Charged in ZEC on every buy and sell, then split three ways.</p>
+    <div class="sb"><span>Coin holders</span><div class="bar"><i style="--w:40%"></i></div><span>40%</span></div>
+    <div class="sb"><span>Locked liquidity</span><div class="bar"><i style="--w:30%"></i></div><span>30%</span></div>
+    <div class="sb"><span>Buyback and burn</span><div class="bar"><i style="--w:30%"></i></div><span>30%</span></div>
+  </div>
+</div></section>
+
+<section id="launch"><div class="wrap">
+  <div class="sh rv"><div><h2>Launch a coin <span class="g">in ZEC</span></h2><p>Name it, add a picture, launch. It starts trading on the curve right away.</p></div><span class="demo">Demo launch · stays in this browser</span></div>
+  <div class="lg">
+    <form class="form rv" id="lform" novalidate>
+      <div class="two">
+        <label>Coin name<input class="in" id="fName" maxlength="32" placeholder="Shielded Cat" autocomplete="off"><span class="er" id="eName"></span></label>
+        <label>Ticker<input class="in mono" id="fTick" maxlength="10" placeholder="SCAT" autocomplete="off"><span class="er" id="eTick"></span></label>
+      </div>
+      <label>Description <small>Optional. One or two lines.</small><textarea class="in" id="fDesc" maxlength="200" placeholder="What is this coin about?"></textarea></label>
+      <label>Picture <small>Optional. Square works best.</small>
+        <span class="file"><input type="file" id="fImg" accept="image/*"><span class="av" id="fImgPv" style="width:40px;height:40px;border-radius:10px;background:var(--s3)"></span><span id="fImgT">Choose an image</span></span>
+      </label>
+      <label>First buy <small>Optional. Buy your own coin at launch with your ZEC balance.</small>
+        <span class="amt"><input class="in" id="fBuy" inputmode="decimal" placeholder="0.0"><span>ZEC</span></span><span class="er" id="eBuy"></span></label>
+      <button class="btn b1" type="submit">Launch coin</button>
+    </form>
+    <div class="pv rv"><small>Live preview</small><div id="pvCard"></div></div>
+  </div>
+</div></section>
+
+<section id="zpad"><div class="wrap">
+  <div class="tk rv">
+    <div><span class="tag"><i></i>The launchpad's own coin</span><h2 class="g">$ZPAD</h2>
+      <p>$ZPAD is zpad's own coin. It runs on the same rules as every coin here: trades pay holders in ZEC, feed locked liquidity and fund a buyback that burns.</p>
+      <div class="ca"><code id="caT">Contract address goes here at launch</code></div></div>
+    <div class="big"><i>z</i></div>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <div class="sh rv"><h2>Questions</h2></div>
+  <div class="faq rv" id="faqL"></div>
+</div></section>
+</main>
+
+<footer><div class="wrap"><div class="wm" aria-hidden="true">zpad</div>
+<div class="ft"><span>zpad · Launch it in ZEC. Cash out to Zcash.</span><span>Balances and trades on this page are simulated until zpad's on-chain programs are live. Coins are risky. Only use what you can lose.</span></div></div></footer>
+
+<div class="ov" id="tradeOv"><div class="sheet" role="dialog" aria-modal="true" aria-label="Trade" id="tradeSh"></div></div>
+<div class="ov" id="walOv"><div class="sheet sm" role="dialog" aria-modal="true" aria-label="Wallet" id="walSh"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fz=(n,d=4)=>(+n||0).toFixed(d);
+const ft=n=>n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':n.toFixed(0);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- sound ---------- */
+let AC,MG,muted=store.get('zp_mute')===true;
+function au(){try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=.2;MG.connect(AC.destination);
+  const d=AC.createDelay();d.delayTime.value=.17;const fb=AC.createGain();fb.gain.value=.28;const w=AC.createGain();w.gain.value=.3;MG.connect(d);d.connect(fb);fb.connect(d);d.connect(w);w.connect(AC.destination)}
+  if(AC.state==='suspended')AC.resume()}catch(e){}}
+function tone(f,d=.12,type='sine',v=.5,t0=0,f2){if(muted||!AC)return;const t=AC.currentTime+t0,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(MG);o.start(t);o.stop(t+d+.03)}
+function whoosh(d=.7,up=true){if(muted||!AC)return;const n=AC.sampleRate*d,b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=Math.random()*2-1;const s=AC.createBufferSource();s.buffer=b;const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=1.2;const t=AC.currentTime;f.frequency.setValueAtTime(up?200:2400,t);f.frequency.exponentialRampToValueAtTime(up?2600:180,t+d);const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.5,t+d*.4);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(g);g.connect(MG);s.start()}
+const PENT=[392,440,523.25,587.33,659.25,783.99,880];
+const sfx={
+ tick(){tone(2100,.03,'sine',.07)},
+ tap(){tone(620,.09,'triangle',.3,0,380)},
+ open(){tone(440,.12,'sine',.3);tone(659,.16,'sine',.25,.05)},
+ close(){tone(520,.1,'sine',.22,0,300)},
+ buy(){tone(1318.5,.22,'sine',.4);tone(1760,.34,'sine',.34,.07);tone(2637,.3,'sine',.12,.07)},
+ sell(){tone(1175,.16,'sine',.34);tone(784,.3,'sine',.3,.08)},
+ claim(){[0,1,2,3].forEach(i=>tone(880*Math.pow(1.26,i),.18,'sine',.26,i*.05))},
+ ok(){[523.25,659.25,783.99,1046.5,1318.5].forEach((f,i)=>tone(f,.4,'sine',.3,i*.085));whoosh(.6)},
+ err(){tone(220,.16,'triangle',.3);tone(196,.2,'triangle',.3,.09)},
+ sect(i){tone(PENT[i%PENT.length]/2,.5,'sine',.13);tone(PENT[i%PENT.length],.4,'sine',.07,.03)},
+ intro(){whoosh(.9);[392,523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,.7,'sine',.26,.15+i*.09))}
+};
+const ICON={on:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',off:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>',x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'};
+function sndUI(){$('#snd').innerHTML=muted?ICON.off:ICON.on;$('#snd').setAttribute('aria-label',muted?'Turn sound on':'Mute sound')}
+$('#snd').onclick=()=>{muted=!muted;store.set('zp_mute',muted);sndUI();if(!muted){au();sfx.open()}};
+sndUI();
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,a,.file');if(b&&!b.dataset.q){au();sfx.tap()}});
+if(matchMedia('(hover:hover)').matches)document.addEventListener('mouseover',e=>{const b=e.target.closest('.card,.btn,.chip,nav a,.q button');if(b&&b!==sfx._h){sfx._h=b;sfx.tick()}else if(!b)sfx._h=null});
+
+/* ---------- toast ---------- */
+let tT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),3200)}
+
+/* ---------- background ---------- */
+const cv=$('#bg'),cx=cv.getContext('2d');let W,H,sy=0,vel=0;const CELL=72,notes=[],sparks=[];
+const STOPS=[[143,125,255],[212,137,210],[240,165,133]];
+function col(t){t=Math.max(0,Math.min(1,t))*2;const i=Math.min(1,Math.floor(t)),f=t-i,a=STOPS[i],b=STOPS[i+1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
+function rs(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
+function mkNote(){const h=Math.random()<.5;return{h,line:Math.floor(Math.random()*(h?H:W)/CELL),p:Math.random()*(h?W:H),sp:(.6+Math.random()*1.6)*(Math.random()<.5?-1:1),len:40+Math.random()*90,t:Math.random()}}
+function burst(x,y,n=26,t0){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=2+Math.random()*6;sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,l:1,t:t0??Math.random(),r:2+Math.random()*3})}}
+rs();addEventListener('resize',rs);for(let i=0;i<(innerWidth<700?10:20);i++)notes.push(mkNote());
+function frame(){
+  const ty=scrollY;vel+=((ty-sy)-vel)*.2;sy+=(ty-sy)*.14;
+  const max=Math.max(1,document.documentElement.scrollHeight-H),pr=sy/max;
+  cx.fillStyle='#09080d';cx.fillRect(0,0,W,H);
+  // drifting glow that changes colour and side as you scroll
+  const c1=col(pr),c2=col(1-pr);
+  const bx=W*(.5+.42*Math.sin(pr*Math.PI*3)),by=H*(.28+.3*Math.cos(pr*Math.PI*2));
+  let g=cx.createRadialGradient(bx,by,0,bx,by,Math.max(W,H)*.6);g.addColorStop(0,`rgba(${c1[0]|0},${c1[1]|0},${c1[2]|0},.2)`);g.addColorStop(1,'rgba(9,8,13,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  const bx2=W*(.5-.4*Math.sin(pr*Math.PI*3)),by2=H*(.85-.25*Math.cos(pr*Math.PI*2));
+  g=cx.createRadialGradient(bx2,by2,0,bx2,by2,Math.max(W,H)*.5);g.addColorStop(0,`rgba(${c2[0]|0},${c2[1]|0},${c2[2]|0},.12)`);g.addColorStop(1,'rgba(9,8,13,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  // grid, parallax + skew on scroll velocity
+  const oy=-(sy*.28)%CELL,ox=-(sy*.06)%CELL,sk=Math.max(-.08,Math.min(.08,vel*.0016));
+  cx.save();cx.transform(1,sk,0,1,0,-sk*W/2);
+  cx.lineWidth=1;cx.strokeStyle='rgba(255,255,255,.045)';cx.beginPath();
+  for(let x=ox;x<W+CELL;x+=CELL){cx.moveTo(x,-CELL);cx.lineTo(x,H+CELL)}
+  for(let y=oy-CELL;y<H+CELL*2;y+=CELL){cx.moveTo(0,y);cx.lineTo(W,y)}
+  cx.stroke();
+  if(!RM){const boost=1+Math.min(6,Math.abs(vel)*.12);
+   for(const n of notes){n.p+=n.sp*boost;const lim=n.h?W:H;if(n.p>lim+n.len||n.p<-n.len){Object.assign(n,mkNote());n.p=n.sp>0?-n.len:lim+n.len}
+    const c=col((n.t+pr)%1),fixed=n.line*CELL+(n.h?oy:ox),a=n.p,b=n.p-n.len*Math.sign(n.sp);
+    const gr=n.h?cx.createLinearGradient(a,0,b,0):cx.createLinearGradient(0,a,0,b);
+    gr.addColorStop(0,`rgba(${c[0]|0},${c[1]|0},${c[2]|0},.9)`);gr.addColorStop(1,`rgba(${c[0]|0},${c[1]|0},${c[2]|0},0)`);
+    cx.strokeStyle=gr;cx.lineWidth=1.6;cx.beginPath();if(n.h){cx.moveTo(a,fixed);cx.lineTo(b,fixed)}else{cx.moveTo(fixed,a);cx.lineTo(fixed,b)}cx.stroke();
+    cx.fillStyle=`rgba(${c[0]|0},${c[1]|0},${c[2]|0},1)`;cx.beginPath();cx.arc(n.h?a:fixed,n.h?fixed:a,1.8,0,6.28);cx.fill()}}
+  cx.restore();
+  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.x+=s.vx;s.y+=s.vy;s.vy+=.16;s.vx*=.985;s.l-=.018;if(s.l<=0){sparks.splice(i,1);continue}const c=col(s.t);cx.fillStyle=`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${s.l})`;cx.beginPath();cx.arc(s.x,s.y,s.r*s.l,0,6.28);cx.fill()}
+  $('#hdr').classList.toggle('s',ty>10);
+  requestAnimationFrame(frame)}
+frame();
+
+/* ---------- market engine ---------- */
+const SUP=1e9,V0=3,GRAD=30,FEE=.01,SP={h:.4,l:.3,b:.3};
+let S=store.get('zp_state_v1');
+const hues=s=>{let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))%360;return h};
+function mk(name,tick,desc,ex,img){return{id:(tick+'-'+Math.random().toString(36).slice(2,7)).toLowerCase(),name,tick,desc,ex:!!ex,img:img||'',vZ:V0,vT:SUP,burned:0,locked:0,paid:0,vol:0,hist:[V0],trades:[],born:Date.now()}}
+const circ=c=>SUP-c.vT-c.burned;
+const mcap=c=>c.vZ/c.vT*(SUP-c.burned);
+const prog=c=>Math.max(0,Math.min(1,(c.vZ-V0)/(GRAD-V0)));
+const P=id=>S.pos[id]||(S.pos[id]={amt:0,claim:0});
+function share(c,fee){const h=fee*SP.h,l=fee*SP.l,b=fee*SP.b;c.vZ+=l;c.locked+=l;const k=c.vZ*c.vT,out=c.vT-k/(c.vZ+b);c.vZ+=b;c.vT-=out;c.burned+=out;c.paid+=h;
+  const p=S.pos[c.id],ci=circ(c);if(p&&p.amt>0&&ci>0)p.claim+=h*Math.min(1,p.amt/ci);S.tot.paid+=h;S.tot.lock+=l;S.tot.burn+=b}
+function log(c,s,z,t,me){c.vol+=z;S.tot.vol+=z;c.trades.unshift({s,z,t,me:!!me,ts:Date.now()});if(c.trades.length>30)c.trades.pop();c.hist.push(mcap(c));if(c.hist.length>90)c.hist.shift()}
+function buy(c,z,me){const fee=z*FEE,net=z-fee,k=c.vZ*c.vT,out=c.vT-k/(c.vZ+net);c.vZ+=net;c.vT-=out;if(me){S.bal-=z;P(c.id).amt+=out}share(c,fee);log(c,'buy',z,out,me);return out}
+function sell(c,t,me){const k=c.vZ*c.vT,gross=c.vZ-k/(c.vT+t);c.vZ-=gross;c.vT+=t;const fee=gross*FEE;if(me){S.bal+=gross-fee;P(c.id).amt=Math.max(0,P(c.id).amt-t)}share(c,fee);log(c,'sell',gross,t,me);return gross-fee}
+const qBuy=(c,z)=>{const n=z*(1-FEE);return c.vT-c.vZ*c.vT/(c.vZ+n)};
+const qSell=(c,t)=>(c.vZ-c.vZ*c.vT/(c.vT+t))*(1-FEE);
+function seed(){S={bal:0,pos:{},tot:{vol:0,paid:0,lock:0,burn:0},coins:[]};
+  [['Shielded Cat','SCAT','A cat nobody can see. Example coin.'],['Zebra','ZBRA','Stripes in, stripes out. Example coin.'],['Viewkey','VKEY','Look, do not touch. Example coin.'],['Halving','HALV','Less every four years. Example coin.'],['Sprout','SPRT','Started small. Example coin.'],['Zodl','ZODL','Hold it shielded. Example coin.']]
+  .forEach((a,i)=>{const c=mk(a[0],a[1],a[2],true);c.born-=i*36e5;S.coins.push(c);const n=14+i*9%40+Math.floor(Math.random()*30);for(let j=0;j<n;j++){const others=circ(c);if(Math.random()<.68||others<1e6)buy(c,.03+Math.random()*(.5-i*.05));else sell(c,others*Math.random()*.07)}});
+  S.tot={vol:0,paid:0,lock:0,burn:0};S.coins.forEach(c=>{S.tot.vol+=c.vol;S.tot.paid+=c.paid;S.tot.lock+=c.locked;S.tot.burn+=c.locked})}
+if(!S||!S.coins||!S.coins.length)seed();
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>store.set('zp_state_v1',S),400)}
+
+/* ---------- render ---------- */
+function av(c,sz){const h=hues(c.tick||c.name||'z');const bgc=c.img?`background-image:url(${c.img})`:`background:linear-gradient(135deg,hsl(${h} 85% 72%),hsl(${(h+70)%360} 80% 66%))`;return`<span class="av" style="${bgc}${sz?`;width:${sz}px;height:${sz}px`:''}">${c.img?'':esc((c.tick||'?')[0])}</span>`}
+function sparkPath(h,w=240,ht=44){if(h.length<2)h=[h[0],h[0]];const mn=Math.min(...h),mx=Math.max(...h),r=mx-mn||1;return h.map((v,i)=>(i?'L':'M')+(i/(h.length-1)*w).toFixed(1)+' '+(ht-3-(v-mn)/r*(ht-6)).toFixed(1)).join('')}
+function chg(c){const a=c.hist[Math.max(0,c.hist.length-25)],b=c.hist[c.hist.length-1];return(b-a)/a*100}
+function cardHTML(c,flash){const ch=chg(c),u=ch>=0,p=prog(c);return`<button class="card ${flash||''}" data-id="${c.id}" aria-label="Trade ${esc(c.name)}">
+ <div class="ct">${av(c)}<div style="min-width:0"><h4>${esc(c.name)||'Coin name'}</h4><span>$${esc(c.tick)||'TICK'}</span></div>${c.ex?'<span class="ex">Example</span>':''}</div>
+ <svg class="spark" viewBox="0 0 240 44" preserveAspectRatio="none"><path d="${sparkPath(c.hist)}" fill="none" stroke="${u?'#7fe0b0':'#ff8f8f'}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+ <div class="row"><span>Market cap</span><b>${fz(mcap(c),2)} ZEC</b></div>
+ <div class="row"><span>Volume</span><b>${fz(c.vol,2)} ZEC <span class="${u?'up':'dn'}">${u?'+':''}${ch.toFixed(1)}%</span></b></div>
+ <div class="bar" title="Progress to graduation"><i style="width:${(p*100).toFixed(1)}%"></i></div>
+ <div class="row"><span>${p>=1?'Graduated':'To graduation'}</span><b>${(p*100).toFixed(0)}%</b></div></button>`}
+let sort='vol',query='';
+function board(flashId,side){let L=S.coins.filter(c=>!query||(c.name+' '+c.tick).toLowerCase().includes(query));
+  L.sort(sort==='new'?(a,b)=>b.born-a.born:sort==='grad'?(a,b)=>prog(b)-prog(a):(a,b)=>b.vol-a.vol);
+  $('#grid').innerHTML=L.length?L.map(c=>cardHTML(c,c.id===flashId?(side==='buy'?'fb':'fs'):'')).join(''):`<div class="lane" style="grid-column:1/-1"><h3>No coins match "${esc(query)}"</h3><p>Try another name, or launch it yourself.</p><a class="btn b1" href="#launch" style="margin-top:14px">Launch a coin</a></div>`}
+function totals(){$('#balT').textContent=fz(S.bal);$('#tPaid').textContent=fz(S.tot.paid);$('#tLock').textContent=fz(S.tot.lock);$('#tBurn').textContent=fz(S.tot.burn)}
+$$('[data-sort]').forEach(b=>b.onclick=()=>{$$('[data-sort]').forEach(x=>x.classList.remove('on'));b.classList.add('on');sort=b.dataset.sort;board()});
+$('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();board()};
+$('#grid').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openTrade(c.dataset.id)});
+
+/* ---------- overlays ---------- */
+function show(o){o.classList.add('on');document.body.classList.add('lock');sfx.open()}
+function hide(o){o.classList.remove('on');document.body.classList.remove('lock');sfx.close()}
+$$('.ov').forEach(o=>o.addEventListener('pointerdown',e=>{if(e.target===o){if(o.id==='tradeOv')cur=null;hide(o)}}));
+addEventListener('keydown',e=>{if(e.key==='Escape')$$('.ov.on').forEach(o=>{cur=null;hide(o)})});
+
+/* ---------- trade sheet ---------- */
+let cur=null,side='buy';
+function openTrade(id){cur=S.coins.find(c=>c.id===id);if(!cur)return;side='buy';
+  $('#tradeSh').innerHTML=`<div class="shh">${av(cur,44)}<div style="min-width:0"><h3>${esc(cur.name)}</h3><span class="mono" style="font-size:13px;color:var(--dim)">$${esc(cur.tick)}${cur.ex?' · example coin':''}</span></div><button class="ib" id="tX" aria-label="Close trade panel">${ICON.x}</button></div>
+  <div class="tg"><div class="tl"><canvas id="chart"></canvas><div class="kp" id="kp"></div><div class="bar"><i id="tBar"></i></div><div class="row" style="margin-top:8px"><span>Graduates at ${GRAD} ZEC in the pool</span><b id="tPr"></b></div><div class="tlog" id="tlog"></div></div>
+  <div class="tr"><div class="tabs"><button class="on" data-side="buy">Buy</button><button data-side="sell">Sell</button></div>
+   <div class="amt"><input class="in" id="tAmt" inputmode="decimal" placeholder="0.0" aria-label="Amount"><span id="tUnit">ZEC</span></div>
+   <div class="chips" id="tChips"></div><div class="quote" id="tQ"></div>
+   <button class="btn b1" id="tGo" style="width:100%" data-q="1">Buy ${esc(cur.tick)}</button>
+   <div class="pos" id="tPos"></div></div></div>`;
+  $('#tX').onclick=()=>{cur=null;hide($('#tradeOv'))};
+  $$('[data-side]').forEach(b=>b.onclick=()=>{side=b.dataset.side;$$('[data-side]').forEach(x=>x.classList.toggle('on',x===b));$('#tAmt').value='';sideUI()});
+  $('#tAmt').oninput=quote;$('#tGo').onclick=go;
+  show($('#tradeOv'));sideUI();tradeUI()}
+function sideUI(){const b=side==='buy';$('#tUnit').textContent=b?'ZEC':'%';$('#tGo').className='btn '+(b?'b1':'bs');$('#tGo').style.width='100%';
+  $('#tChips').innerHTML=(b?[.1,.5,1,2]:[25,50,75,100]).map(v=>`<button class="chip" data-v="${v}">${v}${b?'':'%'}</button>`).join('');
+  $$('#tChips .chip').forEach(c=>c.onclick=()=>{$('#tAmt').value=c.dataset.v;quote()});quote()}
+function quote(){if(!cur)return;const v=parseFloat($('#tAmt').value)||0,b=side==='buy',q=$('#tQ'),go=$('#tGo');
+  if(b){go.textContent=v?`Buy ${fz(v,2)} ZEC of ${cur.tick}`:`Buy ${cur.tick}`;q.textContent=v?`You get about ${ft(qBuy(cur,v))} ${cur.tick} · 1% fee`:'Pick a size or type an amount.'}
+  else{const t=P(cur.id).amt*Math.min(100,v)/100;go.textContent=v?`Sell ${Math.min(100,v)}% of your ${cur.tick}`:`Sell ${cur.tick}`;q.textContent=P(cur.id).amt<=0?`You hold no ${cur.tick} yet.`:v?`You get about ${fz(qSell(cur,t))} ZEC · 1% fee`:'Pick how much of your bag to sell.'}}
+function go(){au();const v=parseFloat($('#tAmt').value)||0,r=$('#tGo').getBoundingClientRect(),x=r.left+r.width/2,y=r.top;
+  if(v<=0){sfx.err();toast('Enter an amount to trade.');return}
+  if(side==='buy'){if(v>S.bal+1e-9){sfx.err();toast('Not enough ZEC. Bring some in first.');openWallet();return}
+    const out=buy(cur,v,true);sfx.buy();burst(x,y,30);toast(`Bought ${ft(out)} ${cur.tick} for ${fz(v,2)} ZEC`)}
+  else{const p=P(cur.id);if(p.amt<=0){sfx.err();toast(`You hold no ${cur.tick} to sell.`);return}
+    const got=sell(cur,p.amt*Math.min(100,v)/100,true);sfx.sell();burst(x,y,16,.95);toast(`Sold for ${fz(got)} ZEC`)}
+  $('#tAmt').value='';after(cur.id,side,true)}
+function drawChart(){const c=$('#chart');if(!c||!cur)return;const d=Math.min(devicePixelRatio||1,2),w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);
+  let H_=cur.hist;if(H_.length<2)H_=[H_[0],H_[0]];const mn=Math.min(...H_),mx=Math.max(...H_),r=mx-mn||1,pad=16;
+  const px=i=>pad+i/(H_.length-1)*(w-pad*2),py=v=>h-pad-(v-mn)/r*(h-pad*2);
+  x.strokeStyle='rgba(255,255,255,.05)';x.lineWidth=1;for(let i=1;i<4;i++){x.beginPath();x.moveTo(0,h/4*i);x.lineTo(w,h/4*i);x.stroke()}
+  const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'#8f7dff');g.addColorStop(.55,'#c48be0');g.addColorStop(1,'#f0a585');
+  x.beginPath();H_.forEach((v,i)=>i?x.lineTo(px(i),py(v)):x.moveTo(px(i),py(v)));x.strokeStyle=g;x.lineWidth=2.4;x.lineJoin='round';x.stroke();
+  x.lineTo(px(H_.length-1),h);x.lineTo(px(0),h);x.closePath();const f=x.createLinearGradient(0,0,0,h);f.addColorStop(0,'rgba(196,139,224,.22)');f.addColorStop(1,'rgba(196,139,224,0)');x.fillStyle=f;x.fill();
+  x.fillStyle='#f0a585';x.beginPath();x.arc(px(H_.length-1),py(H_[H_.length-1]),4,0,6.28);x.fill()}
+function tradeUI(fresh){if(!cur)return;const c=cur,p=P(c.id),pr=prog(c);
+  $('#kp').innerHTML=`<div><small>Market cap</small><b>${fz(mcap(c),2)} ZEC</b></div><div><small>Volume</small><b>${fz(c.vol,2)} ZEC</b></div><div><small>Paid to holders</small><b>${fz(c.paid)} ZEC</b></div><div><small>Locked liquidity</small><b>${fz(c.locked)} ZEC</b></div><div><small>Burned</small><b>${(c.burned/SUP*100).toFixed(2)}% of supply</b></div><div><small>Pool</small><b>${fz(c.vZ,2)} ZEC</b></div>`;
+  $('#tBar').style.width=(pr*100).toFixed(1)+'%';$('#tPr').textContent=pr>=1?'Graduated':(pr*100).toFixed(0)+'%';
+  $('#tlog').innerHTML=c.trades.slice(0,14).map((t,i)=>`<div class="${fresh&&!i?'new':''}"><span class="${t.s==='buy'?'up':'dn'}">${t.s}</span><span>${ft(t.t)} ${esc(c.tick)}${t.me?' · you':''}</span><span>${fz(t.z,3)} ZEC</span></div>`).join('');
+  $('#tPos').innerHTML=`<div class="row"><span>Your bag</span><b>${ft(p.amt)} ${esc(c.tick)}</b></div><div class="row"><span>Worth</span><b>${fz(p.amt>0?qSell(c,p.amt):0)} ZEC</b></div><div class="row"><span>Holder rewards</span><b class="up">${fz(p.claim,6)} ZEC</b></div><button class="btn b2" id="tClaim" ${p.claim<1e-7?'disabled':''} data-q="1">Claim rewards</button>`;
+  $('#tClaim').onclick=()=>{const a=p.claim;if(a<1e-7)return;S.bal+=a;p.claim=0;au();sfx.claim();const r=$('#tClaim').getBoundingClientRect();burst(r.left+r.width/2,r.top,18,.5);toast(`Claimed ${fz(a,6)} ZEC`);after()};
+  drawChart();quote()}
+function after(id,sd,fresh){totals();board(id,sd);if(cur)tradeUI(fresh);save()}
+
+/* ---------- wallet ---------- */
+function openWallet(){$('#walSh').innerHTML=`<div class="shh"><div><h3>Your ZEC</h3><span class="mono" style="font-size:13px;color:var(--o)">Demo wallet · test ZEC only</span></div><button class="ib" id="wX" aria-label="Close wallet">${ICON.x}</button></div>
+ <div class="mb"><div class="kp" style="margin:0;grid-template-columns:1fr"><div><small>Trading balance</small><b style="font-size:26px">${fz(S.bal)} ZEC</b></div></div>
+ <p><b style="color:var(--tx)">Bring ZEC in.</b> On the live app you send from your Zcash wallet. In this demo, add test ZEC to try it.</p>
+ <div class="chips" style="grid-template-columns:repeat(3,1fr);margin:0">${[1,5,10].map(v=>`<button class="chip" data-add="${v}" data-q="1">Add ${v} ZEC</button>`).join('')}</div>
+ <p style="margin-top:6px"><b style="color:var(--tx)">Send it home.</b> Cash out to a Zcash address.</p>
+ <label>Zcash address<input class="in mono" id="wAddr" placeholder="u1… or zs… or t1…" autocomplete="off" spellcheck="false"><span class="er" id="wE"></span></label>
+ <label>Amount<span class="amt"><input class="in" id="wAmt" inputmode="decimal" placeholder="0.0"><span>ZEC</span></span></label>
+ <button class="btn b1" id="wGo" data-q="1">Send ZEC home</button>
+ <button class="btn b2" id="wReset">Reset demo market</button></div>`;
+ $('#wX').onclick=()=>hide($('#walOv'));
+ $$('[data-add]').forEach(b=>b.onclick=()=>{S.bal+=+b.dataset.add;au();sfx.buy();const r=b.getBoundingClientRect();burst(r.left+r.width/2,r.top,20);toast(`Added ${b.dataset.add} test ZEC`);after();openWallet()});
+ $('#wGo').onclick=()=>{const a=$('#wAddr').value.trim(),v=parseFloat($('#wAmt').value)||0,E=$('#wE');
+   if(!/^(u1|zs1|t1|t3)[a-zA-Z0-9]{20,}$/.test(a)){E.textContent='That does not look like a Zcash address. It should start with u1, zs1 or t1.';$('#wAddr').classList.add('bad');sfx.err();return}
+   E.textContent='';$('#wAddr').classList.remove('bad');
+   if(v<=0||v>S.bal+1e-9){sfx.err();toast(v<=0?'Enter an amount to send.':'That is more than your balance.');return}
+   S.bal-=v;au();sfx.ok();toast(`Demo send of ${fz(v)} ZEC recorded. No real ZEC moved.`);after();openWallet()};
+ $('#wAddr').oninput=()=>{$('#wE').textContent='';$('#wAddr').classList.remove('bad')};
+ $('#wReset').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){seed();cur=null;after();openWallet();toast('Demo market reset')}else{b.dataset.sure=1;b.textContent='Tap again to clear balance, bags and coins'}};
+ if(!$('#walOv').classList.contains('on'))show($('#walOv'))}
+$('#balBtn').onclick=openWallet;
+
+/* ---------- launch ---------- */
+let fImg='';
+function pv(){const c=mk($('#fName').value.trim(),$('#fTick').value.trim().toUpperCase(),'',false,fImg);$('#pvCard').innerHTML=cardHTML(c)}
+['fName','fTick'].forEach(id=>$('#'+id).addEventListener('input',e=>{if(id==='fTick')e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');e.target.classList.remove('bad');$('#e'+id.slice(1)).textContent='';pv()}));
+$('#fBuy').oninput=()=>{$('#eBuy').textContent='';$('#fBuy').classList.remove('bad')};
+function vName(){const ok=$('#fName').value.trim().length>=2;$('#fName').classList.toggle('bad',!ok);$('#eName').textContent=ok?'':'Give your coin a name, at least 2 characters.';return ok}
+function vTick(){const t=$('#fTick').value.trim();let m='';if(t.length<2)m='Add a ticker, 2 to 10 letters or numbers.';else if(S.coins.some(c=>c.tick===t))m='That ticker is taken on zpad. Try another.';$('#fTick').classList.toggle('bad',!!m);$('#eTick').textContent=m;return!m}
+$('#fName').onblur=()=>$('#fName').value&&vName();$('#fTick').onblur=()=>$('#fTick').value&&vTick();
+$('#fImg').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=document.createElement('canvas');k.width=k.height=128;const s=Math.min(im.width,im.height);k.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,128,128);fImg=k.toDataURL('image/jpeg',.8);$('#fImgPv').style.backgroundImage=`url(${fImg})`;$('#fImgT').textContent=f.name;pv()};im.onerror=()=>toast('That image could not be read. Try a PNG or JPG.');im.src=r.result};r.readAsDataURL(f)};
+$('#lform').onsubmit=e=>{e.preventDefault();au();const a=vName(),b=vTick(),fb=parseFloat($('#fBuy').value)||0;
+  if(fb>S.bal+1e-9){$('#eBuy').textContent=`Your balance is ${fz(S.bal)} ZEC. Lower the first buy or bring ZEC in.`;$('#fBuy').classList.add('bad');sfx.err();return}
+  if(!a||!b){sfx.err();(a?$('#fTick'):$('#fName')).focus();return}
+  const c=mk($('#fName').value.trim(),$('#fTick').value.trim(),$('#fDesc').value.trim(),false,fImg);S.coins.push(c);if(fb>0)buy(c,fb,true);
+  sfx.ok();burst(innerWidth/2,innerHeight*.45,70);toast(`${c.name} is live on the demo market`);
+  e.target.reset();fImg='';$('#fImgPv').style.backgroundImage='';$('#fImgT').textContent='Choose an image';pv();
+  sort='new';$$('[data-sort]').forEach(x=>x.classList.toggle('on',x.dataset.sort==='new'));query='';$('#search').value='';after(c.id,'buy');
+  setTimeout(()=>{$('#coins').scrollIntoView({behavior:RM?'auto':'smooth'});setTimeout(()=>openTrade(c.id),RM?0:900)},500)};
+
+/* ---------- faq ---------- */
+const FAQ=[['What is zpad?','A Solana launchpad where coins trade in ZEC. Every trade pays holders in ZEC, adds to liquidity nobody can pull, and funds a buyback that burns.'],
+['How do I get ZEC in?','Send ZEC from your Zcash wallet to your zpad deposit address. It becomes your trading balance, and you trade from there with one click.'],
+['How do I cash out?','Open your wallet, enter a Zcash address and an amount, and send it home. Your claimed holder rewards go with it.'],
+['Where does the trade fee go?','The 1% fee on each buy and sell is taken in ZEC and split: 40% to the coin\'s holders, 30% into locked liquidity, 30% into a buyback that burns the coin.'],
+['Can a creator pull the liquidity?','No. The liquidity share of every trade goes into the pool and is locked there. There is no withdraw path for it.'],
+['Is this page live?','Not yet. What you are using here is a demo market: balances, trades and launches are simulated in your browser so you can try the full flow before the on-chain programs go live.']];
+$('#faqL').innerHTML=FAQ.map(q=>`<div class="q"><button aria-expanded="false">${q[0]}</button><div><p>${q[1]}</p></div></div>`).join('');
+$$('.q button').forEach(b=>b.onclick=()=>{const o=b.parentNode.classList.toggle('o');b.setAttribute('aria-expanded',o)});
+
+/* ---------- reveal ---------- */
+let si=0;const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('v');if(e.target.classList.contains('sh')&&document.body.classList.contains('in'))sfx.sect(si++);io.unobserve(e.target)}}),{threshold:.14});
+$$('.rv').forEach((el,i)=>{el.style.transitionDelay=(el.classList.contains('step')?(i%3)*.1:0)+'s';io.observe(el)});
+
+/* ---------- demo market bot ---------- */
+setInterval(()=>{if(document.hidden)return;const L=S.coins;const c=L[Math.floor(Math.random()*L.length)];if(!c)return;const others=circ(c)-(S.pos[c.id]?.amt||0);let s;
+  if(Math.random()<.6||others<5e5){buy(c,.02+Math.random()*.35);s='buy'}else{sell(c,others*Math.random()*.05);s='sell'}
+  if(cur&&cur.id===c.id&&AC&&!muted)tone(s==='buy'?1568:988,.07,'sine',.08);
+  after(c.id,s,cur&&cur.id===c.id)},2600);
+
+/* ---------- intro ---------- */
+function enter(m){if(m!==undefined){muted=m;store.set('zp_mute',m);sndUI()}au();sfx.intro();$('#intro').classList.add('out');document.body.classList.remove('lock');burst(innerWidth/2,innerHeight*.42,RM?0:80);
+  setTimeout(()=>{document.body.classList.add('in');$('#intro').remove()},RM?0:650)}
+$('#enterS').onclick=()=>enter(false);$('#enterM').onclick=()=>enter(true);
+addEventListener('resize',()=>cur&&drawChart());
+totals();board();pv();
+})();
+</script>
+</body>
+</html>

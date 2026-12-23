@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cellar | Lay your tokens down. Let them age.</title>
 <meta name="description" content="Cellar is staking that rewards patience. Lay tokens down in a cask and your reward rate climbs the longer they rest.">
-<meta name="theme-color" content="#120607">
+<meta name="theme-color" content="#fbf1e2">
+<script>try{var t=localStorage.getItem("cellar-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta property="og:title" content="Cellar">
 <meta property="og:description" content="Staking that rewards patience. The longer it rests, the more it pours.">
 <meta property="og:image" content="https://httpss.lol/cellar/pfp.png">
@@ -251,6 +252,25 @@ select,.search{height:46px;border-radius:999px;border:1px solid var(--line);back
  .links{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:25;background:rgba(18,6,7,.96);border-top:1px solid var(--line);justify-content:space-around;gap:0;padding:0 6px env(safe-area-inset-bottom)}
  .links a{font-size:12px;padding:16px 4px;text-align:center}footer{padding-bottom:64px}.toast{bottom:84px}.sel{margin-left:0}}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.grid.list dl{display:none}.hero{padding:36px 0}.drawer{top:auto;left:0;width:100%;max-height:92vh;border-left:0;border-top:1px solid var(--line);border-radius:24px 24px 0 0;transform:translateY(100%)}}
+
+/* light theme (default) + chunky card style */
+:root{--hdr:rgba(18,6,7,.9);--shadow:0 4px 0 rgba(0,0,0,.35)}
+html[data-theme=light]{--bg:#fbf1e2;--surface:#fffaf3;--surface2:#f6e4cf;--line:rgba(74,24,30,.16);--text:#33131a;--mute:rgba(51,19,26,.66);--accent:#cf2440;--gold:#a2620a;--hdr:rgba(251,241,226,.94);--shadow:0 4px 0 rgba(74,24,30,.13)}
+html[data-theme=light] .blob{opacity:.55}
+header,.links{background:var(--hdr)!important}
+.read{color:#f6e9ea}.word{-webkit-text-stroke-color:var(--line)}
+.cask,.pool,.stats,.panel,.form,.token,.empty,.herocard{box-shadow:var(--shadow)}
+.btn-p{box-shadow:0 3px 0 rgba(90,10,24,.55)}.btn-p:active{box-shadow:none;transform:translateY(3px)}
+.herocard{background:var(--surface);border:1px solid var(--line);border-radius:32px;padding:40px;margin:28px 0 24px}
+.herocard .hero{padding:0;gap:40px}
+.herocard .cask{background:var(--surface2);box-shadow:none}
+.stats{background:var(--surface);display:block;margin-bottom:56px;padding:0}
+.stats .sh{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;border-bottom:1px solid var(--line);border-right:0;font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.stats .sg{display:grid;grid-template-columns:repeat(5,1fr)}.stats .sg div:last-child{border:0}
+.stats .sn{padding:12px 24px;border-top:1px solid var(--line);border-right:0;font-size:13px;color:var(--mute)}
+.tgl{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);font-size:18px;margin-left:auto;margin-right:10px}
+.pool dd.big{color:var(--accent)}
+@media(max-width:960px){.stats .sg{grid-template-columns:1fr 1fr}.stats .sg div{border-bottom:1px solid var(--line)}.stats .sg div:nth-child(even){border-right:0}.stats .sg div:last-child{grid-column:1/-1;border-bottom:0}.herocard{padding:24px;border-radius:26px}}
 </style>
 </head>
 <body>
@@ -265,6 +285,7 @@ select,.search{height:46px;border-radius:999px;border:1px solid var(--line);back
     <nav class="links" id="tabs" aria-label="Pages">
       <a href="#pools">Casks</a><a href="#mine">My cellar</a><a href="#create">Open a cask</a><a href="#token">$CELLAR</a><a href="#how">How it works</a>
     </nav>
+    <button class="tgl" id="tgl" aria-label="Switch light and dark mode">☾</button>
     <button class="btn btn-p" data-toast="Wallets open at launch">Connect wallet</button>
   </div>
 </header>
@@ -272,7 +293,7 @@ select,.search{height:46px;border-radius:999px;border:1px solid var(--line);back
 <main class="wrap">
 <!-- CASKS -->
 <div class="view" id="v-pools">
-  <div class="hero">
+  <div class="herocard"><div class="hero">
     <div>
       <span class="eyebrow"><i></i>Single-token staking on Solana</span>
       <h1>Lay your tokens down. Let them <em>age.</em></h1>
@@ -291,14 +312,17 @@ select,.search{height:46px;border-radius:999px;border:1px solid var(--line);back
       </div>
       <p class="note">Drag to age the cask. Fresh 1x, Rested 1.4x, Reserve 2x, Vintage 3x.</p>
     </div>
-  </div>
+  </div></div>
 
   <div class="stats rv">
+    <div class="sh"><span>Platform stats</span><span class="tag">Example data</span></div>
+    <div class="sg">
     <div><small>Total assets</small><b data-n="4.820" data-pre="$" data-suf="M">$0M</b></div>
     <div><small>Total staked</small><b data-n="3.260" data-pre="$" data-suf="M">$0M</b></div>
     <div><small>Rewards poured</small><b data-n="612" data-pre="$" data-suf="K">$0K</b></div>
     <div><small>$CELLAR burned</small><b data-n="18.400" data-suf="M">0M</b></div>
     <div><small>Active stakers</small><b data-n="12840">0</b></div>
+      </div>
   </div>
 
   <section>
@@ -524,12 +548,16 @@ function count(el){const n=+el.dataset.n,pre=el.dataset.pre||'',suf=el.dataset.s
   (function f(t){const k=RM?1:Math.min(1,(t-s)/1400),v=n*(1-Math.pow(1-k,3));el.textContent=pre+(dec?v.toFixed(2):fmt(v))+suf;if(k<1)requestAnimationFrame(f)})(s)}
 
 /* scroll-shifting backdrop */
-const STOPS=[[[18,6,7],[122,19,34],[59,13,42],[90,42,12]],[[20,7,16],[92,20,74],[122,19,34],[40,18,70]],[[22,12,5],[150,84,20],[110,26,30],[176,128,40]]];
+const DARK=[[[18,6,7],[122,19,34],[59,13,42],[90,42,12]],[[20,7,16],[92,20,74],[122,19,34],[40,18,70]],[[22,12,5],[150,84,20],[110,26,30],[176,128,40]]];
+const LIGHT=[[[251,241,226],[255,186,170],[255,214,150],[246,170,190]],[[252,236,228],[250,170,190],[255,200,160],[214,190,250]],[[250,240,214],[255,208,128],[250,176,160],[190,226,190]]];
+let STOPS=LIGHT;
 const root=document.documentElement,bd=$('.backdrop');
 function shade(){const h=document.body.scrollHeight-innerHeight,p=h>0?Math.min(1,scrollY/h)*(STOPS.length-1):0,i=Math.min(STOPS.length-2,Math.floor(p)),k=p-i;
   const c=STOPS[i].map((v,j)=>'rgb('+mix(v,STOPS[i+1][j],k)+')');bd.style.background=c[0];root.style.setProperty('--blobA',c[1]);root.style.setProperty('--blobB',c[2]);root.style.setProperty('--blobC',c[3])}
 addEventListener('scroll',()=>requestAnimationFrame(shade),{passive:true});
-render();prev();route();requestAnimationFrame(draw);
+function theme(){const l=root.dataset.theme=='light';STOPS=l?LIGHT:DARK;$('#tgl').textContent=l?'☾':'☀';shade()}
+$('#tgl').onclick=()=>{root.dataset.theme=root.dataset.theme=='light'?'dark':'light';try{localStorage.setItem('cellar-theme',root.dataset.theme)}catch(e){}theme()};
+render();prev();route();theme();requestAnimationFrame(draw);
 </script>
 </body>
 </html>

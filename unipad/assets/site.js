@@ -1,5 +1,5 @@
 /* Unipad site. Set CA when the coin is live. */
-const CA = "";
+const CA = "5yPAfCbi1MVYxXudNTaZExZ7NnaJt87JmkA3pszrC5Df";
 const RATE = 1250000; // example rate until launch
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;

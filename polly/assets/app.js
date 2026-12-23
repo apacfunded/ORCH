@@ -19,7 +19,7 @@ document.body.insertAdjacentHTML('afterbegin', `
 <div class="bgfx" aria-hidden="true"><div class="glow"></div><div class="grid"></div><div class="vig"></div></div>
 <a class="sr" href="#main">Skip to content</a>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="${BASE}"><img src="${BASE}assets/logo.png" alt="" width="34" height="34"><span>Polly</span></a>
+  <a class="logo" href="${BASE}"><img src="${BASE}assets/logo.png?v=8" alt="" width="34" height="34"><span>Polly</span></a>
   <nav class="nav" id="nav" aria-label="Main"><span class="pill" aria-hidden="true"></span>${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}"${k === PAGE ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
   <div class="hdr-r"><a class="tick" href="${BASE}coin/?c=POLLY"><b>$POLLY</b><span id="tkMc">$412K</span><em id="tkCh">+18.4%</em></a>
   <a class="btn btn-p btn-s" href="${BASE}launch/">Launch a coin</a>
@@ -27,7 +27,7 @@ document.body.insertAdjacentHTML('afterbegin', `
 </div><div class="bar"></div></header>`);
 document.body.insertAdjacentHTML('beforeend', `
 <footer class="ftr"><div class="wrap">
-  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/logo.png" alt="" width="34" height="34"><span>Polly</span></a>
+  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/logo.png?v=8" alt="" width="34" height="34"><span>Polly</span></a>
   <div class="ftr-links">${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}">${t}</a>`).join('')}</div></div>
   <div class="wordmark" aria-hidden="true">POLLY</div>
   <div class="ftr-b"><p class="note">Example data until launch. Nothing here is financial advice.</p><p class="note">3D models on chain · Solana</p></div>

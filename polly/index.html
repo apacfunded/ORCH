@@ -5,160 +5,84 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Polly · every coin gets a 3D model</title>
 <meta name="description" content="Launch a coin and it comes with its own 3D model, stored on chain. Spin it, level it up, take it anywhere.">
-<link rel="icon" href="./assets/favicon.png?v=8">
+<link rel="icon" href="./assets/favicon.png?v=9">
 <meta property="og:title" content="Polly · every coin gets a 3D model">
 <meta property="og:description" content="3D models on chain. Launch a coin, pick from 3 models, watch it level up.">
-<meta property="og:image" content="https://httpss.lol/polly/assets/pfp.png?v=8">
+<meta property="og:image" content="https://httpss.lol/polly/assets/art/og.jpg?v=9">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Sora:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./assets/site.css?v=7">
+
+<link rel="stylesheet" href="./assets/site.css?v=9">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body data-page="home" data-base="./">
 <main id="main">
 
-  <!-- HERO -->
-  <section class="hero">
-    <div class="wrap">
-      <div class="hero-copy">
-        <span class="eyebrow"><i></i>3D models on chain</span>
-        <h1 data-split style="margin-top:22px">Every coin<br>gets a <span class="o">body.</span></h1>
-        <p class="lead rv d2">Launch on pump.fun. Your coin gets a real 3D model, stored on chain. It levels up as it pumps.</p>
-        <div class="hero-ctas rv d3"><a class="btn btn-p" href="./launch/">Launch a coin <span class="arr">→</span></a><a class="btn btn-g" href="./coins/">Browse coins</a></div>
+  <!-- FLIGHT: one pinned scene, scrubbed by scroll (assets/world.js) -->
+  <section class="flight" id="flight" aria-label="How Polly works">
+    <div class="pin">
+      <div class="scrim" aria-hidden="true"></div>
+      <div class="cap cap-hero" data-cap="0">
+        <h1>Every coin<br>gets a body.</h1>
+        <p>Launch on pump.fun with a real 3D model, kept on chain.</p>
+        <div class="cap-btns"><a class="btn btn-p" href="./launch/">Launch a coin</a><a class="btn btn-g" href="./coins/">Browse coins</a></div>
       </div>
-      <div class="hero-stage" aria-label="Spinning 3D model of the Polly mascot. Drag to spin.">
-        <div class="ring"></div><div class="ring r2"></div><div class="floor"></div>
-        <div class="hero-view"></div>
-        <div class="chip c1"><span class="dot"></span><b>$POLLY</b> LV2 · Gloss</div>
-        <div class="chip c2">₿ inscribed · <b>18.4K</b> tris</div>
-        <div class="chip c3">launches on <b>pump.fun</b></div>
+      <div class="cap" data-cap="1" inert><h2>Drop a picture.</h2><p>Any image works.</p></div>
+      <div class="cap" data-cap="2" inert><h2>It folds into a model.</h2><p>Real triangles. A real .glb file you can download.</p></div>
+      <div class="cap cap-lv" data-cap="3" inert>
+        <h2>It levels up<br>as it pumps.</h2>
+        <div class="lv-mc"><b id="lvMc">$0</b><span>market cap</span></div>
+        <ol class="lv-list"><li class="on">Wire<span>$0</span></li><li>Facet<span>$25K</span></li><li>Gloss<span>$69K</span></li><li>Legend<span>$250K</span></li></ol>
       </div>
-    </div>
-    <div class="scrollcue"><span></span>Scroll</div>
-  </section>
-
-  <div class="marq" aria-hidden="true"><div class="marq-t"></div></div>
-
-  <!-- PINNED STORY -->
-  <section class="story" aria-label="How a picture becomes an on-chain model">
-    <div class="story-pin">
-      <div class="wrap story-in">
-        <div>
-          <span class="eyebrow">PFP → on chain</span>
-          <h2 style="margin-top:18px">Picture in.<br><span class="mint">Model out.</span></h2>
-          <ol class="steps">
-            <li class="on"><span class="n">01</span><div><h4>Drop a PFP</h4><p>Any image works.</p></div></li>
-            <li><span class="n">02</span><div><h4>Scan</h4><p>AI reads depth and shape.</p></div></li>
-            <li><span class="n">03</span><div><h4>Mesh</h4><p>Real triangles. Real geometry.</p></div></li>
-            <li><span class="n">04</span><div><h4>Render</h4><p>Glass, chrome, light.</p></div></li>
-            <li><span class="n">05</span><div><h4>On chain</h4><p>Packed into blocks. Stored forever.</p></div></li>
-          </ol>
-        </div>
-        <div class="story-stage">
-          <div class="frame"></div><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-          <div class="story-prog"><i></i></div>
-          <div class="story-img"><img src="./assets/mascot.jpg" alt="The Polly mascot as a flat image" width="800" height="800"></div>
-          <div class="v" style="position:absolute;inset:0"></div>
-          <div class="story-hud"><span>STAGE <b id="sName">IMAGE</b></span><span id="sTris">— tris</span></div>
-        </div>
-      </div>
+      <div class="cap" data-cap="4" inert><h2>Kept on chain,<br>for good.</h2><p>Stored on Arweave or written into a Bitcoin block.</p></div>
+      <div class="cue" aria-hidden="true">Scroll to fly</div>
     </div>
   </section>
 
-  <!-- TRY IT -->
-  <section class="sec" id="try" style="padding-top:40px">
-    <div class="wrap try">
-      <div>
-        <span class="eyebrow rv">Try it</span>
-        <h2 class="rv d1" style="margin-top:18px">Type a ticker.</h2>
-        <label class="try-in rv d2"><span>$</span><input id="tryIn" maxlength="8" placeholder="POLLY" autocomplete="off" spellcheck="false" aria-label="Ticker"></label>
-        <div class="shapes rv d2" role="group" aria-label="Shape"></div>
-        <div class="meters rv d3">
-          <div class="meter"><small>Triangles</small><b id="mTris">—</b></div>
-          <div class="meter"><small>File</small><b id="mKb">—</b></div>
-          <div class="meter"><small>₿ inscribe</small><b id="mCost">—</b></div>
-        </div>
-        <p class="note" style="margin-top:12px">Estimate at 3 sat/vB. Arweave storage is a few cents.</p>
-      </div>
-      <div class="try-stage rv d1"><div class="tag lift" id="tryTag"></div><div class="v"></div></div>
+  <!-- GENESIS -->
+  <section class="gen jag" id="genesis">
+    <div class="wrap gen-h">
+      <h2 class="rv">3,500 little bodies.<br>Burn one for $POLLY.</h2>
+      <div class="rv d1"><p>Polly Genesis is our own set of 3D NFTs. The rarer the body, the bigger the bag.</p><a class="btn btn-d" href="./mint/">Mint a body</a></div>
     </div>
+    <div class="wall" aria-hidden="true"><div class="wall-r" data-dir="1"><img src="./assets/nft/0001.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0002.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0003.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0004.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0006.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0008.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0011.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0012.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0013.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0014.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0001.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0002.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0003.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0004.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0006.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0008.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0011.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0012.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0013.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0014.jpg" alt="" width="360" height="360" loading="lazy"></div><div class="wall-r" data-dir="-1"><img src="./assets/nft/0019.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0023.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0025.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0035.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0052.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0197.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0704.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0705.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1403.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1547.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0019.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0023.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0025.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0035.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0052.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0197.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0704.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/0705.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1403.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1547.jpg" alt="" width="360" height="360" loading="lazy"></div><div class="wall-r" data-dir="1"><img src="./assets/nft/1681.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1718.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1744.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1779.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1792.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1823.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1866.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/2169.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/2758.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/2876.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1681.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1718.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1744.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1779.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1792.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1823.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/1866.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/2169.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/2758.jpg" alt="" width="360" height="360" loading="lazy"><img src="./assets/nft/2876.jpg" alt="" width="360" height="360" loading="lazy"></div></div>
   </section>
 
-  <!-- TRENDING RAIL -->
-  <section class="sec" id="trending" style="padding-top:40px">
-    <div class="wrap sec-h">
-      <div><span class="eyebrow rv"><i></i>Live now</span><h2 class="rv d1" style="margin-top:18px">Trending models</h2></div>
-      <a class="btn btn-g rv d2" href="./coins/">All coins <span class="arr">→</span></a>
-    </div>
+  <!-- COINS -->
+  <section class="flockk jag" id="trending">
+    <div class="wrap sec-h"><h2 class="rv">In the air now</h2><a class="btn btn-g rv d1" href="./coins/">See all coins</a></div>
     <div class="rail-wrap"><div class="rail"></div></div>
     <p class="wrap note">Example data until launch.</p>
   </section>
 
-  <!-- PICK FROM 3 -->
-  <section class="sec">
-    <div class="wrap">
-      <div class="sec-h"><div><span class="eyebrow rv">Your choice</span><h2 class="rv d1" style="margin-top:18px">Get 3. Keep 1.</h2></div><p class="lead rv d2">Upload one image. We build three models. You pick the one that goes on chain.</p></div>
-      <div class="three" id="threeHome"></div>
-    </div>
-  </section>
-
-  <!-- LEVELS -->
-  <section class="sec" id="levels">
-    <div class="wrap levels">
-      <div class="lv-stage rv"><div class="v"></div><div class="big">Wire</div></div>
+  <!-- TRY IT -->
+  <section class="tryit" id="try">
+    <div class="wrap try">
       <div>
-        <span class="eyebrow rv">Levels</span>
-        <h2 class="rv d1" style="margin-top:18px">It levels up<br>as it <span class="mint">pumps.</span></h2>
-        <p class="lead rv d2" style="margin-top:18px">Market cap unlocks detail. Scroll, or drag the slider.</p>
-        <div class="lv-track rv d3">
-          <div style="display:flex;justify-content:space-between;font:500 13px/1 var(--mono);color:var(--dim)"><span>Market cap</span><b id="lvMc" style="color:var(--ink);font-weight:500">$0</b></div>
-          <input id="lvRange" type="range" min="0" max="300" value="0" aria-label="Market cap in thousands of dollars">
-          <div class="lv-ticks">
-            <button type="button" aria-pressed="true"><b>Wire</b><span>$0</span></button>
-            <button type="button"><b>Facet</b><span>$25K</span></button>
-            <button type="button"><b>Gloss</b><span>$69K</span></button>
-            <button type="button"><b>Legend</b><span>$250K</span></button>
-          </div>
-        </div>
+        <h2 class="rv">Hatch yours.</h2>
+        <label class="try-in rv d1"><span>$</span><input id="tryIn" maxlength="8" placeholder="TICKER" autocomplete="off" spellcheck="false" aria-label="Type a ticker"></label>
+        <div class="shapes rv d2" role="group" aria-label="Shape"></div>
+        <dl class="facts rv d2"><div><dt>Triangles</dt><dd id="mTris">0</dd></div><div><dt>File size</dt><dd id="mKb">0</dd></div><div><dt>Bitcoin cost, about</dt><dd id="mCost">0</dd></div></dl>
+      </div>
+      <div class="try-stage rv d1"><div class="v"></div></div>
+    </div>
+  </section>
+
+  <!-- NEST -->
+  <section class="nest" id="storage">
+    <div class="wrap">
+      <h2 class="rv">Pick its nest.</h2>
+      <div class="nests">
+        <article class="nst rv"><div class="v" data-nest="ar"></div><div><h3>Arweave</h3><p>Permanent storage for any size of model. About 0.02 SOL.</p></div></article>
+        <article class="nst btc rv d1"><div class="v" data-nest="btc"></div><div><h3>Bitcoin</h3><p>The model itself goes inside a block. Up to about 400 KB.</p></div></article>
       </div>
     </div>
   </section>
 
-  <!-- STORAGE -->
-  <section class="sec" style="padding-top:40px">
-    <div class="wrap">
-      <div class="sec-h"><div><span class="eyebrow rv">Storage</span><h2 class="rv d1" style="margin-top:18px">Pick where it lives.</h2></div></div>
-      <div class="store">
-        <article class="scard ar rv"><div class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="ic">AR</div><h3>Arweave</h3><p>Permanent storage. Your coin points to the file forever.</p>
-          <dl><dt>Cost</dt><dd>~0.02 SOL</dd><dt>Size limit</dt><dd>Any</dd><dt>Speed</dt><dd>Instant</dd></dl></article>
-        <article class="scard btc rv d1"><div class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="ic">₿</div><h3>Bitcoin inscription</h3><p>The model itself is written into a Bitcoin block. 100% on chain.</p>
-          <dl><dt>Cost</dt><dd>Depends on size</dd><dt>Size limit</dt><dd>~400 KB</dd><dt>Speed</dt><dd>Next block</dd></dl></article>
-      </div>
-    </div>
-  </section>
-
-  <!-- STATS -->
-  <section style="padding:40px 0 0">
-    <div class="stats">
-      <div class="stat rv"><b data-count="1284">0</b><span>Coins launched</span></div>
-      <div class="stat rv d1"><b data-count="342">0</b><span>₿ inscriptions</span></div>
-      <div class="stat rv d2"><b data-count="21" data-suf="M">0</b><span>Triangles stored</span></div>
-      <div class="stat rv d3"><b data-count="4800" data-pre="$" data-suf="K">0</b><span>Volume</span></div>
-    </div>
-    <p class="wrap note" style="margin-top:12px">Example data until launch.</p>
-  </section>
-
-  <!-- CTA -->
-  <section class="cta">
-    <div class="wrap">
-      <h2 data-split>Give your coin a body.</h2>
-      <div class="btns rv d2"><a class="btn btn-p" href="./launch/">Launch a coin <span class="arr">→</span></a><a class="btn btn-g" href="./mint/">Mint a 3D NFT</a></div>
-    </div>
+  <!-- SUNRISE -->
+  <section class="rise jag" id="rise">
+    <div class="wrap"><h2 class="rv">Give your coin a body.</h2><div class="cap-btns rv d1"><a class="btn btn-p" href="./launch/">Launch a coin</a><a class="btn btn-g" href="./how/">See how it works</a></div></div>
   </section>
 </main>
-<script type="module" src="./assets/app.js?v=8"></script>
+<script type="module" src="./assets/app.js?v=9"></script>
 </body>
 </html>

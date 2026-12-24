@@ -1,6 +1,6 @@
-import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=7';
-import { RAR, nft } from './genesis.js?v=7';
-import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=7';
+import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=9';
+import { RAR, nft } from './genesis.js?v=9';
+import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=9';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -16,20 +16,19 @@ const GL = glReady();
 /* ================= shell ================= */
 const LINKS = [['home', '', 'Home'], ['coins', 'coins/', 'Coins'], ['launch', 'launch/', 'Launch'], ['mint', 'mint/', 'Mint NFTs'], ['models', 'models/', 'My models'], ['how', 'how/', 'How it works']];
 document.body.insertAdjacentHTML('afterbegin', `
-<div class="bgfx" aria-hidden="true"><div class="glow"></div><div class="grid"></div><div class="vig"></div></div>
+<div class="bgfx" aria-hidden="true">${PAGE === 'home' ? '<canvas id="world"></canvas>' : `<div class="art" style="background-image:url(${BASE}assets/art/${PAGE}.jpg?v=9)"></div>`}</div>
 <a class="sr" href="#main">Skip to content</a>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="${BASE}"><img src="${BASE}assets/logo.png?v=8" alt="" width="34" height="34"><span>Polly</span></a>
+  <a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=9" alt="" width="40" height="40"><span>Polly</span></a>
   <nav class="nav" id="nav" aria-label="Main"><span class="pill" aria-hidden="true"></span>${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}"${k === PAGE ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-  <div class="hdr-r"><a class="tick" href="${BASE}coin/?c=POLLY"><b>$POLLY</b><span id="tkMc">$412K</span><em id="tkCh">+18.4%</em></a>
-  <a class="btn btn-p btn-s" href="${BASE}launch/">Launch a coin</a>
+  <div class="hdr-r"><a class="btn btn-p btn-s" href="${BASE}launch/">Launch a coin</a>
   <button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span></button></div>
 </div><div class="bar"></div></header>`);
 document.body.insertAdjacentHTML('beforeend', `
 <footer class="ftr"><div class="wrap">
-  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/logo.png?v=8" alt="" width="34" height="34"><span>Polly</span></a>
+  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=9" alt="" width="40" height="40"><span>Polly</span></a>
   <div class="ftr-links">${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}">${t}</a>`).join('')}</div></div>
-  <div class="wordmark" aria-hidden="true">POLLY</div>
+  <svg class="wordmark" viewBox="0 0 1230 262" aria-hidden="true"><defs><pattern id="wmP" width="1500" height="750" patternUnits="userSpaceOnUse"><image href="${BASE}assets/art/facets.jpg" width="1500" height="750"/></pattern></defs><text x="0" y="252" textLength="1228" lengthAdjust="spacingAndGlyphs" fill="url(#wmP)">POLLY</text></svg>
   <div class="ftr-b"><p class="note">Example data until launch. Nothing here is financial advice.</p><p class="note">3D models on chain · Solana</p></div>
 </div></footer><div class="toast" role="status" aria-live="polite"></div>`);
 
@@ -60,7 +59,7 @@ addEventListener('pointermove', e => { root.style.setProperty('--mx', e.clientX 
 
 /* footer wordmark lights up under the pointer */
 const wm = $('.wordmark');
-wm.addEventListener('pointermove', e => { const r = wm.getBoundingClientRect(); wm.style.setProperty('--fx', (e.clientX - r.left) / r.width * 100 + '%'); wm.style.setProperty('--fy', (e.clientY - r.top) / r.height * 100 + '%'); });
+wm.addEventListener('pointermove', e => { const r = wm.getBoundingClientRect(); $('#wmP').setAttribute('patternTransform', `translate(${((e.clientX - r.left) / r.width - .9) * 260} ${((e.clientY - r.top) / r.height - .5) * 160})`); });
 
 /* reveal + split headlines + counters */
 $$('[data-split]').forEach(el => {
@@ -142,135 +141,74 @@ function mountCards(scope, opts = {}) {
 /* ================= pages ================= */
 const pages = {
   home() {
-    /* hero: mascot follows the pointer, orbiting coins, scroll spins it away */
-    const hv = $('.hero-view');
-    if (GL && hv) {
-      const v = new View(hv, { follow: 1, spin: 0.22, size: 1.9, dist: 6.2, tilt: 0.05, startRot: -0.35 });
-      show(v, MESH_SPEC, 2);
-      const ring = new THREE.Group(); ring.rotation.set(0.42, 0, -0.12); v.scene.add(ring);
-      const orb = ['CHROME', 'FROGT', 'SHROOM', 'SHOT', 'FACET', 'QUACK'].map(find);
-      orb.forEach((c, i) => {
-        const m = model(c, 2); normalize(m, 0.34); const g = new THREE.Group(); g.add(m);
-        const a = i / orb.length * Math.PI * 2; g.position.set(Math.cos(a) * 1.65, 0, Math.sin(a) * 1.65); g.userData.spin = 0.6 + i * 0.1; ring.add(g);
-      });
-      let hp = 0;
-      scrollHooks.push(y => { hp = clamp(y / innerHeight, 0, 1.2); });
-      v.onFrame = (dt, t) => {
-        ring.rotation.y += dt * (0.25 + hp * 1.5) * (RM ? 0.2 : 1);
-        ring.children.forEach(g => { g.rotation.y += dt * g.userData.spin; g.position.y = Math.sin(t * 1.3 + g.position.x) * 0.12; });
-        v.extraY = hp * 3.2; v.extraX = hp * 0.4;
-        const s = 1 - hp * 0.22; v.root.scale.setScalar(s); ring.scale.setScalar(1 + hp * 0.5);
-        v.root.position.y = hp * 0.5;
-      };
-      hv.addEventListener('click', () => { v.vel = 9; });
+    /* ---- the flight ---- */
+    const cv = $('#world'), flight = $('#flight'), rise = $('#rise'), caps = $$('[data-cap]'), lv = $$('.lv-list li'), mcEl = $('#lvMc'), cue = $('.cue');
+    const m = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+    /* chapter windows on a 0..8 timeline: [fade in start, end, fade out start, end] */
+    const WIN = [[-2, -1, .35, .75], [1.0, 1.35, 1.95, 2.2], [2.5, 2.85, 3.4, 3.7], [3.9, 4.25, 6.2, 6.5], [6.95, 7.3, 9, 10]];
+    const fold = () => innerWidth / innerHeight < .9;
+    function pose(S, T) {
+      const tall = fold();
+      const out = ss(.45, 1.1, T), pic = ss(.7, 1.3, T) * (1 - ss(2.0, 2.3, T)), brst = ss(1.95, 2.5, T) * (1 - ss(2.55, 3.35, T)), fly = ss(2.4, 3.1, T), night = ss(6.3, 7.2, T);
+      const mc = clamp((T - 4.0) / 2.1, 0, 1), cap = Math.pow(mc, 1.6) * 300000, seg = (a, b) => ss(a, b, cap);
+      S.sky = m(m(m(0, 1, ss(.3, 1.6, T)), 2, ss(2.2, 3.6, T)), 4, ss(4.2, 5.8, T)) + night;
+      S.z = -14 * ss(.4, 1.8, T) - 12 * ss(1.8, 3.2, T) - 128 * clamp((T - 3) / 4, 0, 1) - 8 * ss(3, 4, T);
+      S.camY = m(m(.4, .9, ss(.6, 1.5, T)), 2.3, fly) + night * 1.5; S.pitch = m(0, -.07, fly * (1 - night)) + night * .42;
+      S.leaves = 1 - out; S.branch = 1 - out; S.card = pic; S.flat = ss(.6, 1.15, T) * (1 - ss(2.0, 2.5, T)); S.burst = brst; S.pose = fly;
+      S.wire = clamp(ss(2.3, 2.9, T) * (1 - seg(18000, 30000)) + night, 0, 1); S.gloss = seg(60000, 80000); S.gold = seg(225000, 262000) * (1 - night); S.glow = night * .5;
+      S.ry = m(m(3.75, 3.1416, ss(.5, 1.1, T)), 2.2, fly) + Math.sin(T * 2.2) * .16 * fly + night * .95 + (seg(18000, 30000) + seg(60000, 80000) + seg(225000, 262000)) * 6.2832 * fly;
+      S.rz = -night * .28; S.rx = Math.sin(T * 3) * .22 * fly * (1 - night);
+      S.amp = m(1, .55, night); S.flock = 1 - night; S.sunx = tall ? m(.12, .3, ss(.5, 2, T)) + night * .4 : m(.4, .3, ss(.5, 2, T)) * (1 - ss(4, 5.5, T) * .6) + night * .72;
+      S.bx = tall ? m(.12, .05, fly) : m(1.75, 1.45, fly) - night * .1; S.by = tall ? m(.72, .95, Math.max(pic, fly)) : m(-.02, .05, fly);
+      S.bs = (tall ? m(.72, .5, Math.max(pic, fly)) : m(1, .92, pic)) * m(1, 1.12, night) * m(1, .95, fly); S.dist = 6.6; S.wander = 1;
+      return { cap, mc };
     }
-    $('.hero-copy').style.setProperty('--hp', 0);
-    scrollHooks.push(y => { const p = clamp(y / innerHeight, 0, 1); $('.hero-copy').style.opacity = 1 - p * 1.3; $('.hero-copy').style.transform = `translateY(${p * -80}px)`; });
-
-    /* marquee */
-    const mq = $('.marq-t');
-    if (mq) { const items = COINS.slice(0, 14).map(c => `<span><b>$${c.ticker}</b>${usd(c.mc)} <em class="${c.ch >= 0 ? 'up' : 'dn'}" style="font-style:normal">${pct(c.ch)}</em></span>`).join(''); mq.innerHTML = items + items; }
-
-    /* pinned story: image -> points -> wire -> solid -> blocks */
-    const story = $('.story'), sStage = $('.story-stage .v'), steps = $$('.steps li');
-    if (story && sStage) {
-      let sv = null, stages = null;
-      const names = ['IMAGE', 'POINTS', 'WIREFRAME', 'RENDER', 'ON CHAIN'];
-      const make = src => { normalize(src, 2.1); const s = makeStages(src); s.userData.shared = true; sv.set(s, false); stages = s; const st = stats(src); $('#sTris').textContent = st.tris.toLocaleString('en-US') + ' tris'; };
-      if (GL) {
-        sv = new View(sStage, { drag: false, spin: 0.3, size: 2.1, dist: 4.5, tilt: 0.08 });
-        make(build(MESH_SPEC, 2));
-        mascot().then(m => make(m.clone(true))).catch(() => { });
-      }
-      const img = $('.story-img');
-      let sp = 0;
-      const upd = () => {
-        const p = sectionProgress(story); sp = p;
-        const s = p * 4.6 - 0.75;
-        story.style.setProperty('--p', p.toFixed(3));
-        img.style.setProperty('--io', clamp(-s * 1.6, 0, 1).toFixed(3));
-        img.style.setProperty('--scan', (clamp(p / 0.16, 0, 1) * 100).toFixed(1) + '%');
-        const idx = s < -0.35 ? 0 : s < 0.5 ? 1 : s < 1.5 ? 2 : s < 2.5 ? 3 : 4;
-        steps.forEach((li, i) => li.classList.toggle('on', i === idx));
-        $('#sName').textContent = names[idx];
-        if (sv) sv.extraY = p * 4;
-        if (stages) stages.userData.set(s, performance.now() / 1000);
+    let world = null, T = 0, want = 0, vis = true, riseP = 0, shown = '';
+    const read = () => { want = sectionProgress(flight) * 8; const f = flight.getBoundingClientRect(), r = rise.getBoundingClientRect(); riseP = clamp((innerHeight - r.top) / (r.height + innerHeight * .2), 0, 1); vis = f.bottom > 0 ? 1 : r.top < innerHeight ? 2 : 0; };
+    const words = () => {
+      caps.forEach((c, i) => { const [a, b, x, y] = WIN[i], o = ss(a, b, T) * (1 - ss(x, y, T)); c.style.opacity = o.toFixed(3); c.style.transform = `translate3d(0,${((1 - ss(a, b, T)) * 46 - ss(x, y, T) * 46).toFixed(1)}px,0)`; c.style.visibility = o < .02 ? 'hidden' : 'visible'; c.inert = o < .5; });
+      cue.style.opacity = 1 - ss(.1, .4, T);
+    };
+    const level = cap => { const l = levelFor(cap), k = usd(Math.round(cap / 1000) * 1000) + l; if (k !== shown) { shown = k; mcEl.textContent = usd(Math.round(cap / 1000) * 1000); lv.forEach((e, i) => { e.classList.toggle('on', i === l); e.classList.toggle('done', i < l); }); } };
+    scrollHooks.push(read); read(); T = want; words();
+    import('./world.js?v=9').then(({ createWorld }) => {
+      world = createWorld(cv); if (!world) { document.documentElement.classList.add('no-world'); return; }
+      const S = world.S; let last = performance.now(), t = 0, woke = 0;
+      const sunrise = () => { /* the same bird, gold hour, coming home */
+        const tall = fold(), k = riseP; Object.assign(S, { sky: m(.0, 1, k), z: -40 - k * 26, camY: 2.1, pitch: -.03, leaves: 0, branch: 0, card: 0, flat: 0, burst: ss(.55, .0, k) * .9, pose: 1, wire: 0, gloss: .35, gold: 0, glow: 0, ry: 3.75 + k * .6, rz: .06, rx: -.12, amp: .8, flock: 1, sunx: tall ? 0 : .42, bx: tall ? 0 : m(3.4, 1.7, k), by: tall ? 1.05 : m(1.2, .5, k), bs: tall ? .52 : 1, dist: 6.4, wander: 1 });
       };
-      scrollHooks.push(upd); upd();
-      if (sv) sv.onFrame = (dt, t) => { if (stages) stages.userData.set(sp * 4.6 - 0.75, t); };
-    }
-
-    /* try it: type a ticker */
-    const tIn = $('#tryIn'), tv = $('.try-stage .v');
-    if (tIn) {
-      let shape = 'coin', v = GL ? new View(tv, { spin: 0.6, size: 2.1, dist: 4.6, tilt: 0.1 }) : null;
-      const shapes = ['coin', 'blob', 'cat', 'frog', 'ghost', 'crystal', 'rocket', 'duck', 'mush'];
-      $('.shapes').innerHTML = shapes.map(s => `<button type="button" aria-pressed="${s === shape}" data-s="${s}">${s === 'mush' ? 'shroom' : s}</button>`).join('');
-      const pal = ['#3fe0c0', '#ff7ab8', '#ffd23f', '#a78bff', '#5aa9ff', '#ff7a3d', '#b6f23a', '#e8eef3'];
-      const styles = ['glass', 'chrome', 'clay'];
-      let tmr;
-      const go = () => {
-        const tk = (tIn.value || 'POLLY').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'POLLY';
-        const h = hash(tk);
-        const spec = { name: tk, ticker: tk, shape, color: pal[h % pal.length], style: styles[(h >> 3) % 3] };
-        const obj = build(spec, 2); const st = stats(obj);
-        if (v) { v.set(obj); v.vel = 6; }
-        $('#mTris').textContent = st.tris.toLocaleString('en-US');
-        $('#mKb').textContent = st.kb + ' KB';
-        $('#mCost').textContent = '~$' + Math.max(1, Math.round(st.kb * 1000 / 4 * 3 * 100000 / 1e8));
-        $('#tryTag').innerHTML = `<span class="badge l2">$${esc(tk)} · ${spec.style}</span>`;
+      const step = now => {
+        requestAnimationFrame(step); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!vis) { woke = 0; return; } t += dt;
+        /* Chrome can keep a covered canvas layer asleep; a hairline style change per frame keeps it awake */
+        cv.style.transform = `translateZ(0) scale(${1 + (++woke % 2) * .0004})`;
+        T += (want - T) * (RM ? 1 : Math.min(1, dt * 7)); if (Math.abs(want - T) < .0005) T = want;
+        if (vis === 1) { const q = pose(S, T); level(q.cap); words(); } else sunrise();
+        world.frame(dt, t);
       };
-      tIn.addEventListener('input', () => { tIn.value = tIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); clearTimeout(tmr); tmr = setTimeout(go, 90); });
-      $('.shapes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; shape = b.dataset.s; $$('.shapes button').forEach(x => x.setAttribute('aria-pressed', x === b)); go(); });
-      go();
-    }
+      requestAnimationFrame(step); cv.classList.add('on');
+      window.__polly = { world, jump: v => { T = v; } };
+    }).catch(() => document.documentElement.classList.add('no-world'));
 
-    /* trending rail slides sideways with scroll */
+    /* NFT wall: rows slide against each other */
+    const rows = $$('.wall-r'), wall = $('.wall');
+    scrollHooks.push(() => { const r = wall.getBoundingClientRect(); if (r.bottom < -200 || r.top > innerHeight + 200) return; const p = (innerHeight - r.top) / (innerHeight + r.height); rows.forEach((e, i) => { const half = e.scrollWidth / 2, d = +e.dataset.dir, x = p * innerWidth * (.42 + i * .1); e.style.transform = `translate3d(${d > 0 ? -x : -half * .62 + x}px,0,0)`; }); });
+
+    /* coins glide sideways with scroll */
     const rail = $('.rail'), railSec = $('#trending');
-    if (rail) {
-      rail.innerHTML = COINS.slice(0, 10).map(card).join('');
-      mountCards(rail);
-      scrollHooks.push(() => {
-        const r = railSec.getBoundingClientRect(), p = clamp((innerHeight - r.top) / (innerHeight + r.height), 0, 1);
-        const span = Math.max(0, rail.scrollWidth - innerWidth + 48);
-        rail.style.transform = `translateX(${-p * span}px)`;
-      });
-    }
+    rail.innerHTML = COINS.slice(0, 10).map(card).join(''); mountCards(rail);
+    scrollHooks.push(() => { const r = railSec.getBoundingClientRect(), p = clamp((innerHeight - r.top) / (innerHeight + r.height), 0, 1); rail.style.transform = `translateX(${-p * Math.max(0, rail.scrollWidth - innerWidth + 48)}px)`; });
 
-    /* pick from three */
-    const three = $('#threeHome');
-    if (three) {
-      const base = find('CHROME');
-      const vars = [{ label: 'Chrome', spec: { ...base, style: 'chrome' } }, { label: 'Glass', spec: { ...base, style: 'glass', color: '#9fd8ff' } }, { label: 'Token', spec: { ...base, shape: 'coin', color: '#c9d3db' } }];
-      three.innerHTML = vars.map((x, i) => `<button class="pick rv d${i}" type="button" aria-pressed="${i === 0}"><span class="ck" aria-hidden="true">✓</span><div class="v"></div><div class="f"><b>${x.label}</b><span>${stats(build(x.spec, 2)).tris.toLocaleString('en-US')} tris</span></div></button>`).join('');
-      $$('.pick', three).forEach((b, i) => {
-        if (GL) { const v = new View($('.v', b), { drag: false, spin: 0.45 + i * 0.1, size: 2, dist: 4.6 }); v.set(build(vars[i].spec, 2)); b.addEventListener('mouseenter', () => v.vel = 5); }
-        b.addEventListener('click', () => { $$('.pick', three).forEach(x => x.setAttribute('aria-pressed', x === b)); toast(`${vars[i].label} picked. That's the one that goes on chain.`); });
-      });
-      observe();
-    }
+    /* hatch: type a ticker */
+    const tIn = $('#tryIn'); let shape = 'cat', tmr; const tv = GL ? new View($('.try-stage .v'), { spin: .6, size: 2.2, dist: 4.6, tilt: .1, startRot: -.4 }) : null;
+    const shapes = ['cat', 'frog', 'duck', 'ghost', 'mush', 'blob', 'rocket', 'crystal', 'coin'];
+    $('.shapes').innerHTML = shapes.map(s => `<button type="button" aria-pressed="${s === shape}" data-s="${s}">${s === 'mush' ? 'shroom' : s}</button>`).join('');
+    const pal = ['#ff5d45', '#ffc53d', '#3fe0c0', '#ff7ab8', '#5aa9ff', '#a78bff', '#b6f23a', '#e8eef3'], styles = ['glass', 'chrome', 'clay'];
+    const go = () => { const tk = tIn.value || 'POLLY', h = hash(tk), obj = build({ name: tk, ticker: tk, shape, color: pal[h % pal.length], style: styles[(h >> 3) % 3] }, 2), st = stats(obj); if (tv) { tv.set(obj); tv.vel = 7; } $('#mTris').textContent = st.tris.toLocaleString('en-US'); $('#mKb').textContent = st.kb + ' KB'; $('#mCost').textContent = st.kb > 400 ? 'Too big, use Arweave' : '$' + Math.max(1, Math.round(st.kb * .75)); };
+    tIn.addEventListener('input', () => { tIn.value = tIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); clearTimeout(tmr); tmr = setTimeout(go, 90); });
+    $('.shapes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; shape = b.dataset.s; $$('.shapes button').forEach(x => x.setAttribute('aria-pressed', x === b)); go(); });
+    go();
 
-    /* levels: scroll scrubs the slider until you grab it */
-    const lvSec = $('#levels'), rng_ = $('#lvRange');
-    if (lvSec) {
-      const spec = find('SHROOM');
-      const v = GL ? new View($('.lv-stage .v'), { spin: 0.4, size: 2.1, dist: 4.5 }) : null;
-      let curL = -1, touched = false;
-      const ticks = $$('.lv-ticks button');
-      const setMc = mc => {
-        const l = levelFor(mc);
-        $('#lvMc').textContent = usd(mc);
-        if (l !== curL) { curL = l; if (v) { v.set(build(spec, l)); v.vel = 5; } $('.lv-stage .big').textContent = LEVELS[l].name; ticks.forEach((b, i) => b.setAttribute('aria-pressed', i === l)); }
-      };
-      rng_.addEventListener('input', () => { touched = true; setMc(+rng_.value * 1000); });
-      ticks.forEach((b, i) => b.addEventListener('click', () => { touched = true; const mc = LEVELS[i].mc; rng_.value = mc / 1000; setMc(mc); }));
-      scrollHooks.push(() => {
-        if (touched) return;
-        const r = lvSec.getBoundingClientRect(), p = clamp((innerHeight * 0.85 - r.top) / (r.height * 0.9), 0, 1);
-        rng_.value = Math.round(p * 300); setMc(+rng_.value * 1000);
-      });
-      setMc(0);
-    }
+    if (GL) { const a = new View($('[data-nest=ar]'), { spin: .5, size: 2, dist: 4.6 }); a.set(build({ name: 'AR', ticker: 'AR', shape: 'crystal', color: '#9fd8ff', style: 'glass' }, 2)); const b = new View($('[data-nest=btc]'), { spin: .7, size: 2, dist: 4.6, startRot: -.3 }); b.set(build({ name: 'BTC', ticker: 'BTC', shape: 'coin', color: '#ffb02e', style: 'gold' }, 2)); }
     onScroll();
   },
 
@@ -679,8 +617,7 @@ const pages = {
   }
 };
 
-/* POLLY ticker in the header breathes */
-setInterval(() => { const c = COINS[0]; c.mc = Math.round(c.mc * (1 + (Math.random() - 0.45) * 0.01)); $('#tkMc').textContent = usd(c.mc); }, 3000);
+
 
 (pages[PAGE] || (() => { }))();
 onScroll();

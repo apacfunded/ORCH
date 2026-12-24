@@ -11,7 +11,7 @@ const SPOT=[[[62,-8],[-14,46],[70,78]],[[-10,-12],[66,30],[20,84]],[[30,-22],[-1
 let tab=0;function light(){const s=innerWidth?scrollY/innerHeight:0;[...sky.children].forEach((e,i)=>{const p=SPOT[tab][i];e.style.transform=`translate3d(${p[0]}vw,${p[1]-s*(5+i*5)%60}vh,0)`})}
 
 /* the card that rides down the overview page */
-const c3=()=>`<div id="ride" class="c3" aria-hidden="true">${[1,2,3,4,5,6].map(i=>`<u style="transform:translateZ(${-i}px)"></u>`).join('')}<div class="f"><img src="assets/card.jpg" alt=""><div class="gl"></div><span class="nm">Halden</span><span class="no">•••• 0000</span></div><div class="f bk"><s></s></div></div>`;
+const c3=()=>`<div id="ride" class="c3" aria-hidden="true">${[1,2,3,4,5,6].map(i=>`<u style="transform:translateZ(${-i}px)"></u>`).join('')}<div class="f"><img src="assets/card.jpg" alt=""><div class="gl"></div><span class="nm"><img class="em" src="assets/emblem.svg" alt="">Halden</span><span class="no">•••• 0000</span></div><div class="f bk"><s></s></div></div>`;
 const POSE=[{x:14,y:-26,z:-5},{x:44,y:360,z:-13},{x:0,y:720,z:0}];
 let raf=0,cur=null,px=0,py=0;
 function measure(){const pg=$('.pg'),o=pg.getBoundingClientRect();return $$('[data-slot]').map(s=>{const r=s.getBoundingClientRect();return{x:r.left-o.left+r.width/2,y:r.top-o.top+r.height/2,w:r.width,at:r.top+scrollY+r.height/2-innerHeight/2+(s.dataset.slot==='1'?Math.min(120,innerHeight*.13):0)}})}

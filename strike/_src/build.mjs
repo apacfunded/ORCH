@@ -6,7 +6,7 @@ const h=`<!DOCTYPE html>
 <html lang="en" data-root="${R}" data-dir="up">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${title}</title><meta name="description" content="${desc}">
-<meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:image" content="https://httpss.lol/strike/assets/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:image" content="https://httpss.lol/strike/assets/og.png"><meta name="twitter:site" content="@strike_calls"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${R}assets/mark.svg" type="image/svg+xml">
 <script>(function(){var t;try{t=JSON.parse(localStorage.getItem('strike:theme'))}catch(e){}document.documentElement.dataset.theme=t||'light'})()</script>
 <link rel="preload" href="${R}assets/figtree.woff2" as="font" type="font/woff2" crossorigin>
@@ -16,11 +16,12 @@ const h=`<!DOCTYPE html>
 <header class="top"><div class="wrap"><a class="logo" href="${R}">${LOGO}<span>Strike</span></a>
 <nav class="nav" aria-label="Main">${NAV.map(([s,n])=>`<a href="${R}${s}/"${s===slug||(slug==='trade'&&s==='options')?' aria-current="page"':''}>${n}</a>`).join('')}</nav><span class="sp"></span>
 <button class="find" id="fbtn" aria-label="Search coins"><svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg><span>Search coins</span><kbd>/</kbd></button>
+<a class="ic" href="https://x.com/strike_calls" target="_blank" rel="noopener" aria-label="Strike on X"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L1 2h6.4l4.4 5.9zm-1.1 18h1.7L6.3 3.9H4.4z"/></svg></a>
 <button class="ic" id="tbtn" aria-label="Switch light or dark"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg></button>
 <button class="btn k s wbtn" id="wbtn">Sign in</button></div></header>
 ${prac?`<div class="prac"><b>Practice mode.</b> Live prices, practice money.<span class="hs"> Real SOL trading is not on yet.</span></div>`:''}
 <main>${main}</main>
-${footer?`<footer><div class="wrap"><nav aria-label="Footer"><a href="${R}options/">Options</a><a href="${R}new/">New pairs</a><a href="${R}portfolio/">Portfolio</a><a href="${R}learn/">Learn</a><a href="${R}learn/#pricing">How prices work</a></nav><p>Strike is in practice mode. Coin prices come from DEX Screener and chart history from GeckoTerminal. Option prices are model estimates, not offers. Options are high risk: a bought option can go to zero. Not financial advice, and not affiliated with any coin listed here or with any brokerage.</p><p>Charts by <a href="https://www.tradingview.com/" style="text-decoration:underline">TradingView</a>.</p></div></footer>`:''}
+${footer?`<footer><div class="wrap"><nav aria-label="Footer"><a href="${R}options/">Options</a><a href="${R}new/">New pairs</a><a href="${R}portfolio/">Portfolio</a><a href="${R}learn/">Learn</a><a href="${R}learn/#pricing">How prices work</a><a href="https://x.com/strike_calls" target="_blank" rel="noopener">X @strike_calls</a></nav><p>Strike is in practice mode. Coin prices come from DEX Screener and chart history from GeckoTerminal. Option prices are model estimates, not offers. Options are high risk: a bought option can go to zero. Not financial advice, and not affiliated with any coin listed here or with any brokerage.</p><p>Charts by <a href="https://www.tradingview.com/" style="text-decoration:underline">TradingView</a>.</p></div></footer>`:''}
 ${lwc?`<script src="${R}assets/lwc.js"></script>`:''}<script src="${R}assets/core.js?v=${V}"></script>
 <script>${js}</script></body></html>`;
 fs.mkdirSync(OUT+slug,{recursive:true});fs.writeFileSync(OUT+(slug?slug+'/':'')+'index.html',h)}

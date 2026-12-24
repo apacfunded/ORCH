@@ -29,7 +29,7 @@ const total=()=>{const b=bal();if(b.sol==null&&b.usdc==null)return null;if(b.sol
 function spend(name,kind,asset,a){const k=asset.toLowerCase();if(D[k]<a)return false;D[k]=+(D[k]-a).toFixed(9);D.act.unshift({id:Math.random().toString(36).slice(2),t:Date.now(),name,kind,asset,amt:-a});save();return true}
 
 /* ---------- solana ---------- */
-async function rpc(method,params){let err;for(const u of RPCS){try{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});const j=await r.json();if(j.error)throw Error(j.error.message);return j.result}catch(e){err=e}}throw err}
+async function rpc(method,params){let err;for(const u of RPCS){try{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});const j=await r.json();if(j.error){const e=Error(j.error.message);e.final=/could not find/i.test(e.message);throw e}return j.result}catch(e){if(e.final)throw e;err=e}}throw err}
 const libs={};const lib=(n)=>libs[n]??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/'+n+'.js';s.onload=ok;s.onerror=()=>{delete libs[n];no(Error('Could not load. Check your connection and try again.'))};document.head.append(s)});
 const pk=s=>new solanaWeb3.PublicKey(s);
 const ata=(o,m)=>solanaWeb3.PublicKey.findProgramAddressSync([pk(o).toBytes(),pk(TOK).toBytes(),pk(m).toBytes()],pk(ATAP))[0];
@@ -73,7 +73,7 @@ async function loadWallet(){if(!W)return;const w=W;w.err='';await lib('web3');
   if(W!==w)return;
   if(s.status==='fulfilled')w.sol=s.value.value/1e9;else w.err='Couldn’t reach Solana. Try refreshing.';
   if(u.status==='fulfilled')w.usdc=u.value.value.reduce((t,x)=>t+(x.account.data.parsed.info.tokenAmount.uiAmount||0),0);
-  else{try{w.usdc=(await rpc('getTokenAccountBalance',[ata(w.addr,USDC).toBase58()])).value.uiAmount}catch(e){w.usdc=/could not find/i.test(e.message)?0:null}}
+  else{try{w.usdc=(await rpc('getTokenAccountBalance',[ata(w.addr,USDC).toBase58()])).value.uiAmount}catch(e){w.usdc=e.final?0:null;if(!e.final&&!w.err)w.err='Your USDC balance couldn’t load, so it isn’t in the total. Try refreshing.'}}
   if(a.status==='fulfilled')w.act=a.value;else w.actErr=true;
   if(['account','activity'].includes(page()))render('s')}
 async function loadPrice(){for(const[u,f]of[['https://api.coinbase.com/v2/prices/SOL-USD/spot',j=>+j.data.amount],['https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd',j=>j.solana.usd]]){try{const n=f(await(await fetch(u)).json());if(n>0){price=n;priceLive=true;if(page()==='account')render('s');return}}catch{}}}

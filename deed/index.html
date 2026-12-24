@@ -12,10 +12,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="apple-touch-icon" href="img/logo.jpg">
-<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&family=Familjen+Grotesk:wght@500;600;700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* Colours come from the film: pale sky, off-white concrete, warm shadow, the pink key tag */
-:root{color-scheme:light;--ink:#1c1b1a;--soft:#5b5854;--pink:#c2440a;--sky:#cfe0ea;--wall:#f3efe9;--line:#ddd7ce;--head:"Familjen Grotesk","Helvetica Neue",Arial,sans-serif}
+:root{color-scheme:light;--ink:#1c1b1a;--soft:#5b5854;--pink:#c2440a;--sky:#cfe0ea;--wall:#f3efe9;--line:#ddd7ce;--sign:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;--head:"Familjen Grotesk","Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;color:var(--ink);background:#fff;font:400 17px/1.55 Figtree,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 h1,h2,h3,p,ol,dl,dd{margin:0;padding:0}h1,h2,h3{font-family:var(--head);line-height:1.04;letter-spacing:-.03em;text-wrap:balance;font-weight:600}
@@ -33,14 +33,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--pink);border:4px solid #fff;box-shadow:0 1px 6px #0005}
 .f{display:block;margin-top:20px}.f span{display:flex;justify-content:space-between;gap:12px;font-weight:600}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-header{position:fixed;inset:0 0 auto;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
-header .w{display:flex;align-items:center;gap:20px;height:68px}
-.logo{display:flex;align-items:center;gap:10px;font:700 23px/1 var(--head);letter-spacing:-.03em;text-decoration:none;min-height:44px}.logo img{width:36px;height:36px;border-radius:9px}
-nav{display:flex;margin-left:auto}nav a{padding:11px 13px;text-decoration:none;font-weight:600;font-size:16px;border-radius:8px;position:relative}nav a:hover{color:var(--pink)}
-nav a[aria-current]::after{content:"";position:absolute;inset:auto 13px 4px;height:3px;background:var(--pink);border-radius:2px}
-.ca{font-weight:600;font-size:15px;border:1px solid var(--ink);border-radius:9px;padding:9px 13px;white-space:nowrap}
-#menu{display:none;margin-left:auto;border:0;background:var(--ink);color:#fff;border-radius:9px;min-height:44px;padding:0 16px;font-weight:600}
-@media(max-width:900px){.ca{display:none}#menu{display:block}nav{display:none;position:absolute;inset:68px 0 auto;background:#fff;flex-direction:column;padding:8px 20px 18px;border-bottom:1px solid var(--line)}nav.show{display:flex}nav a{font-size:20px;padding:13px 0}nav a[aria-current]::after{inset:auto auto 8px 0;width:28px}}
+/* header: dark bar, the knot turns as you scroll, the orange line fills down the page */
+header{position:fixed;inset:0 0 auto;z-index:20;background:var(--ink);color:#fff}
+header::after{content:"";position:absolute;left:0;bottom:0;width:100%;height:3px;background:#ff7a2d;transform-origin:0 0;transform:scaleX(var(--sc,0))}
+header .w{display:flex;align-items:center;gap:28px;height:68px}
+.logo{display:flex;align-items:center;gap:12px;font:900 38px/1 var(--sign);letter-spacing:.01em;text-transform:uppercase;text-decoration:none;min-height:44px}.logo img{width:44px;height:44px;border-radius:50%}header .logo img{transform:rotate(var(--turn,0deg))}
+nav{display:flex;margin-left:auto;gap:2px}nav a{padding:11px 14px;text-decoration:none;font-weight:600;font-size:16px;border-radius:9px;color:#d9d3cb;transition:background .15s,color .15s}nav a:hover{color:#fff;background:#383532}
+nav a[aria-current]{background:#f3efe9;color:var(--ink)}
+.ca{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;background:var(--pink);color:#fff;border-radius:9px;padding:11px 15px;white-space:nowrap}
+#menu{display:none;margin-left:auto;border:0;background:#f3efe9;color:var(--ink);border-radius:9px;min-height:44px;padding:0 18px;font-weight:600}
+header :focus-visible{outline-color:#ff7a2d}
+@media(max-width:1020px){.ca{display:none}#menu{display:block}nav{display:none;position:absolute;inset:68px 0 auto;height:calc(100dvh - 68px);background:var(--ink);flex-direction:column;gap:0;padding:14px 20px 28px;overflow:auto}nav.show{display:flex}nav a{font:900 clamp(38px,8.4dvh,64px)/1 var(--sign);text-transform:uppercase;padding:14px 0;color:#fff;border-radius:0;border-bottom:1px solid #45413d}nav a:hover{background:none}nav a[aria-current]{background:none;color:#ff7a2d}}
 [data-page]{display:none}[data-page].on{display:block}
 </style>
 </head>
@@ -226,7 +229,7 @@ details{border-top:1.5px solid var(--ink)}.qs details:last-child{border-bottom:1
 <section style="padding:clamp(56px,7vw,96px) 0 120px"><div class="w"><label for="find" style="display:block;font-weight:600;margin-bottom:8px">Search the questions</label><input id="find" type="search" placeholder="Try: tax, sell, name" autocomplete="off"><p id="none" class="soft" style="margin-top:20px" hidden>Nothing matches that. Try one word.</p><div id="faqs"></div></div></section>
 <a class="next" href="#home"><span class="w">Back to the tower <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5"><path d="M6 32h50M36 12l20 20-20 20"/></svg></span></a></div>
 </main>
-<style>footer{background:var(--ink);color:#d6d1ca;border-top:1px solid #45413d}footer .w{padding:clamp(44px,6vw,76px) 0 30px}.fg{display:grid;grid-template-columns:minmax(0,5fr) repeat(2,minmax(0,2fr));gap:32px}.fg a{display:block;padding:9px 0;text-decoration:none}.fg a:hover{color:#fff;text-decoration:underline}.fg a.logo{display:flex;gap:14px;color:#fff;font-size:44px;padding:0}.fg .logo img{width:60px;height:60px;border-radius:14px}.fg b{color:#fff;font:600 19px/1 var(--head);display:block;margin-bottom:8px}.legal{border-top:1px solid #45413d;margin-top:40px;padding-top:22px;font-size:15px;max-width:none}@media(max-width:700px){.fg{grid-template-columns:1fr 1fr}.fg>div:first-child{grid-column:1/-1}}</style>
+<style>footer{background:var(--ink);color:#d6d1ca;border-top:1px solid #45413d}footer .w{padding:clamp(44px,6vw,76px) 0 30px}.fg{display:grid;grid-template-columns:minmax(0,5fr) repeat(2,minmax(0,2fr));gap:32px}.fg a{display:block;padding:9px 0;text-decoration:none}.fg a:hover{color:#fff;text-decoration:underline}.fg a.logo{display:flex;gap:14px;color:#fff;font-size:58px;padding:0}.fg .logo img{width:60px;height:60px;border-radius:50%}.fg b{color:#fff;font:600 19px/1 var(--head);display:block;margin-bottom:8px}.legal{border-top:1px solid #45413d;margin-top:40px;padding-top:22px;font-size:15px;max-width:none}@media(max-width:700px){.fg{grid-template-columns:1fr 1fr}.fg>div:first-child{grid-column:1/-1}}</style>
 <footer><div class="w"><div class="fg"><div><a class="logo" href="#home"><img src="img/logo.jpg" alt="" width="160" height="160">Deed</a><p style="margin-top:14px;max-width:24em">The coin that pays in tokenized real estate. Launching on pump.fun.</p></div><div><b>The plan</b><a href="#how">How it works</a><a href="#homes">The homes</a><a href="#share">Your share</a></div><div><b>The details</b><a href="#deed">Paperwork</a><a href="#faq">Questions</a><a href="#faq">Risks</a></div></div>
 <p class="legal">$DEED is a memecoin. The coin itself isn't a share in property or a promise of profit. No property has been bought and no shares exist yet. Tower, home and people images are AI renders. $DEED has no connection to Deed Estate or any other token with the same name.</p></div></footer>
 
@@ -285,9 +288,9 @@ hot?.snapshot?.(()=>Object.fromEntries(ids.map(i=>[i,$(i).value])));hot?.ready?.
 const pages=$$('[data-page]').map(p=>p.dataset.page);
 function route(first){const h=location.hash.slice(1).replace(/^line$/,'share'),id=pages.includes(h)?h:'home';
  $$('[data-page]').forEach(p=>p.classList.toggle('on',p.dataset.page==id));$$('nav a').forEach(a=>a.getAttribute('href')=='#'+id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
- $('nav').classList.remove('show');$('menu').setAttribute('aria-expanded',false);scrollTo(0,0);if(first!==true)$('main').focus({preventScroll:true});size();tick()}
+ $('nav').classList.remove('show');$('menu').setAttribute('aria-expanded',false);$('menu').textContent='Menu';scrollTo(0,0);if(first!==true)$('main').focus({preventScroll:true});size();tick()}
 addEventListener('hashchange',route);
-$('menu').addEventListener('click',()=>$('menu').setAttribute('aria-expanded',$('nav').classList.toggle('show')));
+$('menu').addEventListener('click',()=>{const o=$('nav').classList.toggle('show');$('menu').setAttribute('aria-expanded',o);$('menu').textContent=o?'Close':'Menu'});
 
 /* ---- the film: scroll position picks the frame, neighbours are blended ---- */
 const COUNT=/*COUNTS*/[21,36,22,30]/*END*/,N=COUNT.reduce((a,b)=>a+b),cv=$('cv'),cx=cv.getContext('2d',{alpha:false}),imgs=Array(N),film=$('film'),stage=$('stage'),beats=$$('.beat');
@@ -309,7 +312,7 @@ function hud(){const b=p<.05?0:p<.31?1:p<.57?2:p<.78?3:4;if(b!=last){last=b;beat
  const q=cl((p-span[0][0])/(span[0][1]-span[0][0])),v=cl((p-span[1][0])/(span[1][1]-span[1][0]));
  $('fund').textContent=usd(Math.round(180000*q/100)*100);$('fbar').style.transform=`scaleX(${q})`;$('fl').textContent=b<2?Math.round(28*q):b==2?Math.round(14*v):14}
 function tick(){if(!film.offsetParent)return;const r=film.getBoundingClientRect();pT=cl(-r.top/(r.height-innerHeight))}
-addEventListener('scroll',tick,{passive:true});addEventListener('resize',()=>{size();tick()});
+const hdr=document.querySelector('header'),bar=()=>{const m=document.documentElement.scrollHeight-innerHeight;hdr.style.setProperty('--sc',m>0?cl(scrollY/m):0);if(!calm)hdr.style.setProperty('--turn',scrollY*.045+'deg')};bar();addEventListener('scroll',()=>{tick();bar()},{passive:true});addEventListener('resize',()=>{size();tick()});
 function loop(){const d=pT-p;if(Math.abs(d)>.00005||dirty){p=calm||Math.abs(d)<.00005?pT:p+d*.16;dirty=false;draw();hud()}requestAnimationFrame(loop)}
 $$('.lift button').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.go-1,to=span[i][1]-.004;scrollTo({top:film.offsetTop+to*(film.offsetHeight-innerHeight),behavior:calm?'auto':'smooth'})}));
 // load coarse first so scrubbing works early, then fill in

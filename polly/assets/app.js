@@ -1,6 +1,6 @@
-import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=11';
-import { RAR, nft } from './genesis.js?v=11';
-import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=11';
+import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=12';
+import { RAR, nft } from './genesis.js?v=12';
+import { COINS, GRAD_MC, MASCOT_GLB, POLLY_GLB, FILM, usd, pct, find, fakeId } from './data.js?v=12';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -16,20 +16,20 @@ const GL = glReady();
 /* ================= shell ================= */
 const LINKS = [['home', '', 'Home'], ['coins', 'coins/', 'Coins'], ['launch', 'launch/', 'Launch'], ['mint', 'mint/', 'Mint NFTs'], ['models', 'models/', 'My models'], ['how', 'how/', 'How it works']];
 document.body.insertAdjacentHTML('afterbegin', `
-<div class="bgfx" aria-hidden="true">${PAGE === 'home' ? '<canvas id="world"></canvas>' : `<div class="art" style="background-image:url(${BASE}assets/art/${PAGE}.jpg?v=11)"></div>`}</div>
+<div class="bgfx" aria-hidden="true">${PAGE === 'home' ? '<canvas id="world"></canvas>' : `<div class="art" style="background-image:url(${BASE}assets/art/${PAGE}.jpg?v=12)"></div>`}</div>
 <a class="sr" href="#main">Skip to content</a>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=11" alt="" width="40" height="40"><span>Polly</span></a>
+  <a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=12" alt="" width="40" height="40"><span>Polly</span></a>
   <nav class="nav" id="nav" aria-label="Main"><span class="pill" aria-hidden="true"></span>${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}"${k === PAGE ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
   <div class="hdr-r"><a class="btn btn-p btn-s" href="${BASE}launch/">Launch a coin</a>
   <button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span></button></div>
 </div><div class="bar"></div></header>`);
 document.body.insertAdjacentHTML('beforeend', `
 <footer class="ftr"><div class="wrap">
-  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=11" alt="" width="40" height="40"><span>Polly</span></a>
+  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=12" alt="" width="40" height="40"><span>Polly</span></a>
   <div class="ftr-links">${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}">${t}</a>`).join('')}</div></div>
-  <svg class="wordmark" viewBox="0 0 1230 262" aria-hidden="true"><defs><pattern id="wmP" width="1500" height="750" patternUnits="userSpaceOnUse"><image href="${BASE}assets/art/facets.jpg" width="1500" height="750"/></pattern></defs><text x="0" y="252" textLength="1228" lengthAdjust="spacingAndGlyphs" fill="url(#wmP)">POLLY</text></svg>
-  <div class="ftr-b"><p class="note">Example data until launch. Nothing here is financial advice.</p><p class="note">3D models on chain · Solana</p></div>
+  <svg class="wordmark" viewBox="0 0 1230 262" aria-hidden="true"><defs><pattern id="wmP" width="1500" height="750" patternUnits="userSpaceOnUse"><image href="${BASE}assets/art/feather.jpg" width="1500" height="750"/></pattern></defs><text x="0" y="252" textLength="1228" lengthAdjust="spacingAndGlyphs" fill="url(#wmP)">POLLY</text></svg>
+  <div class="ftr-b"><p class="note">Example data until launch. Nothing here is financial advice.</p><p class="note">Coins on Solana · NFTs on Zcash</p></div>
 </div></footer><div class="toast" role="status" aria-live="polite"></div>`);
 
 const hdr = $('.hdr'), nav = $('#nav'), pill = $('.pill', nav), menu = $('.menu');
@@ -94,6 +94,7 @@ function mascot() {
   }
   return mascotPromise;
 }
+let pollyP = null; const pollyBird = () => pollyP || (pollyP = loadGLB(POLLY_GLB).catch(() => mascot()));
 const MESH_SPEC = COINS[0];
 function model(c, level) {
   const l = level ?? levelFor(c.mc);
@@ -102,7 +103,7 @@ function model(c, level) {
 /* attach a model to a view; POLLY gets the real GLB mascot once it loads */
 function show(view, c, level) {
   view.set(model(c, level));
-  if (c.shape === 'mascot' && (level ?? levelFor(c.mc)) >= 2) mascot().then(m => { if (view.coin === c && (view.level ?? 2) >= 2) { const k = m.clone(true); k.userData.shared = true; view.set(k); } }).catch(() => { });
+  if (c.shape === 'mascot' && (level ?? levelFor(c.mc)) >= 2) pollyBird().then(m => { if (view.coin === c && (view.level ?? 2) >= 2) { const k = m.clone(true); k.userData.shared = true; view.set(k); } }).catch(() => { });
   view.coin = c; view.level = level ?? levelFor(c.mc);
 }
 /* the real GLB mascot, re-tinted for an NFT finish (keeps its eye texture) */
@@ -141,53 +142,34 @@ function mountCards(scope, opts = {}) {
 /* ================= pages ================= */
 const pages = {
   home() {
-    /* ---- the flight ---- */
-    const cv = $('#world'), flight = $('#flight'), rise = $('#rise'), caps = $$('[data-cap]'), lv = $$('.lv-list li'), mcEl = $('#lvMc'), cue = $('.cue');
-    const m = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+    /* ---- the flight: one filmed shot, played by scroll ---- */
+    const cv = $('#world'), flight = $('#flight'), caps = $$('[data-cap]'), lv = $$('.lv-list li'), mcEl = $('#lvMc'), cue = $('.cue');
+    const ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
     /* chapter windows on a 0..8 timeline: [fade in start, end, fade out start, end] */
     const WIN = [[-2, -1, .35, .75], [1.0, 1.35, 1.95, 2.2], [2.5, 2.85, 3.4, 3.7], [3.9, 4.25, 6.2, 6.5], [6.95, 7.3, 9, 10]];
-    const fold = () => innerWidth / innerHeight < .9;
-    function pose(S, T) {
-      const tall = fold();
-      const out = ss(.45, 1.1, T), pic = ss(.7, 1.3, T) * (1 - ss(2.0, 2.3, T)), brst = ss(1.95, 2.5, T) * (1 - ss(2.55, 3.35, T)), fly = ss(2.4, 3.1, T), night = ss(6.3, 7.2, T);
-      const mc = clamp((T - 4.0) / 2.1, 0, 1), cap = Math.pow(mc, 1.6) * 300000, seg = (a, b) => ss(a, b, cap);
-      S.sky = m(m(m(0, 1, ss(.3, 1.6, T)), 2, ss(2.2, 3.6, T)), 4, ss(4.2, 5.8, T)) + night;
-      S.z = -14 * ss(.4, 1.8, T) - 12 * ss(1.8, 3.2, T) - 128 * clamp((T - 3) / 4, 0, 1) - 8 * ss(3, 4, T);
-      S.camY = m(m(.4, .9, ss(.6, 1.5, T)), 2.3, fly) + night * 1.5; S.pitch = m(0, -.07, fly * (1 - night)) + night * .42;
-      S.leaves = 1 - out; S.branch = 1 - out; S.card = pic; S.flat = ss(.6, 1.15, T) * (1 - ss(2.0, 2.5, T)); S.burst = brst; S.pose = fly;
-      S.wire = clamp(ss(2.3, 2.9, T) * (1 - seg(18000, 30000)) + night, 0, 1); S.gloss = seg(60000, 80000); S.gold = seg(225000, 262000) * (1 - night); S.glow = night * .5;
-      S.ry = m(m(3.75, 3.1416, ss(.5, 1.1, T)), 2.2, fly) + Math.sin(T * 2.2) * .16 * fly + night * .95 + (seg(18000, 30000) + seg(60000, 80000) + seg(225000, 262000)) * 6.2832 * fly;
-      S.rz = -night * .28; S.rx = Math.sin(T * 3) * .22 * fly * (1 - night);
-      S.amp = m(1, .55, night); S.flock = 1 - night; S.sunx = tall ? m(.12, .3, ss(.5, 2, T)) + night * .55 : m(.24, .3, ss(.5, 2, T)) * (1 - ss(4, 5.5, T) * .6) + night * .72;
-      S.bx = tall ? m(.12, .05, fly) : m(1.75, 1.45, fly) - night * .1; S.by = tall ? m(.72, .95, Math.max(pic, fly)) : m(-.02, .05, fly);
-      S.bs = (tall ? m(.72, .5, Math.max(pic, fly)) : m(1, .92, pic)) * m(1, 1.12, night) * m(1, .95, fly); S.dist = 6.6; S.wander = 1;
-      return { cap, mc };
-    }
-    let world = null, T = 0, want = 0, vis = true, riseP = 0, shown = '';
-    const read = () => { want = sectionProgress(flight) * 8; const f = flight.getBoundingClientRect(), r = rise.getBoundingClientRect(); riseP = clamp((innerHeight - r.top) / (r.height + innerHeight * .2), 0, 1); vis = f.bottom > 0 ? 1 : r.top < innerHeight ? 2 : 0; };
+    /* timeline -> seconds of film */
+    const CUT = [[0, 0], [2.7, 4.6], [3.9, 5.5], [4.45, 6.6], [4.84, 7.6], [5.87, 9.15], [6.3, 10.4], [7.6, 16], [8, 16]];
+    const sec = T => { for (let i = 1; i < CUT.length; i++) if (T <= CUT[i][0]) { const [a, x] = CUT[i - 1], [b, y] = CUT[i]; return x + (y - x) * (T - a) / (b - a); } return 16; };
+    let T = 0, want = 0, vis = true, shown = '';
+    const read = () => { want = sectionProgress(flight) * 8; vis = flight.getBoundingClientRect().bottom > 0; };
     const words = () => {
       caps.forEach((c, i) => { const [a, b, x, y] = WIN[i], o = ss(a, b, T) * (1 - ss(x, y, T)); c.style.opacity = o.toFixed(3); c.style.transform = `translate3d(0,${((1 - ss(a, b, T)) * 46 - ss(x, y, T) * 46).toFixed(1)}px,0)`; c.style.visibility = o < .02 ? 'hidden' : 'visible'; c.inert = o < .5; });
       cue.style.opacity = 1 - ss(.1, .4, T);
     };
     const level = cap => { const l = levelFor(cap), k = usd(Math.round(cap / 1000) * 1000) + l; if (k !== shown) { shown = k; mcEl.textContent = usd(Math.round(cap / 1000) * 1000); lv.forEach((e, i) => { e.classList.toggle('on', i === l); e.classList.toggle('done', i < l); }); } };
     scrollHooks.push(read); read(); T = want; words();
-    import('./world.js?v=11').then(({ createWorld }) => {
-      world = createWorld(cv); if (!world) { document.documentElement.classList.add('no-world'); return; }
-      const S = world.S; let last = performance.now(), t = 0, woke = 0;
-      const sunrise = () => { /* the same bird, gold hour, coming home */
-        const tall = fold(), k = riseP; Object.assign(S, { sky: m(.0, 1, k), z: -40 - k * 26, camY: 2.1, pitch: -.03, leaves: 0, branch: 0, card: 0, flat: 0, burst: ss(.55, .0, k) * .9, pose: 1, wire: 0, gloss: .35, gold: 0, glow: 0, ry: 3.75 + k * .6, rz: .06, rx: -.12, amp: .8, flock: 1, sunx: tall ? 0 : .42, bx: tall ? 0 : m(3.4, 1.7, k), by: tall ? 1.05 : m(1.2, .5, k), bs: tall ? .52 : 1, dist: 6.4, wander: 1 });
-      };
+    import('./film.js?v=12').then(({ createFilm }) => {
+      const film = createFilm(cv, innerWidth / innerHeight < .9 ? FILM.tall : FILM.wide); film.onready = () => cv.classList.add('on');
+      let last = performance.now(), mx = 0, my = 0, tx = 0, ty = 0;
+      if (!RM && matchMedia('(hover:hover)').matches) addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; }, { passive: true });
       const step = now => {
-        requestAnimationFrame(step); if (vis && woke > 20) world.pace(now - last); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!vis) { woke = 0; return; } t += dt;
-        /* Chrome can keep a covered canvas layer asleep; a hairline style change per frame keeps it awake */
-        cv.style.transform = `translateZ(0) scale(${1 + (++woke % 2) * .0004})`;
-        T += (want - T) * (RM ? 1 : Math.min(1, dt * 7)); if (Math.abs(want - T) < .0005) T = want;
-        if (vis === 1) { const q = pose(S, T); level(q.cap); words(); } else sunrise();
-        world.frame(dt, t);
+        requestAnimationFrame(step); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!vis) return;
+        T += (want - T) * (RM ? 1 : Math.min(1, dt * 6)); if (Math.abs(want - T) < .0005) T = want;
+        mx += (tx - mx) * dt * 3; my += (ty - my) * dt * 3; cv.style.transform = `translate3d(${(-mx * 22).toFixed(2)}px,${(-my * 14).toFixed(2)}px,0) scale(1.03)`;
+        level(Math.pow(clamp((T - 4.0) / 2.1, 0, 1), 1.6) * 300000); words(); film.draw(sec(T) / 16);
       };
-      requestAnimationFrame(step); cv.classList.add('on');
-      window.__polly = { world, jump: v => { T = v; } };
-    }).catch(() => document.documentElement.classList.add('no-world'));
+      requestAnimationFrame(step); window.__polly = { film, jump: v => { T = want = v; } };
+    }).catch(() => { });
 
     /* NFT wall: rows slide against each other */
     const rows = $$('.wall-r'), wall = $('.wall');
@@ -199,7 +181,7 @@ const pages = {
     scrollHooks.push(() => { const r = railSec.getBoundingClientRect(), p = clamp((innerHeight - r.top) / (innerHeight + r.height), 0, 1); rail.style.transform = `translateX(${-p * Math.max(0, rail.scrollWidth - innerWidth + 48)}px)`; });
 
     /* hatch: type a ticker */
-    const tIn = $('#tryIn'); let shape = 'cat', tmr; const tv = GL ? new View($('.try-stage .v'), { spin: .6, size: 2.2, dist: 4.6, tilt: .1, startRot: -.4 }) : null;
+    const tIn = $('#tryIn'); let shape = 'cat', tmr; const tv = GL ? new View($('.try-stage .v'), { spin: .6, size: 1.85, dist: 4.6, tilt: .1, startRot: -.4 }) : null;
     const shapes = ['cat', 'frog', 'duck', 'ghost', 'mush', 'blob', 'rocket', 'crystal', 'coin'];
     $('.shapes').innerHTML = shapes.map(s => `<button type="button" aria-pressed="${s === shape}" data-s="${s}">${s === 'mush' ? 'shroom' : s}</button>`).join('');
     const pal = ['#ff5d45', '#ffc53d', '#3fe0c0', '#ff7ab8', '#5aa9ff', '#a78bff', '#b6f23a', '#e8eef3'], styles = ['glass', 'chrome', 'clay'];
@@ -504,6 +486,7 @@ const pages = {
     const setQty = d => { qty = clamp(qty + d, 1, 5); $('#qty').textContent = qty; $('#mintBtn').textContent = `Mint ${qty} · ${(qty * 0.3).toFixed(1)} SOL`; };
     $('#qMinus').addEventListener('click', () => setQty(-1)); $('#qPlus').addEventListener('click', () => setQty(1));
     setMinted();
+    $('#zAddr').addEventListener('input', () => { $('#zAddr').removeAttribute('aria-invalid'); $('#zHint').textContent = 'Your NFT is sent here. Use a t1 address from a wallet that supports Zcash NFTs.'; });
 
     /* reveal stage */
     const rev = $('.reveal'), rv = GL ? new View($('.v', rev), { spin: 0.5, size: 2, dist: 4.6, follow: 0.4 }) : null;
@@ -519,7 +502,8 @@ const pages = {
     const wait = ms => new Promise(r => setTimeout(r, RM ? 0 : ms));
     let busy = false;
     $('#mintBtn').addEventListener('click', async () => {
-      if (busy) return; if (minted + qty > 3500) { toast('Not that many left. Try fewer.'); return; }
+      if (busy) return; const za = $('#zAddr'); if (!/^t1[1-9A-HJ-NP-Za-km-z]{33}$/.test(za.value.trim())) { za.setAttribute('aria-invalid', 'true'); $('#zHint').textContent = /^(u1|zs)/.test(za.value.trim()) ? 'That one is shielded. Paste your t1 address instead.' : 'Paste a Zcash address that starts with t1 (35 characters).'; za.focus(); return; }
+      if (minted + qty > 3500) { toast('Not that many left. Try fewer.'); return; }
       busy = true; $('#mintBtn').disabled = true;
       const got = [];
       for (let k = 0; k < qty; k++) {
@@ -577,7 +561,7 @@ const pages = {
 
     /* holders leaderboard + live mints feed */
     const WA = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz123456789';
-    const wname = i => { const R = rng('w' + i); let a = '', b = ''; for (let k = 0; k < 4; k++) a += WA[Math.floor(R() * WA.length)]; for (let k = 0; k < 3; k++) b += WA[Math.floor(R() * WA.length)]; return a + '…' + b; };
+    const wname = i => { const R = rng('w' + i); let a = '', b = ''; for (let k = 0; k < 4; k++) a += WA[Math.floor(R() * WA.length)]; for (let k = 0; k < 3; k++) b += WA[Math.floor(R() * WA.length)]; return 't1' + a + '…' + b; };
     const RANK = { Common: 0, Uncommon: 1, Rare: 2, Legend: 3 };
     const holdersData = () => {
       const H = new Map(), Rr = rng('holders');

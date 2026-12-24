@@ -27,6 +27,10 @@ export const COINS = [
 ];
 
 export const GRAD_MC = 69000;
+/* the home flight, as a zip of frames: 16:9 for wide screens, 9:16 for phones */
+export const FILM = { wide: { n: 385, focus: .62, url: 'https://d2ol7oe51mr4n9.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/7d403d63-d76a-45f4-b0ad-4587cb8dcf0b.zip' }, tall: { n: 385, focus: .5, url: 'https://d2ol7oe51mr4n9.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/418db9c8-cb18-40d6-879a-7de4353864a1.zip' } };
+/* the realistic parrot, used for the $POLLY coin itself */
+export const POLLY_GLB = 'https://d2ol7oe51mr4n9.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/37859fda-6f8e-42e2-ba44-e3fc1d3b3387.glb';
 export const MASCOT_GLB = 'https://d8j0ntlcm91z4.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/hf_20261218_080556_aa6a2edf-ff83-4e58-84dc-4dbead5ca688.glb';
 
 export const usd = v => v >= 1e6 ? '$' + (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? '$' + (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + 'K' : '$' + Math.round(v);

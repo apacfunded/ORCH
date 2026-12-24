@@ -12,6 +12,55 @@ const mix = (a, b, k) => a + (b - a) * k;
 const ss = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
+/* ---------------------------------------------------------------- surfaces + light */
+/* One dressing for every material: carved-in texture (colour + bump), a sun-coloured rim,
+   light bleeding through leaves, and haze that turns warm towards the sun. */
+const L = { uSunC: { value: C('#ffd9a0') }, uSunV: { value: new THREE.Vector3(0, 0, -1) }, uRim: { value: 1 } };
+const GLSL = `
+  varying vec3 vT; uniform vec3 uSunC, uSunV; uniform float uRim; float tH = 0.;
+  float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+    return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  vec3 bumpN(vec3 P, vec3 n, float h, float k){ vec3 sx = dFdx(P), sy = dFdy(P), a = cross(sy, n), b = cross(n, sx); float d = dot(sx, a); return normalize(abs(d) * n - k * sign(d) * (dFdx(h) * a + dFdy(h) * b)); }`;
+const SURF = {
+  /* rock: bent strata, moss blotches, grit */
+  land: [`float a = n3(vT * .55), g = n3(vT * 5.5), st = sin((vT.y + a * 1.7 + n3(vT * 1.7) * .5) * 5.2) * .5 + .5; st = smoothstep(.15, .85, st);
+    float hi = smoothstep(-1., 6., vT.y); tH = st * .55 * hi + g * .5 + a * .3;
+    diffuseColor.rgb *= mix(.74, 1.16, a) * mix(1., mix(.80, 1.12, st), hi) * (.84 + g * .32);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.75, 1.25, .62) + vec3(.0, .012, .0), smoothstep(.52, .75, n3(vT * 1.25 + 9.)) * .75);
+    diffuseColor.rgb *= mix(.45, 1., smoothstep(-4.6, -2.2, vT.y));`, .075, .55, .12],
+  /* tree tops: clumps of little leaves, dark underneath */
+  canopy: [`float a = n3(vT * 3.1), g = n3(vT * 21.), c = n3(vT * vec3(8.5, 6., 8.5) + 3.); c = c * .6 + n3(vT * vec3(15., 11., 15.)) * .4; tH = c * .9 + g * .5;
+    diffuseColor.rgb *= mix(.66, 1.22, smoothstep(.32, .68, c)) * (.78 + g * .44) * mix(.9, 1.1, a) * mix(.42, 1.06, smoothstep(-.8, .55, vT.y));`, .05, .9, .5],
+  /* blades and bark: fine fibres along the length */
+  leaf: [`float f = n3(vT * vec3(3., 3., 46.)), v = abs(fract(vT.x * 5.5 + abs(vT.z) * 4.2) - .5) * 2., g = n3(vT * 18.); tH = f * .5 + smoothstep(.8, 1., v) * .5;
+    diffuseColor.rgb *= (.78 + f * .34) * (.9 + g * .2) * mix(1., 1.22, smoothstep(.84, .98, v));`, .006, .3, .75],
+  wood: [`float f = n3(vT * vec3(2.2, 17., 17.)), k = n3(vT * vec3(5., 9., 9.) + 4.), g = n3(vT * 30.); tH = f + g * .3;
+    diffuseColor.rgb *= (.55 + f * .75) * (.88 + g * .24); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .22, .12), smoothstep(.62, .8, k) * .6);`, .035, .9, 0.],
+  /* feathers: barbs that sweep back, soft bands, a lit fold on every edge */
+  bird: [`vec3 q = vec3(vT.x * .565 + vT.y * .825, vT.x * .825 - vT.y * .565, vT.z); float b = n3(vec3(q.x * 9., q.y * 62., q.z * 62.)) * .65 + n3(vec3(q.x * 22., q.y * 130., q.z * 130.)) * .35, g = n3(vT * 26.), w = n3(vT * 4.5); tH = b * .9 + g * .35;
+    float fd = 1. - uWire; diffuseColor.rgb *= mix(1., (.62 + b * .66) * (.90 + g * .2) * (.84 + w * .30), fd);
+    vec3 fe = smoothstep(vec3(0.), fwidth(vB) * 2.6, vB); float fold = 1. - min(fe.x, min(fe.y, fe.z)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.22 + .035, fold * .6 * fd);`, .012, 1.9, .18]
+};
+function dress(m, kind, before) {
+  const [code, bump, rim, thru] = SURF[kind];
+  m.onBeforeCompile = s => {
+    if (before) before(s);
+    Object.assign(s.uniforms, L);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;' + (kind === 'bird' ? 'attribute vec3 rest;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>\nvT = ${kind === 'bird' ? 'rest' : 'position'};`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n{ ${code} }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n normal = bumpN(-vViewPosition, normal, tH, ${bump.toFixed(3)} * smoothstep(46., 6., vViewPosition.z));`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec3 V = normalize(vViewPosition); float fr = pow(1. - clamp(abs(dot(normal, V)), 0., 1.), 2.6), side = clamp(dot(normal, uSunV) * .75 + .55, 0., 1.);
+          totalEmissiveRadiance += uSunC * (fr * side * ${rim.toFixed(2)} * .34 * uRim * (diffuseColor.rgb * 1.6 + .10));
+          totalEmissiveRadiance += diffuseColor.rgb * uSunC * pow(clamp(dot(-V, uSunV), 0., 1.), 5.) * ${thru.toFixed(2)} * .95 * uRim; }`)
+      .replace('#include <fog_fragment>', '#ifdef USE_FOG\n float fogFactor = smoothstep(fogNear, fogFar, vFogDepth); float toSun = pow(clamp(dot(normalize(-vViewPosition), uSunV), 0., 1.), 9.);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, uSunC, toSun * .40 * uRim), min(1., fogFactor * (1. + toSun * .35)));\n#endif');
+  };
+  m.customProgramCacheKey = () => 'polly-' + kind;
+  return m;
+}
+
 /* ---------------------------------------------------------------- the bird */
 /* local axes: +x forward, +y up, z sideways. Two poses: perched (P) and flying (F). */
 function birdGeometry() {
@@ -105,14 +154,14 @@ export class Bird {
     const g = this.geo = new THREE.BufferGeometry();
     this.pos = new Float32Array(n * 3);
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('color', new THREE.BufferAttribute(d.col, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(d.col, 3)); g.setAttribute('rest', new THREE.BufferAttribute(d.P, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).fill(.577), 3));
     const b = new Float32Array(n * 3); for (let i = 0; i < n; i++) b[i * 3 + i % 3] = 1;
     g.setAttribute('bary', new THREE.BufferAttribute(b, 3));
     const R = rng(77); this.rnd = Array.from({ length: tris }, () => { const a = R() * 6.283, y = R() * 2 - 1, r = Math.sqrt(1 - y * y); return { d: [Math.cos(a) * r, y, Math.sin(a) * r], s: .5 + R(), k: R(), ax: new THREE.Vector3(R() - .5, R() - .5, R() - .5).normalize(), t: R() }; });
     this.u = { uWire: { value: 0 }, uGold: { value: 0 }, uGlow: { value: 0 }, uLine: { value: 1 } };
     const m = this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: .62, metalness: .02, envMap: env, envMapIntensity: .55 });
-    m.onBeforeCompile = s => {
+    dress(m, 'bird', s => {
       Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bary; varying vec3 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB = bary;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vB; uniform float uWire,uGold,uGlow,uLine;')
@@ -123,7 +172,7 @@ export class Bird {
           float lum = dot(diffuseColor.rgb, vec3(.3, .6, .1));
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.95, .42, .05), vec3(1., .83, .34), smoothstep(.1, .75, lum)), uGold);`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += mix(vec3(.25, 1., .78), vec3(1., .9, .6), uGold) * (edge * uWire * open * 1.3 + uGlow * edge);');
-    };
+    });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false;
     this.q = new THREE.Quaternion(); this.v = new THREE.Vector3();
   }
@@ -162,7 +211,7 @@ function terrain() {
   const tri = (a, b, c) => { const k = colAt((a[1] + b[1] + c[1]) / 3).multiplyScalar(.82 + R() * .4); for (const q of [a, b, c]) { P.push(...q); K.push(k.r, k.g, k.b); } };
   for (let i = -X; i < X; i++) for (let j = 0; j < Z; j++) { const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1); if ((i + j) & 1) { tri(a, b, c); tri(a, c, d); } else { tri(a, b, d); tri(b, c, d); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.computeVertexNormals();
-  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .95 }));
+  return new THREE.Mesh(g, dress(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .92 }), 'land'));
 }
 function leafGeo(L, W, fold, n = 5) {
   const P = [], K = [], R = rng(Math.round(L * 100 + W * 10)); const tri = (a, b, c, h) => { const k = C(h).multiplyScalar(.8 + R() * .45); for (const q of [a, b, c]) { P.push(...q); K.push(k.r, k.g, k.b); } };
@@ -184,11 +233,30 @@ const SKY = [
   ['#02050d', '#071a2c', '#12455a', '#d8f5ff', .62, '#7fc8e8', .9, .35],    // 5 night
 ].map(a => ({ t: C(a[0]), m: C(a[1]), h: C(a[2]), s: C(a[3]), y: a[4], l: C(a[5]), i: a[6], a: a[7] }));
 
+function waterDress(m, T) {
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, L, { uT: T });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT;\n' + GLSL + `
+      float bendZ(float z){ float k = clamp((z + 6.) / -44., 0., 1.); return sin(z * .035) * 5. * k * k * (3. - 2. * k); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float rp = n3(vec3(vT.x * 1.1, vT.z * 2.6 + uT * .5, uT * .35)), rq = n3(vec3(vT.x * 3.4 + 7., vT.z * 7.5 - uT * .9, uT * .6)); tH = rp * .7 + rq * .4;
+        float bank = abs(vT.x - bendZ(vT.z)) - (6.4 + sin(vT.z * .09) * 1.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.34, .62, .72), diffuseColor.rgb * 1.12, smoothstep(-5.5, .2, bank) * .7 + rp * .22);
+        float foam = smoothstep(.50, .66, rq * .55 + rp * .35 + smoothstep(-1.5, .5, bank) * .32); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .95, .88), foam * smoothstep(-1.3, .1, bank) * .55);`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = bumpN(-vViewPosition, normal, tH, .075 * smoothstep(60., 5., vViewPosition.z));')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec3 V = normalize(vViewPosition); vec3 rf = reflect(-V, normal); float gl = pow(clamp(dot(rf, normalize(uSunV + vec3(0., .02, 0.))), 0., 1.), 38.), ln = pow(clamp(1. - abs(-V.x / -V.z * -1. - uSunV.x / -uSunV.z) * 3.2, 0., 1.), 2.);
+          totalEmissiveRadiance += uSunC * uRim * (gl * .22 + ln * smoothstep(.54, .76, rq * .6 + rp * .4) * .9); }`)
+      .replace('#include <fog_fragment>', '#ifdef USE_FOG\n float fogFactor = smoothstep(fogNear, fogFar, vFogDepth); float toSun = pow(clamp(dot(normalize(-vViewPosition), uSunV), 0., 1.), 9.);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, uSunC, toSun * .40 * uRim), fogFactor);\n#endif');
+  };
+}
+
 export function createWorld(canvas, opts = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { return null; }
   const small = innerWidth < 760;
-  renderer.setPixelRatio(opts.dpr || Math.min(devicePixelRatio, small ? 1.5 : 1.6));
+  renderer.setPixelRatio(opts.dpr || Math.min(devicePixelRatio, small ? 1.35 : 1.6));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
   const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0, 16, 92);
@@ -196,6 +264,8 @@ export function createWorld(canvas, opts = {}) {
   const sun = new THREE.DirectionalLight(0xffffff, 2); const amb = new THREE.HemisphereLight(0xbff5e6, 0x0b2a2a, 1);
   const front = new THREE.DirectionalLight(0xe8fff6, 1.5); front.position.set(-3, 4, 7); cam.add(front); cam.add(front.target); front.target.position.set(0, 0, -6);
   scene.add(sun, sun.target, amb);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 1024 : 2048); sun.shadow.bias = -.0012; sun.shadow.normalBias = .09; sun.shadow.radius = 3;
+  { const c = sun.shadow.camera; c.left = -30; c.right = 30; c.top = 30; c.bottom = -26; c.near = 1; c.far = 110; }
 
   /* sky dome: gradient, a faceted sun, stars */
   const su = { t: { value: C(0) }, m: { value: C(0) }, h: { value: C(0) }, s: { value: C(0) }, y: { value: .1 }, x: { value: .0 }, night: { value: 0 }, asp: { value: 1 }, pitch: { value: 0 }, time: { value: 0 } };
@@ -228,18 +298,19 @@ export function createWorld(canvas, opts = {}) {
   /* water */
   const wg = new THREE.PlaneGeometry(44, 300, 16, 84).toNonIndexed(); wg.rotateX(-Math.PI / 2); wg.translate(0, -4.35, -130);
   const wp = wg.attributes.position, wb = wp.array.slice();
-  const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x1fa79a, flatShading: true, roughness: .22, metalness: .35, envMap: env, envMapIntensity: .8 })); scene.add(water);
+  const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x1fa79a, flatShading: true, roughness: .34, metalness: .1, envMap: env, envMapIntensity: .28 })); scene.add(water);
+  const WT = { value: 0 }; waterDress(water.material, WT);
 
   /* canopy + palms */
-  const lm = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: .85 });
+  const lm = dress(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: .62 }), 'leaf'), wm = dress(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .9 }), 'wood');
   const R = rng(31), blob = new THREE.IcosahedronGeometry(1, 1), bp = blob.attributes.position;
   for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i), q = rng(Math.round((x * 37 + y * 71 + z * 113) * 100))(); const k = .78 + q * .42; bp.setXYZ(i, x * k, y * k * .78, z * k); }
   const canopyG = tint(blob, '#ffffff', .5), cn = small ? 190 : 300;
-  const canopy = new THREE.InstancedMesh(canopyG, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .9 }), cn);
+  const canopy = new THREE.InstancedMesh(canopyG, dress(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .86 }), 'canopy'), cn);
   const leafs = ['#17805f', '#1f9a6c', '#2fb47a', '#0f6a55', '#58b86a', '#1d8f83', '#e0604a', '#f0a63c'];
   for (let i = 0; i < cn; i++) { const z = 4 - R() * 225, s = R() < .5 ? -1 : 1, x = bend(z) + s * (half(z) + 1.6 + Math.pow(R(), 1.3) * 17), sc = Math.min(1 + R() * 2, z > -12 ? 1.5 : 3); canopy.setMatrixAt(i, M4([x, height(x, z) + sc * .35, z], [0, R() * 6, 0], sc)); canopy.setColorAt(i, C(leafs[R() < .09 ? 6 + Math.floor(R() * 2) : Math.floor(R() * 6)])); }
   scene.add(canopy);
-  const lf = leafGeo(2.1, .3, .7, 4), trunk = tint(new THREE.CylinderGeometry(.09, .17, 4.2, 5, 3), '#7a5a48');
+  const lf = leafGeo(2.1, .3, .7, 4), trunk = tint(new THREE.CylinderGeometry(.09, .17, 4.2, 5, 3), '#54433a');
   const palmG = merge([[trunk, M4([0, 2.1, 0])], ...Array.from({ length: 8 }, (_, i) => [lf, M4([0, 4.15, 0], [0, i * .785 + (i % 2) * .2, 0]).multiply(M4([0, 0, 0], [0, 0, -.12 - (i % 3) * .2]))])]);
   const pn = small ? 40 : 64, palms = new THREE.InstancedMesh(palmG, lm, pn);
   for (let i = 0; i < pn; i++) { const z = -14 - R() * 200, s = R() < .5 ? -1 : 1, x = bend(z) + s * (half(z) - .3 + R() * 6); palms.setMatrixAt(i, M4([x, height(x, z) - .2, z], [(R() - .5) * .25, R() * 6, s * .16], .85 + R() * .65)); }
@@ -256,7 +327,7 @@ export function createWorld(canvas, opts = {}) {
   const bird = new Bird(env); const birdG = new THREE.Group(); birdG.add(bird.mesh); rig.add(birdG);
   const br = []; for (let i = 0; i < 5; i++) { const g = tint(new THREE.CylinderGeometry(.115 - i * .012, .125 - i * .01, 1.25, 6, 2), '#8a5f49', .5); br.push([g, M4([-1.35 + i * 1.08, -.80 + Math.sin(i * 1.1) * .09, 0], [0, 0, Math.PI / 2 + Math.cos(i * 1.7) * .13])]); }
   const sl = leafGeo(.85, .2, .5, 4);[[-1.7, -.75, .6, 2.7], [-1.2, -.72, -.3, 2.1], [1.4, -.68, .4, .7], [2.3, -.66, -.5, .25], [2.0, -.8, .5, -.5], [-1.5, -.84, .2, -2.7]].forEach(([x, y, ry, rz]) => br.push([sl, M4([x, y, 0], [0, ry, rz])]));
-  const branch = new THREE.Mesh(merge(br), lm); rig.add(branch);
+  const branch = new THREE.Group(); branch.add(new THREE.Mesh(merge(br.slice(0, 5)), wm), new THREE.Mesh(merge(br.slice(5)), lm)); rig.add(branch);
   const card = new THREE.Group(); rig.add(card);
   const q = (w, h, c, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, fog: false, toneMapped: false })); m.position.z = z; card.add(m); return m; };
   q(3.02, 3.5, 0xfff3dc, -.12).position.y = -.18; q(2.74, 2.74, 0x0d3a3a, -.10);
@@ -271,6 +342,27 @@ export function createWorld(canvas, opts = {}) {
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
   const dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xffe6a8, size: .07, transparent: true, opacity: .8, depthWrite: false })); scene.add(dust);
 
+  land.receiveShadow = water.receiveShadow = canopy.receiveShadow = palms.receiveShadow = true; land.castShadow = canopy.castShadow = palms.castShadow = true;
+  branch.children.forEach(m => { m.castShadow = m.receiveShadow = true; }); bird.mesh.castShadow = true; land.frustumCulled = canopy.frustumCulled = palms.frustumCulled = false;
+
+  /* last pass over everything: sun shafts, a soft bloom round the sun, vignette and paper grain */
+  const pu = { sp: { value: new THREE.Vector2() }, c: su.s, asp: su.asp, time: su.time, k: { value: 1 }, res: { value: new THREE.Vector2(1, 1) } };
+  const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: pu, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: 'varying vec2 u; void main(){ u = position.xy; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `varying vec2 u; uniform vec2 sp, res; uniform vec3 c; uniform float asp, time, k;
+      float H(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float N(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(H(vec2(i, 1.)), H(vec2(i + 1., 1.)), f); }
+      void main(){
+        vec2 q = (u - sp) * vec2(asp, 1.); float r = length(q), a = atan(q.x, -q.y);
+        float ray = N(a * 7. + time * .06) * .6 + N(a * 17. - time * .09 + 40.) * .4; ray = smoothstep(.42, .95, ray) * smoothstep(3., .25, r) * smoothstep(.16, .5, r);
+        vec3 add = c * (ray * .17 + exp(-r * 3.2) * .17) * k;
+        float v = smoothstep(.75, 1.9, length(u * vec2(.98, 1.05))) * .46;
+        vec2 g = floor(gl_FragCoord.xy / 1.5); float gr = (H(g) - .5) * .045 + (H(floor(g / 3.) + 9.) - .5) * .018;
+        gl_FragColor = vec4(max(add + max(gr, 0.), 0.), clamp(v + max(-gr, 0.) , 0., 1.));
+      }` }));
+  post.frustumCulled = false; post.renderOrder = 50; scene.add(post);
+
   const ptr = { x: 0, y: 0, sx: 0, sy: 0 };
   addEventListener('pointermove', e => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });
   const S = { sky: 0, z: 0, camY: .4, pitch: 0, bx: 1.5, by: -.1, bs: 1, ry: 3.6, rz: 0, rx: 0, pose: 0, flat: 0, burst: 0, wire: 0, gold: 0, gloss: 0, glow: 0, branch: 1, card: 0, amp: 1, flock: 1, leaves: 1, wander: 1, sunx: .1, dist: 7 };
@@ -282,9 +374,11 @@ export function createWorld(canvas, opts = {}) {
     const i = Math.min(SKY.length - 2, Math.floor(S.sky)), k = S.sky - i, A = SKY[i], B = SKY[i + 1];
     lerpC(A.t, B.t, k, su.t.value); lerpC(A.m, B.m, k, su.m.value); lerpC(A.h, B.h, k, su.h.value); lerpC(A.s, B.s, k, su.s.value);
     su.y.value = mix(A.y, B.y, k); su.x.value = S.sunx; su.night.value = ss(4.3, 5, S.sky); su.pitch.value = S.pitch * .9; su.time.value = t;
-    scene.fog.color.copy(su.h.value).lerp(su.m.value, .55); lerpC(A.l, B.l, k, sun.color); sun.intensity = mix(A.i, B.i, k); amb.intensity = mix(A.a, B.a, k) * 1.25; front.intensity = mix(.34, .5, su.night.value);
+    scene.fog.color.copy(su.h.value).lerp(su.m.value, .55); lerpC(A.l, B.l, k, sun.color); sun.intensity = mix(A.i, B.i, k) * 1.7; amb.intensity = mix(A.a, B.a, k) * 1.5; front.intensity = mix(.36, .5, su.night.value);
     cam.position.set(bend(S.z - 6) * .75 + ptr.sx * .25, S.camY - ptr.sy * .12, S.z); cam.rotation.set(S.pitch - ptr.sy * .012, (bend(S.z - 6) - bend(S.z - 18)) * .035 - ptr.sx * .02, 0);
-    sun.position.set(cam.position.x + 14 * (S.sunx * 2 + .3), 9 + su.y.value * 40, S.z - 30); sun.target.position.set(cam.position.x, 0, S.z - 8);
+    sun.position.set(cam.position.x + 14 * (S.sunx * 2 + .3), 15 + su.y.value * 34, S.z - 30); sun.target.position.set(cam.position.x, 0, S.z - 13);
+    { const ty = Math.tan(cam.fov * Math.PI / 360), ny = (su.y.value - su.pitch.value + .42) * 2 - 1, nt = su.night.value; pu.sp.value.set(S.sunx, ny); L.uSunV.value.set(S.sunx * ty * cam.aspect, ny * ty, -1).normalize(); L.uSunC.value.copy(sun.color).lerp(su.s.value, .4); L.uRim.value = mix(1, .42, nt); pu.k.value = mix(1, .45, nt);
+      amb.color.setRGB(1, 1, 1).lerp(su.m.value, .34); amb.groundColor.copy(su.h.value).multiplyScalar(.20); WT.value = t; }
     /* bird */
     flap += dt * (RM ? 1.5 : mix(4.2, 7.5, clamp(S.amp))) ;
     const bob = S.pose * Math.sin(flap - 1) * .07 * calm + (1 - S.pose) * Math.sin(t * 1.6) * .012 * calm;
@@ -304,5 +398,9 @@ export function createWorld(canvas, opts = {}) {
     dust.position.set(cam.position.x, Math.sin(t * .4) * .3, S.z); dust.rotation.y = Math.sin(t * .1) * .05; dust.material.opacity = mix(.55, .95, su.night.value);
     renderer.render(scene, cam);
   }
-  return { S, frame, renderer, cam, bird };
+  /* drop resolution first, then shadows, if a device can't keep up */
+  let slow = 0, n = 0, tier = 0; const pr0 = renderer.getPixelRatio();
+  const pace = ms => { if (ms > 200) return; slow += ms; if (++n < 45) return; const avg = slow / n; slow = n = 0; if (avg < 25 || tier > 2) return; tier++;
+    if (tier === 3) { sun.castShadow = false; } else { renderer.setPixelRatio(Math.max(.7, pr0 * (tier === 1 ? .75 : .55))); cw = 0; } };
+  return { S, frame, renderer, cam, bird, pace };
 }

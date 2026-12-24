@@ -1,6 +1,6 @@
-import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=9';
-import { RAR, nft } from './genesis.js?v=9';
-import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=9';
+import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=11';
+import { RAR, nft } from './genesis.js?v=11';
+import { COINS, GRAD_MC, MASCOT_GLB, usd, pct, find, fakeId } from './data.js?v=11';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -16,17 +16,17 @@ const GL = glReady();
 /* ================= shell ================= */
 const LINKS = [['home', '', 'Home'], ['coins', 'coins/', 'Coins'], ['launch', 'launch/', 'Launch'], ['mint', 'mint/', 'Mint NFTs'], ['models', 'models/', 'My models'], ['how', 'how/', 'How it works']];
 document.body.insertAdjacentHTML('afterbegin', `
-<div class="bgfx" aria-hidden="true">${PAGE === 'home' ? '<canvas id="world"></canvas>' : `<div class="art" style="background-image:url(${BASE}assets/art/${PAGE}.jpg?v=9)"></div>`}</div>
+<div class="bgfx" aria-hidden="true">${PAGE === 'home' ? '<canvas id="world"></canvas>' : `<div class="art" style="background-image:url(${BASE}assets/art/${PAGE}.jpg?v=11)"></div>`}</div>
 <a class="sr" href="#main">Skip to content</a>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=9" alt="" width="40" height="40"><span>Polly</span></a>
+  <a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=11" alt="" width="40" height="40"><span>Polly</span></a>
   <nav class="nav" id="nav" aria-label="Main"><span class="pill" aria-hidden="true"></span>${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}"${k === PAGE ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
   <div class="hdr-r"><a class="btn btn-p btn-s" href="${BASE}launch/">Launch a coin</a>
   <button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span></button></div>
 </div><div class="bar"></div></header>`);
 document.body.insertAdjacentHTML('beforeend', `
 <footer class="ftr"><div class="wrap">
-  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=9" alt="" width="40" height="40"><span>Polly</span></a>
+  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=11" alt="" width="40" height="40"><span>Polly</span></a>
   <div class="ftr-links">${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}">${t}</a>`).join('')}</div></div>
   <svg class="wordmark" viewBox="0 0 1230 262" aria-hidden="true"><defs><pattern id="wmP" width="1500" height="750" patternUnits="userSpaceOnUse"><image href="${BASE}assets/art/facets.jpg" width="1500" height="750"/></pattern></defs><text x="0" y="252" textLength="1228" lengthAdjust="spacingAndGlyphs" fill="url(#wmP)">POLLY</text></svg>
   <div class="ftr-b"><p class="note">Example data until launch. Nothing here is financial advice.</p><p class="note">3D models on chain · Solana</p></div>
@@ -158,7 +158,7 @@ const pages = {
       S.wire = clamp(ss(2.3, 2.9, T) * (1 - seg(18000, 30000)) + night, 0, 1); S.gloss = seg(60000, 80000); S.gold = seg(225000, 262000) * (1 - night); S.glow = night * .5;
       S.ry = m(m(3.75, 3.1416, ss(.5, 1.1, T)), 2.2, fly) + Math.sin(T * 2.2) * .16 * fly + night * .95 + (seg(18000, 30000) + seg(60000, 80000) + seg(225000, 262000)) * 6.2832 * fly;
       S.rz = -night * .28; S.rx = Math.sin(T * 3) * .22 * fly * (1 - night);
-      S.amp = m(1, .55, night); S.flock = 1 - night; S.sunx = tall ? m(.12, .3, ss(.5, 2, T)) + night * .4 : m(.4, .3, ss(.5, 2, T)) * (1 - ss(4, 5.5, T) * .6) + night * .72;
+      S.amp = m(1, .55, night); S.flock = 1 - night; S.sunx = tall ? m(.12, .3, ss(.5, 2, T)) + night * .55 : m(.24, .3, ss(.5, 2, T)) * (1 - ss(4, 5.5, T) * .6) + night * .72;
       S.bx = tall ? m(.12, .05, fly) : m(1.75, 1.45, fly) - night * .1; S.by = tall ? m(.72, .95, Math.max(pic, fly)) : m(-.02, .05, fly);
       S.bs = (tall ? m(.72, .5, Math.max(pic, fly)) : m(1, .92, pic)) * m(1, 1.12, night) * m(1, .95, fly); S.dist = 6.6; S.wander = 1;
       return { cap, mc };
@@ -171,14 +171,14 @@ const pages = {
     };
     const level = cap => { const l = levelFor(cap), k = usd(Math.round(cap / 1000) * 1000) + l; if (k !== shown) { shown = k; mcEl.textContent = usd(Math.round(cap / 1000) * 1000); lv.forEach((e, i) => { e.classList.toggle('on', i === l); e.classList.toggle('done', i < l); }); } };
     scrollHooks.push(read); read(); T = want; words();
-    import('./world.js?v=9').then(({ createWorld }) => {
+    import('./world.js?v=11').then(({ createWorld }) => {
       world = createWorld(cv); if (!world) { document.documentElement.classList.add('no-world'); return; }
       const S = world.S; let last = performance.now(), t = 0, woke = 0;
       const sunrise = () => { /* the same bird, gold hour, coming home */
         const tall = fold(), k = riseP; Object.assign(S, { sky: m(.0, 1, k), z: -40 - k * 26, camY: 2.1, pitch: -.03, leaves: 0, branch: 0, card: 0, flat: 0, burst: ss(.55, .0, k) * .9, pose: 1, wire: 0, gloss: .35, gold: 0, glow: 0, ry: 3.75 + k * .6, rz: .06, rx: -.12, amp: .8, flock: 1, sunx: tall ? 0 : .42, bx: tall ? 0 : m(3.4, 1.7, k), by: tall ? 1.05 : m(1.2, .5, k), bs: tall ? .52 : 1, dist: 6.4, wander: 1 });
       };
       const step = now => {
-        requestAnimationFrame(step); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!vis) { woke = 0; return; } t += dt;
+        requestAnimationFrame(step); if (vis && woke > 20) world.pace(now - last); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!vis) { woke = 0; return; } t += dt;
         /* Chrome can keep a covered canvas layer asleep; a hairline style change per frame keeps it awake */
         cv.style.transform = `translateZ(0) scale(${1 + (++woke % 2) * .0004})`;
         T += (want - T) * (RM ? 1 : Math.min(1, dt * 7)); if (Math.abs(want - T) < .0005) T = want;

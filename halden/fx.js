@@ -11,15 +11,15 @@ const SPOT=[[[62,-8],[-14,46],[70,78]],[[-10,-12],[66,30],[20,84]],[[30,-22],[-1
 let tab=0;function light(){const s=innerWidth?scrollY/innerHeight:0;[...sky.children].forEach((e,i)=>{const p=SPOT[tab][i];e.style.transform=`translate3d(${p[0]}vw,${p[1]-s*(5+i*5)%60}vh,0)`})}
 
 /* a little snow, only on the dark overview page */
-const sn=document.createElement('canvas');sn.id='snow';sn.setAttribute('aria-hidden','true');sky.after(sn);const sx=sn.getContext('2d');let fl=[],snowOn=false,ly=0,gust=0,ls=0;
+const sn=document.createElement('canvas');sn.id='snow';sn.setAttribute('aria-hidden','true');const sx=sn.getContext('2d');let fl=[],snowOn=false,ly=0,gust=0,ls=0;
 const fit=()=>{const d=Math.min(2,devicePixelRatio||1);sn.width=innerWidth*d;sn.height=innerHeight*d;sx.setTransform(d,0,0,d,0,0);const n=innerWidth<820?26:54;fl=Array.from({length:n},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,z:.35+Math.random()*.65,p:Math.random()*6.3}))};
-const snow=t=>{if(!snowOn||document.hidden){snowOn=false;sx.clearRect(0,0,innerWidth,innerHeight);return}const dt=Math.min(50,t-ls||16)/16;ls=t;gust+=((scrollY-ly)*.05-gust)*.12;ly=scrollY;sx.clearRect(0,0,innerWidth,innerHeight);sx.fillStyle='#dff2ff';for(const f of fl){f.y+=(.22+f.z*.5-gust*f.z)*dt;f.x+=Math.sin(t/2600+f.p)*.28*f.z*dt;if(f.y>innerHeight+6)f.y=-6;if(f.y<-8)f.y=innerHeight+4;if(f.x<-6)f.x=innerWidth+4;if(f.x>innerWidth+6)f.x=-4;sx.globalAlpha=.16+f.z*.5;sx.beginPath();sx.arc(f.x,f.y,f.z*2.1,0,6.3);sx.fill()}sx.globalAlpha=1;requestAnimationFrame(snow)};
+const snow=t=>{if(!snowOn||document.hidden){snowOn=false;sx.clearRect(0,0,innerWidth,innerHeight);return}const dt=Math.min(50,t-ls||16)/16;ls=t;gust+=((scrollY-ly)*.05-gust)*.12;ly=scrollY;sx.clearRect(0,0,innerWidth,innerHeight);sx.fillStyle='#fff';for(const f of fl){f.y+=(.22+f.z*.5-gust*f.z)*dt;f.x+=Math.sin(t/2600+f.p)*.28*f.z*dt;if(f.y>innerHeight+6)f.y=-6;if(f.y<-8)f.y=innerHeight+4;if(f.x<-6)f.x=innerWidth+4;if(f.x>innerWidth+6)f.x=-4;sx.globalAlpha=.35+f.z*.6;sx.beginPath();sx.arc(f.x,f.y,f.z*2.1,0,6.3);sx.fill()}sx.globalAlpha=1;requestAnimationFrame(snow)};
 const setSnow=on=>{if(on&&!calm.matches){if(!snowOn){fit();snowOn=true;ly=scrollY;requestAnimationFrame(snow)}}else snowOn=false};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.documentElement.classList.contains('night'))setSnow(true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.documentElement.classList.contains('sky'))setSnow(true)});
 /* the card that rides down the overview page */
-const c3=()=>`<div id="ride" class="c3" aria-hidden="true">${[1,2,3,4,5,6].map(i=>`<u style="transform:translateZ(${-i}px)"></u>`).join('')}<div class="f"><img src="assets/card.jpg?v=5" alt=""><div class="gl"></div><span class="nm"><img class="em" src="assets/emblem.svg?v=5" alt="">Halden</span><span class="no">•••• 0000</span><div class="rime"></div></div><div class="f bk"><s></s></div></div>`;
+const c3=()=>`<div id="ride" class="c3" aria-hidden="true">${[1,2,3,4,5,6].map(i=>`<u style="transform:translateZ(${-i}px)"></u>`).join('')}<div class="f"><img src="assets/card6.jpg" alt=""><div class="gl"></div><span class="nm"><img class="em" src="assets/emblem.svg?v=5" alt="">Halden</span><span class="no">•••• 0000</span><img class="rime" src="assets/rime1.webp" alt=""><img class="rime r2" src="assets/rime2.webp" alt=""></div><div class="f bk"><s></s></div></div>`;
 const POSE=[{x:14,y:-26,z:-5},{x:44,y:360,z:-13},{x:0,y:720,z:0}];
-let raf=0,fl0=0,cur=null,px=0,py=0;
+let R2=null,raf=0,fl0=0,cur=null,px=0,py=0;
 function measure(){const pg=$('.pg'),o=pg.getBoundingClientRect();return $$('[data-slot]').map(s=>{const r=s.getBoundingClientRect();return{x:r.left-o.left+r.width/2,y:r.top-o.top+r.height/2,w:r.width,at:r.top+scrollY+r.height/2-innerHeight/2+(s.dataset.slot==='1'?Math.min(120,innerHeight*.13):0)}})}
 function frame(){raf=0;const el=$('#ride');if(!el){cur=null;return}
   const S=measure();if(S.length<3)return;const at0=Math.max(0,S[0].at),raw=scrollY<S[1].at?cl((scrollY-at0)/Math.max(1,S[1].at-at0)):1+cl((scrollY-S[1].at)/Math.max(1,S[2].at-S[1].at));
@@ -29,11 +29,12 @@ function frame(){raf=0;const el=$('#ride');if(!el){cur=null;return}
   const lift=1+Math.sin(Math.PI*t)*.1,base=S[0].w,s=mix(A.w,B.w,t)/base*lift,hold=1-cl(cur*5);
   let ry=mix(a.y,b.y,t)+px*22*hold,rx=mix(a.x,b.x,t)-py*16*hold;if(calm.matches)ry=0;
   el.style.width=base+'px';el.style.transform=`translate3d(${x-base/2}px,${y-base/1.594/2}px,0) perspective(1300px) scale(${s}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${mix(a.z,b.z,t)}deg)`;
-  el.style.opacity=1;el.style.setProperty('--gx',50+Math.sin(ry*Math.PI/180)*70+'%');el.style.setProperty('--gy',30-rx+'%');el.style.setProperty('--ice',(cur<1?mix(84,70,cur):mix(70,26,sm(cur-1)))+'%');
+  el.style.opacity=1;el.style.setProperty('--gx',50+Math.sin(ry*Math.PI/180)*70+'%');el.style.setProperty('--gy',30-rx+'%');(R2??=$('.r2',el)).isConnected||(R2=$('.r2',el));R2.style.opacity=sm(cl((cur-1.1)/.85));
   const T=$('.term'),ok=cur>.86&&cur<1.2;if(T&&T.classList.contains('ok')!==ok){T.classList.toggle('ok',ok);if(ok)buzz(12)}
   if(cur!==raw)raf=requestAnimationFrame(frame)}
 const kick=()=>{if(!raf)fl0=performance.now()-16,raf=requestAnimationFrame(frame)};
-addEventListener('scroll',()=>{light();kick()},{passive:true});addEventListener('resize',()=>{light();kick();if(snowOn)fit()});
+const edge=()=>{document.documentElement.classList.toggle('atop',scrollY<24);const i=$('.peak img');if(i&&!calm.matches&&scrollY<innerHeight*1.4)i.style.transform=`translate3d(0,${scrollY*.28}px,0) scale(${1+scrollY/innerHeight*.07})`};
+addEventListener('scroll',()=>{light();kick();edge()},{passive:true});addEventListener('resize',()=>{light();kick();if(snowOn)fit()});
 addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||calm.matches||!$('#ride'))return;px=e.clientX/innerWidth-.5;py=e.clientY/innerHeight-.5;kick()},{passive:true});
 
 /* money that travels */
@@ -81,4 +82,4 @@ function ice(card,done){const cv=$('.ice',card),x=cv.getContext('2d',{willReadFr
 async function crack(el){if(!el||calm.matches)return;try{await frost.decode()}catch{return}const c=document.createElement('canvas');c.className='crk';const d=Math.min(2,devicePixelRatio||1);c.width=el.clientWidth*d;c.height=el.clientHeight*d;const x=c.getContext('2d'),h=c.width*frost.naturalHeight/frost.naturalWidth;x.drawImage(frost,0,(c.height-h)/2,c.width,h);el.append(c);$('.t',el).textContent='Paid';el.classList.add('thaw');await shatter(c,x,c.width,c.height,11,2);c.remove()}
 /* page changes: shared pieces glide, the rest slides */
 function go(draw,back){if(calm.matches||!document.startViewTransition)return draw(false);document.documentElement.dataset.nav=back?'back':'fwd';const tagR=on=>{const e=$('#ride');if(e){const q=e.getBoundingClientRect();e.style.viewTransitionName=on&&q.bottom>80&&q.top<innerHeight?'hcard':''}};tagR(true);const v=document.startViewTransition(()=>{draw(true);frame();tagR(true)});v.ready.catch(()=>{});v.finished.catch(()=>{}).then(()=>tagR(false))}
-return{c3,fly,crack,coin,fold,chart,ice,go,buzz,wait,start(i){tab=i;setSnow(!i);light();cur=null;kick()}}})();
+return{c3,fly,crack,coin,fold,chart,ice,go,buzz,wait,start(i){tab=i;if(!i)$('.peak')?.append(sn);setSnow(!i);edge();light();cur=null;kick()}}})();

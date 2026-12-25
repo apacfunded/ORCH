@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bloom: jelly coins that give back</title>
+<meta name="description" content="Launch a jelly coin and lock its creator fees to Help Somebody. Trade every jelly coin and check each one on chain.">
+<meta name="theme-color" content="#0a6670">
+<meta property="og:title" content="Bloom: jelly coins that give back">
+<meta property="og:description" content="Launch a jelly coin and lock its creator fees to Help Somebody.">
+<meta property="og:image" content="https://httpss.lol/bloom/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="sea" aria-hidden="true"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header>
+  <a class="brand" href="#/"><img src="icon.png" alt="" width="34" height="34">Bloom</a>
+  <nav aria-label="Main">
+    <a href="#/trade">Trade</a><a href="#/launch">Launch</a><a href="#/board">Who pays</a><a href="#/check">Check a coin</a><a href="#/docs">Docs</a>
+  </nav>
+  <div class="hr">
+    <button id="snd" class="ico" aria-pressed="true" aria-label="Sound"><i></i><i></i><i></i><i></i></button>
+    <a class="gel coral sm" href="#/launch">Launch a coin</a>
+  </div>
+</header>
+
+<main>
+<!-- HOME -->
+<div class="page" id="p-home">
+  <section class="hero" data-j=".71,.40,1.72,-.16" data-m=".60,.25,.86,-.14">
+    <div class="w">
+      <h1>Jelly coins that give&nbsp;back.</h1>
+      <p class="lead">Launch one and lock its creator fees to Help Somebody, which gives kids around the world their first stock portfolio.</p>
+      <div class="row"><a class="gel coral" href="#/launch">Launch a coin</a><a class="gel deep" href="#/trade">Start trading</a></div>
+      <dl class="stats">
+        <div><dt>In the Help Somebody wallet</dt><dd id="s-bal">…</dd></div>
+        <div><dt>Jelly coins locked to pay it</dt><dd id="s-lock">…</dd></div>
+        <div><dt>Traded in 24 hours</dt><dd id="s-vol">…</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="swarm" id="swarm" data-j="1.35,.5,1.2,.3" data-m="1.7,.4,.8,.3">
+    <div class="w">
+      <h2>Every jellyfish is a live coin.</h2>
+      <p class="lead">Bigger means more traded today. Green is up, red is down. Poke one.</p>
+    </div>
+    <div class="tank" id="tank"><p id="tankmsg" class="mut">Finding jelly coins…</p>
+      <div class="card" id="pick" hidden></div>
+      <div id="tanklist" class="sr"></div>
+    </div>
+  </section>
+
+  <section class="lockit" data-j=".72,.42,1.5,.05" data-m=".5,.24,.82,.05">
+    <div class="w">
+      <h2>Lock it once. Nobody can take it&nbsp;back.</h2>
+      <p class="lead">pump.fun lets a coin lock its fee split for good. After that the money goes straight to the wallet, and you can't change your mind.</p>
+      <ol class="steps" id="steps"><li><b></b>Create the coin</li><li><b></b>Add the Help Somebody wallet</li><li><b></b>Lock the split</li></ol>
+      <button class="hold" id="hold"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="fill" cx="60" cy="60" r="54" pathLength="100"/></svg><span>Hold to lock</span></button>
+      <p class="mut" id="holdmsg">This one is just for practice. Nothing gets signed.</p>
+    </div>
+  </section>
+
+  <section data-j="-.12,.45,1.5,-.3" data-m="1.6,.4,.8,.3">
+    <div class="w two">
+      <div>
+        <h2>Watch the money land.</h2>
+        <p class="lead">Read live from Solana. Leave this open with the sound on and you'll hear each payment arrive.</p>
+        <button class="addr" data-copy="HELP"><span></span><em>Copy</em></button>
+      </div>
+      <div class="panel"><div class="ph"><h3>Newest payments</h3><span class="live" id="paylive">Loading</span></div><div id="pays" class="list"></div></div>
+    </div>
+  </section>
+
+  <section data-j=".80,.44,1.35,.18" data-m=".5,.22,.7,.1">
+    <div class="w narrow">
+      <h2>Don't trust the name. Check&nbsp;it.</h2>
+      <p class="lead">Anyone can call a coin charity. Paste an address and see who really gets its fees.</p>
+      <form class="check" data-check><label class="sr" for="q1">Coin address</label><input id="q1" class="mono" placeholder="Coin address" autocomplete="off" spellcheck="false"><button class="gel coral">Check it</button></form>
+      <p class="err" role="alert"></p>
+    </div>
+  </section>
+
+  <section class="end" data-j=".5,.34,1.9,0" data-m=".5,.27,1.02,0">
+    <div class="w ctr">
+      <h2 class="big">Make one that helps.</h2>
+      <a class="gel coral" href="#/launch">Launch a coin</a>
+    </div>
+  </section>
+</div>
+
+<!-- TRADE -->
+<div class="page app" id="p-trade" hidden>
+  <div class="term">
+    <aside class="panel coins">
+      <label class="sr" for="find">Find a coin</label><input id="find" placeholder="Name or address" autocomplete="off" spellcheck="false">
+      <div class="seg" id="sort"><button data-s="vol" class="on">Volume</button><button data-s="chg">Gainers</button><button data-s="new">New</button><button data-s="lock">Locked</button></div>
+      <div class="list" id="coinlist"></div>
+    </aside>
+    <div class="mid">
+      <div class="panel chartp">
+        <div class="ch" id="chead"></div>
+        <div class="seg tf" id="tf"><button data-t="minute,1">1m</button><button data-t="minute,5" class="on">5m</button><button data-t="minute,15">15m</button><button data-t="hour,1">1h</button><button data-t="hour,4">4h</button></div>
+        <div class="cv"><canvas id="chart" role="img" aria-label="Price chart"></canvas><p id="cmsg" class="mut"></p></div>
+      </div>
+      <div class="panel trades"><div class="ph"><h3>Trades</h3></div><div id="trades" class="list"></div></div>
+    </div>
+    <aside class="panel buy" id="buy"></aside>
+  </div>
+</div>
+
+<!-- LAUNCH -->
+<div class="page app" id="p-launch" hidden>
+  <div class="w lgrid">
+    <form class="panel form" id="lform" novalidate>
+      <h1 class="h">Make your jelly</h1>
+      <div class="f2">
+        <div><label for="l-name">Name</label><input id="l-name" maxlength="32" placeholder="Jelly Santa" autocomplete="off"><p class="err" id="e-name"></p></div>
+        <div><label for="l-tick">Ticker</label><input id="l-tick" maxlength="10" placeholder="JSANTA" autocomplete="off"><p class="err" id="e-tick"></p></div>
+      </div>
+      <div><label for="l-desc">Description <span class="mut">optional</span></label><input id="l-desc" maxlength="200" placeholder="What is it about?" autocomplete="off"></div>
+      <div><label for="l-hue">Color</label><input id="l-hue" type="range" min="0" max="359" value="8"></div>
+      <div><label for="l-spot">Spots</label><input id="l-spot" type="range" min="0" max="100" value="35"></div>
+      <div><span class="lab" id="splab">Creator fees that go to Help Somebody</span><div class="seg big3" id="split" role="group" aria-labelledby="splab"><button type="button" data-p="100" class="on">100%</button><button type="button" data-p="80">80%</button><button type="button" data-p="50">50%</button></div></div>
+      <button class="gel coral wide">Get it ready</button>
+    </form>
+    <div class="stage"><div class="tag" id="ltag"><strong>Your jelly</strong><span>$TICKER</span></div><button class="gel deep sm" id="savepic" type="button">Save as coin picture</button></div>
+    <div class="panel ready" id="ready" hidden></div>
+  </div>
+</div>
+
+<!-- BOARD -->
+<div class="page app" id="p-board" hidden>
+  <div class="w"><h1 class="h">Who pays</h1><p class="lead">Jelly coins and the share of creator fees each one sends to Help Somebody, read from the chain.</p>
+  <div class="panel"><div id="board" class="btab"></div></div></div>
+</div>
+
+<!-- CHECK -->
+<div class="page app" id="p-check" hidden>
+  <div class="w narrow2"><h1 class="h">Check a coin</h1><p class="lead">Paste a pump.fun coin address. The answer comes straight from Solana.</p>
+  <form class="check" data-check><label class="sr" for="q2">Coin address</label><input id="q2" class="mono" placeholder="Coin address" autocomplete="off" spellcheck="false"><button class="gel coral">Check it</button></form><p class="err" role="alert"></p>
+  <div id="result"></div></div>
+</div>
+
+<!-- DOCS -->
+<div class="page app" id="p-docs" hidden>
+  <div class="w narrow2 docs"><h1 class="h">Docs</h1>
+  <details open><summary>What Bloom is</summary><p>A place to launch, trade and check jelly coins on Solana. It is made by fans. It is not run or approved by JellyJelly, Help Somebody or Iqram Magdon-Ismail.</p></details>
+  <details><summary>Where the fees go</summary><p>pump.fun pays every coin a creator fee when people trade it. A coin can split that fee between wallets. Bloom coins send it to the Help Somebody wallet:</p><button class="addr" data-copy="HELP"><span></span><em>Copy</em></button><p>The money moves from pump.fun to that wallet. Bloom never holds it.</p></details>
+  <details><summary>How a launch works</summary><p>Bloom gets your name, ticker and picture ready. You create the coin on pump.fun from your own wallet, add the Help Somebody wallet under creator fee sharing, and lock the split. Then check it here so buyers can see it's real.</p></details>
+  <details><summary>How we check a coin</summary><p>Each pump.fun coin has one fee split account on Solana. We read that account and show every wallet in it, the share each one gets, and whether the owner gave up the right to change it. A coin counts as locked only when that right is gone.</p></details>
+  <details><summary>Where the prices come from</summary><p>DexScreener and GeckoTerminal. Buys open on Jupiter with the coin already picked, and your wallet shows the final deal before you sign.</p></details>
+  <details><summary>What Bloom charges</summary><p>Nothing. pump.fun, Jupiter and Solana charge their own fees.</p></details>
+  <details><summary>What can go wrong</summary><p>New coins can lose all their value in minutes. A locked fee split says where fees go. It says nothing about whether the price will hold. Many jelly coins share the same name, so always go by the address. This isn't financial advice.</p></details>
+  </div>
+</div>
+</main>
+
+<footer><div class="w"><p>Made by fans. Not run or approved by JellyJelly, Help Somebody or Iqram Magdon-Ismail. New coins can lose all their value.</p><nav aria-label="Footer"><a href="#/board">Who pays</a><a href="#/check">Check a coin</a><a href="#/docs">Docs</a></nav></div></footer>
+
+<nav class="tabs" aria-label="Pages"><a href="#/">Home</a><a href="#/trade">Trade</a><a href="#/launch">Launch</a><a href="#/board">Who pays</a><a href="#/check">Check</a></nav>
+<div id="toast" role="status"></div>
+<script src="app.js?v=1" defer></script>
+</body>
+</html>

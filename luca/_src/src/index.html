@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LUCA. A living world on Solana</title>
+<meta name="description" content="Life, starting from one cell. Paste a Solana wallet and see the creature it already is.">
+<meta property="og:title" content="LUCA. A living world on Solana">
+<meta property="og:description" content="Paste a wallet. Meet the creature it already is.">
+<meta property="og:image" content="https://orch.lol/luca/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#dcefe6">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ff6b45'/%3E%3Ccircle cx='13' cy='17.5' r='5.5' fill='%23fff'/%3E%3Ccircle cx='21.5' cy='11' r='2' fill='%23fff'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<a class="skip" href="#hatch">Skip to hatching a wallet</a>
+
+<header class="nav" data-auto>
+  <a class="logo" href="#/" aria-label="LUCA home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13.6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="13" cy="17.5" r="5" fill="currentColor"/><circle cx="21.5" cy="11.2" r="2" fill="currentColor"/></svg><span>LUCA</span></a>
+  <nav aria-label="Main"><a href="#/world">World</a><a href="#/tree">Tree</a><a href="#breed" class="wide">Breed</a><a href="#light" class="wide">How it lives</a></nav>
+  <div class="right"><span id="ca"></span>
+  <button id="sound" class="icon" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><g class="waves" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15.2 9.2a4 4 0 0 1 0 5.6"/><path d="M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/></g><path class="mute" d="M15.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+</header>
+
+<main id="home">
+  <section class="hero" id="top">
+    <div class="copy" data-auto>
+      <h1><span>Life on Solana</span> <span>starts with</span> <span>one cell</span></h1>
+      <p class="lead">LUCA is a world that lives on trades. Every second is a million years, and nobody designs what grows.</p>
+      <form class="hatch" data-hatch novalidate>
+        <label for="w1">Your Solana wallet</label>
+        <div class="field"><input id="w1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste an address"><button class="btn" type="submit">Hatch it</button></div>
+        <p class="msg" role="status">Just the public address. Nothing to connect.</p>
+      </form>
+    </div>
+    <div class="stage" data-stage="hero"></div>
+  </section>
+
+  <section class="evolve" id="evolve" aria-label="How one cell becomes an animal">
+    <div class="pin">
+      <div class="stage" data-stage="evo"></div>
+      <div class="age" data-auto><b id="age">4,200</b><span>million years ago</span></div>
+      <ol class="steps" data-auto>
+        <li><h2>One cell</h2><p>Everything alive goes back to it. Scientists call it LUCA, the last universal common ancestor.</p></li>
+        <li><h2>Air you can breathe</h2><p>Tiny cells fill the sky with oxygen. Life gets fuel to burn.</p></li>
+        <li><h2>Cells stay together</h2><p>They stop drifting apart after they split. Now there is a front and a back.</p></li>
+        <li><h2>Bodies that swim</h2><p>The Cambrian begins. Skin folds turn into fins, and food is no longer safe.</p></li>
+        <li><h2>Eyes open</h2><p>Something looks at the world for the first time. Hiding gets harder.</p></li>
+        <li><h2>The first hunters</h2><p>Claws, feelers, speed. All of it copied from one cell, with mistakes.</p></li>
+      </ol>
+      <div class="rail" aria-hidden="true"><i></i></div>
+    </div>
+  </section>
+
+  <section class="wallet" id="hatch">
+    <div class="copy" data-auto>
+      <h2>Your wallet is already alive</h2>
+      <p class="lead">A Solana address is 32 bytes. Read it four bits at a time and you get exactly 64 genes. Same address, same creature, every time.</p>
+      <form class="hatch" data-hatch novalidate>
+        <label for="w2">Solana address</label>
+        <div class="field"><input id="w2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste an address"><button class="btn" type="submit">Hatch it</button></div>
+        <p class="msg" role="status">Or try a famous one.</p>
+      </form>
+      <div class="chips" id="samples"></div>
+    </div>
+    <div class="spec">
+      <div class="stage" data-stage="pet"></div>
+      <div class="card" data-auto>
+        <p class="latin" id="pname" aria-live="polite"></p>
+        <div class="strip" id="pstrip" aria-hidden="true"></div>
+        <p class="key"><span><i class="k1"></i>29 build the body</span><span><i class="k2"></i>6 set how it lives</span><span><i class="k3"></i>29 stay silent</span></p>
+        <dl id="ptraits"></dl>
+        <div class="acts"><button class="btn" id="song">Play its song</button><button class="btn line" id="release">Release it</button><button class="btn line" id="save">Save picture</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="breed" id="breed">
+    <div class="copy mid" data-auto>
+      <h2>Cross two wallets</h2>
+      <p class="lead">The child takes each gene from one parent or the other. Then two genes copy wrong, because they always do.</p>
+    </div>
+    <div class="ring"><div class="stage" data-stage="ma"></div><div class="stage" data-stage="kid"></div><div class="stage" data-stage="pa"></div></div>
+    <div class="cross" data-auto>
+      <form id="crossf" novalidate>
+        <div><label for="wa">First wallet</label><input id="wa" autocomplete="off" autocapitalize="off" spellcheck="false" value="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"></div>
+        <button class="btn" type="submit">Cross them</button>
+        <div><label for="wb">Second wallet</label><input id="wb" autocomplete="off" autocapitalize="off" spellcheck="false" value="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"></div>
+      </form>
+      <p class="msg" id="cmsg" role="status">Jupiter and BONK are loaded. Swap in yours and a friend’s.</p>
+      <p class="latin" id="kname"></p>
+      <div class="strip" id="kstrip" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section class="light" id="light">
+    <div class="copy" data-auto>
+      <h2>Trades are sunlight</h2>
+      <p class="lead">Volume grows the food. When trading goes quiet, they starve. When someone dumps, it’s a meteor.</p>
+    </div>
+    <div class="deck" data-auto>
+      <div class="stat"><b data-alive>0</b><span>alive now</span></div>
+      <div class="sun"><label for="vol">Traded per minute <output id="volo"></output></label><input id="vol" type="range" min="0" max="100" value="55"></div>
+      <button class="btn hot" data-meteor>Dump 20%</button>
+      <p class="fine" id="lmsg" role="status">A preview with pretend trades. The creatures and their choices are really being worked out on your device.</p>
+    </div>
+  </section>
+
+  <section class="plan" id="chain">
+    <div class="copy" data-auto>
+      <h2>Where it runs</h2>
+      <p class="lead">What works today, and what comes after launch.</p>
+    </div>
+    <dl class="phases" data-auto>
+      <div><dt>Working now</dt><dd>Hatching, breeding, the living world and the family tree. All of it runs in your browser.</dd></div>
+      <div><dt>At launch</dt><dd>Real buys and sells of the coin replace the slider. Everyone watches the same sun.</dd></div>
+      <div><dt>After that</dt><dd>One shared world, stored in a Solana account that anyone can replay and check.</dd></div>
+    </dl>
+    <div class="faq" data-auto>
+      <details><summary>Do I need to connect my wallet?</summary><p>No. You only paste a public address. LUCA never asks for a signature or a seed phrase.</p></details>
+      <details><summary>Is the evolution real or an animation?</summary><p>Real. Creatures find food, copy themselves with random mistakes, and die. Whatever survives is what you see. Reset it and you get a different world.</p></details>
+      <details><summary>Is it on mainnet?</summary><p>Not yet. The contract address will show at the top of this page and nowhere else first.</p></details>
+    </div>
+  </section>
+
+  <footer data-auto>
+    <h2>Go see who’s still alive</h2>
+    <div class="acts"><a class="btn" href="#/world">Open the world</a><a class="btn line" href="#/tree">See the family tree</a></div>
+    <p class="papers">Dates from <a href="https://doi.org/10.1038/s41559-024-02461-1">LUCA, 2024</a>, <a href="https://doi.org/10.1126/sciadv.1600134">Oxygen, 2016</a> and <a href="https://doi.org/10.1126/sciadv.adk3208">Multicellular life, 2024</a>. <span id="xl"></span></p>
+  </footer>
+</main>
+
+<section id="world" class="view" hidden aria-label="The living world">
+  <div class="hud tl"><div class="stat"><b data-alive>0</b><span>alive</span></div><div class="stat"><b data-kinds>0</b><span>kinds</span></div><div class="stat"><b data-myr>0</b><span>million years</span></div></div>
+  <aside class="insp" id="insp" hidden><button class="icon x" id="unfollow" aria-label="Stop following"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><p class="latin" id="iname"></p><p id="iline"></p><div class="strip" id="istrip" aria-hidden="true"></div><button class="btn line" id="isong">Play its song</button></aside>
+  <p class="hint" id="whint">Tap a creature to follow it. Drag to move, pinch or scroll to get closer.</p>
+  <div class="hud bar"><div class="sun"><label for="vol2">Traded per minute <output id="volo2"></output></label><input id="vol2" type="range" min="0" max="100" value="55"></div><div class="acts"><button class="btn line" id="speed">Speed 1×</button><button class="btn line" id="again">Start over</button><button class="btn hot" data-meteor>Dump 20%</button></div></div>
+</section>
+
+<section id="tree" class="view" hidden aria-label="The family tree">
+  <canvas id="tc" tabindex="0" aria-label="Family tree. Each branch is one kind of creature."></canvas>
+  <div class="tside"><div class="stage" data-stage="view"></div><p class="latin" id="tname"></p><p id="tline"></p></div>
+  <p class="hint" id="thint">Every branch is a kind of creature. Thicker means more of them. Tap one to meet it.</p>
+</section>
+<div id="nogl" hidden>Your browser can’t draw 3D right now. Open this page in Chrome or Safari to see the creatures.</div>
+<script>/*JS*/</script>
+</body>
+</html>

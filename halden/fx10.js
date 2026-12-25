@@ -5,18 +5,15 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)'),wait=ms=>new Promise(r=
 const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 const out='cubic-bezier(.22,.8,.24,1)';
 
-/* the building on the overview page: real geometry, redrawn as you scroll or move the pointer */
-let tab=0,by=null,bx=0,sun=-.75,t0=0;
-function build(now){const c=$('.peak canvas');if(!c||typeof TEMPLE==='undefined')return false;const w=c.clientWidth,h=c.clientHeight,d=Math.min(2,devicePixelRatio||1);if(scrollY>h&&by!==null)return false;
-  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);by=null}
-  if(!t0)t0=now;const intro=calm.matches?1:1-Math.pow(1-cl((now-t0)/1500),3),ty=cl(scrollY/h),tx=calm.matches?0:px,ts=-.75+(calm.matches?0:px*.9)-ty*1.1;
-  const old=by,ox=bx,os=sun;if(by===null){by=ty;bx=tx;sun=ts}else{by+=(ty-by)*.14;bx+=(tx-bx)*.07;sun+=(ts-sun)*.07}
-  const g=c.getContext('2d'),m=w<=820;g.setTransform(d,0,0,d,0,0);g.fillStyle='#124a39';g.fillRect(0,0,w,h);
-  TEMPLE.draw(g,w,h,{cam:[4.2+bx*1.6+(1-intro)*2.5,-1.6+by*7-(1-intro)*3.5,-11-by*2],at:[-3.9,8.4+by*1.5,0],fov:m?66:50,cx:m?.6:.7,cy:m?.72:.54,sun:sun-(1-intro)*1.3});
-  return intro<1||old===null||Math.abs(by-old)>.0004||Math.abs(bx-ox)>.0006||Math.abs(sun-os)>.0006}
+/* the overview photo: sky, building and a moving shade on separate layers */
+let tab=0,by=null,bx=0,last=0;const root=document.documentElement;
+function build(now){const k=$('.peak');if(!k||k.classList.contains('off'))return false;const h=innerHeight;if(scrollY>h*1.2&&by!==null)return false;const gap=Math.min(120,now-last||16);last=now;
+  const ty=cl(scrollY/h,0,1.2),tx=calm.matches?0:px,oy=by,ox=bx;if(by===null){by=ty;bx=tx}else{by+=(ty-by)*(1-Math.exp(-gap/90));bx+=(tx-bx)*(1-Math.exp(-gap/260))}
+  const y=calm.matches?0:by;k.style.setProperty('--x',(-bx*20).toFixed(2)+'px');k.style.setProperty('--y',(y*h*.2).toFixed(2)+'px');k.style.setProperty('--z',(1+y*.07).toFixed(4));k.style.setProperty('--m',(130-cl(y*1.1+Math.max(0,bx)*.3)*84).toFixed(2)+'%');
+  return oy===null||Math.abs(by-oy)>.0003||Math.abs(bx-ox)>.0004}
 const light=()=>document.documentElement.classList.toggle('atop',scrollY<24);
 /* the card that rides down the overview page */
-const c3=()=>`<div id="ride" class="c3" aria-hidden="true">${[1,2,3,4,5,6].map(i=>`<u style="transform:translateZ(${-i}px)"></u>`).join('')}<div class="f"><img src="assets/card.png" alt=""><div class="gl"></div><span class="nm">Halden</span><span class="no">•••• 0000</span></div><div class="f bk"><s></s></div></div>`;
+const c3=()=>`<div id="ride" class="c3" aria-hidden="true">${[1,2,3,4,5,6].map(i=>`<u style="transform:translateZ(${-i}px)"></u>`).join('')}<div class="f"><img src="assets/card10.jpg" alt=""><div class="gl"></div><span class="nm">Halden</span><span class="no">•••• 0000</span></div><div class="f bk"><s></s></div></div>`;
 const POSE=[{x:14,y:-26,z:-5},{x:44,y:360,z:-13},{x:0,y:720,z:0}];
 let raf=0,fl0=0,cur=null,px=0,py=0;
 function measure(){const pg=$('.pg'),o=pg.getBoundingClientRect();return $$('[data-slot]').map(s=>{const r=s.getBoundingClientRect();return{x:r.left-o.left+r.width/2,y:r.top-o.top+r.height/2,w:r.width,at:r.top+scrollY+r.height/2-innerHeight/2+(s.dataset.slot==='1'?Math.min(120,innerHeight*.13):0)}})}
@@ -56,4 +53,4 @@ function chart(C){const box=$('#cw'),dot=$('#cdot'),lab=$('#clab');if(!box||!C)r
 function ice(card,done){return{smash(){buzz([10,40,20]);done()},reset(){},busy:()=>false}}
 /* page changes: shared pieces glide, the rest slides */
 function go(draw,back){if(calm.matches||!document.startViewTransition)return draw(false);document.documentElement.dataset.nav=back?'back':'fwd';const tagR=on=>{const e=$('#ride');if(e){const q=e.getBoundingClientRect();e.style.viewTransitionName=on&&q.bottom>80&&q.top<innerHeight?'hcard':''}};tagR(true);const v=document.startViewTransition(()=>{draw(true);frame();tagR(true)});v.ready.catch(()=>{});v.finished.catch(()=>{}).then(()=>tagR(false))}
-return{c3,fly,coin,fold,chart,ice,go,buzz,wait,start(i){tab=i;by=null;t0=t0&&!i&&t0>1?t0:0;document.documentElement.classList.toggle('dark',!i);light();cur=null;kick()}}})();
+return{c3,fly,coin,fold,chart,ice,go,buzz,wait,start(i){tab=i;by=null;root.classList.toggle('home',!i);light();cur=null;kick()}}})();

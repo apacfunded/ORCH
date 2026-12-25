@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&family=Familjen+Grotesk:wght@500;600;700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* Colours come from the film: pale sky, off-white concrete, warm shadow, the pink key tag */
-:root{color-scheme:light;--ink:#1c1b1a;--soft:#5b5854;--pink:#c2440a;--sky:#cfe0ea;--wall:#f3efe9;--line:#ddd7ce;--sign:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;--head:"Familjen Grotesk","Helvetica Neue",Arial,sans-serif}
+:root{color-scheme:light;--hh:104px;--ink:#1c1b1a;--soft:#5b5854;--pink:#c2440a;--sky:#cfe0ea;--wall:#f3efe9;--line:#ddd7ce;--sign:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;--head:"Familjen Grotesk","Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;color:var(--ink);background:#fff;font:400 17px/1.55 Figtree,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 h1,h2,h3,p,ol,dl,dd{margin:0;padding:0}h1,h2,h3{font-family:var(--head);line-height:1.04;letter-spacing:-.03em;text-wrap:balance;font-weight:600}
@@ -35,7 +35,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* header: dark bar, the knot turns as you scroll, the orange line fills down the page */
 header{position:fixed;inset:0 0 auto;z-index:20;background:var(--ink);color:#fff}
-header::after{content:"";position:absolute;left:0;bottom:0;width:100%;height:3px;background:#ff7a2d;transform-origin:0 0;transform:scaleX(var(--sc,0))}
+header::after{content:"";position:absolute;left:0;top:65px;width:100%;height:3px;background:#ff7a2d;transform-origin:0 0;transform:scaleX(var(--sc,0))}
 header .w{display:flex;align-items:center;gap:28px;height:68px}
 .logo{display:flex;align-items:center;gap:12px;font:900 38px/1 var(--sign);letter-spacing:.01em;text-transform:uppercase;text-decoration:none;min-height:44px}.logo img{width:44px;height:44px;border-radius:50%}header .logo img{transform:rotate(var(--turn,0deg))}
 nav{display:flex;margin-left:auto;gap:2px}nav a{padding:11px 14px;text-decoration:none;font-weight:600;font-size:16px;border-radius:9px;color:#d9d3cb;transition:background .15s,color .15s}nav a:hover{color:#fff;background:#383532}
@@ -43,8 +43,22 @@ nav a[aria-current]{background:#f3efe9;color:var(--ink)}
 .ca{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;background:var(--pink);color:#fff;border-radius:9px;padding:11px 15px;white-space:nowrap}
 #menu{display:none;margin-left:auto;border:0;background:#f3efe9;color:var(--ink);border-radius:9px;min-height:44px;padding:0 18px;font-weight:600}
 header :focus-visible{outline-color:#ff7a2d}
-@media(max-width:1020px){.ca{display:none}#menu{display:block}nav{display:none;position:absolute;inset:68px 0 auto;height:calc(100dvh - 68px);background:var(--ink);flex-direction:column;gap:0;padding:14px 20px 28px;overflow:auto}nav.show{display:flex}nav a{font:900 clamp(38px,8.4dvh,64px)/1 var(--sign);text-transform:uppercase;padding:14px 0;color:#fff;border-radius:0;border-bottom:1px solid #45413d}nav a:hover{background:none}nav a[aria-current]{background:none;color:#ff7a2d}}
+@media(max-width:1020px){.ca{display:none}#menu{display:block}nav{display:none;position:absolute;inset:var(--hh) 0 auto;height:calc(100dvh - var(--hh));background:var(--ink);flex-direction:column;gap:0;padding:14px 20px 28px;overflow:auto}nav.show{display:flex}nav a{font:900 clamp(38px,8.4dvh,64px)/1 var(--sign);text-transform:uppercase;padding:14px 0;color:#fff;border-radius:0;border-bottom:1px solid #45413d}nav a:hover{background:none}nav a[aria-current]{background:none;color:#ff7a2d}}
 [data-page]{display:none}[data-page].on{display:block}
+/* warning: hazard tape under the header, big sign on the home page */
+.tape{display:flex;align-items:center;justify-content:center;gap:12px;height:36px;padding:0 74px;position:relative;overflow:hidden;background:#ff7a2d;color:#1c1b1a;font-weight:600;font-size:15px;white-space:nowrap;text-decoration:none}
+.tape b{font:900 21px/1 var(--sign);letter-spacing:.04em;text-transform:uppercase}
+.tape::before,.tape::after,.haz{background:repeating-linear-gradient(-45deg,#1c1b1a 0 14px,#ff7a2d 14px 28px);background-size:39.6px 39.6px}
+.tape::before,.tape::after{content:"";position:absolute;top:0;bottom:0;left:0;width:max(56px,calc(50vw - 300px))}.tape::after{left:auto;right:0}
+.tape:hover span{text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){.tape::before,.tape::after,.haz{animation:haz 2.6s linear infinite}@keyframes haz{to{background-position:39.6px 0}}}
+@media(max-width:600px){.tape{padding:0 28px;font-size:14px;gap:8px}.tape::before,.tape::after{width:20px}.tape b{font-size:19px}}
+.site{background:var(--sky);padding:clamp(56px,7vw,100px) 0}
+.sign{background:#ff7a2d;color:#1c1b1a;border-radius:16px;overflow:hidden;box-shadow:0 18px 44px #1c1b1a33}.haz{height:30px}
+.sign .in{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,4.5vw,64px);align-items:center;padding:clamp(28px,4vw,54px) clamp(22px,4.5vw,64px)}
+.sign svg{width:clamp(110px,18vw,230px);display:block}.sign h2{font:900 clamp(54px,9vw,124px)/.88 var(--sign);letter-spacing:0;text-transform:uppercase}
+.sign p{font-size:19px;font-weight:600;margin-top:16px;max-width:34em}.sign ul{list-style:none;margin:22px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px}.sign li{background:#1c1b1a;color:#fff;border-radius:8px;padding:10px 14px;font-weight:600;font-size:16px}
+@media(max-width:700px){.sign .in{grid-template-columns:minmax(0,1fr)}.sign p{font-size:17px}}
 </style>
 </head>
 <body>
@@ -53,17 +67,17 @@ header :focus-visible{outline-color:#ff7a2d}
 <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
 <nav id="nav" aria-label="Main"><a href="#home">Home</a><a href="#how">How it works</a><a href="#homes">The homes</a><a href="#share">Your share</a><a href="#deed">Paperwork</a><a href="#faq">Questions</a></nav>
 <span class="ca">CA drops at launch</span>
-</div></header>
+</div><a class="tape" href="#faq"><b>Warning</b><span>Not live yet. Any CA is fake.</span></a></header>
 <main id="main" tabindex="-1" style="outline:0">
 
 <!-- HOME -->
 <style>
 #film{height:1000vh;position:relative}
 .stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--sky)}
-#cv{position:absolute;left:0;top:68px;width:100%;height:calc(100% - 68px)}
+#cv{position:absolute;left:0;top:var(--hh);width:100%;height:calc(100% - var(--hh))}
 .beat{position:absolute;opacity:0;visibility:hidden;transform:translateY(18px);transition:opacity .35s,transform .35s,visibility .35s}
 .beat.on{opacity:1;visibility:visible;transform:none}
-.open{left:max(20px,calc(50vw - 620px));top:clamp(104px,17svh,180px);width:min(440px,34vw)}
+.open{left:max(20px,calc(50vw - 620px));top:clamp(136px,20svh,200px);width:min(440px,34vw)}
 .open h1{font-size:clamp(40px,min(5.6vw,10svh),82px)}.open p{font-size:19px;margin:18px 0 26px;max-width:22em}
 .cap{left:max(20px,calc(50vw - 620px));bottom:clamp(24px,7svh,72px);width:min(410px,100% - 40px);background:#fff;border-radius:14px;padding:26px 26px 24px;box-shadow:0 12px 40px #1c1b1a33}
 .cap h2{font-size:clamp(26px,2.5vw,33px)}.cap p{margin-top:10px;color:var(--soft)}
@@ -80,7 +94,7 @@ header :focus-visible{outline-color:#ff7a2d}
 .tag{position:absolute;right:max(20px,calc(50vw - 620px));bottom:20px;font-size:13px;background:#fff;border-radius:7px;padding:5px 10px}
 #load{position:absolute;left:0;bottom:0;height:4px;background:var(--pink);width:100%;transform-origin:0 0;transform:scaleX(0);transition:transform .2s,opacity .4s}
 @media(max-width:760px){.open{top:auto;bottom:20px;width:auto;right:20px;background:#fff;border-radius:14px;padding:22px 20px 20px;box-shadow:0 12px 40px #1c1b1a33}.open h1{font-size:40px}.open p{font-size:17px;margin:10px 0 18px}.open .go{width:100%;justify-content:center}.cap{bottom:20px;padding:20px}.cap h2{font-size:25px}.big{font-size:32px}
-.lift{top:84px;transform:none;width:76px;padding:11px 4px 9px;border-radius:12px}.lift button{display:none}.lift output{font-size:30px}.lift small{margin-bottom:0;font-size:13px}.tag{bottom:auto;top:84px;right:auto;left:20px}}
+.lift{top:calc(var(--hh) + 16px);transform:none;width:76px;padding:11px 4px 9px;border-radius:12px}.lift button{display:none}.lift output{font-size:30px}.lift small{margin-bottom:0;font-size:13px}.tag{bottom:auto;top:calc(var(--hh) + 16px);right:auto;left:20px}}
 </style>
 <div data-page="home" class="on">
 <section id="film" aria-label="How Deed turns fees into a shared home"><div class="stage beat0" id="stage">
@@ -98,7 +112,7 @@ header :focus-visible{outline-color:#ff7a2d}
 /* shared page furniture */
 .sec{padding:clamp(72px,9vw,128px) 0}.sec.wall{background:var(--wall)}.sec.sky{background:var(--sky)}.sec.dark{background:var(--ink);color:#fff}.sec.dark .soft,.sec.dark .note{color:#cfc9c1}
 .hd{max-width:46em;margin-bottom:clamp(30px,4vw,56px)}.hd p{font-size:19px;color:var(--soft);margin-top:16px;max-width:36em}.dark .hd p{color:#cfc9c1}
-.ph{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;margin-top:68px;overflow:hidden;background:var(--sky)}
+.ph{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;margin-top:var(--hh);overflow:hidden;background:var(--sky)}
 .ph>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ph .plate{position:relative;background:#fff;padding:clamp(26px,3.6vw,48px) clamp(24px,3.6vw,52px) clamp(24px,3vw,40px);width:min(680px,100%);border-radius:0 14px 0 0;margin-left:max(-20px,calc((1240px - 100vw)/2))}
 .ph .plate{padding-left:max(20px,calc((100vw - 1240px)/2 + 0px));width:auto;max-width:min(94vw,calc((100vw - 1240px)/2 + 720px));margin:0}
@@ -130,6 +144,7 @@ header :focus-visible{outline-color:#ff7a2d}
 
 <style>.next{background:var(--ink);color:#fff;text-decoration:none;display:block;transition:background .2s}.next:hover{background:var(--pink)}.next .w{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:clamp(40px,6vw,76px) 0;font:600 clamp(30px,5vw,64px)/1.05 var(--head);letter-spacing:-.03em}.next svg{width:clamp(40px,5vw,64px);flex:none;transition:transform .25s}.next:hover svg{transform:translateX(8px)}</style>
 
+<section class="site" aria-label="Warning"><div class="w"><div class="sign rise"><div class="haz"></div><div class="in"><svg viewBox="0 0 120 108" fill="none" aria-hidden="true"><path d="M60 8 114 100H6Z" fill="#1c1b1a" stroke="#1c1b1a" stroke-width="12" stroke-linejoin="round"/><path d="M60 21 103 94H17Z" stroke="#ff7a2d" stroke-width="4" stroke-linejoin="round"/><path d="M60 43v25" stroke="#ff7a2d" stroke-width="10" stroke-linecap="round"/><circle cx="60" cy="82" r="6" fill="#ff7a2d"/></svg><div><h2>Not out yet</h2><p>If someone sends you a $DEED contract address right now, it's fake. The real one gets posted on this site first. Ignore DMs, and never share your seed phrase.</p><ul><li>Coin not launched</li><li>No property bought</li><li>Can go to zero</li></ul></div></div><div class="haz"></div></div></div></section>
 <section class="sec"><div class="w"><div class="hd"><h2>From a trade to a share</h2><p>The tower is the picture. This is the plan behind it.</p></div>
 <div class="path rise"><div><h3>People trade</h3><p>Each $DEED trade pays a small creator fee.</p></div><div><h3>The fund grows</h3><p>Fees collect in one public wallet that anyone can check.</p></div><div><h3>A property is bought</h3><p>You see the address, price and title report first.</p></div><div><h3>Holders split it</h3><p>It's cut into tokenized shares, sent out by bag and time held.</p></div></div></div></section>
 <section class="sec wall"><div class="w"><div class="hd"><h2>It starts small, on purpose</h2><p>A coin can't buy a tower on day one. The plan is one apartment or condo first, and bigger ones only if trading grows.</p></div><div class="trio rise" id="t1"></div></div></section>
@@ -144,7 +159,7 @@ header :focus-visible{outline-color:#ff7a2d}
 <style>
 .flow{display:grid;grid-template-columns:minmax(0,1fr) 90px minmax(0,1fr) 90px minmax(0,1fr);align-items:center;margin-top:34px;text-align:center}.flow b{display:block;font:600 clamp(30px,4vw,54px)/1 var(--head);letter-spacing:-.03em}.flow span{color:var(--soft)}.flow i{height:4px;background:repeating-linear-gradient(90deg,var(--pink) 0 14px,transparent 14px 24px);background-size:24px 4px;animation:run .8s linear infinite}@keyframes run{to{background-position:24px 0}}
 @media(max-width:760px){.flow{grid-template-columns:minmax(0,1fr);gap:16px}.flow i{width:4px;height:44px;justify-self:center;background:repeating-linear-gradient(var(--pink) 0 14px,transparent 14px 24px);background-size:4px 24px;animation:none}}
-.tour{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(28px,5vw,80px)}.view{position:sticky;top:100px;height:min(72vh,620px);border-radius:14px;overflow:hidden;background:var(--wall)}.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s}.view img.on{opacity:1}
+.tour{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(28px,5vw,80px)}.view{position:sticky;top:calc(var(--hh) + 24px);height:min(68vh,620px);border-radius:14px;overflow:hidden;background:var(--wall)}.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s}.view img.on{opacity:1}
 .tour article{min-height:48vh;display:flex;flex-direction:column;justify-content:center;opacity:.55;transition:opacity .3s}.tour article.on{opacity:1}.tour article>img{display:none}.tour article p{color:var(--soft);font-size:19px;margin-top:12px}.tour h3{font-size:clamp(28px,3vw,40px);letter-spacing:-.03em}.chk{margin-top:20px;padding:14px 16px;background:var(--sky);border-radius:10px;font-size:16px;color:var(--ink)!important}
 @media(max-width:860px){.tour{grid-template-columns:minmax(0,1fr)}.view{display:none}.tour article{opacity:1;min-height:0;padding-bottom:44px}.tour article>img{display:block;border-radius:14px;margin-bottom:20px}}
 .gantt{margin-top:8px}.gantt div{display:grid;grid-template-columns:210px minmax(0,1fr);gap:20px;align-items:center;padding:9px 0}.gantt span{font-weight:600}.gantt i{display:block;height:40px;border-radius:8px;background:var(--pink);color:#fff;font:600 15px/40px Figtree,sans-serif;padding:0 12px;white-space:nowrap}.gantt .tr{background:#ffffff80;border-radius:8px}@media(max-width:700px){.gantt div{grid-template-columns:minmax(0,1fr);gap:4px}}

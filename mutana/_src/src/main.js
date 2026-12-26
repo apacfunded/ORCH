@@ -6,7 +6,7 @@ import { sfx, wake, toggle, isOn, depth } from './audio.js';
 
 // ---- fill these in at launch -------------------------------------------
 const CA = '';
-const X_URL = '';
+const X_URL = 'https://x.com/mutanaworld';
 // ------------------------------------------------------------------------
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -18,7 +18,7 @@ document.documentElement.classList.add('js');
 /* ---------- small ui things ---------- */
 const ca = $('#ca');
 if (CA) { ca.innerHTML = '<button>Copy CA</button>'; ca.firstChild.onclick = () => navigator.clipboard.writeText(CA).then(() => { ca.firstChild.textContent = 'Copied'; sfx.chord(); setTimeout(() => (ca.firstChild.textContent = 'Copy CA'), 1500); }); } else ca.textContent = 'CA soon';
-if (X_URL) $('#xl').innerHTML = `<a href="${X_URL}">Follow on X</a>`;
+$$('.xl').forEach((a) => (X_URL ? (a.href = X_URL) : a.remove()));
 const sb = $('#sound'); sb.setAttribute('aria-pressed', isOn());
 sb.onclick = () => { const o = toggle(); sb.setAttribute('aria-pressed', o); if (o) setTimeout(() => sfx.chord(), 120); };
 ['pointerdown', 'keydown', 'touchend'].forEach((e) => addEventListener(e, wake, { passive: true }));

@@ -147,7 +147,7 @@ function born() { $('#kname').textContent = nameOf(kid.genes); strip($('#kstrip'
 
 /* ---------- the living world ---------- */
 const sim = new Sim((Date.now() / 1000) | 0, small() ? 52 : 84); sim.light = 0.55;
-for (let i = 0; i < 260 * 12 || (sim.list.length < 30 && i < 7000); i++) sim.step(1 / 12);
+for (let i = 0; i < 260 * 12 || ((sim.list.length < 30 || sim.kinds < 9) && i < 7500); i++) sim.step(1 / 12);
 const wScene = new THREE.Scene(), wcam = new THREE.PerspectiveCamera(30, 1, 0.1, 300), bodies = new Map(), dying = [];
 const view = { x: 0, z: 0, d: 39, tx: 0, tz: 0, td: 39, follow: null, shake: 0 };
 const fgeo = new THREE.BufferGeometry(), fpos = new Float32Array(300 * 3), fa = new Float32Array(300); fgeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3)); fgeo.setAttribute('a', new THREE.BufferAttribute(fa, 1));
@@ -261,8 +261,8 @@ $('#save').onclick = async () => {
   R.setPixelRatio(1); R.setSize(n, n, false); shared.uRes.value.set(n, n); shared.uScroll.value = secY.hatch + 300; shared.uVH.value = 700; m.position.set(0, 0.35, 0); m.scale.setScalar(6.6 / Math.max(1.7, a.c.span)); m.rotation.set(0.62, 0.5, 0.12);
   R.clear(); R.render(bgScene, cam); R.clearDepth(); R.render(scene, c2);
   const o = document.createElement('canvas'); o.width = o.height = n; const x = o.getContext('2d'); x.drawImage(canvas, 0, 0); others.forEach(([q, v]) => (q.visible = v)); m.position.copy(keep.p); m.scale.copy(keep.s); m.rotation.copy(keep.r); shared.uScroll.value = st; shared.uVH.value = vh0; size();
-  x.fillStyle = '#f1fbf7'; x.font = '500 64px FD'; x.textAlign = 'left'; x.fillText(nameOf(petG), 64, 1052); x.font = '500 32px FS'; x.globalAlpha = 0.8; x.fillText(pet.slice(0, 6) + '…' + pet.slice(-6), 64, 1108); x.textAlign = 'right'; x.globalAlpha = 1; x.font = '600 40px FD'; x.fillText('LUCA', 1136, 1108);
-  o.toBlob(async (b) => { const f = new File([b], 'luca-' + nameOf(petG).toLowerCase().replace(' ', '-') + '.png', { type: 'image/png' }); sfx.chord(); if (small() && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 4000); }, 'image/png');
+  x.fillStyle = '#f1fbf7'; x.font = '500 64px FD'; x.textAlign = 'left'; x.fillText(nameOf(petG), 64, 1052); x.font = '500 32px FS'; x.globalAlpha = 0.8; x.fillText(pet.slice(0, 6) + '…' + pet.slice(-6), 64, 1108); x.textAlign = 'right'; x.globalAlpha = 1; x.font = '600 40px FD'; x.fillText('Mutana', 1136, 1108);
+  o.toBlob(async (b) => { const f = new File([b], 'mutana-' + nameOf(petG).toLowerCase().replace(' ', '-') + '.png', { type: 'image/png' }); sfx.chord(); if (small() && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 4000); }, 'image/png');
 };
 
 /* ---------- the water column: each section has its own depth ---------- */
@@ -303,7 +303,7 @@ function route() {
   mode = m; document.body.classList.toggle('view-on', m !== 'home'); $('#home').hidden = m !== 'home'; $('#world').hidden = m !== 'world'; $('#tree').hidden = m !== 'tree';
   $$('.nav nav a').forEach((a) => a.classList.toggle('at', a.getAttribute('href') === '#/' + m)); if (singing) { clearTimeout(singing.id); singing.btn.textContent = 'Play its song'; singing = null; }
   canvas.style.zIndex = m === 'world' ? 1 : 0; canvas.style.touchAction = m === 'world' ? 'none' : ''; $('#world').style.zIndex = 2;
-  if (m === 'home') { document.title = 'LUCA. A living world on Solana'; view.td = small() ? 38 : 39; view.tx = view.tz = 0; view.follow = null; $('#insp').hidden = true; if (was !== 'home') { const t = h.length > 2 && $(h.replace('/', '')); document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, homeY); if (t) t.scrollIntoView(); document.documentElement.style.scrollBehavior = ''; } } else { $('.nav').classList.add('on-dark'); document.title = m === 'world' ? 'The world. LUCA' : 'The family tree. LUCA'; if (was === 'home') sfx.whoosh(); }
+  if (m === 'home') { document.title = 'Mutana. A living world on Solana'; view.td = small() ? 38 : 39; view.tx = view.tz = 0; view.follow = null; $('#insp').hidden = true; if (was !== 'home') { const t = h.length > 2 && $(h.replace('/', '')); document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, homeY); if (t) t.scrollIntoView(); document.documentElement.style.scrollBehavior = ''; } } else { $('.nav').classList.add('on-dark'); document.title = m === 'world' ? 'The world. Mutana' : 'The family tree. Mutana'; if (was === 'home') sfx.whoosh(); }
   if (m === 'world') { view.td = small() ? 36 : 40; view.d = 54; view.tx = view.tz = 0; }
   if (m === 'tree' && glOK) { const b = [...sim.species.values()].sort((a, c) => c.n - a.n)[0]; tsel = null; if (b) { chooseKind(b, true); A.view.set(b.genes, 0, 0); A.view.hatch(b.genes); } }
   layout();

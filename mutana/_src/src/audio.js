@@ -1,7 +1,7 @@
 // Everything you hear is made here, live. No samples.
 const P = [0, 2, 4, 7, 9]; // major pentatonic
 let ctx, out, wet, padF, padG, on = true, lastEat = 0;
-try { on = localStorage.getItem('luca-sound') !== 'off'; } catch {}
+try { on = localStorage.getItem('mutana-sound') !== 'off'; } catch {}
 export const hz = (n, base = 196) => base * 2 ** ((P[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
 export const isOn = () => on;
 function init() {
@@ -20,7 +20,7 @@ function init() {
   padG.gain.setTargetAtTime(0.16, ctx.currentTime, 2.5);
 }
 export function wake() { if (!on) return; init(); if (ctx && ctx.state !== 'running') ctx.resume(); }
-export function toggle() { on = !on; try { localStorage.setItem('luca-sound', on ? 'on' : 'off'); } catch {} if (on) wake(); if (ctx) out.gain.setTargetAtTime(on ? 0.85 : 0, ctx.currentTime, 0.08); return on; }
+export function toggle() { on = !on; try { localStorage.setItem('mutana-sound', on ? 'on' : 'off'); } catch {} if (on) wake(); if (ctx) out.gain.setTargetAtTime(on ? 0.85 : 0, ctx.currentTime, 0.08); return on; }
 const ok = () => ctx && on && ctx.state === 'running';
 function voice(f, { type = 'sine', at = 0, a = 0.004, d = 0.3, v = 0.2, to, send = 0.4, bend = 0.06, pan = 0 } = {}) {
   const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + bend);

@@ -1,6 +1,6 @@
-import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=13';
-import { RAR, nft } from './genesis.js?v=13';
-import { CA, COINS, GRAD_MC, MASCOT_GLB, POLLY_GLB, FILM, usd, pct, find, fakeId } from './data.js?v=13';
+import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=14';
+import { RAR, nft } from './genesis.js?v=14';
+import { CA, COINS, GRAD_MC, MASCOT_GLB, POLLY_GLB, FILM, usd, pct, find, fakeId } from './data.js?v=14';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -21,17 +21,17 @@ const caBar = () => `<div class="ca"><span class="ca-t">$POLLY</span><button cla
 /* ================= shell ================= */
 const LINKS = [['home', '', 'Home'], ['coins', 'coins/', 'Coins'], ['launch', 'launch/', 'Launch'], ['mint', 'mint/', 'Mint NFTs'], ['models', 'models/', 'My models'], ['how', 'how/', 'How it works']];
 document.body.insertAdjacentHTML('afterbegin', `
-<div class="bgfx" aria-hidden="true">${PAGE === 'home' ? '<canvas id="world"></canvas>' : `<div class="art" style="background-image:url(${BASE}assets/art/${PAGE}.jpg?v=13)"></div>`}</div>
+<div class="bgfx" aria-hidden="true">${PAGE === 'home' ? '<canvas id="world"></canvas>' : `<div class="art" style="background-image:url(${BASE}assets/art/${PAGE}.jpg?v=14)"></div>`}</div>
 <a class="sr" href="#main">Skip to content</a>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=13" alt="" width="40" height="40"><span>Polly</span></a>
+  <a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=14" alt="" width="40" height="40"><span>Polly</span></a>
   <nav class="nav" id="nav" aria-label="Main"><span class="pill" aria-hidden="true"></span>${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}"${k === PAGE ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
   <div class="hdr-r"><a class="btn btn-p btn-s" href="${BASE}launch/">Launch a coin</a>
   <button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span></button></div>
 </div><div class="bar"></div></header>`);
 document.body.insertAdjacentHTML('beforeend', `
 <footer class="ftr"><div class="wrap">
-  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=13" alt="" width="40" height="40"><span>Polly</span></a>
+  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=14" alt="" width="40" height="40"><span>Polly</span></a>
   <div class="ftr-links">${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}">${t}</a>`).join('')}</div></div>
   ${CA ? caBar() : ''}
   <svg class="wordmark" viewBox="0 0 1230 262" aria-hidden="true"><defs><pattern id="wmP" width="1500" height="750" patternUnits="userSpaceOnUse"><image href="${BASE}assets/art/feather.jpg" width="1500" height="750"/></pattern></defs><text x="0" y="252" textLength="1228" lengthAdjust="spacingAndGlyphs" fill="url(#wmP)">POLLY</text></svg>
@@ -173,7 +173,7 @@ const pages = {
     };
     const level = cap => { const l = levelFor(cap), k = usd(Math.round(cap / 1000) * 1000) + l; if (k !== shown) { shown = k; mcEl.textContent = usd(Math.round(cap / 1000) * 1000); lv.forEach((e, i) => { e.classList.toggle('on', i === l); e.classList.toggle('done', i < l); }); } };
     scrollHooks.push(read); read(); T = want; words();
-    import('./film.js?v=13').then(({ createFilm }) => {
+    import('./film.js?v=14').then(({ createFilm }) => {
       const film = createFilm(cv, innerWidth / innerHeight < .9 ? FILM.tall : FILM.wide); film.onready = () => cv.classList.add('on');
       let last = performance.now(), mx = 0, my = 0, tx = 0, ty = 0;
       if (!RM && matchMedia('(hover:hover)').matches) addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; }, { passive: true });

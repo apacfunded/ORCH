@@ -1,5 +1,5 @@
 /* $POLLY contract address. Empty = not launched. Set by polly-ca.sh. */
-export const CA = '';
+export const CA = 'A3bGZKqJnBMrQ4wtbkP3KbhC6Hd52mak5oC3vFH97qNb';
 /* Every coin below is an example. With a CA set, the example $POLLY entry is hidden. */
 export const COINS = [
   { name: 'Polly', ticker: 'POLLY', shape: 'mascot', color: '#8af2dc', style: 'glass', mc: 412000, ch: 18.4, vol: 96000, holders: 2140, age: '3d', store: 'Bitcoin', dev: 'polly.sol', desc: 'The platform coin. Fees buy it back.' },

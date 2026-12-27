@@ -3098,8 +3098,9 @@ function viewPnl(v, seg) {
   if (pnl.error) { v.innerHTML = seg + `<div class="note bad"><b>Couldn't load PnL from pump.fun.</b> ${esc(pnl.error)}<div class="actions end"><button class="btn sm" id="rl">Try again</button></div></div>`; on('#rl', 'click', () => loadPnl(true)); return; }
   // The time period picked at the top drives every figure on the page and the chart. "All" is the whole history.
   const per = chartRange !== 'all' && pnl.source === 'chain' && pnl.periods?.[chartRange] ? chartRange : 'all';
-  const pv = per === 'all' ? pnl : { ...pnl, ...pnl.periods[per] }, perLabel = RANGES.find(r => r[0] === per)[1];
-  const perSeg = pnl.source === 'chain' ? `<div class="row" style="margin:0 0 8px"><span class="muted xs">Time period</span><div class="seg sm" role="group" aria-label="Time period">${RANGES.map(([k, l]) => `<button class="${k === chartRange ? 'active' : ''}" data-pcr="${k}" aria-pressed="${k === chartRange}">${l}</button>`).join('')}</div></div>` : '';
+  const pv = per === 'all' ? pnl : { ...pnl, ...pnl.periods[per] }, perLabel = rangeLabel(per);
+  const perSeg = pnl.source === 'chain' ? `<div class="row" style="margin:0 0 8px"><span class="muted xs">Time period</span><div>${rangeSeg('Time period')}</div></div>` : '';
+  if (customHours(chartRange) && pnl.source === 'chain' && !pnl.periods?.[chartRange]) loadCustomPeriod(chartRange);
   seg += perSeg;
   // Open bags are valued as one combined sell across the wallets (price impact), not at market cap.
   const imp = per === 'all' && portReady() ? port.totals.pnlImpactUsd || 0 : 0;
@@ -3111,7 +3112,7 @@ function viewPnl(v, seg) {
   const best = pv.positions[0], worst = pv.positions[pv.positions.length - 1];
   v.innerHTML = `${seg}
     <div class="pnlhero glass">
-      <div class="row"><span class="eyebrow" style="color:var(--text-2)">All ${plural(st.wallets.length, 'wallet')} · PnL${per === 'all' ? (chartRange !== 'all' && pnl.source === 'chain' ? ' · all time (loading ' + RANGES.find(r => r[0] === chartRange)[1] + '…)' : '') : ' · last ' + perLabel}</span><span class="inline"><button class="btn sm" data-pnlcard="all">PnL card</button><button class="btn icon ghost" id="rf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
+      <div class="row"><span class="eyebrow" style="color:var(--text-2)">All ${plural(st.wallets.length, 'wallet')} · PnL${per === 'all' ? (chartRange !== 'all' && pnl.source === 'chain' ? ' · all time (loading ' + rangeLabel(chartRange) + '…)' : '') : ' · last ' + perLabel}</span><span class="inline"><button class="btn sm" data-pnlcard="all">PnL card</button><button class="btn icon ghost" id="rf" title="Refresh" aria-label="Refresh">${I.refresh}</button></span></div>
       <div class="pnl-big ${tone(t.pnl)} num">${signed(t.pnl)}</div>
       <div class="pnl-sub num">${t.pnlSol != null ? `<b class="${tone(t.pnlSol)}">${t.pnlSol > 0 ? '+' : ''}${fmtNum(t.pnlSol, 2)} SOL</b> · ` : ''}${t.pct == null ? '' : `<span class="${tone(t.pct)}">${t.pct > 0 ? '+' : ''}${t.pct.toFixed(1)}%</span> on `}${fmtUsd(t.bought)} bought${pnl.solPrice ? ` · SOL ${fmtUsd(pnl.solPrice)}` : ''}</div>
       <div class="pnl-grid">
@@ -3555,9 +3556,20 @@ function viewSettings() {
 // ---------------- PnL chart: realized profit (sells + creator fees) over time, in SOL ----------------
 let chartRange = (() => { try { return localStorage.getItem('pnlRange') || '7d'; } catch { return '7d'; } })();
 const RANGES = [['1h', '1H', 36e5], ['24h', '24H', 864e5], ['7d', '7D', 6048e5], ['30d', '30D', 2592e6], ['all', 'All', Infinity]];
+// Custom periods are stored as "c<hours>", e.g. c3 = last 3 hours, c72 = last 3 days. Minimum 1 hour.
+const customHours = (k) => /^c\d+$/.test(k || '') ? Math.max(1, Math.min(8760, parseInt(k.slice(1), 10))) : null;
+const rangeLabel = (k) => { const h = customHours(k); if (h) return h % 24 === 0 ? (h / 24) + 'D' : h + 'H'; return (RANGES.find(r => r[0] === k) || RANGES[4])[1]; };
+const rangeMs = (k) => { const h = customHours(k); return h ? h * 36e5 : (RANGES.find(r => r[0] === k)?.[2] ?? Infinity); };
+const pcrCustom = { open: false };
+function rangeSeg(label) {
+  const custom = customHours(chartRange);
+  const h = custom || 3, inDays = h % 24 === 0 && h >= 24;
+  return `<div class="seg sm" role="group" aria-label="${label}">${RANGES.map(([k, l]) => `<button class="${k === chartRange ? 'active' : ''}" data-pcr="${k}" aria-pressed="${k === chartRange}">${l}</button>`).join('')}<button class="${custom ? 'active' : ''}" data-pcrc aria-pressed="${!!custom}" title="Pick your own time, at least 1 hour">${custom ? rangeLabel(chartRange) : 'Custom'}</button></div>
+    ${pcrCustom.open ? `<div class="pcr-custom" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap"><span class="muted xs">Last</span><input data-pcrn type="number" min="1" step="1" value="${inDays ? h / 24 : h}" style="width:72px" aria-label="How many"><select data-pcru aria-label="Unit"><option value="h" ${inDays ? '' : 'selected'}>hours</option><option value="d" ${inDays ? 'selected' : ''}>days</option></select><button class="btn sm primary" data-pcrgo>Show</button><span class="err xs" data-pcrerr></span></div>` : ''}`;
+}
 function chartPoints(pnl) {
   const all = pnl.series || [];
-  const span = RANGES.find(r => r[0] === chartRange)?.[2] ?? Infinity;
+  const span = rangeMs(chartRange);
   const now = Date.now(), start = span === Infinity ? (all[0]?.[0] ?? now - 864e5) : now - span;
   let base = 0; for (const [t, v] of all) { if (t < start) base = v; else break; }
   const pts = [[start, 0], ...all.filter(([t]) => t >= start).map(([t, v]) => [t, v - base])];
@@ -3633,13 +3645,13 @@ function pnlChartHtml(pnl) {
   for (let i = 1; i < pts.length; i++) d += `H${x(pts[i][0]).toFixed(1)}V${y(pts[i][1]).toFixed(1)}`;
   const area = `${d}V${y(0).toFixed(1)}H${x(pts[0][0]).toFixed(1)}Z`;
   const last = vals[vals.length - 1];
-  const fmtD = (t) => chartRange === '24h' || chartRange === '1h' ? new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const fmtD = (t) => rangeMs(chartRange) <= 864e5 ? new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const empty = !(pnl.series || []).length;
   return `<div class="card glass pnlchart" style="margin-top:8px">
-    <div class="row"><div><span class="muted xs">Realized profit · ${esc(RANGES.find(r => r[0] === chartRange)[1])}</span>
+    <div class="row"><div><span class="muted xs">Realized profit · ${esc(rangeLabel(chartRange))}</span>
       <div class="num ${tone(last)}" style="font-weight:800;font-size:18px" id="pcVal">${last > 0 ? '+' : last < 0 ? '−' : ''}${fmtNum(Math.abs(last), 3)} SOL</div>
       <div class="muted xs" id="pcWhen">${pnl.solPrice ? signed(last * pnl.solPrice) : ''}</div></div>
-      <div class="seg sm" role="group" aria-label="Time range">${RANGES.map(([k, l]) => `<button class="${k === chartRange ? 'active' : ''}" data-pcr="${k}" aria-pressed="${k === chartRange}">${l}</button>`).join('')}</div></div>
+      <div>${rangeSeg('Time range')}</div></div>
     ${empty ? '<p class="hint" style="margin:10px 0 0">No sells or fee claims in your history yet.</p>' : `
     <svg id="pcSvg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;margin-top:6px;touch-action:none" role="img" aria-label="Realized profit over time">
       <path d="${area}" fill="var(--accent)" fill-opacity=".14"/>
@@ -3653,8 +3665,26 @@ function pnlChartHtml(pnl) {
     </svg>`}
   </div>`;
 }
+// Figures for a custom period come from the wallet history already loaded; nothing is fetched again.
+const customLoading = new Set();
+async function loadCustomPeriod(k) {
+  if (customLoading.has(k)) return; customLoading.add(k);
+  try { const r = await send({ type: 'pnlPeriod', secs: customHours(k) * 3600 }); if (r && pnl && typeof pnl === 'object') { pnl.periods = { ...(pnl.periods || {}), [k]: r }; render(); } }
+  catch (e) { console.warn('custom PnL period', e); }
+  finally { customLoading.delete(k); }
+}
 function wirePnlChart(pnl) {
-  $$('[data-pcr]').forEach(b => b.onclick = () => { chartRange = b.dataset.pcr; try { localStorage.setItem('pnlRange', chartRange); } catch {} render(); });
+  $$('[data-pcr]').forEach(b => b.onclick = () => { chartRange = b.dataset.pcr; pcrCustom.open = false; try { localStorage.setItem('pnlRange', chartRange); } catch {} render(); });
+  $$('[data-pcrc]').forEach(b => b.onclick = () => { pcrCustom.open = !pcrCustom.open; render(); setTimeout(() => $('[data-pcrn]')?.select(), 0); });
+  $$('[data-pcrgo]').forEach(b => b.onclick = () => {
+    const box = b.closest('.pcr-custom'), n = Number(box.querySelector('[data-pcrn]').value), u = box.querySelector('[data-pcru]').value;
+    const hours = Math.round(u === 'd' ? n * 24 : n);
+    if (!Number.isFinite(n) || n <= 0 || hours < 1) { box.querySelector('[data-pcrerr]').textContent = 'At least 1 hour'; return; }
+    if (hours > 8760) { box.querySelector('[data-pcrerr]').textContent = 'At most 365 days'; return; }
+    chartRange = 'c' + hours; pcrCustom.open = false; try { localStorage.setItem('pnlRange', chartRange); } catch {}
+    render();
+  });
+  $$('[data-pcrn]').forEach(i => i.onkeydown = (e) => { if (e.key === 'Enter') i.closest('.pcr-custom').querySelector('[data-pcrgo]').click(); });
   const svg = $('#pcSvg'); if (!svg) return;
   const W = 320, H = 132, PL = 4, PR = 4, PT = 10, PB = 18;
   const { pts, start, now } = chartPoints(pnl);

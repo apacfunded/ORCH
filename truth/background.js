@@ -2369,6 +2369,7 @@ async function pnlFromChain(key, addresses, force) {
   const data = { at: Date.now(), solPrice: solUsd || null, source: 'chain', historyFrom: oldest ? oldest * 1000 : null, ...build(0) };
   const nowS = Math.floor(Date.now() / 1000);
   data.periods = Object.fromEntries(PNL_PERIODS.map(([k, secs]) => [k, build(nowS - secs)]));
+  pnlBuild = { key: addresses.join(','), build };
   // Cumulative realized profit over time across the group (sells + creator fees), in SOL. Same sells, same
   // profit per sell as the totals above, so the chart ends on the realized figure.
   const ev = [...events, ...addresses.flatMap(a => hist[a]?.fev || [])].sort((x, y) => x[0] - y[0]);
@@ -2383,6 +2384,7 @@ async function pnlFromChain(key, addresses, force) {
   return data;
 }
 const PNL_PERIODS = [['1h', 3600], ['24h', 86400], ['7d', 604800], ['30d', 2592000]];
+let pnlBuild = null;   // the last chain PnL's figure builder, so the page can ask for any custom period (min 1 hour)
 
 async function pnlAll(addresses, force) {
   let chainErr = null;
@@ -3285,6 +3287,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'tradeLog': return (await local.get('tradeLog')) || [];
       case 'activityLog': return (await local.get('activityLog')) || [];
       case 'pnl': return pnlAll((await scopedWallets()).map(w => w.address), !!msg.force);
+      case 'pnlPeriod': {
+        const secs = Math.max(3600, Math.min(365 * 86400, Math.floor(Number(msg.secs) || 0)));
+        const key = (await scopedWallets()).map(w => w.address).join(',');
+        if (!pnlBuild || pnlBuild.key !== key) { await pnlAll(key ? key.split(',') : [], false); }
+        if (!pnlBuild || pnlBuild.key !== key) throw new Error('PnL history not loaded yet');
+        return pnlBuild.build(Math.floor(Date.now() / 1000) - secs);
+      }
       case 'groupCreate': case 'groupSwitch': case 'groupRename': case 'groupDelete': case 'walletMove': case 'walletsMove': return groupCall(msg);
       case 'distribute': return keepAlive(distributeLogged(msg));
       case 'getPending': {

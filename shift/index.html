@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shift: get hired by a coin</title>
+<meta name="description" content="24 jobs paying $25 to $80 an hour. Apply in five minutes. You never have to buy the coin to work.">
+<link rel="icon" href="/shift/img/clock.webp">
+<script>if(location.hash||sessionStorage.getItem('shift-in'))document.documentElement.classList.add('in');else document.documentElement.classList.add('pre')</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600&family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#10151f;--soft:#4d5768;--line:#dfe4ec;--paper:#fff;--wash:#f3f6fa;--red:#cf2f1a;--red2:#a92311;--on:#10151f;--card:#fffdf6;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:92px;background:#9cc6ee}
+body{margin:0;color:var(--ink);font:400 17px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.pre body{overflow:hidden;height:100svh}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}h1,h2,h3{font-weight:600;letter-spacing:-.03em;line-height:1.04;text-wrap:balance}
+h1{font-size:clamp(46px,7.6vw,104px);letter-spacing:-.045em;line-height:.95}h2{font-size:clamp(34px,4.8vw,64px)}h3{font-size:22px;letter-spacing:-.015em;line-height:1.2}
+p{text-wrap:pretty}ul{list-style:none}a{color:inherit}img{display:block;max-width:100%}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #1557d6;outline-offset:3px}
+.mono{font-family:"Red Hat Mono",ui-monospace,monospace;font-weight:500}
+.wrap{width:min(1240px,100% - 40px);margin-inline:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px;border:0;border-radius:14px;background:var(--red);color:#fff;font-weight:600;text-decoration:none;transition:background .15s,transform .15s var(--ease)}
+.btn:hover{background:var(--red2)}.btn:active{transform:translateY(2px)}.btn.alt{background:var(--ink)}.btn.alt:hover{background:#2a3345}.btn.white{background:#fff;color:var(--ink)}.btn.white:hover{background:#e9eef6}
+.btn.small{min-height:44px;padding:0 18px;font-size:16px;border-radius:12px}.btn[disabled]{opacity:.6;cursor:progress}
+.panel{background:var(--paper);border-radius:32px;padding:clamp(24px,5vw,72px)}
+section{padding-block:clamp(56px,9vw,130px)}
+.lead{font-size:clamp(18px,1.7vw,22px);color:var(--soft);max-width:56ch;line-height:1.5}
+.rv{opacity:0;transform:translateY(26px);transition:opacity .7s var(--ease),transform .7s var(--ease)}.rv.on{opacity:1;transform:none}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1;background:linear-gradient(#7db7ee,#ffe0c4)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}.rv{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<style>
+header{position:sticky;top:12px;z-index:20;transition:opacity .6s .5s}
+header .bar{display:flex;align-items:center;gap:6px;background:#fff;border-radius:18px;padding:8px 8px 8px 18px;box-shadow:0 8px 30px rgba(16,21,31,.10)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:21px;letter-spacing:-.03em;text-decoration:none;margin-right:auto;min-height:44px}
+.logo svg{width:26px;height:26px}
+header nav{display:flex}header nav a{padding:10px 14px;text-decoration:none;font-size:16px;border-radius:10px}header nav a:hover{background:var(--wash)}
+.tally{font-size:14px;background:var(--ink);color:#fff;border-radius:12px;min-height:44px;padding:0 14px;display:flex;align-items:center;gap:10px;white-space:nowrap;margin-inline:6px}
+.tally i{width:8px;height:8px;border-radius:50%;background:#ff6a4d}
+.ico{width:44px;height:44px;border:0;background:none;border-radius:12px;display:grid;place-items:center}.ico:hover{background:var(--wash)}.ico svg{width:21px;height:21px}
+.ico .off{display:none}.mute .ico .on{display:none}.mute .ico .off{display:block}
+.pre header{opacity:0;pointer-events:none}
+@media(max-width:940px){header nav{display:none}}@media(max-width:560px){.tally b{display:none}header .btn{display:none}header .bar{padding-left:14px}}
+</style>
+<header class="wrap"><div class="bar">
+ <a class="logo" href="#top"><svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#cf2f1a"/><circle cx="13" cy="10.5" r="6" fill="#fff"/><path d="M13 7v3.7l2.4 1.5" stroke="#10151f" stroke-width="1.7" fill="none" stroke-linecap="round"/><rect x="6" y="19.4" width="14" height="2.6" rx="1.3" fill="#10151f"/></svg>Shift</a>
+ <nav aria-label="Main"><a href="#jobs">Jobs</a><a href="#hiring">Getting hired</a><a href="#pay">Pay</a><a href="#holders">Holders</a></nav>
+ <div class="tally mono" title="Scroll the page and a work day goes by"><i></i><span id="tTime">7:00 AM</span><b id="tPay" style="font-weight:500">Shift starts at 9</b></div>
+ <button class="ico" id="snd" aria-label="Turn sound on or off" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z"/><path class="on" d="M15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+ <button class="btn small" data-apply>Apply</button>
+</div></header>
+
+<main id="top">
+<style>
+.hero{min-height:calc(100svh - 72px);display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:40px;align-items:center;padding-block:28px 90px}
+.hero .copy>*{transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.hero .copy>:nth-child(1){transition-delay:.15s}.hero .copy>:nth-child(2){transition-delay:.27s}.hero .copy>:nth-child(3){transition-delay:.39s}.hero .copy>:nth-child(4){transition-delay:.5s}
+.pre .copy>*{opacity:0;transform:translateY(30px)}
+.hero p.big{font-size:clamp(19px,1.9vw,25px);line-height:1.42;max-width:31ch;margin:26px 0 30px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.note{margin-top:26px;font-size:16px;max-width:44ch}
+.stage{justify-self:center;width:min(390px,78vw,46svh);transition:transform 1.1s var(--ease);will-change:transform;padding-bottom:12%}
+.clock{position:relative;aspect-ratio:838/1100;filter:drop-shadow(0 34px 34px rgba(60,24,10,.28))}
+.clock>img{width:100%;height:100%}.clock svg.face{position:absolute;inset:0;width:100%;height:100%}
+.slot{position:absolute;left:18.6%;width:62.8%;top:78.6%;height:46%;overflow:hidden;pointer-events:none}
+.tcard{position:absolute;inset:0 2% auto;height:88%;background:var(--card);border-radius:0 0 10px 10px;padding:16% 7% 0;font:500 clamp(10px,1.15vw,13px)/1.3 "Red Hat Mono",monospace;transform:translateY(-34%);box-shadow:inset 0 16px 14px -10px rgba(0,0,0,.35)}
+.tcard div{display:flex;justify-content:space-between;border-bottom:1px solid #cfcab9;padding:5px 0}
+.tcard em{position:absolute;right:7%;bottom:9%;font-style:normal;color:var(--red);border:2px solid;border-radius:5px;padding:3px 7px;transform:rotate(-7deg);opacity:0;font-size:1.15em}
+.pre .tcard{transform:translateY(0)}.in .tcard em{opacity:1}
+.punch .tcard{animation:punch .95s var(--ease) both}.punch .clock{animation:kick .32s .36s}
+@keyframes punch{0%{transform:translateY(0)}38%{transform:translateY(-72%)}48%{transform:translateY(-70%)}100%{transform:translateY(-34%)}}
+@keyframes kick{0%{transform:none}30%{transform:translateY(7px) rotate(.5deg)}100%{transform:none}}
+.gate{position:fixed;left:0;right:0;bottom:max(26px,4svh);z-index:30;display:none;flex-direction:column;align-items:center;gap:4px}
+.pre .gate{display:flex;animation:up .8s .3s both var(--ease)}@keyframes up{from{opacity:0;transform:translateY(20px)}}
+.gate .btn{min-width:230px}.gate .quiet{background:none;border:0;min-height:44px;padding:0 16px;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr);padding-block:36px 70px;gap:44px}.stage{width:min(300px,70vw)}.tcard{font-size:10px}}
+</style>
+<div class="hero wrap" data-t="0">
+ <div class="copy">
+  <h1>Get hired by a coin.</h1>
+  <p class="big">Shift is a coin that runs a payroll. Pick a job, do real work, get paid $25 to $80 an hour.</p>
+  <div class="cta"><a class="btn" href="#jobs"><span>See all <span class="nRoles">24</span> jobs</span></a><a class="btn white" href="#pay">How pay works</a></div>
+  <p class="note">Applications are open. First hires start once their pay is set aside. You never have to buy the coin to get a job.</p>
+ </div>
+ <div class="stage" id="stage"><div class="clock"><img src="/shift/img/clock.webp" width="838" height="1100" alt="Red wall clock with a time card in its slot"><svg class="face" viewBox="0 0 838 1100" aria-hidden="true"><g id="ticks"></g><g stroke="#10151f" stroke-linecap="round"><line id="hh" x1="418" y1="440" x2="418" y2="285" stroke-width="17"/><line id="mh" x1="418" y1="450" x2="418" y2="222" stroke-width="11"/><line id="sh" x1="418" y1="470" x2="418" y2="208" stroke="#cf2f1a" stroke-width="4"/></g><circle cx="418" cy="417" r="14" fill="#cf2f1a"/></svg>
+  <div class="slot"><div class="tcard" aria-hidden="true"><div><span>Worker</span><span>You</span></div><div><span>Rate</span><span>$25 to $80/hr</span></div><div><span>Paid</span><span>Weekly</span></div><em id="stamp">IN 9:00 AM</em></div></div></div></div>
+</div>
+<div class="gate"><button class="btn" id="punchIn">Clock in</button><button class="quiet" id="punchQuiet">Clock in without sound</button></div>
+
+<style>
+.jobs{display:grid;grid-template-columns:300px minmax(0,1fr);gap:56px;margin-top:44px}
+.pick{position:sticky;top:100px;align-self:start}
+.obj{height:230px;display:grid;place-items:center;background:#cfe6fb;border-radius:24px;overflow:hidden}.obj img{max-height:178px;max-width:220px;width:auto;height:auto}
+.obj img.swap{animation:swap .55s var(--ease)}@keyframes swap{from{opacity:0;transform:translateX(70px) rotate(14deg)}}
+.depts{display:grid;margin-top:12px}.depts button{display:flex;justify-content:space-between;text-align:left;background:none;border:0;border-radius:10px;min-height:44px;align-items:center;padding:0 14px}
+.depts button:hover{background:var(--wash)}.depts button[aria-pressed=true]{background:var(--ink);color:#fff}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px}.tools label{display:grid;gap:5px;font-size:15px;color:var(--soft);flex:1 1 170px}
+.f{width:100%;min-height:48px;border:1px solid #aeb8c7;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;color:var(--ink)}textarea.f{padding:12px 14px;min-height:120px;resize:vertical}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto 24px;gap:6px 22px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:20px 10px;transition:background .15s,padding .25s var(--ease)}
+.row:hover{background:var(--wash);padding-left:20px}.row p{color:var(--soft);font-size:16px}.row .meta{font-size:15px;color:var(--soft);margin-top:6px;display:flex;flex-wrap:wrap;gap:2px 16px}
+.row .pay{font-weight:600;font-size:27px;letter-spacing:-.03em;text-align:right;white-space:nowrap}.row .pay small{font-size:15px;font-weight:400;letter-spacing:0;color:var(--soft)}
+.row svg{width:22px;transition:transform .25s var(--ease)}.row:hover svg{transform:translateX(4px)}
+.first{color:var(--red2);font-weight:600}.none{padding:40px 10px;border-top:1px solid var(--line)}.none button{margin-top:14px}
+@media(max-width:980px){.jobs{grid-template-columns:minmax(0,1fr);gap:22px}.pick{position:static}.obj{height:170px}.obj img{max-height:140px}.depts{display:flex;overflow-x:auto;gap:4px;padding-bottom:6px}.depts button{flex:none;gap:10px;background:var(--wash)}}
+@media(max-width:560px){.row{grid-template-columns:minmax(0,1fr) auto;padding-inline:2px}.row>svg{display:none}.row .pay{font-size:23px}#jobs .wrap,#pay .wrap,#faq .wrap{width:calc(100% - 20px)}.panel{border-radius:24px;padding:28px 18px}}
+</style>
+<section id="jobs" data-t=".2"><div class="wrap panel">
+ <h2 class="rv">Pick a job.</h2>
+ <p class="lead rv" style="margin-top:18px">Every job lists the rate, the hours, what you need and how your work gets checked. <span class="nRoles">24</span> jobs, <span id="nSeats">51</span> places.</p>
+ <div class="jobs"><aside class="pick"><div class="obj"><img id="obj" src="/shift/img/camera.webp" alt=""></div><div class="depts" id="depts" role="group" aria-label="Team"></div></aside>
+ <div><div class="tools"><label for="q">Search<input class="f" id="q" type="search" placeholder="Editor, Spanish, Figma"></label><label for="lv">Experience<select class="f" id="lv"><option value="">Any level</option><option value="0">No experience needed</option><option value="1">Some experience</option><option value="2">Experienced</option></select></label><label for="so">Sort by<select class="f" id="so"><option value="first">Hiring first</option><option value="hi">Highest pay</option><option value="lo">Fewest hours</option></select></label></div>
+ <p id="count" aria-live="polite" style="color:var(--soft);font-size:15px;margin:0 0 12px 10px"></p><div id="list"></div></div></div>
+</div></section>
+
+<style>
+#hiring h2,#hiring .lead{color:var(--ink)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:56px;padding:0;list-style:none}
+.steps li{position:relative;background:var(--card);border-radius:14px;padding:64px 22px 92px;transform:translateY(60px) rotate(var(--r));opacity:0;transition:transform .8s var(--ease) var(--d),opacity .5s var(--d);box-shadow:0 18px 34px rgba(16,40,80,.16)}
+.steps li::before{content:"";position:absolute;top:22px;left:50%;width:58px;height:12px;border-radius:6px;background:#6eaeed;margin-left:-29px;box-shadow:inset 0 2px 2px rgba(0,0,0,.2)}
+.steps.on li{transform:rotate(var(--r));opacity:1}.steps p{color:var(--soft);margin-top:12px;font-size:16px}
+.steps span{position:absolute;left:22px;bottom:24px;color:var(--red);border:2px solid;border-radius:6px;padding:5px 10px;font-size:15px;opacity:0;transform:scale(1.9) rotate(-4deg);transition:.28s cubic-bezier(.3,0,.2,1) calc(var(--d) + .75s)}.steps.on span{opacity:1;transform:rotate(-4deg)}
+@media(max-width:980px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="hiring" data-t=".42"><div class="wrap">
+ <h2 class="rv">Four cards from applying to your own payslip.</h2>
+ <ol class="steps" data-on>
+  <li style="--r:-1.500deg;--d:0s"><h3>Apply</h3><p>Pick a job, link something you made or did, and send it. No résumé, no fee and no wallet needed.</p><span class="mono">5 MINUTES</span></li>
+  <li style="--r:1deg;--d:.12s"><h3>Paid trial</h3><p>Good matches do one small task from the actual job. The trial pays the full hourly rate, whether you get the job or not.</p><span class="mono">2 HOURS, PAID</span></li>
+  <li style="--r:-.6deg;--d:.24s"><h3>First month</h3><p>You get a written agreement with your rate, hours and what counts as done. Then you start taking shifts.</p><span class="mono">4 WEEKS</span></li>
+  <li style="--r:1.600deg;--d:.36s"><h3>Move up</h3><p>Good months open more hours, better rates and lead roles. People already doing the work get asked first.</p><span class="mono">MONTH 2 ON</span></li>
+ </ol>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,6vw,88px);align-items:start;margin-top:52px}
+.flow li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:18px;padding:22px 0;border-top:1px solid var(--line)}.flow svg{width:36px;height:36px;color:var(--red)}.flow p{color:var(--soft);margin-top:6px}
+.slip{background:var(--wash);border-radius:24px;padding:clamp(22px,3vw,36px)}
+.slip output{display:block;font-size:clamp(54px,7vw,92px);font-weight:600;letter-spacing:-.05em;line-height:1;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+.slip label{display:grid;gap:8px;margin-top:20px;font-weight:500}.slip small{font-size:15px;color:var(--soft)}
+input[type=range]{width:100%;accent-color:var(--red);height:44px;margin:0}
+.fund{margin-top:clamp(48px,6vw,84px);background:var(--ink);color:#fff;border-radius:24px;padding:clamp(24px,4vw,48px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+.fund p{color:#c3ccda;margin-top:14px}.fund h3{font-size:clamp(26px,3vw,38px);letter-spacing:-.03em;line-height:1.1}
+.bar2{margin-bottom:16px}.bar2 div{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin-bottom:7px}.bar2 i{display:block;height:10px;border-radius:5px;background:#39445a;overflow:hidden}.bar2 i::after{content:"";display:block;height:100%;width:var(--w);background:#ff6a4d}
+.sum{display:flex;justify-content:space-between;border-top:1px solid #39445a;padding-top:16px;font-weight:600;font-size:19px}
+@media(max-width:860px){.two,.fund{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="pay" data-t=".62"><div class="wrap panel">
+ <h2 class="rv">An hour of work, and where the money comes from.</h2>
+ <div class="two"><ul class="flow">
+  <li><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="13"/><path d="M18 10v8l5 3"/></svg><div><h3>Log it</h3><p>Submit your hours with the finished work: a clip, a report, a closed ticket. Every job says what proof it needs.</p></div></li>
+  <li><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="15" r="9.500"/><path d="M22 22l9 9M11 15l3 3 5-6"/></svg><div><h3>Get it checked</h3><p>A real person checks the work against the job description. If something is off, you hear exactly what.</p></div></li>
+  <li><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="28" height="18" rx="4"/><circle cx="18" cy="18" r="4"/></svg><div><h3>Get paid weekly</h3><p>Rates are set in US dollars and paid in USDC, so a price move never changes your wage.</p></div></li>
+  <li><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h18v28l-4.500-3-4.500 3-4.500-3L9 32zM14 12h8M14 18h8"/></svg><div><h3>See the receipt</h3><p>Each payment is posted with the job, hours, amount and transaction. Your name stays off it unless you say otherwise.</p></div></li>
+ </ul>
+ <div class="slip"><h3>What would you make?</h3><output id="cOut" for="cR cH">$525</output><small id="cSub"></small>
+  <label for="cR">Job<select class="f" id="cR"></select></label><label for="cH"><span>Hours a week: <span id="cHv">15</span></span><input id="cH" type="range" min="2" max="20" value="15"></label>
+  <button class="btn" id="cGo" style="width:100%;margin-top:14px">Open this job</button><small style="display:block;margin-top:14px">Before tax. Hours depend on the job and your approved work.</small></div></div>
+ <div class="fund"><div><h3>No job starts until its first four weeks of pay are set aside.</h3><p>The coin’s creator fees go into a payroll wallet. When there is enough to cover a job for four weeks, that job starts. If fees slow down, new hiring stops first, so work already agreed still gets paid.</p><p>The wallet address will be posted here at launch so anyone can check it.</p></div>
+ <div><p style="margin:0 0 18px;color:#fff;font-weight:600">First jobs in line</p><div id="fund"></div><div class="sum"><span>Set aside so far</span><span id="fundS"></span></div></div></div>
+</div></section>
+
+<style>
+#holders,#holders .lead{color:#fff}.hold{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.050fr);gap:clamp(36px,6vw,90px);align-items:center}
+.perks li{padding:24px 0;border-top:1px solid rgba(255,255,255,.4)}.perks p{margin-top:6px;color:#f4ecf2}
+.vote{background:#fff;color:var(--ink);border-radius:24px;padding:clamp(22px,3vw,34px)}.vote button{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;margin-top:10px;padding:0 18px;border:1px solid #aeb8c7;border-radius:14px;background:#fff;text-align:left;transition:.2s}
+.vote button:hover{border-color:var(--ink)}.vote button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+@media(max-width:860px){.hold{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="holders" data-t=".82"><div class="wrap hold">
+ <div><h2 class="rv">Hold it to steer the work, not to get the work.</h2>
+ <ul class="perks" style="margin-top:36px"><li><h3>See new jobs a day early</h3><p>Holders get new listings 24 hours before they go public.</p></li><li><h3>Vote on the next hire</h3><p>Holders choose which job the payroll funds next.</p></li><li><h3>Pitch a job</h3><p>Suggest work that needs doing. The best pitches go to a vote.</p></li></ul>
+ <p style="border-top:1px solid rgba(255,255,255,.4);padding-top:24px">You never have to buy $SHIFT to apply, get hired or get paid. Holding it pays nothing by itself, and its price can go to zero.</p></div>
+ <div class="vote"><h3>Which job should open next?</h3><p style="color:var(--soft);margin-top:8px">Try the ballot. Real votes open at launch, so this pick stays on your device.</p><div id="vote"></div><p id="voteMsg" aria-live="polite" style="min-height:26px;margin-top:14px"></p></div>
+</div></section>
+
+<style>
+details{border-top:1px solid var(--line)}summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;align-items:center;padding:22px 4px;font-weight:600;font-size:20px;letter-spacing:-.01em}summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:14px;height:14px;background:linear-gradient(currentColor,currentColor) center/14px 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 14px no-repeat;transition:transform .25s}details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--soft);padding:0 40px 26px 4px;max-width:70ch}
+footer{color:#fff;text-align:center;padding:clamp(80px,14vw,190px) 0 40px}footer h2{font-size:clamp(46px,9vw,132px);letter-spacing:-.05em}footer .end{font-size:20px;margin:22px auto 32px;max-width:44ch}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 28px;margin-top:clamp(80px,12vw,170px);font-size:15px;text-align:left}.foot p{max-width:74ch}
+</style>
+<section id="faq" data-t=".93"><div class="wrap panel"><h2 class="rv" style="margin-bottom:40px">Fair questions</h2>
+ <details><summary>Do I have to buy the coin to work here?</summary><p>No. Applying is free, trials are paid, and nobody will ask you to buy anything to get or keep a job. If someone claiming to be Shift asks you for money, a seed phrase or a “deposit”, it is a scam.</p></details>
+ <details><summary>Are people being paid right now?</summary><p>Not yet. This is the pre-launch site. Applications are open so the first people are ready, and the first jobs start when their first four weeks of pay are set aside.</p></details>
+ <details><summary>Am I an employee?</summary><p>These are planned as part-time, independent contract jobs. Your written agreement will say so, along with your rate and hours. You handle your own taxes. In some places the law may treat certain jobs differently, and the agreement will follow the law where you live.</p></details>
+ <details><summary>Who can apply?</summary><p>Anyone 18 or older who is allowed to do contract work where they live. Most jobs are remote. We may need to confirm your identity and tax details before the first payment, never on this form.</p></details>
+ <details><summary>What happens to my application?</summary><p>It is encrypted in your browser before it is sent, and only the person hiring can open it. It is used for hiring and nothing else.</p></details>
+ <details><summary>Will I be asked to hype the coin?</summary><p>No job here involves fake accounts, fake comments or price talk. Anyone posting publicly as part of a job says clearly that they are paid.</p></details>
+</div></section>
+<footer data-t="1"><div class="wrap"><h2>That’s the day.</h2><p class="end" id="endLine"></p><button class="btn white" id="out">Clock out</button> <button class="btn" data-apply>Apply for a job</button>
+ <div class="foot"><p>$SHIFT is a memecoin. It is not an investment, a share in a company or a promise of profit. The contract address will be posted here at launch.</p><p>Shift, 2026</p></div></div></footer>
+</main>
+
+<style>
+dialog{border:0;padding:0;color:var(--ink);background:#fff;overscroll-behavior:contain}dialog::backdrop{background:rgba(10,16,30,.55)}
+#job{margin:0 0 0 auto;width:min(680px,100%);height:100dvh;max-height:none;max-width:none;border-radius:28px 0 0 28px}#job[open]{animation:side .4s var(--ease)}@keyframes side{from{transform:translateX(80px);opacity:0}}
+.jtop{background:#cfe6fb;padding:22px clamp(20px,5vw,44px) 30px;display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:end;gap:16px}.jtop img{max-height:130px;width:auto;justify-self:end;grid-row:2/4;grid-column:2}
+.x{width:44px;height:44px;border:0;border-radius:12px;background:#fff;display:grid;place-items:center;grid-column:1/-1}.x:hover{background:var(--wash)}.x svg{width:20px}
+.jtop h2{font-size:clamp(32px,5vw,46px)}.jtop p{font-size:18px}
+.jb{padding:30px clamp(20px,5vw,44px) 120px}.facts{display:grid;grid-template-columns:repeat(3,auto);gap:18px;justify-content:space-between;padding-bottom:26px;border-bottom:1px solid var(--line)}.facts dt{color:var(--soft);font-size:15px}.facts dd{font-weight:600;font-size:clamp(18px,3vw,23px);letter-spacing:-.02em}
+.jb h3{margin:30px 0 12px}.jb ul li{padding:10px 0 10px 30px;position:relative}.jb ul li::before{content:"";position:absolute;left:2px;top:17px;width:14px;height:8px;border-left:2.500px solid var(--red);border-bottom:2.500px solid var(--red);transform:rotate(-45deg)}
+.jact{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:14px clamp(20px,5vw,44px);display:flex;gap:12px}.jact .btn:first-child{flex:1}
+#apply{width:min(1040px,100% - 24px);max-width:none;max-height:calc(100dvh - 24px);border-radius:28px;margin:auto}#apply[open]{animation:up .45s var(--ease)}
+.ap{display:grid;grid-template-columns:350px minmax(0,1fr)}.side{background:#cfe6fb;padding:40px 34px;display:grid;align-content:center}
+.big{position:relative}.tc{position:relative;background:var(--card);border-radius:14px;padding:58px 22px 22px;box-shadow:0 20px 36px rgba(16,40,80,.18);font-size:14px;transition:transform .5s var(--ease)}.tc::before{content:"";position:absolute;top:22px;left:50%;width:54px;height:12px;margin-left:-27px;border-radius:6px;background:#8fc0ec}
+.tc b{display:block;font:600 24px/1.1 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:-.02em;margin-bottom:14px}.tc dl div{display:grid;grid-template-columns:70px minmax(0,1fr);gap:10px;border-bottom:1px solid #d8d3c3;padding:8px 0}.tc dd{overflow-wrap:anywhere}
+.tc em{position:absolute;right:18px;bottom:16px;font-style:normal;color:var(--red);background:var(--card);border:3px solid;border-radius:8px;padding:8px 12px;font-size:19px;opacity:0;transform:scale(2.200) rotate(-9deg)}.tc.done{padding-bottom:82px}.tc.done em{opacity:1;transform:rotate(-9deg);transition:.2s cubic-bezier(.4,0,.2,1)}.tc.go{animation:gocard .9s var(--ease)}@keyframes gocard{30%{transform:translateY(-34px)}40%{transform:translateY(-30px)}}
+.fm{padding:26px clamp(20px,4vw,44px) 30px}.fh{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}.fh .x{background:var(--wash)}.dots{display:flex;gap:6px}.dots i{width:34px;height:6px;border-radius:3px;background:var(--line);transition:.3s}.dots i.on{background:var(--red)}
+.fm h2{font-size:34px;margin-bottom:6px;outline:0}.fs{display:none;gap:16px;margin-top:20px}.fs.on{display:grid}.fs label,.fs .lab{display:grid;gap:6px;font-weight:500}.hint{font-weight:400;font-size:15px;color:var(--soft)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.err{color:var(--red2);font-size:15px;font-weight:500}.err:empty{display:none}[aria-invalid=true]{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.ck{display:grid!important;grid-template-columns:24px minmax(0,1fr);gap:12px!important;align-items:start;font-weight:400!important;padding:8px 0}.ck input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--red)}
+.nav2{display:flex;justify-content:space-between;gap:12px;margin-top:26px}
+#hp{position:absolute;left:-9999px}
+@media(max-width:860px){.ap{grid-template-columns:minmax(0,1fr)}.side{display:none}.sent .side{display:grid;padding:30px 24px}#job{border-radius:0}.jtop{grid-template-columns:minmax(0,1fr) 100px}}
+@media(max-width:560px){.g2{grid-template-columns:minmax(0,1fr)}.facts{gap:12px}}
+</style>
+<dialog id="job" aria-labelledby="jT"></dialog>
+<dialog id="apply" aria-labelledby="aT"><div class="ap" id="ap">
+ <div class="side"><div class="tc mono" id="tc"><b>Time card</b><dl><div><dt>Name</dt><dd id="pN">Not filled in</dd></div><div><dt>Job</dt><dd id="pJ"></dd></div><div><dt>Rate</dt><dd id="pR"></dd></div><div><dt>Hours</dt><dd id="pH"></dd></div><div><dt>Sent</dt><dd id="pS">Not yet</dd></div></dl><em id="pE">RECEIVED</em></div></div>
+ <form class="fm" id="form" novalidate><div class="fh"><div class="dots" id="dots" role="img" aria-label="Step 1 of 4"><i></i><i></i><i></i><i></i></div><button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>
+ <h2 id="aT" tabindex="-1">Which job?</h2>
+ <div class="fs on"><label for="aR">Job<select class="f" id="aR"></select></label><label for="aH"><span>Hours you can give each week: <span id="aHv">10</span></span><input type="range" id="aH" min="2" max="20" value="10"></label><label for="aZ">Your time zone<select class="f" id="aZ"></select></label></div>
+ <div class="fs"><div class="g2"><label for="aN">Name<input class="f" id="aN" autocomplete="name" maxlength="80"><span class="err"></span></label><label for="aE">Email<input class="f" id="aE" type="email" autocomplete="email" maxlength="120"><span class="err"></span></label><label for="aC">Country<input class="f" id="aC" autocomplete="country-name" maxlength="60"><span class="err"></span></label><label for="aX">X, Telegram or Discord <span class="hint">Optional</span><input class="f" id="aX" maxlength="80"></label></div></div>
+ <div class="fs"><label for="aL">Your experience with this kind of work<select class="f" id="aL"><option>None yet, I want to learn</option><option>Under a year</option><option>1 to 3 years</option><option>Over 3 years</option></select></label><label for="aW">Something you did that you are proud of<span class="hint">Two or three sentences. It does not have to be a paid job.</span><textarea class="f" id="aW" maxlength="1500"></textarea><span class="err"></span></label><label for="aK">Links to your work <span class="hint">Optional. One per line.</span><textarea class="f" id="aK" maxlength="800" style="min-height:84px"></textarea></label></div>
+ <div class="fs"><div><label class="ck" for="k1"><input type="checkbox" id="k1"><span>I am 18 or older and allowed to do contract work where I live.</span></label><label class="ck" for="k2"><input type="checkbox" id="k2"><span>I understand jobs start only when their pay is set aside, and applying does not guarantee one.</span></label><span class="err" id="kErr"></span></div><p class="hint">Nobody will ask you for a fee, a seed phrase or a coin purchase. Your answers are encrypted before they leave this page.</p><span class="err" id="sErr" role="alert"></span></div>
+ <div class="fs"><p id="okP"></p><p class="hint" id="okR"></p></div>
+ <input id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+ <div class="nav2" id="nav2"><button type="button" class="btn alt" id="bk">Back</button><button class="btn" id="nx">Next</button></div></form>
+</div></dialog>
+
+<script src="/shift/roles.js?v=1"></script>
+<script>{
+// ---- settings -------------------------------------------------------------
+const CFG={fundedUSD:0,api:'https://shift-hiring-api.vercel.app/api/apply',pub:{"kty":"RSA","n":"t8bi0gtjahGRMB91h0JaqpClCqIqKoZcJTF_Y2Sm4gMn1aT-KSXvCJaVuWwER-bNduh2dQ8Wc8lWORloi-YCzApti8ljN7y5p9hRoe8O6YKzwel52JeuRhkTGHyBVlCzUzqcmKTjZ8kSEyd4WPoNzHXUi7UCO6Ac4UwJsQy0W447Dhk9mL9v_Mm6Rkz8WnFRK6vBTrOgOzATGrjgnaXoOwNWL1lJR2fSDhhfZMwcY5MlgY7QrqOWL5SW1Qjq4xfw6AW5iL9Jv-458ZnqXvCTeLSCbnvUStynh7i0BDjA3wxR8vgGm428BwqFst8WLvcg9Tete_qMPTzevjdX7mcTdVPvH6-YqDSvHLqW0CnQWN0bH3uDoRm0icktHeYCIfBhb75QxD-lq9K-fcAZiCZZZd1nguCl1xHGR9ubnC5YxX6f6rE2_-MzOlqt53ZPW8rRUP1t28d7CIn9Vckx6RgQeO6_CO3SzZ_fyWJOZPWfqPg3hDRWu_DEbOp_JAqVjV0p","e":"AQAB"}};
+// ---------------------------------------------------------------------------
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],R=window.ROLES,D=window.DEPTS,L=window.LEVELS,root=document.documentElement;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,usd=n=>'$'+Math.round(n).toLocaleString('en-US');
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const img=d=>'/shift/img/'+D.find(x=>x.id===d).img+'.webp';
+
+// ---- sound: everything is synthesised, nothing plays before a click -------
+let ac,mute=store.get('shift-mute')==='1';root.classList.toggle('mute',mute);
+const au=()=>{if(mute)return null;ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac};
+const tone=(f,t,d,g,type='sine',f2)=>{const c=au();if(!c)return;const o=c.createOscillator(),a=c.createGain(),n=c.currentTime+t;o.type=type;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+d);a.gain.setValueAtTime(.0001,n);a.gain.exponentialRampToValueAtTime(g,n+.004);a.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(a).connect(c.destination);o.start(n);o.stop(n+d+.02)};
+const hiss=(t,d,g,f,q=1)=>{const c=au();if(!c)return;const b=c.createBuffer(1,c.sampleRate*d,c.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*(1-i/x.length)**2;const s=c.createBufferSource(),l=c.createBiquadFilter(),a=c.createGain();s.buffer=b;l.type='bandpass';l.frequency.value=f;l.Q.value=q;a.gain.value=g;s.connect(l).connect(a).connect(c.destination);s.start(c.currentTime+t)};
+const sfx={slide:()=>hiss(0,.3,.22,2600,.7),punch(t=0){hiss(t,.09,.9,1500);tone(150,t,.2,.5,'sine',48);tone(2100,t+.01,.16,.05,'triangle');tone(3170,t+.01,.22,.03,'triangle');hiss(t+.13,.05,.4,3200)},tick:()=>{hiss(0,.02,.25,4200,3)},ding(t=0){tone(1318,t,1.1,.11);tone(2637,t,.7,.035);tone(1976,t+.12,1.2,.08)}};
+$('#snd').onclick=()=>{mute=!mute;store.set('shift-mute',mute?'1':'0');root.classList.toggle('mute',mute);sfx.tick()};
+
+// ---- clock ----------------------------------------------------------------
+$('#ticks').innerHTML=Array.from({length:60},(_,i)=>{const b=i%5===0,a=i*6*Math.PI/180,s=Math.sin(a),c=-Math.cos(a),r=b?196:216;return `<line x1="${418+s*r}" y1="${417+c*r}" x2="${418+s*228}" y2="${417+c*228}" stroke="${b?'#10151f':'#8b95a5'}" stroke-width="${b?9:3}"/>`}).join('');
+const hm=d=>d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const hands=()=>{const n=new Date(),s=n.getSeconds(),m=n.getMinutes()+s/60,h=n.getHours()%12+m/60,t=(i,a)=>$(i).setAttribute('transform',`rotate(${a} 418 417)`);t('#hh',h*30);t('#mh',m*6);t('#sh',s*6)};hands();setInterval(hands,1000);
+$('#stamp').textContent='IN '+hm(new Date());
+
+// ---- intro ----------------------------------------------------------------
+const stage=$('#stage');
+const centre=()=>{if(!root.classList.contains('pre'))return;stage.style.transform='none';const r=stage.getBoundingClientRect(),k=Math.min(1.12,(innerHeight-190)/(r.height*1.12));stage.style.transform=`translate(${innerWidth/2-r.left-r.width/2}px,${(innerHeight-150)/2-r.top-r.height/2}px) scale(${k})`};
+const enter=quiet=>{if(quiet){mute=true;root.classList.add('mute')}else if(mute){mute=false;root.classList.remove('mute')}
+ sfx.slide();sfx.punch(.36);sfx.ding(.62);$('.gate').style.display='none';stage.classList.add('punch');$('#stamp').textContent='IN '+hm(new Date());
+ setTimeout(()=>root.classList.add('in'),calm?0:380);
+ setTimeout(()=>{root.classList.remove('pre');stage.style.transform='';try{sessionStorage.setItem('shift-in','1')}catch{};$('.hero .btn').focus({preventScroll:true})},calm?0:1050)};
+if(root.classList.contains('pre')){try{history.scrollRestoration='manual'}catch{};scrollTo(0,0);stage.style.transition='none';centre();requestAnimationFrame(()=>requestAnimationFrame(()=>stage.style.transition=''));addEventListener('resize',centre)}
+$('#punchIn').onclick=()=>enter(false);$('#punchQuiet').onclick=()=>enter(true);
+
+// ---- the work day: scroll position sets the time of day -------------------
+let T=0,Tt=0,rate=45;const marks=$$('[data-t]');
+const readT=()=>{const y=scrollY+innerHeight/2,p=marks.map(e=>{const r=e.getBoundingClientRect(),top=r.top+scrollY;return[top,top+r.height,+e.dataset.t]});
+ let t=p[0][2];for(let i=0;i<p.length;i++){const [a,b,v]=p[i],n=p[i+1],pad=Math.min((b-a)/2,innerHeight*.45);if(y>=a+pad||i===0)t=v;if(n){const e=b-pad,s=n[0]+Math.min((n[1]-n[0])/2,innerHeight*.45);if(y>e&&y<s)t=v+(n[2]-v)*(y-e)/(s-e);else if(y>=s)continue}if(y<b)break}
+ if(scrollY+innerHeight>document.body.scrollHeight-4)t=1;return t};
+const tally=()=>{const mins=7*60+T*14*60,h=Math.floor(mins/60),m=Math.floor(mins%60),e=Math.max(0,Math.min(8,mins/60-9))*rate;$('#tTime').textContent=(h%12||12)+':'+String(m).padStart(2,'0')+(h<12?' AM':' PM');$('#tPay').textContent=mins<540?'Shift starts at 9':mins>=1020?usd(e)+' for the day':'$'+e.toFixed(2)+' at $'+rate+'/hr'};
+addEventListener('scroll',()=>Tt=readT(),{passive:true});addEventListener('resize',()=>Tt=readT());
+$('#endLine').textContent='';const endLine=()=>$('#endLine').textContent=`At $${rate} an hour, the eight hours you just scrolled through would have paid ${usd(rate*8)}.`;
+
+// ---- sky ------------------------------------------------------------------
+const cv=$('#sky'),gl=cv.getContext('webgl',{antialias:false,alpha:false,powerPreference:'low-power'});let draw=()=>{};
+if(gl){const FS=`precision mediump float;uniform vec2 r;uniform float t,s;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fb(vec2 p){float a=.5,v=0.;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
+vec3 k(float x,vec3 a,vec3 b,vec3 c,vec3 d,vec3 e,vec3 f){if(x<.2)return mix(a,b,x/.2);if(x<.42)return mix(b,c,(x-.2)/.22);if(x<.62)return mix(c,d,(x-.42)/.2);if(x<.82)return mix(d,e,(x-.62)/.2);return mix(e,f,(x-.82)/.18);}
+void main(){vec2 u=gl_FragCoord.xy/r,p=vec2((u.x-.5)*r.x/r.y,u.y);
+vec3 top=k(t,vec3(.47,.70,.93),vec3(.38,.69,.96),vec3(.36,.68,.97),vec3(.45,.66,.90),vec3(.17,.15,.40),vec3(.02,.035,.10));
+vec3 bot=k(t,vec3(1.,.83,.70),vec3(.80,.91,.99),vec3(.74,.88,.99),vec3(1.,.80,.56),vec3(.74,.27,.27),vec3(.07,.11,.25));
+vec3 c=mix(bot,top,smoothstep(0.,.95,u.y));
+float a=mix(-.15,3.35,clamp(t/.86,0.,1.2));vec2 sp=vec2(-cos(a)*.62*max(1.,r.x/r.y*.7),sin(a)*.72+.08);float d=length(p-sp);
+vec3 sc=mix(vec3(1.,.97,.86),vec3(1.,.55,.28),smoothstep(.55,.82,t)+(1.-smoothstep(0.,.14,t))*.4);float day=1.-smoothstep(.84,.95,t);
+c+=sc*day*(.42*exp(-d*3.4)+.25*exp(-d*11.));c=mix(c,sc,day*smoothstep(.066,.061,d));
+vec2 q=vec2(p.x*1.5+s*.012,p.y*3.1-s*.003);float w=fb(q+fb(q*1.6+s*.01)*.7);float cl=smoothstep(.50,.78,w)*smoothstep(-.05,.35,u.y)*(1.-smoothstep(.82,1.15,u.y)*.5);
+float li=smoothstep(.45,.95,fb(q+vec2(.12,.22)));vec3 cc=k(t,vec3(1.,.95,.91),vec3(1.),vec3(1.),vec3(1.,.93,.83),vec3(.80,.37,.38),vec3(.11,.15,.30));
+c=mix(c,mix(cc,mix(bot,top,.5),li*.35),cl*.82);
+float ni=smoothstep(.78,1.,t);vec2 g=gl_FragCoord.xy/r.y*95.;vec2 id=floor(g);float st=h(id);vec2 o=fract(g)-.5-(vec2(h(id+3.1),h(id+7.7))-.5)*.7;
+c+=ni*(1.-cl)*step(.955,st)*smoothstep(.13,.02,length(o))*(.55+.45*sin(s*1.3+st*90.))*smoothstep(.1,.6,u.y);
+vec2 mp=vec2(.36*min(1.,r.x/r.y),.80);float md=length(p-mp);c=mix(c,vec3(.96,.95,.88),smoothstep(.93,1.,t)*smoothstep(.052,.048,md));c+=vec3(.5,.55,.7)*smoothstep(.93,1.,t)*.22*exp(-md*6.);
+c+=(h(gl_FragCoord.xy)-.5)/200.;gl_FragColor=vec4(c,1.);}`;
+ const sh=(ty,x)=>{const o=gl.createShader(ty);gl.shaderSource(o,x);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o},P=gl.createProgram();
+ gl.attachShader(P,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(P,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(P);gl.useProgram(P);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(P,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(P,'a'),2,gl.FLOAT,false,0,0);
+ const U=x=>gl.getUniformLocation(P,x),ur=U('r'),ut=U('t'),us=U('s');const size=()=>{const k=Math.min(1,1100/Math.max(innerWidth,innerHeight));cv.width=innerWidth*k;cv.height=innerHeight*k;gl.viewport(0,0,cv.width,cv.height)};size();addEventListener('resize',size);
+ draw=n=>{gl.uniform2f(ur,cv.width,cv.height);gl.uniform1f(ut,T);gl.uniform1f(us,n/1000);gl.drawArrays(gl.TRIANGLES,0,3)}}
+else{const sk=[[0,'#78b3ed','#ffd4b3'],[.6,'#73a8e6','#ffcc8f'],[.8,'#2b2666','#bd4545'],[1,'#050919','#121c40']];draw=()=>{const s=sk.filter(x=>x[0]<=T).pop();cv.style.background=`linear-gradient(${s[1]},${s[2]})`}}
+let lastT=-1,lastF=0;const loop=n=>{requestAnimationFrame(loop);if(document.hidden||n-lastF<30)return;lastF=n;T=calm?Tt:T+(Tt-T)*.12;if(Math.abs(Tt-T)<.0004)T=Tt;const moved=T!==lastT;if(moved){lastT=T;tally()}if(moved||!calm)draw(n)};Tt=T=readT();requestAnimationFrame(loop);
+
+// ---- job board ------------------------------------------------------------
+let dept='';$$('.nRoles').forEach(e=>e.textContent=R.length);$('#nSeats').textContent=R.reduce((a,x)=>a+x.seats,0);
+const row=x=>`<button class="row" data-job="${x.id}"><span><h3>${x.t}</h3><p>${x.s}</p><span class="meta">${x.wave?'<span class="first">Hiring first</span>':''}<span>${L[x.lvl]}</span><span>Up to ${x.hrs} hrs a week</span><span>${x.seats} ${x.seats>1?'places':'place'}</span></span></span><span class="pay">$${x.pay}<small>/hr</small></span><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h14M12 5l6 6-6 6"/></svg></button>`.replace(/<(\/?)(h3|p)>/g,(m,a,b)=>b==='h3'?`<${a}strong${a?'':' style="font-weight:600;font-size:22px;letter-spacing:-.015em;display:block;line-height:1.25"'}>`:`<${a}span${a?'':' style="display:block;color:var(--soft);font-size:16px;margin-top:3px"'}>`);
+const list=()=>{const q=$('#q').value.trim().toLowerCase(),l=$('#lv').value,s=$('#so').value;let a=R.filter(x=>(!dept||x.d===dept)&&(l===''||x.lvl==l)&&(!q||[x.t,x.s,...x.do,...x.need,D.find(d=>d.id===x.d).name].join(' ').toLowerCase().includes(q)));
+ a=[...a].sort((x,y)=>s==='hi'?y.pay-x.pay:s==='lo'?x.hrs-y.hrs:(y.wave||0)-(x.wave||0));$('#count').textContent=a.length+(a.length===1?' job':' jobs');
+ $('#list').innerHTML=a.map(row).join('')||'<div class="none"><strong>No jobs match that.</strong><br>Try another word or clear the filters.<br><button class="btn small alt" id="clr">Clear filters</button></div>';const c=$('#clr');if(c)c.onclick=()=>{dept='';$('#q').value='';$('#lv').value='';depts();list()}};
+const depts=()=>{$('#depts').innerHTML=[{id:'',name:'All teams'},...D].map(d=>`<button data-d="${d.id}" aria-pressed="${d.id===dept}"><span>${d.name}</span><span>${d.id?R.filter(x=>x.d===d.id).length:R.length}</span></button>`).join('')};
+const swap=d=>{const o=$('#obj'),s=img(d);if(o.getAttribute('src')===s)return;o.src=s;o.classList.remove('swap');void o.offsetWidth;o.classList.add('swap')};
+$('#depts').onclick=e=>{const b=e.target.closest('button');if(!b)return;dept=b.dataset.d;const x=$('#depts').scrollLeft;depts();$('#depts').scrollLeft=x;$(`#depts [data-d="${dept}"]`).focus({preventScroll:true});list();sfx.tick();if(dept)swap(dept)};
+['q','lv','so'].forEach(i=>$('#'+i).addEventListener('input',list));
+$('#list').addEventListener('pointerover',e=>{const b=e.target.closest('.row');if(b&&e.pointerType==='mouse')swap(R.find(x=>x.id===b.dataset.job).d)});
+$('#list').onclick=e=>{const b=e.target.closest('.row');if(b)openJob(b.dataset.job)};depts();list();
+
+// ---- job page -------------------------------------------------------------
+const X='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>',jd=$('#job'),li=a=>'<ul>'+a.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+const openJob=id=>{const x=R.find(r=>r.id===id);if(!x)return;rate=x.pay;tally();endLine();
+ jd.innerHTML=`<div class="jtop"><button class="x" data-close aria-label="Close job">${X}</button><h2 id="jT">${x.t}</h2><img src="${img(x.d)}" alt=""><p>${x.s}</p></div><div class="jb"><dl class="facts"><div><dt>Pay</dt><dd>$${x.pay}/hr</dd></div><div><dt>Hours a week</dt><dd>Up to ${x.hrs}</dd></div><div><dt>Places</dt><dd>${x.seats}</dd></div></dl><h3>What you’ll do</h3>${li(x.do)}<h3>What you need</h3><p style="color:var(--soft)">${L[x.lvl]}</p>${li(x.need)}<h3>Your paid trial</h3><p>${x.trial} You’re paid $${x.pay*2} for the two hours, hired or not.</p><h3>How your hours get approved</h3><p>${x.proof}, checked by a person each week.</p><h3>When it starts</h3><p>When ${usd(x.pay*x.hrs*4)} is set aside, enough for one person’s first four weeks.${x.wave?' This is one of the first jobs in line.':''}</p></div><div class="jact"><button class="btn" data-apply="${x.id}">Apply for this job</button><button class="btn alt" id="cp">Copy link</button></div>`;
+ if(!jd.open)jd.showModal();jd.scrollTop=0;sfx.tick();history.replaceState(null,'','#job-'+id);$('#cp').onclick=async e=>{try{await navigator.clipboard.writeText(location.href);e.target.textContent='Link copied'}catch{e.target.textContent='Copy it from the address bar'}}};
+jd.addEventListener('close',()=>{if(location.hash.startsWith('#job-'))history.replaceState(null,'',location.pathname)});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)c.closest('dialog').close();if(e.target===jd)jd.close();const a=e.target.closest('[data-apply]');if(a){const id=a.dataset.apply;if(jd.open)jd.close();openApply(id)}});
+const route=()=>{if(location.hash.startsWith('#job-'))openJob(location.hash.slice(5))};addEventListener('hashchange',route);route();
+
+// ---- apply ----------------------------------------------------------------
+const ad=$('#apply'),opts=R.map(x=>`<option value="${x.id}">${x.t}, $${x.pay}/hr</option>`).join(''),fs=$$('.fs'),titles=['Which job?','Who are you?','What can you do?','Last check','Card received.'];let step=0,sent=false;
+$('#aR').innerHTML=opts;const z=[];for(let i=-11;i<=12;i++)z.push(`<option value="UTC${i<0?i:'+'+i}">UTC${i<0?i:'+'+i}</option>`);$('#aZ').innerHTML=z.join('');{const o=Math.max(-11,Math.min(12,Math.round(-new Date().getTimezoneOffset()/60)));$('#aZ').value='UTC'+(o<0?o:'+'+o)}
+const F=['aR','aH','aZ','aN','aE','aC','aX','aL','aW','aK'];
+const saved=(()=>{try{return JSON.parse(store.get('shift-draft'))||{}}catch{return{}}})();F.forEach(i=>{if(saved[i]!=null)$('#'+i).value=saved[i]});if(!$('#aR').value)$('#aR').selectedIndex=0;
+const prev=()=>{const x=R.find(r=>r.id===$('#aR').value);$('#aH').max=x.hrs;$('#aHv').textContent=$('#aH').value;$('#pN').textContent=$('#aN').value||'Not filled in';$('#pJ').textContent=x.t;$('#pR').textContent='$'+x.pay+'/hr';$('#pH').textContent=$('#aH').value+' a week'};
+const show=n=>{step=n;fs.forEach((f,i)=>f.classList.toggle('on',i===n));$('#aT').textContent=titles[n];$$('#dots i').forEach((d,i)=>d.classList.toggle('on',i<=n));$('#dots').setAttribute('aria-label',n<4?`Step ${n+1} of 4`:'Sent');$('#bk').style.visibility=n&&n<4?'visible':'hidden';$('#nx').textContent=n===3?'Punch in application':n===4?'Done':n===2?'Review and send':'Next';prev()};
+const openApply=id=>{if(sent){sent=false;$('#ap').classList.remove('sent');$('#tc').className='tc mono';$('#pS').textContent='Not yet';$('#k1').checked=$('#k2').checked=false}if(id)$('#aR').value=id;show(0);if(!ad.open)ad.showModal();sfx.slide()};
+$('#form').addEventListener('input',e=>{const w=e.target.closest('label')?.querySelector('.err');if(w){w.textContent='';e.target.removeAttribute('aria-invalid')}if(e.target.id[0]==='k')$('#kErr').textContent='';prev();if(!sent)store.set('shift-draft',JSON.stringify(Object.fromEntries(F.map(i=>[i,$('#'+i).value]))))});
+const need=(i,ok,msg)=>{const f=$('#'+i),er=f.closest('label').querySelector('.err');er.textContent=ok?'':msg;ok?f.removeAttribute('aria-invalid'):f.setAttribute('aria-invalid','true');return !!ok};
+const check=()=>{let ok=true;if(step===1){ok=need('aN',$('#aN').value.trim(),'Add the name you go by.')&ok;ok=need('aE',/^\S+@\S+\.\S+$/.test($('#aE').value.trim()),'Add an email like name@example.com so we can reply.')&ok;ok=need('aC',$('#aC').value.trim(),'Add the country you work from.')&ok}
+ if(step===2)ok=need('aW',$('#aW').value.trim().length>=30,'Add a little more, at least a sentence.');if(step===3&&!($('#k1').checked&&$('#k2').checked)){$('#kErr').textContent='Tick both boxes to send your application.';ok=false}if(!ok)$('.fs.on [aria-invalid=true]')?.focus();return ok};
+const b64=b=>{let s='';new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s)};
+const seal=async o=>{const c=crypto.subtle,pk=await c.importKey('jwk',{...CFG.pub,alg:'RSA-OAEP-256',ext:true},{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']),k=await c.generateKey({name:'AES-GCM',length:256},true,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));return{k:b64(await c.encrypt('RSA-OAEP',pk,await c.exportKey('raw',k))),iv:b64(iv),d:b64(await c.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(o))))}};
+$('#bk').onclick=()=>{show(step-1);$('#aT').focus()};
+$('#form').onsubmit=async e=>{e.preventDefault();if(step===4)return ad.close();if(!check())return;if(step<3){show(step+1);sfx.tick();$('#aT').focus();ad.scrollTop=0;return}
+ const nx=$('#nx');nx.disabled=true;nx.textContent='Sending';$('#sErr').textContent='';const v=i=>$('#'+i).value.trim(),ref='S-'+[...crypto.getRandomValues(new Uint8Array(4))].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
+ try{if(!$('#hp').value){const r=await fetch(CFG.api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(await seal({ref,role:v('aR'),hours:+v('aH'),tz:v('aZ'),name:v('aN'),email:v('aE'),country:v('aC'),handle:v('aX'),level:v('aL'),proud:v('aW'),links:v('aK')}))});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'')}
+  sent=true;store.set('shift-draft','{}');$('#ap').classList.add('sent');$('#pS').textContent=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})+', '+hm(new Date());show(4);$('#okP').textContent=`Thanks, ${v('aN')}. If you’re a match, you’ll get an email at ${v('aE')} about a paid trial.`;$('#okR').textContent='Your reference is '+ref+'. Real emails about this job will include it.';ad.scrollTop=0;
+  $('#tc').classList.add('go');sfx.slide();sfx.punch(.34);sfx.ding(.6);setTimeout(()=>$('#tc').classList.add('done'),calm?0:340);$('#aT').focus({preventScroll:true})}
+ catch(x){$('#sErr').textContent=(x.message&&x.message!=='Failed to fetch'?x.message:'The application didn’t send. Check your connection and try again.')+' Your answers are still here.';nx.textContent='Punch in application'}nx.disabled=false};
+
+// ---- pay, funding, vote, footer -------------------------------------------
+$('#cR').innerHTML=opts;$('#cR').value='clip-editor';let shown=0,an;
+const calc=()=>{const x=R.find(r=>r.id===$('#cR').value),h=$('#cH');h.max=x.hrs;$('#cHv').textContent=h.value;const w=x.pay*h.value;$('#cSub').textContent=`a week, about ${usd(w*52/12)} a month`;rate=x.pay;tally();endLine();cancelAnimationFrame(an);const from=shown,t0=performance.now(),go=n=>{const p=calm?1:Math.min(1,(n-t0)/420);shown=from+(w-from)*(1-(1-p)**3);$('#cOut').textContent=usd(shown);if(p<1)an=requestAnimationFrame(go)};go(t0+(calm?999:0))};
+$('#cR').oninput=()=>{const x=R.find(r=>r.id===$('#cR').value);$('#cH').max=x.hrs;$('#cH').value=x.hrs;calc()};$('#cH').oninput=calc;$('#cGo').onclick=()=>openJob($('#cR').value);calc();rate=45;tally();endLine();
+{let left=CFG.fundedUSD;const W=R.filter(x=>x.wave);$('#fund').innerHTML=W.map(x=>{const c=x.pay*x.hrs*4,g=Math.min(left,c);left-=g;return `<div class="bar2" style="--w:${g/c*100}%"><div><span>${x.t}</span><span>${usd(g)} of ${usd(c)}</span></div><i></i></div>`}).join('');$('#fundS').textContent=usd(CFG.fundedUSD)+' of '+usd(W.reduce((a,x)=>a+x.pay*x.hrs*4,0))}
+const V=['translator','qa-tester','local-organizer','podcast-producer'],vote=()=>{$('#vote').innerHTML=V.map(i=>{const x=R.find(r=>r.id===i);return `<button data-v="${i}" aria-pressed="${store.get('shift-vote')===i}"><strong style="font-weight:600">${x.t}</strong><span>$${x.pay}/hr</span></button>`}).join('')};vote();
+$('#vote').onclick=e=>{const b=e.target.closest('button');if(!b)return;store.set('shift-vote',b.dataset.v);vote();$(`#vote [data-v="${b.dataset.v}"]`)?.focus();sfx.punch();$('#voteMsg').textContent='Saved here: '+R.find(r=>r.id===b.dataset.v).t+'.'};
+$('#out').onclick=e=>{sfx.punch();sfx.ding(.25);e.target.textContent='Clocked out '+hm(new Date());setTimeout(()=>{scrollTo({top:0,behavior:calm?'auto':'smooth'});e.target.textContent='Clock out'},1100)};
+const io=new IntersectionObserver(a=>a.forEach(x=>{if(x.isIntersecting){x.target.classList.add('on');io.unobserve(x.target);if(x.target.matches('.steps')&&ac)[0,.12,.24,.36].forEach(d=>sfx.punch(d+.9))}}),{threshold:.18});$$('.rv,[data-on]').forEach(e=>io.observe(e));
+}</script>
+</body></html>

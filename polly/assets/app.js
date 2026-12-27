@@ -1,6 +1,6 @@
-import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=12';
-import { RAR, nft } from './genesis.js?v=12';
-import { COINS, GRAD_MC, MASCOT_GLB, POLLY_GLB, FILM, usd, pct, find, fakeId } from './data.js?v=12';
+import { THREE, View, glReady, solo, build, makeStages, loadGLB, exportGLB, stats, setWire, levelFor, LEVELS, RM, rng, hash, normalize } from './mesh3d.js?v=13';
+import { RAR, nft } from './genesis.js?v=13';
+import { CA, COINS, GRAD_MC, MASCOT_GLB, POLLY_GLB, FILM, usd, pct, find, fakeId } from './data.js?v=13';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -12,24 +12,30 @@ const store = {
   set(k, v) { try { localStorage.setItem('polly.' + k, JSON.stringify(v)); } catch (e) { } }
 };
 const GL = glReady();
+const PUMP = CA && 'https://pump.fun/coin/' + CA;
+/* once $POLLY is real, never show made-up numbers for it */
+const SHOWN = CA ? COINS.filter(c => c.ticker !== 'POLLY') : COINS;
+if (CA && PAGE === 'coin' && (new URLSearchParams(location.search).get('c') || 'POLLY').toUpperCase() === 'POLLY') location.replace(PUMP);
+const caBar = () => `<div class="ca"><span class="ca-t">$POLLY</span><button class="ca-c" type="button" aria-label="Copy the $POLLY contract address"><code>${CA}</code><b>Copy</b></button><a class="ca-b" href="${PUMP}" target="_blank" rel="noopener">Buy</a></div>`;
 
 /* ================= shell ================= */
 const LINKS = [['home', '', 'Home'], ['coins', 'coins/', 'Coins'], ['launch', 'launch/', 'Launch'], ['mint', 'mint/', 'Mint NFTs'], ['models', 'models/', 'My models'], ['how', 'how/', 'How it works']];
 document.body.insertAdjacentHTML('afterbegin', `
-<div class="bgfx" aria-hidden="true">${PAGE === 'home' ? '<canvas id="world"></canvas>' : `<div class="art" style="background-image:url(${BASE}assets/art/${PAGE}.jpg?v=12)"></div>`}</div>
+<div class="bgfx" aria-hidden="true">${PAGE === 'home' ? '<canvas id="world"></canvas>' : `<div class="art" style="background-image:url(${BASE}assets/art/${PAGE}.jpg?v=13)"></div>`}</div>
 <a class="sr" href="#main">Skip to content</a>
 <header class="hdr"><div class="wrap">
-  <a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=12" alt="" width="40" height="40"><span>Polly</span></a>
+  <a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=13" alt="" width="40" height="40"><span>Polly</span></a>
   <nav class="nav" id="nav" aria-label="Main"><span class="pill" aria-hidden="true"></span>${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}"${k === PAGE ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
   <div class="hdr-r"><a class="btn btn-p btn-s" href="${BASE}launch/">Launch a coin</a>
   <button class="menu" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span></button></div>
 </div><div class="bar"></div></header>`);
 document.body.insertAdjacentHTML('beforeend', `
 <footer class="ftr"><div class="wrap">
-  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=12" alt="" width="40" height="40"><span>Polly</span></a>
+  <div class="ftr-top"><a class="logo" href="${BASE}"><img src="${BASE}assets/mark.png?v=13" alt="" width="40" height="40"><span>Polly</span></a>
   <div class="ftr-links">${LINKS.map(([k, h, t]) => `<a href="${BASE}${h}">${t}</a>`).join('')}</div></div>
+  ${CA ? caBar() : ''}
   <svg class="wordmark" viewBox="0 0 1230 262" aria-hidden="true"><defs><pattern id="wmP" width="1500" height="750" patternUnits="userSpaceOnUse"><image href="${BASE}assets/art/feather.jpg" width="1500" height="750"/></pattern></defs><text x="0" y="252" textLength="1228" lengthAdjust="spacingAndGlyphs" fill="url(#wmP)">POLLY</text></svg>
-  <div class="ftr-b"><p class="note">Example data until launch. Nothing here is financial advice.</p><p class="note">Coins on Solana · NFTs on Zcash</p></div>
+  <div class="ftr-b"><p class="note">${CA ? 'Coins shown on this site are examples. $POLLY is live.' : 'Example data until launch.'} Nothing here is financial advice.</p><p class="note">Coins on Solana · NFTs on Zcash</p></div>
 </div></footer><div class="toast" role="status" aria-live="polite"></div>`);
 
 const hdr = $('.hdr'), nav = $('#nav'), pill = $('.pill', nav), menu = $('.menu');
@@ -43,6 +49,15 @@ addEventListener('resize', () => pillTo(cur, true));
 
 let tT; const toastEl = $('.toast');
 export const toast = m => { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => toastEl.classList.remove('on'), 3200); };
+
+if (CA) {
+  $('.cap-hero .cap-btns')?.insertAdjacentHTML('afterend', caBar());
+  $$('.note').forEach(n => { if (/^(Example data until launch|Example until launch|IDs are examples until launch)/.test(n.textContent) && !n.closest('.ftr')) n.textContent = 'Example data.'; if (/Demo until we go live/.test(n.textContent)) n.textContent = 'Demo. Launching here opens soon.'; });
+  $$('.ca-c').forEach(b => b.addEventListener('click', async () => {
+    let ok = true; try { await navigator.clipboard.writeText(CA); } catch (e) { const t = document.createElement('textarea'); t.value = CA; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); }
+    $('b', b).textContent = ok ? 'Copied' : 'Copy'; toast(ok ? 'CA copied.' : 'Hold the address to copy it.'); setTimeout(() => $('b', b).textContent = 'Copy', 1800);
+  }));
+}
 
 /* scroll-driven vars: header state, progress bar, grid floor slide */
 const root = document.documentElement;
@@ -158,7 +173,7 @@ const pages = {
     };
     const level = cap => { const l = levelFor(cap), k = usd(Math.round(cap / 1000) * 1000) + l; if (k !== shown) { shown = k; mcEl.textContent = usd(Math.round(cap / 1000) * 1000); lv.forEach((e, i) => { e.classList.toggle('on', i === l); e.classList.toggle('done', i < l); }); } };
     scrollHooks.push(read); read(); T = want; words();
-    import('./film.js?v=12').then(({ createFilm }) => {
+    import('./film.js?v=13').then(({ createFilm }) => {
       const film = createFilm(cv, innerWidth / innerHeight < .9 ? FILM.tall : FILM.wide); film.onready = () => cv.classList.add('on');
       let last = performance.now(), mx = 0, my = 0, tx = 0, ty = 0;
       if (!RM && matchMedia('(hover:hover)').matches) addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; }, { passive: true });
@@ -177,7 +192,7 @@ const pages = {
 
     /* coins glide sideways with scroll */
     const rail = $('.rail'), railSec = $('#trending');
-    rail.innerHTML = COINS.slice(0, 10).map(card).join(''); mountCards(rail);
+    rail.innerHTML = SHOWN.slice(0, 10).map(card).join(''); mountCards(rail);
     scrollHooks.push(() => { const r = railSec.getBoundingClientRect(), p = clamp((innerHeight - r.top) / (innerHeight + r.height), 0, 1); rail.style.transform = `translateX(${-p * Math.max(0, rail.scrollWidth - innerWidth + 48)}px)`; });
 
     /* hatch: type a ticker */
@@ -200,7 +215,7 @@ const pages = {
     const K = { all: () => true, trending: c => c.ch > 10, new: c => /m$|^[1-9]h$/.test(c.age), grad: c => c.mc >= GRAD_MC * 0.6 && c.mc < GRAD_MC * 4, btc: c => c.store === 'Bitcoin', ar: c => c.store === 'Arweave' };
     const S = { mc: (a, b) => b.mc - a.mc, ch: (a, b) => b.ch - a.ch, holders: (a, b) => b.holders - a.holders, vol: (a, b) => b.vol - a.vol };
     const mine = store.get('mine', []);
-    const all = [...mine.map(m => ({ ...m, mine: true })), ...COINS];
+    const all = [...mine.map(m => ({ ...m, mine: true })), ...SHOWN];
     const render = () => {
       const term = q.value.trim().toLowerCase();
       const list = all.filter(K[filter]).filter(c => !term || c.name.toLowerCase().includes(term) || c.ticker.toLowerCase().includes(term)).sort(S[sort.value]);
@@ -211,11 +226,11 @@ const pages = {
     $('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $$('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
     q.addEventListener('input', render); sort.addEventListener('change', render);
     render();
-    const tot = COINS.reduce((a, c) => a + c.mc, 0), vol = COINS.reduce((a, c) => a + c.vol, 0);
-    $('#kCoins').textContent = all.length; $('#kMc').textContent = usd(tot); $('#kVol').textContent = usd(vol); $('#kBtc').textContent = COINS.filter(c => c.store === 'Bitcoin').length;
+    const tot = SHOWN.reduce((a, c) => a + c.mc, 0), vol = SHOWN.reduce((a, c) => a + c.vol, 0);
+    $('#kCoins').textContent = all.length; $('#kMc').textContent = usd(tot); $('#kVol').textContent = usd(vol); $('#kBtc').textContent = SHOWN.filter(c => c.store === 'Bitcoin').length;
     // live jitter
     setInterval(() => {
-      const c = COINS[Math.floor(Math.random() * COINS.length)]; const d = (Math.random() - 0.42) * 0.04;
+      const c = SHOWN[Math.floor(Math.random() * SHOWN.length)]; const d = (Math.random() - 0.42) * 0.04;
       c.mc = Math.max(1000, Math.round(c.mc * (1 + d))); c.ch = +(c.ch + d * 100).toFixed(1);
       const a = $(`.ccard[data-t="${c.ticker}"]`, grid); if (!a) return;
       $('.mc', a).textContent = usd(c.mc); const ch = $('.ch', a); ch.textContent = pct(c.ch); ch.className = 'ch ' + (c.ch >= 0 ? 'up' : 'dn');

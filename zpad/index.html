@@ -251,7 +251,7 @@ textarea.in{min-height:92px;resize:vertical}
 .tk{background:var(--s1);border:1px solid var(--line);border-radius:26px;padding:clamp(24px,5vw,52px);display:grid;grid-template-columns:1fr auto;gap:30px;align-items:center;position:relative;overflow:hidden}
 .tk h2{font-size:clamp(44px,9vw,104px);font-weight:600;letter-spacing:-.04em;line-height:.95}
 .tk p{color:var(--mut);max-width:520px;margin:16px 0 24px}
-.ca code{display:inline-block;font:500 14px var(--m);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:13px 14px;color:var(--mut)}
+[hidden]{display:none!important}.ca code{word-break:break-all;display:inline-block;font:500 14px var(--m);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:13px 14px;color:var(--mut)}
 .big{width:clamp(130px,22vw,230px);aspect-ratio:1;border-radius:50%;background:conic-gradient(from 210deg,#8f7dff,#d489d2,#f0a585,#d489d2,#8f7dff);display:grid;place-items:center;transition:transform .2s var(--e);cursor:grab;touch-action:pan-y}
 .big i{width:88%;height:88%;border-radius:50%;background:#0d0b14;display:grid;place-items:center;font:600 clamp(70px,12vw,124px)/1 var(--f);font-style:normal;padding-bottom:.12em}
 .faq{max-width:820px}
@@ -356,7 +356,7 @@ footer{padding:60px 0 30px;border-top:1px solid var(--line);position:relative;z-
     <div class="tag"><i></i>Solana launchpad · settled in ZEC</div>
     <h1><span id="h1a">Launch it in ZEC.</span><span id="h1b">Cash out to Zcash.</span></h1>
     <p class="lede">zpad launches and trades coins whose every trade pays in ZEC: to their holders, into liquidity nobody can pull, and into a buyback that burns. Bring ZEC in from your Zcash wallet, trade with one click, send it home when you are done.</p>
-    <div class="cta"><a class="btn b1" href="#app" data-app="launch">Launch a coin</a><a class="btn b2" href="#how">See how it works</a></div>
+    <div class="cta"><a class="btn b1" href="#app" data-app="launch">Launch a coin</a><a class="btn b2" href="#how">See how it works</a><a class="btn b2" id="heroBuy" target="_blank" rel="noopener" hidden>Buy $ZPAD</a></div>
     <div class="flow">
       <div class="lane"><small>Every trade · 01</small><h3>Pays holders</h3><p>A cut of each trade lands with the coin's holders, in ZEC.</p><div class="num"><span id="tPaid">0.0000</span> ZEC</div><div class="track"><i></i></div></div>
       <div class="lane"><small>Every trade · 02</small><h3>Locks liquidity</h3><p>A cut goes into the pool and stays. Nobody can pull it.</p><div class="num"><span id="tLock">0.0000</span> ZEC</div><div class="track"><i></i></div></div>
@@ -435,7 +435,7 @@ footer{padding:60px 0 30px;border-top:1px solid var(--line);position:relative;z-
   <div class="tk rv">
     <div><span class="tag"><i></i>The launchpad's own coin</span><h2 class="g">$ZPAD</h2>
       <p>$ZPAD is zpad's own coin. It runs on the same rules as every coin here: trades pay holders in ZEC, feed locked liquidity and fund a buyback that burns.</p>
-      <div class="ca" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><code>Contract address goes here at launch</code><a class="btn b2" href="https://x.com/zpad_zec" target="_blank" rel="noopener">Follow @zpad_zec</a></div></div>
+      <div class="ca" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><code id="caT">Contract address goes here at launch</code><button class="btn b2" id="caCopy" hidden>Copy</button><a class="btn b1" id="caBuy" target="_blank" rel="noopener" hidden>Buy $ZPAD on pump.fun</a><a class="btn b2" href="https://x.com/zpad_zec" target="_blank" rel="noopener">Follow @zpad_zec</a></div></div>
     <div class="big" id="bigC" title="Spin me"><i>z</i></div>
   </div>
 </div></section>
@@ -501,6 +501,8 @@ footer{padding:60px 0 30px;border-top:1px solid var(--line);position:relative;z-
 
 <script>
 (()=>{
+/* === $ZPAD contract address: paste it between the quotes === */
+const CA='';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches,HOV=matchMedia('(hover:hover)').matches;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -757,6 +759,11 @@ $('#chkGo').onclick=runChk;
 (()=>{const b=$('#bigC');let a=0,v=.25,drag=false,lx=0;b.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;b.setPointerCapture(e.pointerId)});b.addEventListener('pointermove',e=>{if(drag){v=(e.clientX-lx)*.9;lx=e.clientX}});const up=()=>{if(drag){drag=false;if(Math.abs(v)<6)v=28;tone(1568,.3,'sine',.2)}};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
  (function f(){if(!RM){a+=v;v+=(.25-v)*.02;b.style.transform=`perspective(700px) rotateY(${a}deg)`}requestAnimationFrame(f)})()})();
 
+/* ---------- contract address ---------- */
+if(CA){const u='https://pump.fun/coin/'+CA;$('#caT').textContent=CA;$('#caT').style.color='var(--tx)';
+ ['#caBuy','#heroBuy'].forEach(q=>{$(q).href=u;$(q).hidden=false});const cb=$('#caCopy');cb.hidden=false;
+ cb.onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(CA);ok=true}catch(e){try{const r=document.createRange();r.selectNodeContents($('#caT'));const g=getSelection();g.removeAllRanges();g.addRange(r);ok=document.execCommand('copy')}catch(_){}}
+  au();if(ok){sfx.claim();cb.textContent='Copied';const r=cb.getBoundingClientRect();burst(r.left+r.width/2,r.top,18,.5);toast('Contract address copied');setTimeout(()=>cb.textContent='Copy',1600)}else toast('Select the address and copy it by hand.')}}
 /* ---------- faq ---------- */
 const FAQ=[['What is zpad?','A Solana launchpad where coins trade in ZEC. Every trade pays holders in ZEC, adds to liquidity nobody can pull, and funds a buyback that burns.'],
 ['How do I get ZEC in?','Send ZEC from Zodl, Noir or any Zcash wallet to a one-time address. NEAR Intents delivers it to your Solana wallet in minutes.'],

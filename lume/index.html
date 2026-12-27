@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lume watch launchpad</title>
+<meta name="claude:search" content="Storefront and launchpad for tokenized luxury watches on Solana. Browse about 95 Rolex, Audemars Piguet, Patek Philippe, Cartier, Richard Mille, Omega and iced-out listings by brand, open practice watch boxes with printed odds, and set up a watch to sell. A sparkling diamond watch goes from a white room to glowing in the dark as you scroll.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Rolex, AP, Patek and iced-out watches. One watch, one token. Open a watch box with the odds printed on it."><meta property="og:title" content="Lume"><meta property="og:description" content="One watch, one token."><meta property="og:image" content="https://httpss.lol/lume/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..600&display=swap" rel="stylesheet">
+<style>
+/* Lume: one white room, lights go out as you scroll, the dial keeps glowing */
+@property --bg{syntax:'<color>';inherits:true;initial-value:#fff}
+@property --ink{syntax:'<color>';inherits:true;initial-value:#0b1210}
+@property --mut{syntax:'<color>';inherits:true;initial-value:#55615c}
+@property --line{syntax:'<color>';inherits:true;initial-value:#d9dfdc}
+@property --card{syntax:'<color>';inherits:true;initial-value:#f1f4f2}
+:root{color-scheme:light;--lume:#a9ffd0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px;scroll-behavior:smooth}
+body{--bg:#fff;--ink:#0b1210;--mut:#55615c;--line:#d9dfdc;--card:#f1f4f2;--btn:#0b1210;--btnt:#fff;margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Archivo,Helvetica,Arial,sans-serif;overflow-x:clip;transition:--bg .7s,--ink .7s,--mut .7s,--line .7s,--card .7s}
+body.dark{--bg:#060c0a;--ink:#eefbf4;--mut:#93a89e;--line:#1f2d27;--card:#0e1814;--btn:#a9ffd0;--btnt:#06110c}
+h1,h2,h3{font-weight:600;font-stretch:118%;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:clamp(32px,4.4vw,52px)}p{margin:0}button,input,select{font:inherit;color:inherit}
+.w{max-width:1240px;margin-inline:auto;padding-inline:max(5vw,16px)}.sec{padding-block:clamp(72px,10vw,140px)}
+.b{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:99px;border:1px solid var(--btn);background:var(--btn);color:var(--btnt);font-weight:600;text-decoration:none;cursor:pointer;transition:transform .15s}
+.b:hover{transform:translateY(-2px)}.b:active{transform:none}.b.o{background:none;color:var(--ink);border-color:var(--ink)}.b[disabled]{opacity:.45;cursor:default;transform:none}
+:focus-visible{outline:3px solid #19a56a;outline-offset:3px}
+.note{color:var(--mut);font-size:14px}.sub{color:var(--mut);font-size:17px;max-width:56ch;margin-top:16px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after,body{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+nav{position:fixed;inset:0 0 auto;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .w{display:flex;align-items:center;gap:26px;height:64px}
+nav a{color:var(--ink);text-decoration:none;font-weight:500;display:flex;align-items:center;min-height:44px}
+.logo{font-weight:600;font-stretch:125%;font-size:20px;gap:10px;margin-right:auto}
+.logo svg{width:26px}
+nav .b{min-height:44px;padding:0 18px}
+@media(max-width:760px){nav .w{gap:16px}nav .b{display:none}nav a:not(.logo){font-size:15px}.logo span{display:none}}
+#hero{height:260vh;position:relative}
+#stage{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;background:var(--bg)}
+#hv{position:absolute;right:max(-2vw,calc(50% - 720px));top:64px;height:calc(100% - 64px);aspect-ratio:4/5;will-change:transform;transform-style:preserve-3d}
+#hv img,#hv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hd{opacity:0}
+.say{position:absolute;inset:64px 0 0;display:flex;align-items:center;pointer-events:none;transition:opacity .45s,transform .45s}
+.say>div{width:100%}.say .in{max-width:520px;pointer-events:auto}
+.say h1,.say h2{font-size:clamp(38px,5.6vw,76px)}
+.say.off{opacity:0;transform:translateY(18px);visibility:hidden;transition:opacity .3s,transform .3s,visibility 0s .3s}
+.say .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.say .note{margin-top:18px}
+@media(max-width:860px){.say{align-items:flex-end}.say .w{background:linear-gradient(transparent,var(--bg) 60px);padding-top:70px;padding-bottom:26px}.say .sub{font-size:16px;margin-top:12px}.say .row{margin-top:18px}.say .b{padding:0 18px}#hv{height:auto;width:min(104vw,66vh);right:auto;left:50%;margin-left:calc(min(104vw,66vh)/-2);top:52px}}
+</style>
+<nav><div class="w">
+<a class="logo" href="#hero" aria-label="Lume, top of page"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M13 6v7l5 4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Lume</span></a>
+<a href="#watches">Watches</a><a href="#boxes">Boxes</a><a href="#launch">Sell</a>
+<a class="b" href="#launch">Sell a watch</a>
+</div></nav>
+<header id="hero"><div id="stage">
+<div id="hv"><img id="hl" src="img/hero.webp" alt="Diamond paved watch with a green dial" fetchpriority="high"><img id="hd" src="img/hero-dark.webp" alt=""><canvas id="hs" aria-hidden="true"></canvas></div>
+<div class="say" id="s1"><div class="w"><div class="in">
+<h1>Real watches. One token each.</h1>
+<p class="sub">Rolex, AP, Patek and iced-out pieces. Buy one with SOL, trade it like a coin, or burn the token and have the watch shipped to you.</p>
+<div class="row"><a class="b" href="#watches">Shop watches</a><a class="b o" href="#boxes">Open a watch box</a></div>
+<p class="note">Preview. Checkout is not open yet.</p>
+</div></div></div>
+<div class="say off" id="s2"><div class="w"><div class="in">
+<h2>Lights out. It still glows.</h2>
+<p class="sub">You hold the token, the vault holds the watch. Every token carries the serial number, photos and condition report of the one watch it stands for.</p>
+</div></div></div>
+</div></header>
+
+<main>
+<style>
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:28px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px;margin:0 -4px;scrollbar-width:none}
+.tabs button{flex:none;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:none;cursor:pointer;font-weight:500}
+.tabs [aria-pressed=true]{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+#bar{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:10px;margin:16px 0 26px}
+#bar input,#bar select{height:50px;border-radius:14px;border:1px solid #8d9994;background:var(--bg);padding:0 16px;width:100%;font-size:16px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:16px}
+.wc{border:0;background:var(--card);border-radius:20px;padding:0 18px 18px;text-align:left;cursor:pointer;overflow:hidden;display:block;line-height:1.35}
+.wc .pic{position:relative;height:290px;margin:0 -18px 14px;display:grid;place-items:center;overflow:hidden}
+.pic i{position:relative;display:block;height:268px;aspect-ratio:4/5;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.wc:hover .pic i{transform:scale(1.09)}.pic img,.pic canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wc small{font-size:14px;color:var(--mut)}.wc b{display:block;font-weight:600;font-size:17px;font-stretch:108%}.wc strong{display:block;margin-top:10px;font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+#ice .wc{background:#060c0a;color:#eefbf4}#ice .wc small{color:#93a89e}
+#more{margin:28px auto 0;display:flex}
+@media(max-width:560px){#grid{grid-template-columns:1fr 1fr;gap:10px}.wc{padding:0 12px 14px;border-radius:16px}.wc .pic{height:200px;margin:0 -12px 10px}.pic i{height:186px}.wc b{font-size:15px}.wc strong{font-size:16px}#bar{grid-template-columns:minmax(0,1fr) 132px}#bar select{padding:0 10px}}
+.wc.ice{background:#060c0a;color:#eefbf4}.wc.ice small{color:#93a89e}
+</style>
+<section class="sec" id="watches"><div class="w">
+<div class="head"><div><h2>Shop the watches</h2><p class="sub">You buy the whole watch, never a slice of it. Diamonds added after the watch left its maker are always listed as aftermarket.</p></div></div>
+<div class="tabs" id="tabs" role="group" aria-label="Brand"></div>
+<div id="bar"><input id="q" type="search" placeholder="Search a model or reference" aria-label="Search watches"><select id="sort" aria-label="Sort"><option value="">Featured</option><option value="lo">Price, low first</option><option value="hi">Price, high first</option></select></div>
+<div id="grid"></div><button class="b o" id="more">Show more watches</button>
+<p class="note" style="margin-top:24px;max-width:80ch">Prices are estimated market prices from WatchCharts, December 2026. Your final price is confirmed before you pay. Pictures show the style, and dials vary. You get real photos of the exact watch first.</p>
+</div></section>
+
+<style>
+#boxes .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center;margin-top:36px}
+#table{position:relative;height:620px;border-radius:28px;background:radial-gradient(circle at 50% 60%,#235a44,#0c1c15 66%);overflow:hidden;perspective:1200px}
+#box{position:absolute;left:50%;bottom:64px;width:min(440px,92%);margin-left:calc(min(440px,92%)/-2);border:0;background:none;padding:0;cursor:pointer;transition:transform .8s cubic-bezier(.3,.9,.3,1),opacity .5s}
+#box img{display:block;width:100%}#box .op{position:absolute;inset:0;opacity:0}
+#box:hover .sh{transform:translateY(-6px)}#box .sh{transition:transform .3s}
+#table.shake .sh{animation:shk .6s linear}@keyframes shk{20%{transform:rotate(-2.4deg)}40%{transform:rotate(2.8deg) scale(1.02)}60%{transform:rotate(-3deg) scale(1.03)}80%{transform:rotate(2deg) scale(1.05)}}
+#table.open .sh{opacity:0}#table.open .op{opacity:1}#table.open #box{pointer-events:none}#table.up #box{transform:translateY(90px) scale(.94)}
+#beam{position:absolute;left:50%;bottom:170px;width:640px;height:640px;margin-left:-320px;background:conic-gradient(from 300deg at 50% 100%,#fff0 0 3%,#fffbe866 7%,#fff0 11%,var(--rc,#fff) 16.7%,#fff0 22%,#fffbe866 26%,#fff0 31%);transform-origin:50% 100%;transform:scale(.1,0);opacity:0;-webkit-mask:radial-gradient(circle at 50% 100%,#000,transparent 72%);mask:radial-gradient(circle at 50% 100%,#000,transparent 72%);transition:transform .7s cubic-bezier(.2,.9,.2,1),opacity .4s}
+#table.open #beam{transform:none;opacity:.8}#table.up #beam{opacity:.38}
+#prize{position:absolute;left:50%;top:22px;width:360px;height:450px;margin-left:-180px;transform:translateY(190px) scale(.3);opacity:0;pointer-events:none;transition:transform 1s cubic-bezier(.2,1.1,.3,1),opacity .3s;filter:drop-shadow(0 26px 26px #000a)}
+#table.up #prize{transform:none;opacity:1}#prize img,#prize canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.slab{position:absolute;left:50%;top:6px;width:262px;height:436px;margin-left:-131px;border-radius:14px;background:#e9f1eeee;border:1px solid #fff;padding:12px;color:#0b1210}
+.slab .lb{height:62px;border-radius:6px;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 12px;border-top:6px solid var(--rc);font-size:13px;line-height:1.25}.slab b{font-weight:600;font-size:15px;display:block}.slab strong{font-size:30px;font-weight:600}
+#prize .slab img{position:static;height:338px;margin-top:10px;border-radius:8px;object-fit:cover;border:7px solid var(--rc)}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#msg{position:absolute;bottom:0;left:0;right:0;padding:34px 18px 20px;text-align:center;color:#eefbf4;font-size:16px;font-weight:500;background:linear-gradient(transparent,#0a1812 55%)}
+#acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;justify-content:center}
+.tier{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.tier button{border:1px solid var(--line);background:none;border-radius:16px;padding:8px 12px 14px;text-align:left;cursor:pointer;line-height:1.3}
+.tier img{width:100%;display:block;aspect-ratio:1.05;object-fit:contain}.tier b{display:block;font-weight:600;font-size:20px;font-stretch:108%}.tier [aria-pressed=true]{background:var(--lume);color:#06110c;border-color:var(--lume)}
+.od{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 44px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.od i{height:10px;border-radius:9px;background:var(--line);overflow:hidden}.od i u{display:block;height:100%;border-radius:9px;transition:width .5s}.od b{font-weight:600;text-align:right}.od small{display:block;color:var(--mut);font-size:14px}
+#mine{display:flex;gap:12px;overflow-x:auto;padding:4px 0 10px;margin-top:16px}
+.ms{flex:none;width:124px;background:var(--card);border-radius:14px;padding:10px;font-size:13px;line-height:1.35}.ms img{width:100%;height:126px;object-fit:contain;display:block;margin-bottom:6px}
+@media(max-width:900px){#boxes .cols{grid-template-columns:minmax(0,1fr)}#table{height:540px}#prize{transform-origin:50% 0;top:14px;width:304px;height:380px;margin-left:-152px}.slab{transform:scale(.86);transform-origin:50% 0}}
+</style>
+<section class="sec" id="boxes" data-dark><div class="w">
+<h2>Watch boxes</h2><p class="sub">Every box holds one real watch or one graded slab. Keep it, ship it, or sell it straight back for 85%.</p>
+<div class="tabs" id="kind" role="group" aria-label="What is inside" style="margin-top:20px"></div>
+<div class="cols">
+<div><div id="table"><div id="beam"></div><button id="box" aria-label="Open a practice box"><img class="sh" alt=""><img class="op" alt=""></button><div id="prize"></div><canvas id="fx" aria-hidden="true"></canvas><div id="msg" role="status"></div></div><div id="acts"></div></div>
+<div><div class="tier" id="tiers" role="group" aria-label="Box price"></div><div id="odds" style="margin-top:10px"></div><p class="note" id="ev" style="margin-top:14px"></p></div>
+</div>
+<div style="margin-top:44px"><h3 style="font-size:22px">Your practice vault</h3><p class="note" id="mt" style="margin-top:6px"></p><div id="mine"></div></div>
+</div></section>
+<style>
+#launch .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);margin-top:44px;align-items:stretch}
+#pv{background:var(--card);border-radius:28px;display:flex;flex-direction:column;align-items:center;padding:28px;justify-content:space-between}
+#pvw{display:grid;place-items:center;height:430px;overflow:hidden;width:100%}#pvw img{height:100%;max-width:100%;object-fit:contain;border-radius:14px}#pvw{flex:1;min-height:430px}#pvw img{max-height:600px}form input[type=file]{padding:12px 16px}
+#pvt{display:flex;justify-content:space-between;gap:16px;width:100%;font-weight:600;font-size:18px;overflow-wrap:anywhere}
+form fieldset,form label{display:block;border:0;padding:0;margin:0 0 24px;font-weight:600}
+form legend{padding:0;margin-bottom:10px}
+form input,form select{display:block;width:100%;height:52px;margin-top:8px;border:1px solid #8d9994;border-radius:12px;background:var(--bg);padding:0 16px;font-weight:400}
+.sw{display:flex;flex-wrap:wrap;gap:10px}.sw button{min-height:46px;border-radius:99px;border:1px solid var(--line);background:none;padding:0 18px;display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:500}
+.sw i{width:28px;height:28px;border-radius:50%;border:1px solid #0002}.sw [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+#get{display:flex;justify-content:space-between;padding:16px 0;border-top:1px solid var(--line);margin-bottom:12px}#get b{font-weight:600}
+#err{color:#b3261e;min-height:24px;font-size:15px}
+#steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:80px;padding:0;list-style:none}
+#steps li{border-top:3px solid var(--ink);padding-top:16px}#steps h3{font-size:20px;margin-bottom:8px}#steps p{color:var(--mut)}
+@media(max-width:860px){#launch .cols{grid-template-columns:minmax(0,1fr)}#pvw{height:330px}#steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){#steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sec" id="launch"><div class="w">
+<h2>Sell your watch</h2><p class="sub">Set it up here, send it in, and it goes on sale as a one-of-one token.</p>
+<div class="cols"><div id="pv"><div id="pvw"><img id="pi" alt="Your watch"></div><div id="pvt"><span id="pn"></span><span id="pp"></span></div></div>
+<form id="f" novalidate>
+<label for="wbrand">Brand<select id="wbrand"></select></label>
+<label for="wmodel">Model<select id="wmodel"></select></label>
+<label for="wfile">Your own photo<input id="wfile" type="file" accept="image/*"></label>
+<fieldset><legend>What comes with it</legend><div class="sw" id="sw-set"></div></fieldset>
+<label for="wprice">Asking price in dollars<input id="wprice" inputmode="numeric" autocomplete="off"></label>
+<div id="get"><span>You get after the 3% fee</span><b id="net"></b></div>
+<p id="err" role="alert"></p><button class="b" style="width:100%">Sell this watch</button>
+</form></div>
+<ol id="steps"><li><h3>Send it in</h3><p>You get an insured shipping label for the watch.</p></li><li><h3>Get it checked</h3><p>A watchmaker opens it, tests it and writes down every aftermarket part.</p></li><li><h3>Mint the token</h3><p>The watch goes in the vault and its one token goes to your wallet.</p></li><li><h3>Sell or hold</h3><p>List it at your price. Whoever burns the token gets the watch.</p></li></ol>
+</div></section>
+
+<style>
+#tok .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,90px);align-items:end}
+#split{display:flex;height:150px;border-radius:20px;overflow:hidden;color:#06110c}#split div{padding:16px;line-height:1.25;font-size:15px}#split b{display:block;font-size:26px;font-weight:600;font-stretch:112%}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;font-weight:600;font-size:19px;padding:20px 0;min-height:44px}details p{color:var(--mut);padding-bottom:22px;max-width:65ch}
+footer{overflow:hidden}footer .big{font-weight:600;font-stretch:125%;font-size:27vw;line-height:.8;letter-spacing:-.05em;color:transparent;-webkit-text-stroke:2px var(--lume);text-align:center;margin-bottom:-.06em;filter:none}
+footer .w{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;padding-block:36px}
+@media(max-width:860px){#tok .cols{grid-template-columns:minmax(0,1fr)}#split{flex-direction:column;height:auto}#split div{width:100%!important}}
+</style>
+<section class="sec" id="tok" data-dark><div class="w"><div class="cols">
+<div><h2>What $LUME does</h2><p class="sub">Each watch sale pays a 3% fee. Half of it buys $LUME on the market and burns it, so every watch that sells takes coins out of supply.</p><p class="note" style="margin-top:18px">Planned split. Contract address drops at launch.</p></div>
+<div id="split"><div style="width:50%;background:#a9ffd0"><b>1.5%</b>buy and burn $LUME</div><div style="width:30%;background:#5fd39b"><b>1%</b>vault and insurance</div><div style="width:20%;background:#eefbf4"><b>0.5%</b>running costs</div></div>
+</div></div></section>
+<section class="sec" id="faq"><div class="w" style="max-width:900px"><h2 style="margin-bottom:24px">Before you buy</h2>
+<details open><summary>Do I own the whole watch?</summary><p>Yes. One watch has one token. There are no shares, so nobody else has a claim on it.</p></details>
+<details><summary>How do I get the watch in my hands?</summary><p>Burn the token and enter a shipping address. The vault ships the watch insured, and the token is gone for good.</p></details>
+<details><summary>What if I don't want what's in my box?</summary><p>Sell it back for 85% of its listed value, or list it for sale yourself.</p></details>
+<details><summary>Can I lose money on boxes?</summary><p>Yes, and on average you will. The average pull is worth less than the box costs, and that number is printed under the odds. Boxes are for adults only.</p></details>
+<details><summary>Are you connected to Rolex, AP or the other brands?</summary><p>No. Lume is an independent reseller and not an authorized dealer. Brand names belong to their owners and only say what each watch is. A watch with aftermarket diamonds has been changed since it left its maker, and the maker's warranty no longer applies.</p></details>
+</div></section>
+</main>
+<footer data-dark><div class="w"><span>Lume, preview build</span><span class="note">Independent reseller, not affiliated with any watch brand. Practice boxes use no real money.</span></div><div class="big" aria-hidden="true">Lume</div></footer>
+<style>
+dialog{border:0;padding:0;margin:0 0 0 auto;height:100dvh;max-height:none;width:min(480px,100vw);max-width:none;background:#fff;color:#0b1210;--mut:#55615c;--line:#d9dfdc;--btn:#0b1210;--btnt:#fff;--ink:#0b1210}
+dialog[open]{animation:sl .35s cubic-bezier(.2,.9,.3,1)}@keyframes sl{from{transform:translateX(100%)}}dialog::backdrop{background:#04100bb0}
+dialog .p{background:#f1f4f2;height:380px;display:grid;place-items:center;overflow:hidden}dialog .p i{position:relative;display:block;height:360px;aspect-ratio:4/5}dialog .p img,dialog .p canvas{position:absolute;inset:0;width:100%;height:100%}dialog .p.ice{background:#060c0a}
+dialog .t{padding:24px}dialog dl{display:grid;grid-template-columns:auto 1fr;gap:0;margin:20px 0}dialog dt,dialog dd{padding:11px 0;border-bottom:1px solid var(--line);margin:0}dialog dd{text-align:right;font-weight:500}dialog dt{color:var(--mut)}
+#x{position:absolute;top:14px;right:14px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;font-size:22px;cursor:pointer}
+#toast{position:fixed;z-index:99;left:50%;bottom:24px;translate:-50% 100px;background:#a9ffd0;color:#06110c;padding:14px 22px;border-radius:16px;font-weight:600;transition:translate .35s;max-width:calc(100vw - 32px);width:max-content;visibility:hidden}#toast.on{translate:-50% 0;visibility:visible}
+</style>
+<dialog id="dlg" aria-labelledby="dn"><div class="p" id="dp"></div><button id="x" aria-label="Close">×</button><div class="t"><h2 id="dn" style="font-size:32px"></h2><dl id="dd"></dl><button class="b" id="buy" style="width:100%"></button><p class="note" id="dnote" role="status" style="margin-top:12px"></p></div></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const C=[["Iced","Datejust 41, full ice","","Steel, diamonds",41,0,"iced-steel"],
+["Iced","Day-Date 40, green dial","","Yellow gold, diamonds",40,0,"iced-gold"],
+["Iced","Nautilus, full ice","","Steel, diamonds",40,0,"iced-sport"],
+["Iced","Daytona, full ice","","Steel, diamonds",40,0,"iced-chrono"],
+["Iced","Datejust 41, black dial","","Rose gold, diamonds",41,0,"iced-rose"],
+["Iced","Rainbow bezel, pavé dial","","Yellow gold, sapphires",40,0,"iced-president"],
+["Iced","Datejust 36, pink dial","","Steel, diamonds",36,0,"iced-lady"],
+["Iced","Datejust 41, pearl dial","","Gold and steel, diamonds",41,0,"iced-two"],
+["Rolex","Submariner Date","126610LN","Steel",41,13182,"diver-black"],
+["Rolex","GMT-Master II Pepsi","126710BLRO","Steel",40,22003,"gmt-redblue"],
+["Rolex","Daytona","126500LN","Steel",40,31085,"chrono-white"],
+["Rolex","Day-Date 40","228238","Yellow gold",40,50374,"gold-president"],
+["Rolex","Datejust 41","126334","Steel",41,13869,"fluted-blue"],
+["Rolex","Submariner Date Starbucks","126610LV","Steel",41,14041,"diver-green"],
+["Rolex","GMT-Master II Batgirl","126710BLNR","Steel",40,16777,"gmt-blackblue"],
+["Rolex","Day-Date 40","228235","Rose gold",40,51977,"rose-president"],
+["Rolex","Sky-Dweller","336934","Steel",42,22326,"annual-sky"],
+["Rolex","GMT-Master II Root Beer","126711CHNR","Gold and steel",40,18220,"gmt-brown-tt"],
+["Rolex","Submariner Date Bluesy","126613LB","Gold and steel",41,16455,"diver-blue-tt"],
+["Rolex","GMT-Master II Sprite","126720VTNR","Steel",40,15728,"gmt-greenblack"],
+["Rolex","Day-Date 40","228236","Platinum",40,77395,"platinum-ice"],
+["Rolex","Day-Date 40","228206","Platinum",40,57473,"platinum-ice"],
+["Rolex","Daytona","116500LN","Steel",40,27301,"chrono-white"],
+["Rolex","Daytona","116520","Steel",40,21182,"chrono-black"],
+["Rolex","Datejust 41","126300","Steel",41,9501,"steel-black"],
+["Rolex","Datejust 36","126234","Steel",36,12165,"fluted-silver"],
+["Rolex","Submariner","124060","Steel",41,11993,"diver-black"],
+["Rolex","Yacht-Master 40","126622","Steel",40,13519,"regatta-grey"],
+["Rolex","Explorer II","226570","Steel",42,10583,"steel-white-exp"],
+["Rolex","Oyster Perpetual 41","134300","Steel",41,9660,"steel-green"],
+["Rolex","Oyster Perpetual 41","124300","Steel",41,8546,"steel-green"],
+["Rolex","Submariner Date","116610LN","Steel",40,10905,"diver-black"],
+["Rolex","Submariner Date","16610","Steel",40,9169,"diver-black"],
+["Rolex","Sea-Dweller","126600","Steel",43,11501,"diver-black"],
+["Rolex","Sky-Dweller","326934","Steel",42,17705,"annual-sky"],
+["Rolex","Day-Date 36 President","18038","Yellow gold",36,17854,"gold-president"],
+["Rolex","Datejust 36","16233","Gold and steel",36,6496,"fluted-tt"],
+["Rolex","Datejust 36","16234","Steel",36,6476,"fluted-silver"],
+["Rolex","Lady-Datejust","69173","Gold and steel",26,5274,"lady-tt"],
+["Rolex","Explorer II","16570","Steel",40,8033,"steel-white-exp"],
+["Rolex","Explorer","214270","Steel",39,7446,"steel-black"],
+["Rolex","Air-King","116900","Steel",40,6797,"steel-black"],
+["Audemars Piguet","Royal Oak","15510ST","Steel",41,46724,"sport-blue"],
+["Audemars Piguet","Royal Oak Chronograph","26240ST","Steel",41,54615,"sport-chrono"],
+["Audemars Piguet","Royal Oak Jumbo","15202ST","Steel",39,70372,"sport-blue"],
+["Audemars Piguet","Royal Oak Offshore 43","26420SO","Steel and ceramic",43,31776,"offshore-rubber"],
+["Audemars Piguet","Royal Oak Offshore 42","26470ST","Steel",42,20135,"offshore-rubber"],
+["Audemars Piguet","Royal Oak Offshore Diver","15710ST","Steel",42,18069,"rubber-black"],
+["Patek Philippe","Nautilus","5711/1A","Steel",40,119704,"sport-blue"],
+["Patek Philippe","Aquanaut","5167A","Steel",40,71573,"rubber-black"],
+["Patek Philippe","Nautilus Moon Phase","5712/1A","Steel",40,116479,"sport-blue"],
+["Patek Philippe","Nautilus Chronograph","5980/1A","Steel",40,97015,"sport-chrono"],
+["Patek Philippe","Nautilus Moon Phase","5712/1R","Rose gold",40,259606,"sport-rose"],
+["Patek Philippe","Nautilus Annual Calendar","5726/1A","Steel",40.5,125236,"sport-blue"],
+["Patek Philippe","Aquanaut Travel Time","5164A","Steel",40.8,88845,"rubber-black"],
+["Patek Philippe","Aquanaut","5168G","White gold",42.2,94059,"rubber-black"],
+["Patek Philippe","Annual Calendar","5205R","Rose gold",40,47708,"rose-calendar"],
+["Patek Philippe","Calatrava","5226G","White gold",40,34933,"white-gold-dress"],
+["Patek Philippe","Calatrava Clous de Paris","6119G","White gold",39,27795,"white-gold-dress"],
+["Patek Philippe","Annual Calendar Chronograph","5905R","Rose gold",42,63052,"rose-calendar"],
+["Patek Philippe","World Time","5130R","Rose gold",39.5,34667,"rose-calendar"],
+["Patek Philippe","Annual Calendar","5396G","White gold",39,38219,"white-gold-dress"],
+["Patek Philippe","Annual Calendar Moon Phase","5146G","White gold",39,27644,"white-gold-dress"],
+["Patek Philippe","Calatrava","6007G","White gold",40,27251,"white-gold-dress"],
+["Cartier","Santos Large","WSSA0018","Steel",39.8,7084,"square-steel"],
+["Cartier","Tank Must","WSTA0040","Steel",31,4198,"rect-leather"],
+["Cartier","Panthère","WSPN0013","Steel",23,4933,"jewel-square"],
+["Cartier","Santos Medium","WSSA0029","Steel",35,6954,"square-steel"],
+["Cartier","Ballon Bleu","WSBB0068","Steel",33,5459,"round-roman"],
+["Cartier","Santos Large","WSSA0089","Titanium",39.8,9838,"square-steel"],
+["Cartier","Santos Large","WSSA0071","Steel",39.8,7739,"square-steel"],
+["Cartier","Santos Large","WSSA0039","Steel",39.8,7679,"square-steel"],
+["Cartier","Santos Medium","WSSA0061","Steel",35,7164,"square-steel"],
+["Cartier","Santos Large","WSSA0030","Steel",39.8,6870,"square-steel"],
+["Cartier","Santos Medium","WSSA0010","Steel",35,6220,"square-steel"],
+["Cartier","Panthère Small","WSPN0006","Steel",22,4257,"jewel-square"],
+["Cartier","Ballon Bleu","WSBB0046","Steel",33,4273,"round-roman"],
+["Cartier","Ballon Bleu 42","W69012Z4","Steel",42,3525,"round-roman"],
+["Cartier","Ronde Solo","W6701011","Steel",36,2846,"round-roman"],
+["Cartier","Tank Solo Automatic","W5200028","Steel",31,3566,"rect-leather"],
+["Cartier","Tank Solo Automatic","W5200027","Steel",31,3349,"rect-leather"],
+["Cartier","Tank Must Small","WSTA0042","Steel",29.5,2957,"rect-leather"],
+["Cartier","Tank Solo","WSTA0030","Steel",24,2804,"rect-leather"],
+["Cartier","Tank Française Small","W51008Q3","Steel",20,2717,"jewel-square"],
+["Richard Mille","RM 11-03 Flyback","RM11-03","Carbon",50,242793,"tonneau-carbon"],
+["Richard Mille","RM 11-04 Mancini","RM11-04","Carbon",50,0,"tonneau-carbon"],
+["Richard Mille","RM 65-01 Split Seconds","RM65-01","Carbon",50,0,"tonneau-carbon"],
+["Richard Mille","RM 35-03 Nadal","RM35-03","Carbon",50,0,"tonneau-carbon"],
+["Omega","Speedmaster Moonwatch","310.30.42.50.01.001","Steel",42,5490,"moon-chrono"],
+["Omega","Seamaster Diver 300M","210.30.42.20.03.001","Steel",42,4231,"diver-wave"],
+["Omega","Speedmaster Moonwatch White","310.30.42.50.04.001","Steel",42,7363,"chrono-white"],
+["Omega","Seamaster Diver 300M","210.30.42.20.01.001","Steel",42,4313,"diver-black"],
+["Vacheron","Overseas","4520V/210A-B128","Steel",41,34201,"sport-blue"],
+["Vacheron","Overseas Chronograph","5500V/110A-B148","Steel",42.5,29359,"sport-chrono"],
+["Vacheron","Overseas","4520V/210R-B967","Rose gold",41,61599,"sport-rose"],
+["Vacheron","Overseas Date","4500V/110A-B128","Steel",41,28871,"sport-blue"]];
+const $=i=>document.getElementById(i),usd=n=>'$'+Math.round(n).toLocaleString('en-US'),TAU=Math.PI*2,I=n=>`img/${n}.webp`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let tt;const toast=m=>{$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),3400)};
+const press=(box,items,cur,fn)=>{box.innerHTML=items.map(([k,h])=>`<button type="button" data-k="${k}" aria-pressed="${k===cur}">${h}</button>`).join('');box.onclick=e=>{const b=e.target.closest('button');if(!b)return;box.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b.dataset.k)}};
+
+/* ---------- diamond fire: star glints on the brightest facets of a photo ---------- */
+const live=new Set(),glints={};
+const HUE=['255,255,255','255,255,255','255,255,255','190,225,255','255,214,170','190,255,225','255,190,235','255,250,180'];
+function facets(img,k,done){if(glints[k])return done(glints[k]);const go=()=>{try{const w=160,h=200,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);const d=x.getImageData(0,0,w,h).data,p=[];
+ for(let y=3;y<h-3;y++)for(let i=3;i<w-3;i++){const q=(y*w+i)*4,L=d[q]+d[q+1]+d[q+2],s=Math.max(d[q],d[q+1],d[q+2])-Math.min(d[q],d[q+1],d[q+2]);if(d[q+3]<250||L<470||s>90)continue;let v=0;for(const o of[-2,2,-w*2,w*2])v+=Math.abs(L-(d[q+o*4]+d[q+o*4+1]+d[q+o*4+2]));if(v>170)p.push([(i+.5)/w,(y+.5)/h])}
+ if(p.length)glints[k]=p,done(p)}catch(e){}};img.complete&&img.naturalWidth?go():img.addEventListener('load',go,{once:true})}
+function star(x,X,Y,r,a,c,t){x.save();x.translate(X,Y);x.globalAlpha=a;let g=x.createRadialGradient(0,0,0,0,0,r*.55);g.addColorStop(0,`rgba(${c},.95)`);g.addColorStop(.25,`rgba(${c},.35)`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.beginPath();x.arc(0,0,r*.55,0,TAU);x.fill();x.rotate(t);
+ for(let i=0;i<4;i++){const l=i%2?r*.62:r,w=r*.045+.5;x.rotate(i===2?Math.PI/4:Math.PI/2*(i?1:0));for(const s of[1,-1]){const g=x.createLinearGradient(0,0,l*s,0);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,`rgba(${c},.8)`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.beginPath();x.moveTo(0,-w);x.lineTo((i>1?l*.45:l)*s,0);x.lineTo(0,w);x.fill()}}
+ x.fillStyle='#fff';x.beginPath();x.arc(0,0,r*.07+.6,0,TAU);x.fill();x.restore()}
+const io=new IntersectionObserver(es=>{for(const e of es)e.target.fire&&(e.isIntersecting?live.add(e.target.fire):live.delete(e.target.fire))});
+function fire(cv,img,key,n,size,amp){const f={cv,s:[],p:null,n,size,amp:amp||(()=>1)};cv.fire=f;facets(img,key,p=>{f.p=p;io.observe(cv)});return f}
+function spawn(f,t){const q=f.p[Math.random()*f.p.length|0];return{x:q[0],y:q[1],b:t+Math.random()*700,l:350+Math.random()*900,r:(.35+Math.random()**2.6*1.5),c:HUE[Math.random()*HUE.length|0],a:Math.random()*.5-.25}}
+function tick(t){for(const f of live){const cv=f.cv,W=cv.clientWidth,H=cv.clientHeight;if(!W||!f.p)continue;const k=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(W*k)){cv.width=Math.round(W*k);cv.height=Math.round(H*k)}const x=cv.getContext('2d');x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,W,H);const A=f.amp(),N=Math.round(f.n*A);
+ while(f.s.length<N)f.s.push(spawn(f,t));x.globalCompositeOperation='lighter';
+ for(let i=f.s.length-1;i>=0;i--){const s=f.s[i],u=(t-s.b)/s.l;if(u>1){if(f.s.length>N)f.s.splice(i,1);else f.s[i]=spawn(f,t);continue}if(u<0)continue;const e=Math.sin(u*Math.PI);star(x,s.x*W,s.y*H,f.size*W*s.r*(.5+.5*e),e,s.c,s.a+u*.5)}}}
+if(!still)(function loop(t){requestAnimationFrame(loop);tick(t)})(0);
+function deck(root){root.querySelectorAll('canvas[data-ice]').forEach(c=>{if(!c.fire)fire(c,c.previousElementSibling,c.dataset.ice,26,.085)})}
+
+/* ---------- shop ---------- */
+const [B,N,REF,MET,MM,PR,IM]=[0,1,2,3,4,5,6];let brand='All',shown=16;
+const pic=w=>`<i><img src="${I(w[IM])}" alt="" loading="lazy">${w[B]==='Iced'?`<canvas data-ice="${w[IM]}"></canvas>`:''}</i>`;
+/* featured order: deal the brands out in turn */
+const feat=(()=>{const g={};C.forEach((w,i)=>(g[w[B]]=g[w[B]]||[]).push(i));const o=[],q=Object.values(g),r=g.Rolex;while(q.some(a=>a.length))for(const a of q){if(a.length)o.push(a.shift());if(a!==r&&r.length)o.push(r.shift())}return o})();
+function list(){const s=$('q').value.trim().toLowerCase(),v=$('sort').value;let l=(brand==='All'?feat:C.map((_,i)=>i)).filter(i=>(brand==='All'||C[i][B]===brand)&&(!s||(C[i][B]+' '+C[i][N]+' '+C[i][REF]+' '+C[i][MET]).toLowerCase().includes(s)));if(v)l.sort((a,b)=>{const x=C[a][PR],y=C[b][PR];return !x-!y||(v==='lo'?x-y:y-x)});
+ $('grid').innerHTML=l.slice(0,shown).map(i=>{const w=C[i];return `<button class="wc${w[B]==='Iced'?' ice':''}" data-i="${i}"><span class="pic">${pic(w)}</span><small>${w[B]==='Iced'?'Custom iced':w[B]}</small><b>${w[N]}</b><small>${w[REF]||'Aftermarket diamonds'}</small><strong>${w[PR]?usd(w[PR]):'Ask for price'}</strong></button>`}).join('')||'<p>No watch matches that. Try a shorter search.</p>';$('more').hidden=l.length<=shown;$('more').style.display=l.length<=shown?'none':'';$('more').textContent=`Show more, ${l.length-Math.min(shown,l.length)} left`;deck($('grid'))}
+const cnt=b=>C.filter(w=>w[B]===b).length;
+press($('tabs'),[['All',`All ${C.length}`],...[...new Set(C.map(w=>w[B]))].map(b=>[b,`${b} ${cnt(b)}`])],brand,k=>{brand=k;shown=16;list()});
+$('q').oninput=$('sort').onchange=()=>{shown=16;list()};$('more').onclick=()=>{shown+=24;list()};list();
+let sel;$('grid').onclick=e=>{const b=e.target.closest('.wc');if(!b)return;const w=sel=C[b.dataset.i],ic=w[B]==='Iced';$('dp').className='p'+(ic?' ice':'');$('dp').innerHTML=pic(w);deck($('dp'));$('dn').textContent=(ic?'':w[B]+' ')+w[N];$('dnote').textContent='Style photo. You get real photos of the exact watch before you pay.';
+ $('dd').innerHTML=[[w[PR]?'Estimated price':'Price',w[PR]?usd(w[PR]):'On request'],['Reference',w[REF]||'Custom piece'],['Metal',w[MET]],['Size',w[MM]+' mm'],['Diamonds',ic?'Aftermarket':'None added'],['Tokens','1 of 1']].map(([a,c])=>`<dt>${a}</dt><dd>${c}</dd>`).join('');$('buy').textContent=w[PR]?'Buy with SOL':'Ask for a price';$('dlg').showModal()};
+$('x').onclick=()=>$('dlg').close();$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+$('buy').onclick=()=>$('dnote').textContent='Checkout opens at launch. Nothing was charged.';
+
+/* ---------- boxes ---------- */
+const RC=['#8fb3a4','#3f8cff','#ff4f8b','#ffc531'];
+const range=(a,b)=>C.map((_,i)=>i).filter(i=>C[i][PR]>=a&&C[i][PR]<=b);
+const TW=[['green',5000,'Leather',[[74,2500,4400],[20,4500,7800],[5,9000,14100],[1,20000,33000]]],['black',15000,'Lacquer',[[76,9000,13900],[18,14000,19000],[5,20000,33000],[1,46000,72000]]],['ice',50000,'Iced',[[66,27000,36000],[25,46000,64000],[8,70000,98000],[1,115000,260000]]]].map(t=>({k:t[0],p:t[1],n:t[2],r:t[3].map(([q,a,b])=>{const l=range(a,b),v=l.map(i=>C[i][PR]);return{q,l,lo:Math.min(...v),hi:Math.max(...v),av:v.reduce((x,y)=>x+y,0)/v.length}})}));
+const SG=['Grade 8','Grade 9','Grade 10','Grail, grade 10'];
+const TS=[['green',50,'Leather',1],['black',250,'Lacquer',5],['ice',1000,'Iced',20]].map(([k,p,n,x])=>({k,p,n,r:[[66,18,30],[25,40,60],[8,90,150],[1,400,800]].map(([q,a,b])=>({q,lo:a*x,hi:b*x,av:(a+b)/2*x}))}));
+const CN=['Mosshorn','Emberpaw','Slatewing','Quartzback','Lanternmoth','Reefguard','Rimeclaw','Cometwing'];
+let kind='watch',ti=0,cur=null,busy=0,mine=[];const TT=()=>(kind==='watch'?TW:TS)[ti];
+try{mine=JSON.parse(localStorage.getItem('lume-box')||'[]').filter(m=>m&&m.v>0&&(m.w!=null?C[m.w]:CN[m.c])).slice(0,30)}catch(e){}
+const save=()=>{try{localStorage.setItem('lume-box',JSON.stringify(mine.slice(0,30)))}catch(e){}};
+const nm=m=>m.w!=null?C[m.w][B]+' '+C[m.w][N]:CN[m.c]+', '+SG[m.r].toLowerCase();
+function rnd(){const u=new Uint32Array(1);crypto.getRandomValues(u);return u[0]/4294967296}
+function draw(){const t=TT();$('box').children[0].src=I(`box-${t.k}-shut`);$('box').children[1].src=I(`box-${t.k}-open`);
+ press($('tiers'),(kind==='watch'?TW:TS).map((x,i)=>[i,`<img src="${I(`box-${x.k}-shut`)}" alt=""><b>${usd(x.p)}</b>${x.n}`]),ti,k=>{if(busy)return;ti=+k;reset();draw()});$('tiers').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===ti));
+ $('odds').innerHTML=t.r.map((r,i)=>`<div class="od"><span>${usd(r.lo)} to ${usd(r.hi)}<small>${kind==='watch'?(r.l.length+(r.l.length>1?' watches, like ':' watch, ')+C[r.l[0]][B]+' '+C[r.l[0]][N]):SG[i]}</small></span><i><u style="width:${Math.max(3,r.q)}%;background:${RC[i]}"></u></i><b>${r.q}%</b></div>`).join('');
+ const ev=t.r.reduce((s,r)=>s+r.q/100*r.av,0);$('ev').textContent=`Average pull from this ${usd(t.p)} box: about ${usd(ev)}. Example odds until launch. Each watch in a row is equally likely.`}
+function acts(){$('acts').innerHTML=cur&&!busy?`<button class="b" data-a="keep">Keep it</button><button class="b o" data-a="sell">Sell back for ${usd(cur.v*.85)}</button>`:`<button class="b" data-a="open" ${busy?'disabled':''}>Open a practice box</button>`}
+function vault(){const s=mine.reduce((a,c)=>a+c.v,0);$('mt').textContent=mine.length?`${mine.length} kept, ${usd(s)} in example value. Practice pulls aren't real and can't be cashed out.`:"What you keep lands here. Practice pulls aren't real and can't be cashed out.";$('mine').innerHTML=mine.map(m=>`<div class="ms"><img src="${I(m.w!=null?C[m.w][IM]:'card'+m.c)}" alt="">${nm(m)}<br><b style="font-weight:600">${usd(m.v)}</b></div>`).join('')}
+/* burst of glitter out of the box */
+function burst(c,big){if(still)return;const cv=$('fx'),W=cv.clientWidth,H=cv.clientHeight,k=Math.min(devicePixelRatio||1,2),x=cv.getContext('2d');cv.width=W*k;cv.height=H*k;x.scale(k,k);const n=big?150:80,h=c.match(/\w\w/g).map(v=>parseInt(v,16)).join();
+ const p=Array.from({length:n},()=>({x:W/2+(Math.random()-.5)*150,y:H*.66,u:(Math.random()-.5)*9,v:-5-Math.random()*11,r:5+Math.random()**3*(big?46:30),c:Math.random()<.5?h:HUE[Math.random()*8|0],d:Math.random()*300,a:Math.random()}));let t0;
+ (function go(t){t0=t0||t;const e=t-t0;x.clearRect(0,0,W,H);if(e>2600)return;x.globalCompositeOperation='lighter';for(const q of p){if(e<q.d)continue;q.x+=q.u;q.y+=q.v;q.v+=.2;q.u*=.985;const l=1-(e-q.d)/2300;if(l>0)star(x,q.x,q.y,q.r*(.6+.4*Math.sin(e/60+q.a*9)),l,q.c,q.a+e/900)}requestAnimationFrame(go)})(performance.now())}
+function open(){if(busy||cur)return;busy=1;acts();const t=TT();let q=rnd()*100,r=0;while(r<3&&q>=t.r[r].q){q-=t.r[r].q;r++}const e=t.r[r],m=kind==='watch'?(w=>({r,w,v:C[w][PR]}))(e.l[rnd()*e.l.length|0]):{r,c:rnd()*8|0,v:Math.round(e.lo+(e.hi-e.lo)*rnd())};
+ const T=$('table');T.style.setProperty('--rc',RC[r]);$('msg').textContent='';$('prize').innerHTML=m.w!=null?`<img src="${I(C[m.w][IM])}" alt=""><canvas></canvas>`:`<div class="slab"><div class="lb"><span><b>${CN[m.c]}</b>${r===3?'Grail pull':'Practice slab'}</span><strong>${[8,9,10,10][r]}</strong></div><img src="${I('card'+m.c)}" alt=""></div>`;
+ if(m.w!=null)fire($('prize').children[1],$('prize').children[0],C[m.w][IM],14,.09);
+ T.classList.add('shake');setTimeout(()=>{T.classList.add('open');burst(RC[r],r>1)},600);setTimeout(()=>T.classList.add('up'),900);setTimeout(()=>{busy=0;cur=m;$('msg').textContent=`${nm(m)}, worth ${usd(m.v)}`;acts()},1900)}
+function reset(){cur=null;$('table').classList.remove('shake','open','up');$('msg').textContent='Tap the box to open it';acts()}
+$('box').onclick=open;$('acts').onclick=e=>{const a=e.target.dataset.a;if(a==='open')open();if(a==='keep'){mine.unshift(cur);save();vault();reset();toast('Kept in your practice vault')}if(a==='sell'){toast('Sold back for '+usd(cur.v*.85)+' in practice money');reset()}};
+press($('kind'),[['watch','Watches inside'],['slab','Slabs inside']],kind,k=>{if(busy)return draw();kind=k;reset();draw()});draw();reset();vault();
+
+/* ---------- sell ---------- */
+const brands=[...new Set(C.map(w=>w[B]))].filter(b=>b!=='Iced');let own='';
+$('wbrand').innerHTML=brands.map(b=>`<option>${b}</option>`).join('');
+const price=()=>+$('wprice').value.replace(/[^\d.]/g,'')||0,pick=()=>C[$('wmodel').value];
+function models(){$('wmodel').innerHTML=C.map((w,i)=>w[B]===$('wbrand').value?`<option value="${i}">${w[N]}, ${w[REF]}</option>`:'').join('');model()}
+function model(){$('wprice').value=pick()[PR]||'';pv()}
+function pv(){const w=pick();$('pi').src=own||I(w[IM]);$('pn').textContent=w[B]+' '+w[N];$('pp').textContent=price()?usd(price()):'';$('net').textContent=usd(price()*.97)}
+$('wbrand').onchange=models;$('wmodel').onchange=model;$('wprice').oninput=()=>{$('err').textContent='';pv()};
+$('wfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{own=r.result;pv()};r.readAsDataURL(f)};
+press($('sw-set'),['Box and papers','Papers only','Watch only'].map(x=>[x,x]),'Box and papers',()=>{});models();
+$('f').onsubmit=e=>{e.preventDefault();const m=price()<500?'Set a price of $500 or more.':'';$('err').textContent=m;if(!m)toast('Looks good. Selling opens at launch.')};
+
+/* ---------- hero lights ---------- */
+let dim=0,mx=0,my=0,cx=0,cy=0,d=0;const secs=[...document.querySelectorAll('section,footer')];
+function scroll(){const h=$('hero').getBoundingClientRect(),vh=innerHeight,p=Math.min(1,Math.max(0,-h.top/(h.height-vh)));dim=Math.min(1,Math.max(0,(p-.2)/.3));let dk=dim>.4;if(h.bottom<vh*.5){dk=false;for(const s of secs)if(s.getBoundingClientRect().top<vh*.5)dk='dark'in s.dataset}
+ document.body.classList.toggle('dark',dk);$('s1').classList.toggle('off',p>.24);$('s2').classList.toggle('off',p<.4)}
+addEventListener('scroll',scroll,{passive:true});addEventListener('resize',scroll);scroll();
+if(!still)addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
+fire($('hs'),$('hl'),'hero',46,.06,()=>.75+d*1.25);
+(function light(t){d+=(dim-d)*(still?1:.1);cx+=(mx-cx)*.06;cy+=(my-cy)*.06;$('hl').style.opacity=1-d;$('hd').style.opacity=Math.min(1,d*1.2);const s=still?0:1;$('hv').style.transform=`perspective(1400px) rotateY(${cx*13+Math.sin(t/2600)*2.2*s}deg) rotateX(${-cy*9+Math.cos(t/3100)*1.4*s}deg) scale(${1+d*.05})`;requestAnimationFrame(light)})(0);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),ids=['wbrand','wmodel','wprice'];for(const i of ids)$(i).addEventListener('input',()=>h?.snapshot?.(()=>ids.map(k=>$(k).value)));h?.ready?.(d=>{if(Array.isArray(d))ids.forEach((k,j)=>{if(typeof d[j]==='string'){$(k).value=d[j];$(k).dispatchEvent(new Event(k==='wprice'?'input':'change'))}})})</script>
+</body>
+</html>

@@ -3,9 +3,10 @@ import { makeCreature, shared, WATER } from './creature.js';
 import { genesFrom, traits, nameOf, cross, hash, FIRST, BODY, LIVING } from './genes.js';
 import { Sim, W, H } from './sim.js';
 import { sfx, wake, toggle, isOn, depth } from './audio.js';
+import { CA } from './ca.js';
+if (CA && !genesFrom(CA)) throw new Error('That CA is not a Solana address');
 
 // ---- fill these in at launch -------------------------------------------
-const CA = '';
 const X_URL = 'https://x.com/mutanaworld';
 // ------------------------------------------------------------------------
 
@@ -17,7 +18,14 @@ document.documentElement.classList.add('js');
 
 /* ---------- small ui things ---------- */
 const ca = $('#ca');
-if (CA) { ca.innerHTML = '<button>Copy CA</button>'; ca.firstChild.onclick = () => navigator.clipboard.writeText(CA).then(() => { ca.firstChild.textContent = 'Copied'; sfx.chord(); setTimeout(() => (ca.firstChild.textContent = 'Copy CA'), 1500); }); } else ca.textContent = 'CA soon';
+const copyCA = (b, label) => () => navigator.clipboard.writeText(CA).then(() => { b.textContent = 'Copied'; sfx.chord(); setTimeout(() => (b.textContent = label), 1500); }, () => { b.textContent = 'Hold the address to copy'; setTimeout(() => (b.textContent = label), 2500); });
+if (CA) {
+  ca.innerHTML = '<button type="button">Copy CA</button>'; ca.firstChild.onclick = copyCA(ca.firstChild, 'Copy CA');
+  $('#cabox').hidden = false; $('#cabox code').textContent = CA; const b = $('#cabox button'); b.onclick = copyCA(b, 'Copy CA'); $('#cabox a').href = 'https://pump.fun/coin/' + CA;
+  $('#p1').innerHTML = '<dt>Working now</dt><dd>Hatching, breeding, the living world and the family tree. The light follows the coin’s real trading volume, and a 20% drop in five minutes sends a meteor.</dd>'; $('#p2').remove(); $('#p3 dt').textContent = 'Next';
+  $('#onchain').textContent = 'The coin is. Its address is at the top of this page. The world itself still runs in your browser and moves on-chain later.';
+  $$('[data-meteor]').forEach((b) => (b.textContent = 'Test a meteor'));
+} else ca.textContent = 'CA soon';
 $$('.xl').forEach((a) => (X_URL ? (a.href = X_URL) : a.remove()));
 const sb = $('#sound'); sb.setAttribute('aria-pressed', isOn());
 sb.onclick = () => { const o = toggle(); sb.setAttribute('aria-pressed', o); if (o) setTimeout(() => sfx.chord(), 120); };
@@ -100,7 +108,7 @@ class Actor {
 const HERO = FIRST.slice(); [2, 0, 7, 0, 9, 6, 10, 6, 9, 7, 7, 12, 10, 9, 6, 4, 9, 9, 7, 9, 5, 9, 4, 10, 0, 9, 1, 8, 6].forEach((v, i) => (HERO[i] = v));
 const stage = (n) => $(`[data-stage=${n}]`);
 const S = Object.fromEntries(['hero', 'evo', 'pet', 'ma', 'pa', 'kid', 'view'].map((n) => [n, stage(n)]));
-const SAMPLES = [['Jupiter', 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'], ['BONK', 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'], ['USDC', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'], ['Token Program', 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'], ['Wrapped SOL', 'So11111111111111111111111111111111111111112']];
+const SAMPLES = [...(CA ? [['Mutana', CA]] : []), ['Jupiter', 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'], ['BONK', 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'], ['USDC', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'], ['Token Program', 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'], ['Wrapped SOL', 'So11111111111111111111111111111111111111112']];
 let A = {};
 let evoP = 0, lastBirth = 0;
 
@@ -170,6 +178,24 @@ function meteor(btn) { if (fall) return; fall = { t: 0 }; $$('[data-meteor]').fo
 $$('[data-meteor]').forEach((b) => (b.onclick = () => meteor(b)));
 function setLight(v) { sim.light = v / 100; const usd = v < 1 ? 0 : Math.round(40 * 10 ** (v / 100 * 3.1) / 10) * 10; ['#vol', '#vol2'].forEach((q) => { const i = $(q); i.value = v; i.style.setProperty('--f', v + '%'); i.style.setProperty('--g', v / 100); }); ['#volo', '#volo2'].forEach((q) => ($(q).textContent = '$' + usd.toLocaleString('en-US'))); }
 let lastV = 55; ['#vol', '#vol2'].forEach((q) => ($(q).oninput = (e) => { const v = +e.target.value; setLight(v); if (Math.abs(v - lastV) > 3) { lastV = v; sfx.tick(Math.round(v / 6)); } })); setLight(55);
+
+/* ---------- the real chart: volume is light, a sharp drop is a meteor ---------- */
+if (CA) {
+  const sl = ['#vol', '#vol2'].map((q) => $(q)), note = $('#lmsg'); let fails = 0, lastDrop = null, live = false, aim = 55, cur = 55;
+  const show = (usd) => ['#volo', '#volo2'].forEach((q) => ($(q).textContent = '$' + Math.round(usd).toLocaleString('en-US')));
+  const manual = () => { live = false; sl.forEach((i) => { i.disabled = false; }); setLight(+sl[0].value); note.textContent = 'The chart isn’t loading right now, so this is running on pretend trades. Trying again soon.'; };
+  let perMin = 0; const poll = async () => {
+    if (document.hidden) return;
+    try {
+      const j = await (await fetch('https://api.dexscreener.com/latest/dex/tokens/' + CA, { cache: 'no-store' })).json(), ps = (j.pairs || []).filter((p) => p.baseToken && p.baseToken.address === CA); if (!ps.length) throw 0;
+      perMin = ps.reduce((a, p) => a + ((p.volume && p.volume.m5) || 0), 0) / 5; const main = ps.sort((a, b) => ((b.volume && b.volume.m5) || 0) - ((a.volume && a.volume.m5) || 0))[0], drop = (main.priceChange && main.priceChange.m5) || 0;
+      aim = perMin < 1 ? 3 : cl((Math.log10(perMin / 40) / 3.1) * 100, 6, 100); if (!live) { live = true; cur = aim; sl.forEach((i) => { i.disabled = true; }); }
+      if (lastDrop !== null && lastDrop > -20 && drop <= -20) meteor(); lastDrop = drop; fails = 0;
+      note.textContent = 'Live from the coin’s chart, updated every 20 seconds. The dollar amount is the average over the last five minutes.';
+    } catch { if (++fails >= 2 || !live) manual(); }
+  };
+  setInterval(() => { if (live) { cur += (aim - cur) * 0.12; setLight(cur); show(perMin); } }, 200); poll(); setInterval(poll, 20000); document.addEventListener('visibilitychange', poll);
+}
 
 function follow(c, why) {
   const was = view.follow; view.follow = c; const p = $('#insp'); p.hidden = !c;
@@ -344,7 +370,7 @@ function stats() { $$('[data-alive]').forEach((e) => (e.textContent = sim.list.l
 
 if (glOK) {
   R.setClearColor('#0b3a4d', 1);
-  A = { hero: new Actor(HERO, S.hero, { morph: 0, grow: 0, fill: 0.93 }), pet: new Actor(petG, S.pet, { deep: 0.35, fill: 1.02 }), ma: new Actor(genesFrom(SAMPLES[0][1]), S.ma, { yaw: 0.35, deep: 0.35 }), pa: new Actor(genesFrom(SAMPLES[1][1]), S.pa, { yaw: 2.75, deep: 0.35 }), kid: new Actor(FIRST, S.kid, { morph: 0, grow: 0, deep: 0.35 }), view: new Actor(FIRST, S.view, { deep: 0.4 }) };
+  A = { hero: new Actor(HERO, S.hero, { morph: 0, grow: 0, fill: 0.93 }), pet: new Actor(petG, S.pet, { deep: 0.35, fill: 1.02 }), ma: new Actor(genesFrom($('#wa').value), S.ma, { yaw: 0.35, deep: 0.35 }), pa: new Actor(genesFrom($('#wb').value), S.pa, { yaw: 2.75, deep: 0.35 }), kid: new Actor(FIRST, S.kid, { morph: 0, grow: 0, deep: 0.35 }), view: new Actor(FIRST, S.view, { deep: 0.4 }) };
 }
 show(pet, '', true); size(); route(); requestAnimationFrame(frame);
 window.__luca = { sim, view, tick, A, get mode() { return mode; } };

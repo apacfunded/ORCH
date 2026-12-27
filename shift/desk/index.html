@@ -3,11 +3,11 @@
 <title>Shift hiring desk</title><link rel="icon" href="/shift/img/clipboard.webp">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#10151f;--soft:#4d5768;--line:#dfe4ec;--red:#cf2f1a}*{box-sizing:border-box;min-width:0}
+:root{--ink:#10151f;--soft:#4d5768;--line:#dfe4ec;--red:#0b6448}*{box-sizing:border-box;min-width:0}
 body{margin:0;background:#cfe6fb;color:var(--ink);font:400 16px/1.5 "Schibsted Grotesk",system-ui,sans-serif}h1,h2,p{margin:0}h1,h2{font-weight:600;letter-spacing:-.03em;line-height:1.1}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid #1557d6;outline-offset:2px}
 .wrap{width:min(1240px,100% - 24px);margin:0 auto;padding:24px 0 60px}.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}h1{font-size:34px}
-.box{background:#fff;border-radius:22px;padding:26px}.btn{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}.btn:hover{background:#a92311}.btn.alt{background:var(--ink)}
+.box{background:#fff;border-radius:22px;padding:26px}.btn{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}.btn:hover{background:#084d37}.btn.alt{background:var(--ink)}
 .lock{max-width:620px;margin:8vh auto;text-align:center;padding:44px 28px}.lock img{width:150px;margin-bottom:18px}.lock p{color:var(--soft);margin:12px 0 22px}.lock input{position:absolute;opacity:0;width:1px;height:1px}.lock input:focus-visible+label{outline:3px solid #1557d6;outline-offset:2px}
 .f{min-height:44px;border:1px solid #aeb8c7;border-radius:10px;padding:0 12px;background:#fff;font-size:16px;width:100%}textarea.f{padding:10px 12px;min-height:80px}
 .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:16px;align-items:start}.filt{display:flex;gap:10px;margin-bottom:10px}
@@ -15,14 +15,14 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}:f
 dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 14px;margin:20px 0}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .act{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:end}.act label,.sc label{display:grid;gap:4px;font-size:15px;color:var(--soft)}.sc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px 8px;border-top:1px solid var(--line);font-weight:400}th{color:var(--soft);border:0}.num{text-align:right;font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}
-#msg{min-height:24px;color:#a92311;margin-top:12px}[hidden]{display:none!important}@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.sc{grid-template-columns:minmax(0,1fr)}}
+#msg{min-height:24px;color:#084d37;margin-top:12px}[hidden]{display:none!important}@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.sc{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><div class="wrap">
 <div class="box lock" id="lock"><img src="/shift/img/clipboard.webp" alt=""><h1>Hiring desk</h1><p>Open your hiring key file to read applications. The key stays in this browser tab and is never uploaded.</p><input type="file" id="key" accept=".json,application/json"><label class="btn" for="key">Open key file</label><p id="msg" role="alert"></p></div>
 <div id="desk" hidden><div class="top"><h1>Hiring desk</h1><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn alt" id="re">Refresh</button><button class="btn alt" id="csv">Copy as CSV</button></div></div>
 <div class="grid"><div class="box"><div class="filt"><select class="f" id="fr" aria-label="Job"></select><select class="f" id="fst" aria-label="Status"></select></div><p id="n" style="color:var(--soft)" aria-live="polite"></p><div id="people"></div></div><div class="box" id="one"><p>Pick a person to read their application.</p></div></div>
 <div class="box" style="margin-top:16px"><h2>This week’s pay list</h2><p style="color:var(--soft);margin:6px 0 14px">Everyone marked Trial or Hired. Enter approved hours to get the total. This page does not send money.</p><div class="scroll"><table><thead><tr><th>Person</th><th>Job</th><th class="num">Rate</th><th class="num">Approved hours</th><th class="num">Pay</th></tr></thead><tbody id="pay"></tbody></table></div><p style="margin-top:14px;font-weight:600;font-size:22px" id="tot"></p></div>
 <p style="margin-top:14px;font-size:15px">Status, scores, notes and hours are saved in this browser only.</p></div></div>
-<script src="/shift/roles.js?v=1"></script><script>{
+<script src="/shift/roles.js?v=2"></script><script>{
 const API='https://shift-hiring-api.vercel.app/api/inbox',$=s=>document.querySelector(s),R=Object.fromEntries(window.ROLES.map(r=>[r.id,r])),ST=['New','Trial','Hired','Not now'];
 let key,A=[],cur,N={};try{N=JSON.parse(localStorage.getItem('shift-desk'))||{}}catch{}
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e},save=()=>{try{localStorage.setItem('shift-desk',JSON.stringify(N))}catch{}},note=a=>N[a.id]??={s:'New',sc:[0,0,0],n:'',h:0},role=a=>R[a.role]||{t:String(a.role||'Unknown'),pay:0},usd=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});

@@ -3528,6 +3528,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'sellLocks': return sellLocks();
       case 'setSellLocks': { const cur = await sellLocks(); const list = Array.isArray(msg.list) ? [...new Set(msg.list.filter(a => b58.isAddress(a)))] : cur.list; await local.set('sellLocks', { list, auto: msg.auto ?? cur.auto }); return sellLocks(); }
       case 'launchRun': return runLaunch(msg);
+      // Every wallet in every group (names and addresses only), for the Move wallets screen.
+      case 'walletsAll': { const g = await groupsInfo(); return g.all.map(w => ({ address: w.address, name: w.name, group: g.map[w.address] })); }
       case 'cdStart': case 'cdGet': case 'cdStop': case 'cdResume': case 'cdClear': case 'cdCost': case 'cdWallets': case 'cdRuleAdd': case 'cdRuleDel': case 'cdRuleReset': case 'cdSell': case 'cdBuy': case 'cdSwitch': case 'cdForget': return cdCall(msg);
       case 'cdClaim': case 'cdConsolidate': case 'cdSellVia': return keepAlive(cdCall(msg));
       case 'claimAllFees': return keepAlive(claimAllFees(msg));

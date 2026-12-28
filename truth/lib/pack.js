@@ -27,3 +27,24 @@ export function fitTx(tx) {
   if (tx.length > TX_MAX) throw new Error('The wallet buys don\'t fit in the launch block this time, so nothing was sent. Try with fewer block 0 wallets.');
   return tx;
 }
+
+// PumpPortal ignores the slippage you ask for on bundled buys and lets each one spend up to 3x. This writes a real
+// ceiling into every buy: past it the buy fails on-chain instead of filling at a worse price. The instruction is
+// [8-byte tag][u64 tokens][u64 most SOL to spend]…; capOf(wallet) returns lamports, or null to leave a buy alone.
+const BUY_TAG = [0x66, 0x32, 0x3d, 0x12, 0x01, 0xda, 0xeb, 0xea];
+export function capBuys(tx, capOf) {
+  const out = Uint8Array.from(tx), dv = new DataView(out.buffer);
+  let i = 0; const rd = () => { let n = 0, s = 0; for (;;) { const b = tx[i++]; n |= (b & 127) << s; if (!(b & 128)) return n; s += 7; } };
+  const nSig = rd(); i += nSig * 64; if (tx[i] & 128) i++;
+  const signers = tx[i]; i += 3; const nk = rd(), keys = []; for (let k = 0; k < nk; k++, i += 32) keys.push(b58.encode(tx.slice(i, i + 32)));
+  i += 32; const n = rd(), done = [];
+  for (let k = 0; k < n; k++) {
+    i++; const na = rd(), ac = [...tx.slice(i, i + na)]; i += na; const nd = rd();
+    if (nd >= 24 && BUY_TAG.every((b, j) => tx[i + j] === b)) {
+      const who = ac.filter(a => a < signers).map(a => keys[a]).find(a => capOf(a) != null);
+      if (who) { const cap = BigInt(capOf(who)), cur = dv.getBigUint64(i + 16, true); if (cap < cur) dv.setBigUint64(i + 16, cap, true); done.push(who); }
+    }
+    i += nd;
+  }
+  return { tx: out, capped: done };
+}

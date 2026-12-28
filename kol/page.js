@@ -1,4 +1,4 @@
-import { openRoom, validRoomKey, checkBuy, b64 } from './room.js?v=2';
+import { openRoom, validRoomKey, checkBuy, b64 } from './room.js?v=3';
 const $ = (id) => document.getElementById(id);
 const short = (a) => a.slice(0, 4) + '…' + a.slice(-4);
 const sol = (l) => (Number(l) / 1e9).toLocaleString('en-US', { maximumFractionDigits: 4 }) + ' SOL';

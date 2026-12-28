@@ -5,6 +5,7 @@ import * as b58 from './base58.js';
 
 const RELAY = 'https://truth-kol-room.vercel.app/api/room';
 export const PUMP_PROGRAM = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P';
+const PORTAL_PROGRAM = 'FAdo9NCw1ssek6Z6yeWzWjhLVsr8uiCwcWNUnKgzTnHe';
 const SYSTEM = '11111111111111111111111111111111';
 const COMPUTE = 'ComputeBudget111111111111111111111111111111';
 const ATA = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
@@ -101,7 +102,8 @@ export function checkBuy(tx, { wallet, mint, lamports }) {
   if (!t.keys.includes(mint)) throw new Error('This buy is for a different coin');
   let maxSol = null, sent = 0n, buys = 0; const unknown = [];
   for (const i of t.ixs) {
-    if (i.program === PUMP_PROGRAM) {
+    if (i.program === PORTAL_PROGRAM && disc(i.data) === '66323d1201daebea') { buys++; maxSol = u64(i.data, 16); } // PumpPortal's buy(tokens, max_sol)
+    else if (i.program === PUMP_PROGRAM) {
       const d = disc(i.data);
       if (d === '66063d1201daebea') { buys++; maxSol = u64(i.data, 16); }        // buy(amount, max_sol_cost)
       else if (d === '38fc74089edfcd5f') { buys++; maxSol = u64(i.data, 8); }     // buy_exact_sol_in(sol, min_tokens)

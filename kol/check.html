@@ -3,7 +3,7 @@
 <style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#0f0f13;color:#f2f2f5;font:17px/1.5 system-ui,sans-serif;padding:24px}</style></head>
 <body><p id="o" role="status">Checking the connection…</p>
 <script type="module">
-import { newRoomKey, openRoom, askKolToSign } from './room.js?v=2';
+import { newRoomKey, openRoom, askKolToSign } from './room.js?v=3';
 const o = document.getElementById('o'), k = newRoomKey();
 try {
   const room = await openRoom(k, 'kol', m => { if (m.t === 'sign') room.send({ t: 'signed', id: m.id, tx: m.tx }).catch(e => { o.textContent = 'Failed sending back: ' + e.message; }); });

@@ -3,8 +3,8 @@ import * as b58 from './lib/base58.js';
 import * as K from './lib/keys.js?v=2';
 import * as S from './lib/solana.js';
 import { buildBuyTx } from './lib/buy.js';
-import { fitTx } from './lib/pack.js?v=1';
-import { pingKol, askKolToSign, tellKol, verifySigned, withBlockhash } from '../kol/room.js?v=2';
+import { fitTx, capBuys } from './lib/pack.js?v=2';
+import { pingKol, askKolToSign, tellKol, verifySigned, withBlockhash } from '../kol/room.js?v=3';
 
 const DEFAULT_SETTINGS = {
   rpc: 'https://solana-rpc.publicnode.com',   // web: Solana's own public RPC refuses websites
@@ -1286,6 +1286,18 @@ const BLOCK0_MAX = 16, BLOCK0_MAX_KOL = 12;
 const BLOCK0_ROOM = (l) => l + l * 3n / 100n + RESERVE_LAMPORTS; // buy + pump.fun's block 0 fee and PumpPortal's fee + fees/token account
 const KOL_SIGN_MS = 42000;                // how long the KOL has to sign; a Solana transaction expires after about a minute
 const SHARE_ATA_RENT = 2_200_000n;        // token account rent the dev pays per wallet it sends the bag to
+const BLOCK0_CAP_PCT = 20n;               // most a block 0 buy may pay over its amount. Nothing can get in between, so this only covers fees and rounding
+const TIP_API = 'https://truth-kol-room.vercel.app/api/tip';
+const TIP_MIN = 3_000_000n, TIP_MAX = 10_000_000n, TIP_FALLBACK = 5_000_000n;
+// Live tip: 1.5x what 99% of landed Jito tips are paying right now, kept between 0.003 and 0.01 SOL.
+async function autoTip() {
+  try {
+    const r = await fetch(TIP_API, { cache: 'no-store', signal: AbortSignal.timeout(5000) }), j = await r.json();
+    if (!r.ok || !(j.p99 > 0)) throw new Error('no tip data');
+    const t = BigInt(Math.ceil(j.p99 * 1.5 * 1e9 / 1e5) * 1e5);
+    return t < TIP_MIN ? TIP_MIN : t > TIP_MAX ? TIP_MAX : t;
+  } catch { return TIP_FALLBACK; }
+}
 const DEV_CREATE_RESERVE = 30_000_000n;   // ~0.03 SOL for creating the coin's accounts + fees
 
 // On the website, pump.fun refuses uploads (and Jito refuses bundles) sent straight from the page, so both go
@@ -1381,6 +1393,54 @@ async function launchShare(s, job, dev, mint, rows, gasLamports, save) {
   await S.confirmMany(s.rpc, entries, { timeoutMs: 60000, onDone: (e, err) => { for (const r of e.batch) { if (err) { r.state = 'failed'; r.error = err.message; } else r.state = 'bought'; } save(); } });
 }
 
+// Follow-up buys: watches for the launch at 'processed' (the first moment an RPC can see it, about a second before
+// 'confirmed') and sends the pre-signed groups right then, and again until they land. If bots already pushed the price
+// past the ceiling the buys are skipped instead of chasing. Wallets left 'waiting' use the normal buy path.
+const JITO_TIP_ACCOUNT = 'ADuUkR4vqLUMWXxW9gh6D6L8pMSawimctcNZ5pGwDcEt';
+async function launchChase(s, job, save, createSig, groups, watching, quiet) {
+  const statuses = async (sigs) => { try { return (await S.rpc(s.rpc, 'getSignatureStatuses', [sigs])).value; } catch { return sigs.map(() => null); } };
+  for (;;) {
+    const [x] = await statuses([createSig]);
+    if (x?.err) return;
+    if (x) break;
+    if (!watching()) return;
+    await sleep(150);
+  }
+  job.seen = Date.now();
+  const all = groups.flatMap(g => g.sent);
+  for (const e of all) for (const r of e.rows) { r.state = 'buying'; r.signature = e.signature; r.route = 'right behind · Jito'; }
+  save();
+  const open = new Set(all); let lastSend = 0, rpcSent = false;
+  while (open.size && Date.now() - job.seen < 9000) {
+    if (Date.now() - lastSend > 1100 && Date.now() - job.seen < 5000) { lastSend = Date.now(); for (const g of groups) if (g.sent.every(e => open.has(e))) quiet(g.bundle); }
+    // Bundles not in after 2.5s: also send the same transactions the ordinary way. Same signature, so no double buys.
+    if (!rpcSent && Date.now() - job.seen > 2500) { rpcSent = true; for (const e of open) S.sendRawTx(s.rpc, e.tx, { skipPreflight: false, maxRetries: 2 }).catch(() => {}); }
+    await sleep(200);
+    const list = [...open], st = await statuses(list.map(e => e.signature));
+    list.forEach((e, i) => {
+      const x = st[i]; if (!x || (!x.err && x.confirmationStatus === 'processed')) return;
+      open.delete(e);
+      for (const r of e.rows) { r.state = x.err ? 'failed' : 'bought'; if (x.err) r.error = /6002/.test(JSON.stringify(x.err)) ? PRICE_RAN : 'Transaction failed on-chain: ' + JSON.stringify(x.err); }
+      save();
+    });
+  }
+  // Whatever is left: skipped if the price ran, otherwise handed to the normal path once these can no longer land.
+  for (const e of open) {
+    let str = ''; for (const c of e.tx) str += String.fromCharCode(c);
+    const sim = await S.rpc(s.rpc, 'simulateTransaction', [btoa(str), { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: false, commitment: 'processed' }]).catch(() => null);
+    const why = JSON.stringify(sim?.value?.err || '');
+    e.next = /6002/.test(why) ? 'skip' : 'wait';
+  }
+  const wait = [...open].filter(e => e.next === 'wait');
+  for (const e of open) if (e.next === 'skip') for (const r of e.rows) { r.state = 'skipped'; r.error = PRICE_RAN; r.signature = null; }
+  if (wait.length) {
+    // The ordinary send may still land until its blockhash runs out, so wait that out before buying again.
+    await S.confirmMany(s.rpc, wait.map(e => ({ signature: e.signature, signed: e.tx, e })), { timeoutMs: 60000, onDone: (x, err) => { for (const r of x.e.rows) { if (!err) r.state = 'bought'; else if (/6002/.test(err.message)) { r.state = 'skipped'; r.error = PRICE_RAN; } else { r.state = 'failed'; r.error = err.message; } } save(); } });
+  }
+  await save();
+}
+const PRICE_RAN = 'Skipped: the price ran past your slippage before this buy got in, so nothing was spent. Buy it from the dashboard if you still want it.';
+
 async function runLaunch(msg) {
   await tradeFree();
   const name = String(msg.name || '').trim(), symbol = String(msg.symbol || '').trim().replace(/^\$/, '');
@@ -1391,7 +1451,7 @@ async function runLaunch(msg) {
   const dev = msg.dev;
   if (!b58.isAddress(dev)) throw new Error('Pick the wallet that launches the coin');
   const devLamports = solToLamports(msg.devBuySol, 'Dev buy');
-  const tipLamports = solToLamports(msg.tipSol, 'Jito tip');
+  const tipLamports = String(msg.tipSol ?? '').trim() ? solToLamports(msg.tipSol, 'Jito tip') : await autoTip();
   if (tipLamports < 1_000_000n) throw new Error('Jito tip must be at least 0.001 SOL');
   const snipers = (msg.snipers || []).filter(x => x.address !== dev).map(x => ({ address: x.address, lamports: solToLamports(x.sol, 'Snipe amount'), block0: !!x.block0 }));
   if (new Set(snipers.map(x => x.address)).size !== snipers.length) throw new Error('A wallet is listed twice');
@@ -1425,7 +1485,7 @@ async function runLaunch(msg) {
 
   const s = await settings();
   const bal = await balances(s.rpc, [dev, ...snipers.map(x => x.address), ...(kol ? [kol.address] : [])]);
-  const devNeed = devLamports + tipLamports + DEV_CREATE_RESERVE + BigInt(shares.length) * SHARE_ATA_RENT + BigInt(shares.filter(x => !x.ext).length) * gasLamports;
+  const devNeed = devLamports + tipLamports * BigInt(1 + Math.ceil(after.length / 16)) + DEV_CREATE_RESERVE + BigInt(shares.length) * SHARE_ATA_RENT + BigInt(shares.filter(x => !x.ext).length) * gasLamports;
   if (BigInt(bal[dev]) < devNeed) throw new Error(`The dev wallet needs about ${S.fromRaw(devNeed, 9)} SOL (has ${S.fromRaw(BigInt(bal[dev]), 9)})`);
   for (const x of block0) if (BigInt(bal[x.address]) < BLOCK0_ROOM(x.lamports)) throw new Error(`${x.address.slice(0, 4)}… needs ${S.fromRaw(BLOCK0_ROOM(x.lamports), 9)} SOL for its block 0 buy (has ${S.fromRaw(BigInt(bal[x.address]), 9)}). Block 0 is all-or-nothing, so fix it or untick it.`);
 
@@ -1457,7 +1517,7 @@ async function runLaunch(msg) {
   for (const x of block0) job.rows.push({ address: x.address, role: 'block0', lamports: x.lamports.toString(), state: 'waiting' });
   for (const x of after) {
     const row = { address: x.address, role: 'after', lamports: x.lamports.toString(), state: 'waiting' };
-    if (BigInt(bal[x.address]) < x.lamports + RESERVE_LAMPORTS) { row.state = 'skipped'; row.error = `Not enough SOL (has ${S.fromRaw(BigInt(bal[x.address]), 9)})`; }
+    if (BigInt(bal[x.address]) < BLOCK0_ROOM(x.lamports)) { row.state = 'skipped'; row.error = `Not enough SOL (has ${S.fromRaw(BigInt(bal[x.address]), 9)})`; }
     job.rows.push(row);
   }
   for (const x of shares) job.rows.push({ address: x.address, role: 'share', bps: x.bps, lamports: '0', state: 'queued', ...(x.ext ? { ext: true } : {}) });
@@ -1489,48 +1549,84 @@ async function runLaunch(msg) {
         if (who.length !== args.length || new Set(who).size !== who.length || args.some(a => !who.includes(a.publicKey)) || !S.splitTx(txs[0]).signerKeys.includes(mint) || S.splitTx(txs[0]).signerKeys[0] !== dev) throw new Error('PumpPortal returned transactions for the wrong wallets');
         return txs;
       };
+      // Hard price ceiling on every buy (see lib/pack.js), and a brand-new blockhash so nothing expires early.
+      const capped = (tx, rows, pct) => { const m = new Map(rows.map(x => [x.address, BigInt(x.lamports) * (100n + pct) / 100n])); return capBuys(tx, a => m.get(a) ?? null).tx; };
+      const fresh = async () => (await S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }])).value.blockhash;
+      const signAll = async (tx) => { let out = tx; const { signerKeys, message } = S.splitTx(tx); for (const a of signerKeys) out = S.applySignature(out, a, await K.sign(a === mint ? mintSeed : await seedFor(a), message)); return out; };
       const kolRow = bundleRows.find(x => x.kol && x.ext), mine = bundleRows.slice(1).filter(x => x !== kolRow);
       let txs, kolSigned = null, kolStart = 0;
+      // Wallets that don't fit in block 0: build their buys now, priced to land right behind the launch bundle, so
+      // they are signed and waiting before the coin exists. Groups of 16 = 4 transactions + a tip from the dev wallet.
+      const afterRows = job.rows.filter(x => x.role === 'after' && x.state === 'waiting'), slip = BigInt(Math.max(1, Math.round(base)));
+      const buildAfter = async () => {
+        let before = bundleRows.reduce((t, x) => t + BigInt(x.lamports), 0n); const groups = [];
+        for (const part of chunk(afterRows, 16)) {
+          const list = (await portal([create(before), ...part.map(x => ({ publicKey: x.address, action: 'buy', mint, denominatedInSol: 'true', amount: Number(BigInt(x.lamports)) / 1e9, slippage: base, priorityFee: 0.00001, pool: 'pump' }))])).slice(1);
+          if (list.length > 4) throw new Error('Too many transactions in one group');
+          for (const x of part) before += BigInt(x.lamports);
+          groups.push({ rows: part, txs: list.map(t => capped(t, part, slip)) });
+        }
+        return groups;
+      };
+      let afterGroups = [];
+      const afterBuild = afterRows.length ? buildAfter().catch(() => []) : Promise.resolve([]); // if this fails, they buy the normal way after launch
       if (kolRow) {
         // The KOL's buy comes from its own request so it isn't packed with other wallets. The rest are quoted as if
         // the dev had also bought the KOL's amount, because they land behind him.
         const [first, kolTx] = await portal([create(devLamports), buyArg(kolRow)]);
         const rest = mine.length ? (await portal([create(devLamports + BigInt(kolRow.lamports)), ...mine.map(buyArg)])).slice(1) : [];
         // Start the clock as late as possible: put a brand-new blockhash in, then ask the KOL to sign.
-        const fresh = async () => (await S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }])).value.blockhash;
         const hash = await fresh(); kolStart = Date.now();
         job.stage = 'kol'; await save();
-        kolSigned = await askKolToSign(kol.room, { name, symbol, mint, lamports: kolRow.lamports }, withBlockhash(kolTx, hash), KOL_SIGN_MS);
+        kolSigned = await askKolToSign(kol.room, { name, symbol, mint, lamports: kolRow.lamports }, withBlockhash(capped(kolTx, [kolRow], BLOCK0_CAP_PCT), hash), KOL_SIGN_MS);
         await verifySigned(kolSigned, { wallet: kolRow.address, mint, blockhash: hash });
         const myHash = await fresh();
-        txs = [withBlockhash(first, myHash), kolSigned, ...rest.map(t => withBlockhash(t, myHash))];
+        txs = [withBlockhash(first, myHash), kolSigned, ...rest.map(t => withBlockhash(capped(t, mine, BLOCK0_CAP_PCT), myHash))];
         job.stage = 'building'; await save();
-      } else txs = await portal([create(devLamports), ...mine.map(buyArg)]);
+      } else {
+        const list = await portal([create(devLamports), ...mine.map(buyArg)]), hash = await fresh();
+        txs = list.map((t, n) => withBlockhash(n ? capped(t, mine, BLOCK0_CAP_PCT) : t, hash));
+      }
       if (txs.length > 5) throw new Error('Too many transactions for one launch block. Try with fewer block 0 wallets.');
 
       const signedTxs = [], sent = [];
       for (const tx of txs) {
-        let out = tx; const { signerKeys, message } = S.splitTx(tx);
-        if (tx !== kolSigned) for (const a of signerKeys) out = S.applySignature(out, a, await K.sign(a === mint ? mintSeed : await seedFor(a), message));
+        const { signerKeys } = S.splitTx(tx), out = tx === kolSigned ? tx : await signAll(tx);
         const rows = bundleRows.filter(r => signerKeys.includes(r.address)), signature = firstSig(out);
         for (const r of rows) { r.signature = signature; r.route = r.role === 'dev' ? 'create · Jito' : 'block 0 · Jito'; }
         sent.push({ signature, rows }); signedTxs.push(out);
       }
 
+      afterGroups = await afterBuild;
+      if (afterGroups.length) {
+        const hash = await fresh();
+        for (const g of afterGroups) {
+          g.signed = await Promise.all(g.txs.map(t => signAll(withBlockhash(t, hash))));
+          const { message } = S.compileMessage(dev, [S.ix.solTransfer(dev, JITO_TIP_ACCOUNT, tipLamports)], hash);
+          g.bundle = [...g.signed, S.serializeTx(message, [await K.sign(await seedFor(dev), message)])];
+          g.sent = g.signed.map(t => { const signerKeys = S.splitTx(t).signerKeys, rows = g.rows.filter(x => signerKeys.includes(x.address)); return { signature: firstSig(t), rows, tx: t }; });
+        }
+      }
       if (kolStart && Date.now() - kolStart > 50000) throw new Error('Your KOL\'s signature took too long, so nothing was sent. Try again.');
       job.stage = 'sending'; for (const r of bundleRows) r.state = 'buying'; await save();
       job.bundleId = await sendJitoBundle(signedTxs);
       await save();
 
       // Never re-send these through a normal RPC: the create could then land without the snipes.
-      let landed = false;
+      let landed = false, watching = true;
+      const quiet = (txs) => sendJitoBundle(txs).catch(() => {});
+      // Offer the same signed bundle again until it shows up: more leaders see it, and it can only land once.
+      (async () => { for (let n = 0; n < 12 && watching && !landed; n++) { await sleep(1300); if (watching && !landed && !job.seen) quiet(signedTxs); } })();
+      const chase = afterGroups.length ? launchChase(s, job, save, sent[0].signature, afterGroups, () => watching, quiet) : null;
       await S.confirmMany(s.rpc, sent, {
         timeoutMs: 45000,
         onDone: (e, err) => { for (const row of e.rows) { if (err) { row.state = 'failed'; row.error = /Not confirmed/.test(err.message) ? 'Bundle didn\'t land, so nothing was spent. Try again with a higher Jito tip.' : err.message; } else { row.state = 'bought'; if (row.role === 'dev') landed = true; } } save(); },
       });
+      watching = false;
       if (!landed) throw Object.assign(new Error('The launch bundle didn\'t land, so nothing was spent and no coin was made. Try again with a higher Jito tip.'), { quiet: true });
 
       job.stage = 'after'; await save();
+      if (chase) await chase;
       if (job.rows.some(r => r.role === 'after' && r.state === 'waiting')) {
         // Brand-new coin: Jupiter can't see it yet, so go straight through PumpPortal.
         const s2 = { ...s, buyRoute: 'pumpportal' };

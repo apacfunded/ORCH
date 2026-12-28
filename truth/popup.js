@@ -2,7 +2,7 @@ import { toRaw, fromRaw, ATA_RENT_LAMPORTS, rpc as rpcCall, isOnCurve, TOKEN_PRO
 import { isAddress, encode as b58enc, decode as b58dec } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
 import { mintKeypairFromSecret } from './lib/keys.js?v=2';
-import { newRoomKey, validRoomKey, pingKol } from '../kol/room.js?v=2';
+import { newRoomKey, validRoomKey, pingKol } from '../kol/room.js?v=3';
 import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=7';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
@@ -1761,8 +1761,10 @@ function wireTp() {
 // ---------------- Launch plan ----------------
 // The dev wallet buys in block 0, inside the create, plus (optional) one KOL wallet right behind it. After the coin exists, Truth can (a) send shares of
 // the dev's bag to other wallets and (b) have other wallets buy right after. The plan is saved in this browser.
-const LAUNCH_KEEP = ['dev', 'name', 'symbol', 'desc', 'twitter', 'telegram', 'website', 'devBuy', 'tip', 'tp', 'gas', 'rows', 'order', 'qN', 'qPct', 'qSpread', 'toAddr', 'toPct', 'kolAddr', 'kolSol', 'kolRoom', 'bN', 'bSol'];
-const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '0.003', tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', toAddr: '', toPct: '50', bN: '', bSol: '', kolAddr: '', kolSol: '', kolRoom: '', kolMsg: '', kolOk: false, mintKey: '', mintAddr: '', mintErr: '', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
+const LAUNCH_KEEP = ['dev', 'name', 'symbol', 'desc', 'twitter', 'telegram', 'website', 'devBuy', 'tip', 'tp', 'gas', 'rows', 'order', 'qN', 'qPct', 'qSpread', 'toAddr', 'toPct', 'kolAddr', 'kolSol', 'kolRoom', 'bN', 'bSol', 'tipV'];
+const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '', tipV: 0, tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', toAddr: '', toPct: '50', bN: '', bSol: '', kolAddr: '', kolSol: '', kolRoom: '', kolMsg: '', kolOk: false, mintKey: '', mintAddr: '', mintErr: '', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
+// The old fixed default becomes the live tip; anything typed by hand stays.
+if (!launch.tipV) { if (String(launch.tip) === '0.003') launch.tip = ''; launch.tipV = 1; }
 const saveLaunch = () => store.set('launchPlan', Object.fromEntries(LAUNCH_KEEP.map(k => [k, launch[k]])));
 const solOk = (x) => /^\d*\.?\d+$/.test(String(x || '').trim()) && Number(x) > 0;
 // Share of supply a first buy of `sol` gets on a fresh pump.fun curve (30 SOL / 1.073B virtual reserves, ~1% fee).
@@ -1790,7 +1792,7 @@ function launchPlan() {
   const bagPct = supplyPctFor(devBuy);
   const rows = launchPicked().map(a => {
     const r = launch.rows[a]; let err = '';
-    if (r.mode === 'buy' || r.mode === 'block0') { if (!solOk(r.amt)) err = 'Enter SOL'; else if (have(a) != null && toRaw(r.amt, 9) * (r.mode === 'block0' ? 103n : 100n) / 100n + 12_000_000n > have(a)) err = 'Not enough SOL'; }
+    if (r.mode === 'buy' || r.mode === 'block0') { if (!solOk(r.amt)) err = 'Enter SOL'; else if (have(a) != null && toRaw(r.amt, 9) * (r.mode ? 103n : 100n) / 100n + 12_000_000n > have(a)) err = 'Not enough SOL'; }
     else if (!(Number(r.amt) > 0 && Number(r.amt) <= 100)) err = 'Enter % of bag';
     return { address: a, mode: r.mode, amt: r.amt, err, supply: r.mode === 'share' && !err ? bagPct * Number(r.amt) / 100 : null };
   });
@@ -1825,13 +1827,14 @@ function launchPlan() {
   const buys = [...over0, ...rows.filter(r => r.mode === 'buy' && !r.err)];
   const sharePct = shares.reduce((t, r) => t + Number(r.amt), 0);
   const gas = solOk(launch.gas) ? Number(launch.gas) : 0;
-  const devNeed = devBuy + (solOk(launch.tip) ? Number(launch.tip) : 0) + 0.03 + shares.length * 0.0022 + shares.filter(r => !r.ext).length * gas;
+  const tipAuto = !String(launch.tip || '').trim(), tipSol = tipAuto ? 0.01 : solOk(launch.tip) ? Number(launch.tip) : 0; // auto never goes over 0.01
+  const devNeed = devBuy + tipSol * (1 + Math.ceil(buys.length / 16)) + 0.03 + shares.length * 0.0022 + shares.filter(r => !r.ext).length * gas;
   const devHas = have(launch.dev) != null ? Number(have(launch.dev)) / 1e9 : null;
   const formErr = !launch.image ? 'Add an image' : !launch.name.trim() ? 'Add a name' : !launch.symbol.trim() ? 'Add a ticker'
     : launch.mintKey.trim() && launch.mintErr ? launch.mintErr
     : launch.mintKey.trim() && !launch.mintAddr ? 'Checking the custom CA…'
     : !launch.dev ? 'Pick a dev wallet' : !/^\d*\.?\d*$/.test(launch.devBuy || '0') ? 'Dev buy must be a number'
-    : !(Number(launch.tip) >= 0.001) ? 'Jito tip must be at least 0.001 SOL'
+    : !tipAuto && !(Number(launch.tip) >= 0.001) ? 'Jito tip must be at least 0.001 SOL'
     : String(launch.tp || '').trim() && !(Number(launch.tp) > 0) ? 'Take profit must be a percent above 0'
     : toErr ? toErr
     : kolErr ? kolErr
@@ -1858,7 +1861,7 @@ function viewBundleLaunch(v) {
       <div class="coinline" style="margin-top:4px"><img src="${esc(launch.image)}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover"><b>${esc(launch.name)}</b><span class="muted">$${esc(sym)}</span></div>
       <div class="lp-steps">
         ${step(1, `Create $${esc(sym)} + dev buy`, `${esc(nameOf(launch.dev))} buys ${p.devBuy} SOL ≈ ${pc(p.bagPct)} of supply, in block 0.${p.kol ? ` ${esc(p.kol.ext ? short(p.kol.address) : nameOf(p.kol.address))} (KOL) buys ${esc(p.kol.sol)} SOL right behind it in the same block${p.kol.ext ? ', once he signs on his page' : ''}. Both land or neither does.` : p.block0.length ? '' : ' Only the dev.'}${p.block0.length ? ` ${plural(p.block0.length, 'more wallet')} ${p.block0.length === 1 ? 'buys' : 'buy'} ${p.block0Total.toFixed(3)} SOL in the same block. All of it lands together or none of it does.` : ''}${launch.mintAddr ? ` Coin address: <span class="mono">${esc(launch.mintAddr)}</span>` : ''}`)}
-        ${p.buys.length ? step(2, p.buys.length === 1 ? '1 wallet buys right after' : `${p.buys.length} wallets buy right after`, `${p.buyTotal.toFixed(3)} SOL total, sent the moment the create lands.`) : ''}
+        ${p.buys.length ? step(2, p.buys.length === 1 ? '1 wallet buys right after' : `${p.buys.length} wallets buy right after`, `${p.buyTotal.toFixed(3)} SOL total, signed ahead and sent the moment the coin exists. If bots push the price more than ${esc(st.settings.slippagePct)}% past yours, they skip instead of overpaying.`) : ''}
         ${p.shares.length ? step(p.buys.length ? 3 : 2, `Send ${p.sharePct.toFixed(1)}% of the dev bag to ${plural(p.shares.length, 'wallet')}`, `≈ ${pc(p.bagPct * p.sharePct / 100)} of supply moves out. Dev keeps ≈ ${pc(p.bagPct * (100 - p.sharePct) / 100)}. ${p.shares.some(r => !r.ext) ? `Each of your wallets is topped up to ${p.gas} SOL for fees.` : ''}${p.shares.some(r => r.ext) ? ` ${plural(p.shares.filter(r => r.ext).length, 'pasted address', 'pasted addresses')} get tokens only.` : ''}`) : ''}
         ${step(1 + (p.buys.length ? 1 : 0) + (p.shares.length ? 1 : 0) + 1, 'Coin dashboard opens', `Live chart, profit and sell buttons for every wallet.${String(launch.tp || '').trim() ? ` Take profit sells everything at +${esc(launch.tp)}%.` : ''}`)}
       </div>
@@ -1871,7 +1874,7 @@ function viewBundleLaunch(v) {
       <div class="summary">
         <div class="kv"><span class="k">Dev wallet needs</span><span class="v num">${p.devNeed.toFixed(3)} SOL${p.devHas != null ? ` · has ${p.devHas.toFixed(3)}` : ''}</span></div>
         <div class="kv"><span class="k">Total buys</span><span class="v num">${(p.devBuy + p.block0Total + p.buyTotal).toFixed(3)} SOL</span></div>
-        <div class="kv"><span class="k">Jito tip</span><span class="v num">${esc(launch.tip)} SOL</span></div>
+        <div class="kv"><span class="k">Jito tip</span><span class="v num">${String(launch.tip || '').trim() ? esc(launch.tip) + ' SOL' : 'Auto · 0.003 to 0.01 SOL'}${p.buys.length ? ` × ${1 + Math.ceil(p.buys.length / 16)} bundles` : ''}</span></div>
       </div>
       ${p.kol?.ext ? '<p class="hint">Your KOL needs his page open with his wallet connected before you press Launch. Once you do, he has about 40 seconds to sign.</p>' : ''}
       <p class="hint">Supply figures are estimates for a fresh pump.fun curve. If the create doesn't land, nothing is spent.</p>
@@ -1919,9 +1922,9 @@ function viewBundleLaunch(v) {
       <select id="lDev">${st.wallets.map(w => `<option value="${w.address}" ${w.address === launch.dev ? 'selected' : ''}>${esc(w.name)}${p.ready ? ' · ' + fmtNum(fromRaw(BigInt(trade.bal[w.address] || 0), 9), 3) + ' SOL' : ''}</option>`).join('')}</select></label>
     <div class="grid2">
       <label class="field"><span class="lbl">Dev buy</span><div class="with"><input id="lDevBuy" inputmode="decimal" value="${esc(launch.devBuy)}" placeholder="e.g. 1" autocomplete="off"><span class="unit">SOL</span></div></label>
-      <label class="field"><span class="lbl">Jito tip</span><div class="with"><input id="lTip" inputmode="decimal" value="${esc(launch.tip)}" placeholder="0.003" autocomplete="off"><span class="unit">SOL</span></div></label>
+      <label class="field"><span class="lbl">Jito tip</span><div class="with"><input id="lTip" inputmode="decimal" value="${esc(launch.tip)}" placeholder="Auto" autocomplete="off"><span class="unit">SOL</span></div></label>
     </div>
-    <p class="hint" id="lBag">Dev bag ≈ ${pc(p.bagPct)} of supply.</p>
+    <p class="hint" id="lBag">Dev bag ≈ ${pc(p.bagPct)} of supply. Leave the tip empty to use what Jito tips are going for right now.</p>
     <h3 class="sec" style="margin-top:20px">KOL in block 0 (optional)</h3>
     <div class="grid2">
       <label class="field"><span class="lbl">KOL wallet address</span><input id="lKol" class="mono" value="${esc(launch.kolAddr)}" placeholder="Leave empty for none" spellcheck="false" autocomplete="off"></label>

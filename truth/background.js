@@ -3,6 +3,7 @@ import * as b58 from './lib/base58.js';
 import * as K from './lib/keys.js?v=2';
 import * as S from './lib/solana.js';
 import { buildBuyTx } from './lib/buy.js';
+import { pingKol, askKolToSign, tellKol, verifySigned, withBlockhash } from '../kol/room.js?v=1';
 
 const DEFAULT_SETTINGS = {
   rpc: 'https://solana-rpc.publicnode.com',   // web: Solana's own public RPC refuses websites
@@ -1278,7 +1279,8 @@ async function launchSplit({ dev, ticker, count, totalSol, spreadPct, password }
 // or not at all, so no outside sniper can get in between. A bundle holds at most 5 transactions:
 // the dev's create (+ dev buy) and up to 4 sniper wallets. Any more wallets buy right after it lands.
 const JITO_ENGINES = ['mainnet', 'ny.mainnet', 'amsterdam.mainnet', 'frankfurt.mainnet', 'tokyo.mainnet', 'slc.mainnet'].map(h => `https://${h}.block-engine.jito.wtf/api/v1/bundles`);
-const BLOCK0_MAX = 0;                     // no other wallets in block 0: only the dev buys with the create
+const BLOCK0_MAX = 0;                     // your own extra wallets don't buy in block 0; only the dev and (optional) one KOL wallet do
+const KOL_SIGN_MS = 42000;                // how long the KOL has to sign; a Solana transaction expires after about a minute
 const SHARE_ATA_RENT = 2_200_000n;        // token account rent the dev pays per wallet it sends the bag to
 const DEV_CREATE_RESERVE = 30_000_000n;   // ~0.03 SOL for creating the coin's accounts + fees
 
@@ -1399,6 +1401,17 @@ async function runLaunch(msg) {
   if (shares.some(x => snipers.some(y => y.address === x.address))) throw new Error('A wallet can either get a share of the dev bag or buy, not both');
   if (shares.reduce((t, x) => t + x.bps, 0) > 10000) throw new Error('The shares add up to more than 100% of the dev bag');
   if (shares.length && devLamports < 1_000_000n) throw new Error('Set a dev buy: the shares are sent out of the dev wallet\'s bag');
+  // Optional: one KOL wallet buys with its own SOL in the launch block, right behind the dev. If it isn't one of
+  // the wallets in Truth, its owner signs the buy in their own wallet through the private link (kol/room.js).
+  let kol = null;
+  if (msg.kol?.address) {
+    const address = String(msg.kol.address).trim();
+    if (!b58.isAddress(address)) throw new Error('The KOL wallet isn\'t a valid address');
+    if (address === dev) throw new Error('The KOL wallet is the dev wallet');
+    if (snipers.some(x => x.address === address) || shares.some(x => x.address === address)) throw new Error('The KOL wallet is also picked in the wallet list. Use it in one place.');
+    kol = { address, lamports: solToLamports(msg.kol.sol, 'KOL buy'), ext: !((await session.get('keys')) || []).some(k => k.address === address), room: msg.kol.room };
+    if (kol.lamports < 1_000_000n) throw new Error('The KOL buy must be at least 0.001 SOL');
+  }
   const gasLamports = solToLamports(msg.gasSol ?? '0.005', 'SOL for fees');
   if (gasLamports > 100_000_000n) throw new Error('SOL for fees per wallet is capped at 0.1');
   const tpPct = String(msg.takeProfitPct ?? '').trim() === '' ? 0 : Number(msg.takeProfitPct);
@@ -1406,10 +1419,16 @@ async function runLaunch(msg) {
   if (tpPct > 0) { const cur = await tpGet(); if (tpLive(cur)) throw new Error(`Take profit is still watching $${cur.symbol}. Stop it first.`); }
 
   const s = await settings();
-  const bal = await balances(s.rpc, [dev, ...snipers.map(x => x.address)]);
+  const bal = await balances(s.rpc, [dev, ...snipers.map(x => x.address), ...(kol ? [kol.address] : [])]);
   const devNeed = devLamports + tipLamports + DEV_CREATE_RESERVE + BigInt(shares.length) * SHARE_ATA_RENT + BigInt(shares.filter(x => !x.ext).length) * gasLamports;
   if (BigInt(bal[dev]) < devNeed) throw new Error(`The dev wallet needs about ${S.fromRaw(devNeed, 9)} SOL (has ${S.fromRaw(BigInt(bal[dev]), 9)})`);
   for (const x of block0) if (BigInt(bal[x.address]) < x.lamports + RESERVE_LAMPORTS) throw new Error(`${x.address.slice(0, 4)}… needs ${S.fromRaw(x.lamports + RESERVE_LAMPORTS, 9)} SOL for its snipe (has ${S.fromRaw(BigInt(bal[x.address]), 9)}). Block 0 is all-or-nothing, so fix it or untick it.`);
+
+  if (kol) {
+    const need = kol.lamports * 11n / 10n + RESERVE_LAMPORTS;
+    if (BigInt(bal[kol.address]) < need) throw new Error(`The KOL wallet needs about ${S.fromRaw(need, 9)} SOL (has ${S.fromRaw(BigInt(bal[kol.address]), 9)})`);
+    if (kol.ext) await pingKol(kol.room, kol.address);
+  }
 
   // The coin's address: a pasted one (e.g. a vanity CA made on Etch) or a fresh random one.
   let mintSeed, mint;
@@ -1430,6 +1449,7 @@ async function runLaunch(msg) {
   const job = { side: 'launch', mint, name, symbol, run: RUN_ID, startedAt: Date.now(), done: false, stage: 'uploading', rows: [] };
   job.rows.push({ address: dev, role: 'dev', lamports: devLamports.toString(), state: 'waiting' });
   for (const x of block0) job.rows.push({ address: x.address, role: 'block0', lamports: x.lamports.toString(), state: 'waiting' });
+  if (kol) job.rows.push({ address: kol.address, role: 'block0', kol: true, ...(kol.ext ? { ext: true } : {}), lamports: kol.lamports.toString(), state: 'waiting' });
   for (const x of after) {
     const row = { address: x.address, role: 'after', lamports: x.lamports.toString(), state: 'waiting' };
     if (BigInt(bal[x.address]) < x.lamports + RESERVE_LAMPORTS) { row.state = 'skipped'; row.error = `Not enough SOL (has ${S.fromRaw(BigInt(bal[x.address]), 9)})`; }
@@ -1459,9 +1479,25 @@ async function runLaunch(msg) {
       const list = await res.json();
       if (!Array.isArray(list) || list.length !== args.length) throw new Error('PumpPortal returned the wrong number of transactions');
 
-      const signedTxs = [];
+      const signedTxs = [], kolAt = bundleRows.findIndex(x => x.kol && x.ext);
+      let kolSigned = null, kolStart = 0;
+      if (kolAt > 0) {
+        // Start the clock as late as possible: put a brand-new blockhash in, then ask the KOL to sign.
+        const row = bundleRows[kolAt];
+        const fresh = async () => (await S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }])).value.blockhash;
+        const hash = await fresh(); kolStart = Date.now();
+        job.stage = 'kol'; row.state = 'preparing'; await save();
+        const ask = withBlockhash(b58.decode(list[kolAt]), hash);
+        kolSigned = await askKolToSign(kol.room, { name, symbol, mint, lamports: row.lamports }, ask, KOL_SIGN_MS);
+        await verifySigned(kolSigned, { wallet: row.address, mint, blockhash: hash });
+        const devHash = await fresh();
+        for (let i = 0; i < list.length; i++) if (i !== kolAt) list[i] = b58.encode(withBlockhash(b58.decode(list[i]), devHash));
+        job.stage = 'building'; await save();
+      }
       for (let i = 0; i < list.length; i++) {
-        const tx = b58.decode(list[i]), row = bundleRows[i];
+        const row = bundleRows[i];
+        if (i === kolAt) { row.signature = firstSig(kolSigned); row.route = 'block 0 · Jito'; signedTxs.push(kolSigned); continue; }
+        const tx = b58.decode(list[i]);
         const { signerKeys, message } = S.splitTx(tx);
         if (signerKeys[0] !== row.address) throw new Error('PumpPortal returned a transaction for the wrong wallet');
         let out = S.applySignature(tx, row.address, await K.sign(await seedFor(row.address), message));
@@ -1473,6 +1509,7 @@ async function runLaunch(msg) {
         signedTxs.push(out);
       }
 
+      if (kolStart && Date.now() - kolStart > 50000) throw new Error('Your KOL\'s signature took too long, so nothing was sent. Try again.');
       job.stage = 'sending'; for (const r of bundleRows) r.state = 'buying'; await save();
       job.bundleId = await sendJitoBundle(signedTxs);
       await save();
@@ -1496,6 +1533,7 @@ async function runLaunch(msg) {
       job.error = e.message;
       for (const r of job.rows) if (r.role !== 'share' && !['bought', 'failed', 'skipped'].includes(r.state)) { const afterLaunch = job.stage === 'after'; r.state = r.role === 'after' && !afterLaunch ? 'skipped' : 'failed'; r.error ||= r.role === 'after' && !afterLaunch ? 'Launch didn\'t go through' : e.message; }
     }
+    if (kol?.ext) tellKol(kol.room, { t: 'result', mint, ok: job.rows.some(r => r.kol && r.state === 'bought') }).catch(() => {});
     // Send the dev bag out to the share wallets (only once the coin exists).
     const shareRows = job.rows.filter(r => r.role === 'share');
     if (shareRows.length) {
@@ -2465,7 +2503,7 @@ async function logTrade(job) {
   try {
     const log = (await local.get('tradeLog')) || [];
     log.unshift({ at: job.startedAt, side: job.side === 'launch' ? 'buy' : job.side, mint: job.mint, pct: job.pct || null,
-      rows: job.rows.map(r => ({ address: r.address, state: r.state, lamports: r.lamports || null, tokenRaw: r.tokenRaw || null, decimals: r.decimals ?? null, signature: r.signature || null, solChange: r.solChange ?? null, error: r.error || null })) });
+      rows: job.rows.filter(r => !(r.kol && r.ext)).map(r => ({ address: r.address, state: r.state, lamports: r.lamports || null, tokenRaw: r.tokenRaw || null, decimals: r.decimals ?? null, signature: r.signature || null, solChange: r.solChange ?? null, error: r.error || null })) });
     await local.set('tradeLog', log.slice(0, 60));
   } catch {}
 }

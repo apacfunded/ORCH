@@ -1,0 +1,155 @@
+// Private room between the launch screen and a KOL's browser, used to get the KOL's signature on their own
+// block 0 buy. The secret sits in the link's #hash. Messages are AES-GCM encrypted with it before they go
+// through ntfy.sh (a public message relay), so the relay only ever sees scrambled text. No private keys are sent.
+import * as b58 from './base58.js';
+
+const RELAY = 'https://ntfy.sh/';
+export const PUMP_PROGRAM = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P';
+const SYSTEM = '11111111111111111111111111111111';
+const COMPUTE = 'ComputeBudget111111111111111111111111111111';
+const ATA = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
+const TOKENS = ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'];
+
+export const b64 = {
+  enc: (u) => { let s = ''; for (const b of u) s += String.fromCharCode(b); return btoa(s); },
+  dec: (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0)),
+};
+const url64 = { enc: (u) => b64.enc(u).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec: (s) => b64.dec(s.replace(/-/g, '+').replace(/_/g, '/')) };
+export const newRoomKey = () => url64.enc(crypto.getRandomValues(new Uint8Array(32)));
+export const validRoomKey = (k) => /^[A-Za-z0-9_-]{43}$/.test(String(k || ''));
+export const newId = () => url64.enc(crypto.getRandomValues(new Uint8Array(9)));
+
+export async function openRoom(roomKey, onMsg, onState) {
+  if (!validRoomKey(roomKey)) throw new Error('This link is incomplete');
+  const raw = url64.dec(roomKey);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array([...new TextEncoder().encode('kol-room:'), ...raw])));
+  const topic = 'k' + [...hash.slice(0, 20)].map(b => b.toString(16).padStart(2, '0')).join('');
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const me = newId(), seen = new Set();
+  let es = null, last = '', closed = false, retry = null;
+
+  function connect() {
+    if (closed) return;
+    es = new EventSource(`${RELAY}${topic}/sse${last ? '?since=' + encodeURIComponent(last) : ''}`);
+    es.onopen = () => onState?.(true);
+    es.onerror = () => { onState?.(false); es.close(); clearTimeout(retry); if (!closed) retry = setTimeout(connect, 1500); };
+    es.onmessage = async (ev) => {
+      try {
+        const m = JSON.parse(ev.data);
+        if (m.event !== 'message' || seen.has(m.id)) return;
+        seen.add(m.id); last = m.id;
+        const box = b64.dec(m.message);
+        const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.slice(0, 12) }, key, box.slice(12));
+        const msg = JSON.parse(new TextDecoder().decode(pt));
+        // Old messages can come back after a reconnect; anything over 90 seconds old is ignored.
+        if (msg.from === me || Math.abs(Date.now() / 1000 - m.time) > 90 && Math.abs(Date.now() - msg.at) > 90000) return;
+        onMsg(msg);
+      } catch { /* not one of ours */ }
+    };
+  }
+  connect();
+  return {
+    async send(msg) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ ...msg, from: me, at: Date.now() }))));
+      const box = new Uint8Array(12 + ct.length); box.set(iv); box.set(ct, 12);
+      const r = await fetch(RELAY + topic, { method: 'POST', body: b64.enc(box), signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error(`The link relay refused a message (HTTP ${r.status})`);
+    },
+    close() { closed = true; clearTimeout(retry); es?.close(); },
+  };
+}
+
+// ---------- reading a transaction ----------
+function cu16(b, o) { let n = 0, s = 0, l = 0; for (;;) { const x = b[o + l]; if (x === undefined) throw new Error('Cut-off transaction'); n |= (x & 0x7f) << s; l++; if (!(x & 0x80)) return [n, l]; s += 7; } }
+export function parseTx(tx) {
+  let [nSig, o] = cu16(tx, 0);
+  const sigs = []; for (let i = 0; i < nSig; i++) sigs.push(tx.slice(o + i * 64, o + i * 64 + 64));
+  o += nSig * 64;
+  const msgOff = o, message = tx.slice(o);
+  const v0 = !!(tx[o] & 0x80); if (v0) o++;
+  const numSigners = tx[o]; o += 3;
+  let [n, l] = cu16(tx, o); o += l;
+  const keys = []; for (let i = 0; i < n; i++, o += 32) keys.push(b58.encode(tx.slice(o, o + 32)));
+  const hashOff = o; o += 32;
+  [n, l] = cu16(tx, o); o += l;
+  const ixs = [];
+  for (let i = 0; i < n; i++) {
+    const program = keys[tx[o++]]; if (!program) throw new Error('Unreadable transaction');
+    let c; [c, l] = cu16(tx, o); o += l; const accounts = [...tx.slice(o, o + c)].map(k => keys[k] || null); o += c;
+    [c, l] = cu16(tx, o); o += l; const data = tx.slice(o, o + c); if (data.length !== c) throw new Error('Cut-off transaction'); o += c;
+    ixs.push({ program, accounts, data });
+  }
+  return { nSig, sigs, message, msgOff, numSigners, keys, hashOff, blockhash: b58.encode(tx.slice(hashOff, hashOff + 32)), ixs };
+}
+export function withBlockhash(tx, blockhash) { const out = Uint8Array.from(tx); out.set(b58.decode(blockhash), parseTx(tx).hashOff); return out; }
+
+const u64 = (d, o) => { let n = 0n; for (let i = 7; i >= 0; i--) n = (n << 8n) | BigInt(d[o + i] ?? 0); return n; };
+const disc = (d) => [...d.slice(0, 8)].map(b => b.toString(16).padStart(2, '0')).join('');
+// What the KOL's page checks before it asks the wallet to sign: only their signature, one pump.fun buy, and
+// nothing that hands tokens or account control to someone else. Throws if anything looks wrong.
+export function checkBuy(tx, { wallet, mint, lamports }) {
+  const t = parseTx(tx), want = BigInt(lamports);
+  if (t.numSigners !== 1 || t.keys[0] !== wallet) throw new Error('This buy is not made out to your wallet');
+  if (!t.keys.includes(mint)) throw new Error('This buy is for a different coin');
+  let maxSol = null, sent = 0n, buys = 0; const unknown = [];
+  for (const i of t.ixs) {
+    if (i.program === PUMP_PROGRAM) {
+      const d = disc(i.data);
+      if (d === '66063d1201daebea') { buys++; maxSol = u64(i.data, 16); }        // buy(amount, max_sol_cost)
+      else if (d === '38fc74089edfcd5f') { buys++; maxSol = u64(i.data, 8); }     // buy_exact_sol_in(sol, min_tokens)
+      else if (d === '33e685a4017f83ad') throw new Error('This is a sell, not a buy');
+      else unknown.push(i.program);
+    } else if (i.program === SYSTEM) {
+      if (i.data[0] === 2) sent += u64(i.data, 4); else throw new Error('Unexpected account change in the transaction');
+    } else if (TOKENS.includes(i.program)) {
+      if (![9, 17, 18].includes(i.data[0])) throw new Error('Unexpected token transfer in the transaction');
+    } else if (i.program !== COMPUTE && i.program !== ATA) unknown.push(i.program);
+  }
+  if (!buys && !unknown.length) throw new Error('There is no buy in this transaction');
+  if (buys > 1) throw new Error('This transaction buys more than once');
+  if (sent > want / 20n + 10_000_000n) throw new Error('The transaction sends SOL somewhere else');
+  if (maxSol != null && maxSol > want * 5n / 2n) throw new Error('The most this could spend is far above the agreed amount');
+  return { maxLamports: maxSol, unknown };
+}
+// The launch side's check on what came back: signed by the KOL's wallet, still the same blockhash and coin.
+export async function verifySigned(tx, { wallet, mint, blockhash }) {
+  if (tx.length > 1232) throw new Error('The KOL\'s wallet made the transaction too big');
+  const t = parseTx(tx);
+  if (t.numSigners !== 1 || t.keys[0] !== wallet) throw new Error('Signed by a different wallet than the KOL address');
+  if (t.blockhash !== blockhash || !t.keys.includes(mint)) throw new Error('The KOL\'s wallet sent back a different transaction');
+  const key = await crypto.subtle.importKey('raw', b58.decode(wallet), { name: 'Ed25519' }, false, ['verify']);
+  if (!await crypto.subtle.verify({ name: 'Ed25519' }, key, t.sigs[0], t.message)) throw new Error('The KOL\'s signature isn\'t valid');
+  return true;
+}
+
+// ---------- launch side ----------
+// Finds out whether the KOL's page is open with the right wallet connected.
+export async function pingKol(roomKey, wallet, ms = 8000) {
+  const id = newId(); let done, room;
+  const got = new Promise(r => { done = r; });
+  room = await openRoom(roomKey, (m) => { if (m.t === 'here' && m.id === id) done(m.addr || ''); });
+  try {
+    const t0 = Date.now(); let ans;
+    while (ans === undefined && Date.now() - t0 < ms) { await room.send({ t: 'ping', id }); ans = await Promise.race([got, new Promise(r => setTimeout(r, 2500))]); }
+    if (ans === undefined) throw new Error('Your KOL\'s page isn\'t open. Send him the link and have him connect his wallet, then launch.');
+    if (!ans) throw new Error('Your KOL has the page open but hasn\'t connected his wallet yet');
+    if (ans !== wallet) throw new Error(`Your KOL connected a different wallet (${ans.slice(0, 4)}…${ans.slice(-4)})`);
+    return true;
+  } finally { room.close(); }
+}
+// Sends the buy to the KOL's page and waits for it to come back signed.
+export async function askKolToSign(roomKey, offer, tx, ms) {
+  const id = newId(); let ok, no;
+  const got = new Promise((a, b) => { ok = a; no = b; }); got.catch(() => {});
+  const room = await openRoom(roomKey, (m) => {
+    if (m.id !== id) return;
+    if (m.t === 'signed') ok(b64.dec(m.tx));
+    if (m.t === 'no') no(new Error('Your KOL didn\'t sign: ' + String(m.err || 'declined').slice(0, 120)));
+  });
+  try {
+    await room.send({ t: 'sign', id, ...offer, ms, tx: b64.enc(tx) });
+    return await Promise.race([got, new Promise((_, b) => setTimeout(() => b(new Error('Your KOL didn\'t sign in time')), ms))]);
+  } finally { room.close(); }
+}
+export async function tellKol(roomKey, msg) { const room = await openRoom(roomKey, () => {}); try { await room.send(msg); } catch {} finally { room.close(); } }

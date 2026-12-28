@@ -2,6 +2,7 @@ import { toRaw, fromRaw, ATA_RENT_LAMPORTS, rpc as rpcCall, isOnCurve, TOKEN_PRO
 import { isAddress, encode as b58enc, decode as b58dec } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
 import { mintKeypairFromSecret } from './lib/keys.js?v=2';
+import { newRoomKey, validRoomKey, pingKol } from '../kol/room.js?v=1';
 import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=7';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
@@ -500,11 +501,11 @@ function jobBanner() {
 }
 const wireBanner = () => $$('[data-go]').forEach(b => b.onclick = () => go({ tab: b.dataset.go }));
 
-const LAUNCH_STAGE = { uploading: 'Uploading image', building: 'Building the bundle', sending: 'Waiting for the bundle to land', after: 'Buying from the rest', sharing: 'Sending the dev bag to your wallets', done: '' };
+const LAUNCH_STAGE = { uploading: 'Uploading image', building: 'Building the bundle', kol: 'Waiting for your KOL to sign', sending: 'Waiting for the bundle to land', after: 'Buying from the rest', sharing: 'Sending the dev bag to your wallets', done: '' };
 function launchJobHtml(job, p) {
   const landed = job.rows[0]?.state === 'bought';
   const okN = job.rows.filter(r => r.state === 'bought').length;
-  const role = (r) => r.role === 'dev' ? 'Dev · creates the coin' : r.role === 'block0' ? 'Block 0' : r.role === 'share' ? (r.ext ? 'Sent to pasted address' : 'Sent from the dev bag') : 'Buys right after';
+  const role = (r) => r.role === 'dev' ? 'Dev · creates the coin' : r.role === 'block0' ? (r.kol ? 'KOL · block 0' : 'Block 0') : r.role === 'share' ? (r.ext ? 'Sent to pasted address' : 'Sent from the dev bag') : 'Buys right after';
   const amtTxt = (r) => r.role === 'share' ? (r.tokenRaw ? `${fmtNum(fromRaw(BigInt(r.tokenRaw), r.decimals ?? 6), 0)} tokens · ${(r.bps / 100).toFixed(1)}% of bag` : `${(r.bps / 100).toFixed(1)}% of the dev bag`) : fromRaw(BigInt(r.lamports), 9) + ' SOL';
   return `
     <div class="row"><h2 style="margin:0">${!job.done ? 'Launching' : landed ? `Launched · ${okN} of ${job.rows.length} steps done` : 'Launch didn\'t go through'}</h2>${job.done ? '' : '<span class="badge on live"><span class="dot"></span>' + esc(LAUNCH_STAGE[job.stage] || 'running') + '</span>'}</div>
@@ -1598,7 +1599,7 @@ function viewBundle() {
     <div class="bcards">
       <button class="bcard" data-b="buy"><span class="bico">${I.receive}</span><span class="grow"><span class="bt">Bundle buy</span><span class="bd">Buy this coin from every wallet</span></span><span class="chev">${I.right}</span></button>
       <button class="bcard" data-b="sell"><span class="bico">${I.send}</span><span class="grow"><span class="bt">Bundle sell</span><span class="bd">Sell a % of the bag from every wallet</span></span><span class="chev">${I.right}</span></button>
-      <button class="bcard" data-b="launch"><span class="bico">${I.bundle}</span><span class="grow"><span class="bt">Launch plan</span><span class="bd">Dev buys in block 0, then the bag goes out to your wallets</span></span><span class="chev">${I.right}</span></button>
+      <button class="bcard" data-b="launch"><span class="bico">${I.bundle}</span><span class="grow"><span class="bt">Launch plan</span><span class="bd">Dev (and your KOL) buy in block 0, then the bag goes out to your wallets</span></span><span class="chev">${I.right}</span></button>
       <button class="bcard" data-b="callout"><span class="bico">${I.callouts}</span><span class="grow"><span class="bt">Bundle callout</span><span class="bd">Post a different callout from each wallet</span></span><span class="chev">${I.right}</span></button>
     </div>
     <p class="hint">Route: ${esc(routeLabel())} · slippage ${esc(st.settings.slippagePct)}% · change in Settings</p>`;
@@ -1758,10 +1759,10 @@ function wireTp() {
 }
 
 // ---------------- Launch plan ----------------
-// Only the dev wallet buys in block 0, inside the create. After the coin exists, Truth can (a) send shares of
+// The dev wallet buys in block 0, inside the create, plus (optional) one KOL wallet right behind it. After the coin exists, Truth can (a) send shares of
 // the dev's bag to other wallets and (b) have other wallets buy right after. The plan is saved in this browser.
-const LAUNCH_KEEP = ['dev', 'name', 'symbol', 'desc', 'twitter', 'telegram', 'website', 'devBuy', 'tip', 'tp', 'gas', 'rows', 'order', 'qN', 'qPct', 'qSpread', 'toAddr', 'toPct'];
-const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '0.003', tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', toAddr: '', toPct: '50', mintKey: '', mintAddr: '', mintErr: '', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
+const LAUNCH_KEEP = ['dev', 'name', 'symbol', 'desc', 'twitter', 'telegram', 'website', 'devBuy', 'tip', 'tp', 'gas', 'rows', 'order', 'qN', 'qPct', 'qSpread', 'toAddr', 'toPct', 'kolAddr', 'kolSol', 'kolRoom'];
+const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '0.003', tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', toAddr: '', toPct: '50', kolAddr: '', kolSol: '', kolRoom: '', kolMsg: '', kolOk: false, mintKey: '', mintAddr: '', mintErr: '', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
 const saveLaunch = () => store.set('launchPlan', Object.fromEntries(LAUNCH_KEEP.map(k => [k, launch[k]])));
 const solOk = (x) => /^\d*\.?\d+$/.test(String(x || '').trim()) && Number(x) > 0;
 // Share of supply a first buy of `sol` gets on a fresh pump.fun curve (30 SOL / 1.073B virtual reserves, ~1% fee).
@@ -1769,10 +1770,10 @@ const supplyPctFor = (sol) => { const x = Number(sol) * 0.99; return x > 0 ? 107
 // Public holdings disclosure for the coin's X, from the finished launch.
 function launchDisclosure(job) {
   const pct = (raw) => (Number(BigInt(raw) / 10_000_000n) / 1e6).toFixed(2) + '% of supply';
-  const got = job.rows.filter(r => r.state === 'bought' && r.role !== 'dev' && !r.ext), out = job.rows.filter(r => r.state === 'bought' && r.ext);
+  const got = job.rows.filter(r => r.state === 'bought' && r.role !== 'dev' && !r.ext && !r.kol), out = job.rows.filter(r => r.state === 'bought' && r.ext && !r.kol), kols = job.rows.filter(r => r.state === 'bought' && r.kol);
   return [`$${job.symbol} dev holdings disclosure`, '',
-    `Only the dev wallet bought at launch (${fromRaw(BigInt(job.rows[0].lamports), 9)} SOL). ${got.some(r => r.role === 'share') ? 'Part of that bag was then moved to the wallets below. ' : ''}All of these wallets are the dev's.`, '',
-    `CA: ${job.mint}`, `Dev wallet: ${job.rows[0].address}`, '',
+    `${kols.length ? 'The dev wallet and a KOL wallet' : 'Only the dev wallet'} bought at launch (dev: ${fromRaw(BigInt(job.rows[0].lamports), 9)} SOL). ${got.some(r => r.role === 'share') ? 'Part of that bag was then moved to the wallets below. ' : ''}${got.length ? 'The numbered wallets are the dev\'s.' : ''}`, '',
+    `CA: ${job.mint}`, `Dev wallet: ${job.rows[0].address}`, ...kols.map(r => `KOL wallet: ${r.address} (${fromRaw(BigInt(r.lamports), 9)} SOL buy in the launch block)`), '',
     ...got.map((r, i) => `${i + 1}. ${r.address} (${r.role === 'share' ? pct(r.tokenRaw || 0) + ', sent from dev' : fromRaw(BigInt(r.lamports), 9) + ' SOL buy after launch'})`),
     ...(out.length ? ['', 'Also sent from the dev bag:', ...out.map(r => `${r.address} (${pct(r.tokenRaw || 0)})`)] : [])].join('\n');
 }
@@ -1813,6 +1814,10 @@ function launchPlan() {
       for (const x of pasted) { const amt = x.pct ?? each; rows.push({ address: x.address, mode: 'share', amt: String(amt), err: '', ext: !st.wallets.some(w => w.address === x.address), pasted: true, supply: bagPct * amt / 100 }); }
     }
   }
+  // Optional: a KOL wallet that buys with its own SOL in block 0. Not in Truth = its owner signs through the link.
+  const ka = String(launch.kolAddr || '').trim(), kol = ka ? { address: ka, sol: launch.kolSol, ext: !st.wallets.some(w => w.address === ka) } : null;
+  const kolErr = !kol ? '' : !isAddress(ka) ? 'The KOL wallet isn\'t a valid address' : ka === launch.dev ? 'The KOL wallet is the dev wallet'
+    : rows.some(r => r.address === ka) ? 'The KOL wallet is also picked elsewhere in the plan' : !solOk(launch.kolSol) ? 'Enter how much SOL your KOL buys' : '';
   const shares = rows.filter(r => r.mode === 'share' && !r.err), buys = rows.filter(r => r.mode === 'buy' && !r.err);
   const sharePct = shares.reduce((t, r) => t + Number(r.amt), 0);
   const gas = solOk(launch.gas) ? Number(launch.gas) : 0;
@@ -1825,11 +1830,12 @@ function launchPlan() {
     : !(Number(launch.tip) >= 0.001) ? 'Jito tip must be at least 0.001 SOL'
     : String(launch.tp || '').trim() && !(Number(launch.tp) > 0) ? 'Take profit must be a percent above 0'
     : toErr ? toErr
+    : kolErr ? kolErr
     : rows.some(r => r.mode === 'share' && r.err) ? 'Fix the wallets that get a share (enter % of bag)'
     : sharePct > 100.0001 ? `Shares add up to ${sharePct.toFixed(1)}% of the dev bag. Keep it at 100% or less.`
     : shares.length && !devBuy ? 'Set a dev buy: shares are sent out of the dev bag'
     : devHas != null && devNeed > devHas ? `Dev wallet needs ${devNeed.toFixed(3)} SOL (has ${devHas.toFixed(3)})` : '';
-  return { ready, rows, shares, buys, sharePct, bagPct, devBuy, devNeed, devHas, gas, formErr, buyTotal: buys.reduce((t, r) => t + Number(r.amt), 0) };
+  return { ready, rows, kol: kolErr ? null : kol, shares, buys, sharePct, bagPct, devBuy, devNeed, devHas, gas, formErr, buyTotal: buys.reduce((t, r) => t + Number(r.amt), 0) };
 }
 
 function viewBundleLaunch(v) {
@@ -1846,13 +1852,14 @@ function viewBundleLaunch(v) {
       ${bundleHead('Launch plan')}
       <div class="coinline" style="margin-top:4px"><img src="${esc(launch.image)}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover"><b>${esc(launch.name)}</b><span class="muted">$${esc(sym)}</span></div>
       <div class="lp-steps">
-        ${step(1, `Create $${esc(sym)} + dev buy`, `${esc(nameOf(launch.dev))} buys ${p.devBuy} SOL ≈ ${pc(p.bagPct)} of supply. Block 0, only the dev.${launch.mintAddr ? ` Coin address: <span class="mono">${esc(launch.mintAddr)}</span>` : ''}`)}
+        ${step(1, `Create $${esc(sym)} + dev buy`, `${esc(nameOf(launch.dev))} buys ${p.devBuy} SOL ≈ ${pc(p.bagPct)} of supply, in block 0.${p.kol ? ` ${esc(p.kol.ext ? short(p.kol.address) : nameOf(p.kol.address))} (KOL) buys ${esc(p.kol.sol)} SOL right behind it in the same block${p.kol.ext ? ', once he signs on his page' : ''}. Both land or neither does.` : ' Only the dev.'}${launch.mintAddr ? ` Coin address: <span class="mono">${esc(launch.mintAddr)}</span>` : ''}`)}
         ${p.buys.length ? step(2, p.buys.length === 1 ? '1 wallet buys right after' : `${p.buys.length} wallets buy right after`, `${p.buyTotal.toFixed(3)} SOL total, sent the moment the create lands.`) : ''}
         ${p.shares.length ? step(p.buys.length ? 3 : 2, `Send ${p.sharePct.toFixed(1)}% of the dev bag to ${plural(p.shares.length, 'wallet')}`, `≈ ${pc(p.bagPct * p.sharePct / 100)} of supply moves out. Dev keeps ≈ ${pc(p.bagPct * (100 - p.sharePct) / 100)}. ${p.shares.some(r => !r.ext) ? `Each of your wallets is topped up to ${p.gas} SOL for fees.` : ''}${p.shares.some(r => r.ext) ? ` ${plural(p.shares.filter(r => r.ext).length, 'pasted address', 'pasted addresses')} get tokens only.` : ''}`) : ''}
         ${step(1 + (p.buys.length ? 1 : 0) + (p.shares.length ? 1 : 0) + 1, 'Coin dashboard opens', `Live chart, profit and sell buttons for every wallet.${String(launch.tp || '').trim() ? ` Take profit sells everything at +${esc(launch.tp)}%.` : ''}`)}
       </div>
       <div class="lp-table"><div class="lp-tr lp-th"><span>Wallet</span><span>Action</span><span>Amount</span><span>Supply</span></div>
         <div class="lp-tr"><span class="trunc">${esc(nameOf(launch.dev))}</span><span><span class="badge on">Dev · block 0</span></span><span class="num">${p.devBuy} SOL</span><span class="num">${pc(p.bagPct * (100 - p.sharePct) / 100)}</span></div>
+        ${p.kol ? `<div class="lp-tr"><span class="trunc${p.kol.ext ? ' mono' : ''}">${esc(p.kol.ext ? short(p.kol.address) : nameOf(p.kol.address))}</span><span><span class="badge on">KOL · block 0</span></span><span class="num">${esc(p.kol.sol)} SOL</span><span class="num">${pc(supplyPctFor(p.devBuy + Number(p.kol.sol)) - p.bagPct)}</span></div>` : ''}
         ${p.rows.filter(r => !r.err).map(r => `<div class="lp-tr"><span class="trunc${r.ext ? ' mono' : ''}">${esc(r.ext ? short(r.address) : nameOf(r.address))}</span><span>${r.pasted ? '<span class="badge on">Pasted address</span>' : r.mode === 'share' ? '<span class="badge">Gets dev bag</span>' : '<span class="badge">Buys after</span>'}</span><span class="num">${r.mode === 'share' ? Number(r.amt).toFixed(1) + '% of bag' : esc(r.amt) + ' SOL'}</span><span class="num">${r.supply != null ? pc(r.supply) : '–'}</span></div>`).join('')}
       </div>
       ${p.rows.some(r => r.err) ? `<div class="note warn">${plural(p.rows.filter(r => r.err).length, 'wallet')} will be skipped (${esc(p.rows.find(r => r.err).err.toLowerCase())}).</div>` : ''}
@@ -1861,6 +1868,7 @@ function viewBundleLaunch(v) {
         <div class="kv"><span class="k">Total buys</span><span class="v num">${(p.devBuy + p.buyTotal).toFixed(3)} SOL</span></div>
         <div class="kv"><span class="k">Jito tip</span><span class="v num">${esc(launch.tip)} SOL</span></div>
       </div>
+      ${p.kol?.ext ? '<p class="hint">Your KOL needs his page open with his wallet connected before you press Launch. Once you do, he has about 40 seconds to sign.</p>' : ''}
       <p class="hint">Supply figures are estimates for a fresh pump.fun curve. If the create doesn't land, nothing is spent.</p>
       <p class="err" id="err"></p>
       <div class="actions"><button class="btn" id="back2">Edit plan</button><button class="btn primary" id="go">Launch $${esc(sym)}</button></div>`;
@@ -1868,9 +1876,10 @@ function viewBundleLaunch(v) {
     on('#back2', 'click', () => { launch.stage = 'form'; render(); });
     on('#go', 'click', async () => {
       if (launch.busy) return;
-      launch.busy = true; $('#go').disabled = true; $('#go').textContent = 'Uploading…';
+      launch.busy = true; $('#go').disabled = true; $('#go').textContent = p.kol?.ext ? 'Checking your KOL…' : 'Uploading…';
       try {
         await send({ type: 'launchRun', mintKey: launch.mintKey.trim() || undefined, mintAddr: launch.mintAddr || undefined, dev: launch.dev, name: launch.name.trim(), symbol: launch.symbol.trim(), description: launch.desc, twitter: launch.twitter.trim(), telegram: launch.telegram.trim(), website: launch.website.trim(), image: launch.image, devBuySol: launch.devBuy || '0', tipSol: launch.tip, takeProfitPct: String(launch.tp || '').trim(), gasSol: launch.gas || '0',
+          kol: p.kol ? { address: p.kol.address, sol: p.kol.sol, room: launch.kolRoom } : undefined,
           snipers: p.buys.map(r => ({ address: r.address, sol: r.amt })), shares: p.shares.map(r => ({ address: r.address, pct: r.amt, ...(r.ext ? { ext: true } : {}) })) });
         launch.busy = false; launch.stage = 'form'; launch.mintKey = launch.mintAddr = ''; await refresh();
       } catch (e) { launch.busy = false; render(); const el = $('#err'); if (el) el.textContent = e.message; }
@@ -1882,7 +1891,7 @@ function viewBundleLaunch(v) {
   const listed = st.wallets.filter(w => w.address !== launch.dev && (!launch.onlyPicked || picked.has(w.address)));
   v.innerHTML = `
     ${bundleHead('Launch plan')}
-    <p class="hint" style="margin-top:0">Only your dev wallet buys in block 0, inside the create. After that, Truth sends parts of the dev bag to your other wallets, and any wallets you choose buy right after. Your plan is saved here until you launch.</p>
+    <p class="hint" style="margin-top:0">Your dev wallet buys in block 0, inside the create, and you can add a KOL wallet right behind it. After that, Truth sends parts of the dev bag to your other wallets, and any wallets you choose buy right after. Your plan is saved here until you launch.</p>
     ${st.jobs?.tp ? tpCardHtml(st.jobs.tp) : ''}
     <h3 class="sec">1 · Coin</h3>
     <label class="field"><span class="lbl">Image${launch.image ? '' : ' (pick again after a page reload)'}</span>
@@ -1901,13 +1910,22 @@ function viewBundleLaunch(v) {
     <p class="hint" id="lMintMsg" style="margin-top:4px">${launch.mintKey.trim() ? (launch.mintErr ? `<span style="color:var(--loss)">${esc(launch.mintErr)}</span>` : launch.mintAddr ? `The coin will be at <b class="mono">${esc(launch.mintAddr)}</b>` : 'Checking…') : 'The coin gets the address of this key instead of a random one. The key is only used to create the coin and isn\'t saved.'}</p>
 
     <h3 class="sec" style="margin-top:20px">2 · Dev wallet</h3>
-    <label class="field"><span class="lbl">Launches the coin and makes the only block 0 buy</span>
+    <label class="field"><span class="lbl">Launches the coin and buys in block 0</span>
       <select id="lDev">${st.wallets.map(w => `<option value="${w.address}" ${w.address === launch.dev ? 'selected' : ''}>${esc(w.name)}${p.ready ? ' · ' + fmtNum(fromRaw(BigInt(trade.bal[w.address] || 0), 9), 3) + ' SOL' : ''}</option>`).join('')}</select></label>
     <div class="grid2">
       <label class="field"><span class="lbl">Dev buy</span><div class="with"><input id="lDevBuy" inputmode="decimal" value="${esc(launch.devBuy)}" placeholder="e.g. 1" autocomplete="off"><span class="unit">SOL</span></div></label>
       <label class="field"><span class="lbl">Jito tip</span><div class="with"><input id="lTip" inputmode="decimal" value="${esc(launch.tip)}" placeholder="0.003" autocomplete="off"><span class="unit">SOL</span></div></label>
     </div>
     <p class="hint" id="lBag">Dev bag ≈ ${pc(p.bagPct)} of supply.</p>
+    <h3 class="sec" style="margin-top:20px">KOL in block 0 (optional)</h3>
+    <div class="grid2">
+      <label class="field"><span class="lbl">KOL wallet address</span><input id="lKol" class="mono" value="${esc(launch.kolAddr)}" placeholder="Leave empty for none" spellcheck="false" autocomplete="off"></label>
+      <label class="field"><span class="lbl">He buys</span><div class="with"><input id="lKolSol" inputmode="decimal" value="${esc(launch.kolSol)}" placeholder="e.g. 1" autocomplete="off"><span class="unit">SOL</span></div></label>
+    </div>
+    ${p.kol?.ext ? `<div class="actions" style="margin-top:4px"><button class="btn sm" id="kolCopy">Copy his link</button><button class="btn sm" id="kolCheck" ${launch.kolBusy ? 'disabled' : ''}>${launch.kolBusy ? 'Checking…' : 'Check if he\'s ready'}</button><button class="link muted" id="kolNew">New link</button></div>
+    ${launch.kolMsg ? `<p class="hint" style="color:var(${launch.kolOk ? '--gain' : '--warn'})">${esc(launch.kolMsg)}</p>` : ''}
+    <p class="hint">He opens the link, connects this wallet and keeps the page open. When you launch, he signs his own buy with his own SOL. If he doesn't sign, the launch stops and nothing is spent.</p>`
+    : p.kol ? '<p class="hint">This wallet is in your Truth, so it buys by itself. No link needed.</p>' : '<p class="hint">He buys with his own SOL in the launch block, right behind your dev buy. pump.fun charges non-dev wallets a small extra fee in that block.</p>'}
     <div class="grid2 lp-to">
       <label class="field" style="grid-column:1 / -1"><span class="lbl">Send the dev buy to (optional) · one address per line</span><textarea id="lTo" class="mono" rows="4" placeholder="Paste wallet addresses, one per line&#10;Add a % after an address to give it its own share, e.g. 7xKp…3fQa 10" spellcheck="false" autocomplete="off">${esc(launch.toAddr)}</textarea></label>
       <label class="field"><span class="lbl">Total to send to them</span><div class="with"><input id="lToPct" inputmode="decimal" value="${esc(launch.toPct)}" autocomplete="off"><span class="unit">% of bag</span></div></label>
@@ -1953,6 +1971,18 @@ function viewBundleLaunch(v) {
   const bind = (sel, key) => on(sel, 'input', (e) => { launch[key] = e.target.value; saveLaunch(); soon(); });
   bind('#lName', 'name'); bind('#lSym', 'symbol'); bind('#lDesc', 'desc'); bind('#lTw', 'twitter'); bind('#lTg', 'telegram'); bind('#lWeb', 'website'); bind('#lDevBuy', 'devBuy'); bind('#lTip', 'tip'); bind('#lTp', 'tp'); bind('#lGas', 'gas'); bind('#lTo', 'toAddr'); bind('#lToPct', 'toPct');
   for (const k of ['qN', 'qPct', 'qSpread', 'newN', 'newPw']) on('#' + k, 'input', (e) => { launch[k] = e.target.value.trim(); if (k !== 'newPw') saveLaunch(); });
+  bind('#lKol', 'kolAddr'); bind('#lKolSol', 'kolSol');
+  on('#lKol', 'input', () => { launch.kolMsg = ''; });
+  if (p.kol?.ext && !validRoomKey(launch.kolRoom)) { launch.kolRoom = newRoomKey(); saveLaunch(); }
+  on('#kolCopy', 'click', (e) => { e.preventDefault(); copy(`https://orch.lol/kol/#${launch.kolRoom}`, 'Link copied. Send it to your KOL'); });
+  on('#kolNew', 'click', (e) => { e.preventDefault(); launch.kolRoom = newRoomKey(); launch.kolMsg = 'New link made. The old one no longer works.'; launch.kolOk = false; saveLaunch(); render(); });
+  on('#kolCheck', 'click', async (e) => {
+    e.preventDefault(); if (launch.kolBusy) return;
+    launch.kolBusy = true; launch.kolMsg = ''; render();
+    try { await pingKol(launch.kolRoom, p.kol.address); launch.kolOk = true; launch.kolMsg = 'He\'s ready: page open and the right wallet connected.'; }
+    catch (err) { launch.kolOk = false; launch.kolMsg = err.message; }
+    launch.kolBusy = false; if (tab === 'blaunch') render();
+  });
   wireTp();
   on('#lDev', 'change', (e) => { launch.dev = e.target.value; delete launch.rows[launch.dev]; saveLaunch(); render(); });
   // Custom CA: read the address from the pasted key right away. Kept in memory only, never saved to storage.

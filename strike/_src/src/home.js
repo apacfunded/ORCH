@@ -29,5 +29,3 @@ S.every(12000,async()=>{await S.quotes(FEAT);if(cur&&!drag){cur=S.Q.get(cur.ca);
 const nw=()=>S.newest().then(l=>{l=l.filter(c=>c.img&&c.created).sort((a,b)=>b.created-a.created).slice(0,6);$('#nw').innerHTML=l.map(c=>`<a class="row nrow" href="trade/?ca=${c.ca}">${pfp(c)}<div class="nm"><b>${esc(c.sym)}</b><span>${esc(c.name)}</span></div><div class="r hm"><span class="tag">${S.age(c.created)} old</span></div><div class="r"><b style="font-weight:600">${S.big(c.mc)}</b><div class="sm mu">market cap</div></div></a>`).join('')});
 nw().catch(()=>$('#nw').innerHTML='<div class="empty"><b>New pairs are loading slowly</b>Open the New pairs page to retry.</div>');S.every(20000,nw);
 addEventListener('resize',draw);S.EV.addEventListener('theme',()=>setTimeout(draw,30));document.fonts?.ready.then(draw)})();
-
-S.$('#cab').onclick=async()=>{const t=S.$('#ca');try{await navigator.clipboard.writeText(t.textContent);S.toast('CA copied')}catch(e){getSelection().selectAllChildren(t);S.toast('CA selected, copy it from here')}};

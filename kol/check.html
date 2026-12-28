@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Connection check</title>
+<style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#0f0f13;color:#f2f2f5;font:17px/1.5 system-ui,sans-serif;padding:24px}</style></head>
+<body><p id="o" role="status">Checking the connection…</p>
+<script type="module">
+import { newRoomKey, openRoom, askKolToSign } from './room.js?v=1';
+const o = document.getElementById('o'), k = newRoomKey();
+try {
+  const room = await openRoom(k, m => { if (m.t === 'sign') room.send({ t: 'signed', id: m.id, tx: m.tx }).catch(e => { o.textContent = 'Failed sending back: ' + e.message; }); });
+  await new Promise(r => setTimeout(r, 1500));
+  const t = Date.now(), tx = crypto.getRandomValues(new Uint8Array(1232));
+  const back = await askKolToSign(k, { name: 'n'.repeat(32), symbol: 'T'.repeat(10), mint: 'm'.repeat(44), lamports: '1000000000' }, tx, 15000);
+  o.textContent = back.length === 1232 && back.every((b, i) => b === tx[i]) ? `Connection works. Round trip took ${((Date.now() - t) / 1000).toFixed(1)}s.` : 'The message came back changed.';
+  room.close();
+} catch (e) { o.textContent = 'Connection failed: ' + e.message; }
+</script></body></html>

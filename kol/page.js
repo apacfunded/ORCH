@@ -78,6 +78,6 @@ function onMsg(m) {
 }
 
 home();
-if (validRoomKey(roomKey)) openRoom(roomKey, onMsg).then(r => { room = r; if (account) r.send({ t: 'hello', addr: account.address }).catch(() => {}); });
+if (validRoomKey(roomKey)) openRoom(roomKey, onMsg, (ok) => { if (!ok) err('Lost the connection. Reconnecting…'); else if (/^Lost the connection/.test($('err').textContent)) err(''); }).then(r => { room = r; if (account) r.send({ t: 'hello', addr: account.address }).catch(() => {}); });
 addEventListener('wallet-standard:register-wallet', (e) => e.detail(api));
 dispatchEvent(new CustomEvent('wallet-standard:app-ready', { detail: api }));

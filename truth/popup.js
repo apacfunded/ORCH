@@ -616,7 +616,7 @@ function sheetAccounts(b) {
   b.innerHTML = sheetHead('Your wallets') + `
     <div class="label" style="margin-bottom:6px">Groups</div>
     <div class="gchips">${(st.groups || []).map(g => `<button class="gchip ${g.id === st.activeGroup ? 'active' : ''}" data-grp="${g.id}">${esc(g.name)}<span class="num">${g.count}</span></button>`).join('')}<button class="gchip add" id="sNewGrp">${I.plus} New group</button></div>
-    ${(st.allCount ?? st.wallets.length) ? '<button class="btn sm" id="sMove" style="width:100%;margin-top:10px">Move wallets between groups</button>' : ''}
+    ${(st.allCount ?? st.wallets.length) ? '<button class="btn sm" id="sMove" style="width:100%;margin-top:10px">Add wallets to a group</button>' : ''}
     ${grp.creating ? `<div style="display:flex;gap:8px;margin-top:10px"><input id="sGrpName" placeholder="Group name, e.g. Weekend crew" maxlength="30" autocomplete="off" aria-label="New group name"><button class="btn sm primary" id="sGrpCreate">Create</button></div><p class="err" id="sGrpErr"></p>` : ''}
     <div class="row" style="margin:16px 0 6px"><span class="label">Wallets in ${esc(activeGroup().name)}</span>${st.wallets.length ? `<button class="link" id="sEdit">${grp.editing ? 'Done' : 'Rename / move'}</button>` : ''}</div>
     ${grp.editing ? `<div class="list">${st.wallets.map(w => `
@@ -647,7 +647,7 @@ function sheetAccounts(b) {
       }
       const byGroup = {};
       for (const r of rows) if (r.group !== st.activeGroup) (byGroup[r.group] ||= []).push(r.address);
-      for (const [g, addrs] of Object.entries(byGroup)) { st = await send({ type: 'walletsMove', addresses: addrs, group: g }); moved += addrs.length; }
+      for (const [g, addrs] of Object.entries(byGroup)) { st = await send({ type: 'walletsMove', addresses: addrs, group: g, from: st.activeGroup }); moved += addrs.length; }
       grp.editing = false;
       if (moved) afterGroupChange();
       toast(renamed || moved ? [renamed && `Renamed ${plural(renamed, 'wallet')}`, moved && `moved ${plural(moved, 'wallet')}`].filter(Boolean).join(', ') : 'No changes');
@@ -3342,7 +3342,7 @@ function renderEmptyGroup() {
     <div class="empty" style="margin-top:48px"><b>${esc(g.name)} has no wallets yet</b>Switch to a group that has wallets, or add wallets to this one.
       ${others.length ? `<div class="list" style="margin-top:16px;text-align:left">${others.map(x => `<button class="row-btn" data-eg="${esc(x.id)}"><span class="grow"><span class="name">${esc(x.name)}</span><span class="sub">${plural(x.count || 0, 'wallet')}</span></span>${I.right || ''}</button>`).join('')}</div>` : ''}
       <div class="actions col" style="margin-top:16px">
-        ${(st.allCount || 0) ? '<button class="btn primary" id="egMove">Move wallets here</button>' : ''}
+        ${(st.allCount || 0) ? '<button class="btn primary" id="egMove">Add wallets here</button>' : ''}
         <button class="btn ${(st.allCount || 0) ? '' : 'primary'}" id="egAdd">${I.plus} Add wallet</button>
         ${others.length ? '<button class="btn danger" id="egDel">Delete this group</button>' : ''}
         <button class="btn ghost" id="egLock">Lock</button>
@@ -3353,10 +3353,11 @@ function renderEmptyGroup() {
   on('#egLock', 'click', async () => { await send({ type: 'lock' }); refresh(); });
   on('#egDel', 'click', async () => { try { st = await send({ type: 'groupDelete', id: g.id }); afterGroupChange(); toast(`Deleted ${g.name}`); render(); } catch (e) { toast(e.message); } });
 }
-// Move wallets: tick wallets from any groups at once and send them to a new group or an existing one.
+// Add wallets to a group: tick wallets from any groups at once and put them in a new or existing group. They stay in
+// the groups they're already in unless that's switched off.
 // Ticking and searching change the page in place (no re-draw), so it stays quick with a lot of wallets.
 async function openMover(to = '') {
-  try { wal.mover = { list: await send({ type: 'walletsAll' }), sel: new Set(), to: to || '__new', name: '', from: '', q: '' }; }
+  try { wal.mover = { list: await send({ type: 'walletsAll' }), sel: new Set(), to: to || '__new', name: '', from: '', q: '', keep: true }; }
   catch (e) { return toast(e.message); }
   closeSheet(); go({ tab: 'wallets' });
   // Balances help tell wallets apart; the list works without them.
@@ -3365,20 +3366,22 @@ async function openMover(to = '') {
 const mvBal = (m, a) => m.bal?.[a] != null ? ` · ${fmtNum(fromRaw(BigInt(m.bal[a]), 9), 3)} SOL` : '';
 function viewMover(v) {
   const m = wal.mover, gs = st.groups || [];
-  const wallet = (w) => `<label class="item" data-mrow="${w.address}"><input type="checkbox" data-mpick="${w.address}" aria-label="Move ${esc(w.name)}">${avatar(w, 'sm')}<div class="grow"><div class="name">${esc(w.name)}</div><div class="sub"><span class="mono">${short(w.address)}</span><span class="num" data-mbal="${w.address}">${mvBal(m, w.address)}</span></div></div></label>`;
+  const also = (w, id) => { const o = w.groups.filter(x => x !== id); return o.length ? ` · also in ${esc(o.map(groupName).join(', '))}` : ''; };
+  const wallet = (w, id) => `<label class="item" data-mrow="${w.address}"><input type="checkbox" data-mpick="${w.address}" aria-label="Move ${esc(w.name)}">${avatar(w, 'sm')}<div class="grow"><div class="name">${esc(w.name)}</div><div class="sub"><span class="mono">${short(w.address)}</span><span class="num" data-mbal="${w.address}">${mvBal(m, w.address)}</span>${also(w, id)}</div></div></label>`;
   v.innerHTML = `
     <button class="link muted" id="mBack">${I.back} Back to wallets</button>
-    <h2 style="margin:8px 0 4px">Move wallets</h2>
-    <p class="hint" style="margin-top:0">Tick wallets from any group, then pick where they go. Nothing moves on-chain. This only changes how they're sorted in Truth.</p>
-    <div class="card tight" style="margin-bottom:12px"><span class="label">Move to</span>
+    <h2 style="margin:8px 0 4px">Add wallets to a group</h2>
+    <p class="hint" style="margin-top:0">Tick wallets from any group, then pick where to add them. A wallet can be in as many groups as you want.</p>
+    <div class="card tight" style="margin-bottom:12px"><span class="label">Add to</span>
       <div class="gchips" style="margin-top:8px"><button class="gchip add" data-mto="__new">${I.plus} New group</button>${gs.map(g => `<button class="gchip" data-mto="${g.id}">${esc(g.name)}<span class="num">${g.count}</span></button>`).join('')}</div>
-      <input id="mName" value="${esc(m.name)}" maxlength="30" placeholder="New group name" autocomplete="off" aria-label="New group name" style="margin-top:10px"></div>
+      <input id="mName" value="${esc(m.name)}" maxlength="30" placeholder="New group name" autocomplete="off" aria-label="New group name" style="margin-top:10px">
+      <label style="display:flex;align-items:center;gap:10px;margin-top:12px;cursor:pointer;min-height:32px"><input type="checkbox" id="mKeep" ${m.keep ? 'checked' : ''} style="flex:none"><span>Keep them in their current groups too</span></label></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><input id="mQ" type="search" value="${esc(m.q)}" placeholder="Search name or address" autocomplete="off" aria-label="Search wallets" style="flex:1 1 200px">
       ${gs.length > 1 ? `<select id="mFrom" aria-label="Show wallets from" style="flex:0 1 200px"><option value="">All groups</option>${gs.filter(g => g.count).map(g => `<option value="${g.id}" ${g.id === m.from ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>` : ''}</div>
-    ${gs.map(g => { const ws = m.list.filter(w => w.group === g.id); return ws.length ? `<section data-msec="${g.id}" style="margin-bottom:16px"><div class="row" style="margin-bottom:6px"><span class="label">${esc(g.name)}</span><button class="link" data-mall="${g.id}">Select all</button></div><div class="list">${ws.map(wallet).join('')}</div></section>` : ''; }).join('')}
+    ${gs.map(g => { const ws = m.list.filter(w => w.groups.includes(g.id)); return ws.length ? `<section data-msec="${g.id}" style="margin-bottom:16px"><div class="row" style="margin-bottom:6px"><span class="label">${esc(g.name)}</span><button class="link" data-mall="${g.id}">Select all</button></div><div class="list">${ws.map(w => wallet(w, g.id)).join('')}</div></section>` : ''; }).join('')}
     <div class="empty" id="mNone" hidden>No wallets match that search.</div>
     <div class="mv-bar"><p class="err" id="mErr" role="alert"></p><button class="btn primary" id="mGo" style="width:100%"></button></div>`;
-  const all = (s) => [...v.querySelectorAll(s)], movable = (w) => w.group !== m.to;
+  const all = (s) => [...v.querySelectorAll(s)], movable = (w) => !w.groups.includes(m.to) || (!m.keep && w.groups.length > 1);
   const shown = (el) => !el.hidden && !el.closest('[data-msec]').hidden;
   const sync = () => {
     for (const w of m.list) if (!movable(w)) m.sel.delete(w.address);
@@ -3391,30 +3394,31 @@ function viewMover(v) {
     let any = false;
     for (const s of all('[data-msec]')) {
       const rows = [...s.querySelectorAll('[data-mrow]')].filter(x => !x.hidden); s.hidden = !rows.length || (!!m.from && s.dataset.msec !== m.from); any ||= !s.hidden;
-      const btn = s.querySelector('[data-mall]'), here = s.dataset.msec === m.to;
-      btn.disabled = here; btn.textContent = here ? 'Already here' : rows.every(x => m.sel.has(x.dataset.mrow)) ? 'Clear' : 'Select all';
+      const btn = s.querySelector('[data-mall]'), here = rows.length > 0 && rows.every(x => !movable(by.get(x.dataset.mrow)));
+      btn.disabled = here; btn.textContent = here ? 'Already there' : rows.filter(x => movable(by.get(x.dataset.mrow))).every(x => m.sel.has(x.dataset.mrow)) ? 'Clear' : 'Select all';
     }
     v.querySelector('#mNone').hidden = any;
     for (const c of all('[data-mto]')) { c.classList.toggle('active', c.dataset.mto === m.to); c.setAttribute('aria-pressed', c.dataset.mto === m.to); }
     const isNew = m.to === '__new', name = m.name.trim(); v.querySelector('#mName').hidden = !isNew;
     const go = v.querySelector('#mGo'); go.disabled = !m.sel.size || (isNew && !name) || m.busy;
-    go.textContent = !m.sel.size ? 'Tick wallets to move' : isNew && !name ? 'Name the new group' : `Move ${plural(m.sel.size, 'wallet')} to ${isNew ? name : groupName(m.to)}`;
+    go.textContent = !m.sel.size ? m.keep ? 'Tick wallets to add' : 'Tick wallets to move' : isNew && !name ? 'Name the new group' : `${m.keep ? 'Add' : 'Move'} ${plural(m.sel.size, 'wallet')} to ${isNew ? name : groupName(m.to)}`;
   };
   v.querySelector('#mBack').onclick = () => { wal.mover = null; render(); };
   for (const c of all('[data-mto]')) c.onclick = () => { m.to = c.dataset.mto; sync(); if (m.to === '__new') v.querySelector('#mName').focus(); };
+  v.querySelector('#mKeep').onchange = (e) => { m.keep = e.target.checked; sync(); };
   v.querySelector('#mName').oninput = (e) => { m.name = e.target.value; sync(); };
   v.querySelector('#mQ').oninput = (e) => { m.q = e.target.value; sync(); };
   const from = v.querySelector('#mFrom'); if (from) from.onchange = () => { m.from = from.value; sync(); };
   for (const cb of all('[data-mpick]')) cb.onchange = () => { cb.checked ? m.sel.add(cb.dataset.mpick) : m.sel.delete(cb.dataset.mpick); sync(); };
-  for (const x of all('[data-mall]')) x.onclick = () => { const rows = all(`[data-msec="${x.dataset.mall}"] [data-mrow]`).filter(shown).map(e => e.dataset.mrow), clear = rows.every(a => m.sel.has(a)); for (const a of rows) clear ? m.sel.delete(a) : m.sel.add(a); sync(); };
+  for (const x of all('[data-mall]')) x.onclick = () => { const rows = all(`[data-msec="${x.dataset.mall}"] [data-mrow]`).filter(shown).filter(e => !e.querySelector('input').disabled).map(e => e.dataset.mrow), clear = rows.every(a => m.sel.has(a)); for (const a of rows) clear ? m.sel.delete(a) : m.sel.add(a); sync(); };
   v.querySelector('#mGo').onclick = async () => {
     if (m.busy) return; m.busy = true; sync(); v.querySelector('#mErr').textContent = '';
     try {
-      const n = m.sel.size, res = await send({ type: 'walletsMove', addresses: [...m.sel], ...(m.to === '__new' ? { newGroupName: m.name.trim() } : { group: m.to }) });
+      const n = m.sel.size, res = await send({ type: 'walletsMove', addresses: [...m.sel], keep: m.keep, ...(m.to === '__new' ? { newGroupName: m.name.trim() } : { group: m.to }) });
       st = res; const name = groupName(res.movedTo);
       // If that emptied the group you were in, open the one they went to.
       if (!st.wallets.length) st = await send({ type: 'groupSwitch', id: res.movedTo });
-      afterGroupChange(); toast(`Moved ${plural(n, 'wallet')} to ${name}`); render();
+      afterGroupChange(); toast(`${m.keep ? 'Added' : 'Moved'} ${plural(n, 'wallet')} to ${name}`); render();
     } catch (e) { m.busy = false; sync(); v.querySelector('#mErr').textContent = e.message; }
   };
   sync();
@@ -3425,7 +3429,7 @@ function groupBar() {
     <div style="display:flex;gap:8px;margin-top:6px"><input id="gName" value="${esc(g.name)}" maxlength="30" aria-label="Group name"><button class="btn sm primary" id="gSave">Save</button><button class="btn sm ghost" id="gCancel">Cancel</button></div><p class="err" id="gErr"></p></div>`;
   return `<div class="card tight" style="margin:0 0 12px"><div class="row"><div class="grow"><span class="label">Group</span><div class="name">${esc(g.name)}</div></div>
     <span class="inline"><button class="link muted" id="gRename">Rename</button><span class="muted">·</span><button class="link" id="gSwitch">Switch or make a group</button></span></div>
-    <button class="btn sm" id="gMove" style="width:100%;margin-top:10px">Move wallets between groups</button></div>`;
+    <button class="btn sm" id="gMove" style="width:100%;margin-top:10px">Add wallets to a group</button></div>`;
 }
 function wireGroupBar() {
   on('#gRename', 'click', () => { grp.renaming = true; render(); $('#gName')?.select(); });
@@ -3478,14 +3482,20 @@ function viewWalletsSelect(v, holds) {
         ${h ? '<span class="badge warn">has funds</span>' : h === false ? '<span class="badge">empty</span>' : ''}</label>`; }).join('')}</div>
     ${wal.bulkMove && n ? `<div class="card tight" style="margin-top:10px"><span class="label">Move ${plural(n, 'wallet')} to</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${moveTo('bm')}<button class="btn sm primary" id="bmGo">Move</button><button class="btn sm ghost" id="bmCancel">Cancel</button></div><p class="err" id="bmErr"></p></div>` : ''}
-    <div class="actions"><button class="btn" id="selCancel">Cancel</button><button class="btn" id="selMove" ${n ? '' : 'disabled'}>Move ${n ? plural(n, 'wallet') : ''}</button><button class="btn danger" id="selRemove" ${n ? '' : 'disabled'}>Remove ${n ? plural(n, 'wallet') : ''}</button></div>`;
+    <div class="actions"><button class="btn" id="selCancel">Cancel</button><button class="btn" id="selMove" ${n ? '' : 'disabled'}>Move ${n ? plural(n, 'wallet') : ''}</button>${st.groups?.length > 1 ? `<button class="btn" id="selOut" ${n ? '' : 'disabled'}>Take out of this group</button>` : ''}<button class="btn danger" id="selRemove" ${n ? '' : 'disabled'}>Remove ${n ? plural(n, 'wallet') : ''}</button></div><p class="err" id="selErr" role="alert"></p>
+    ${st.groups?.length > 1 ? '<p class="hint">Take out keeps the wallet in its other groups. Remove deletes it from Truth.</p>' : ''}`;
   if (port === null) loadPort();
   wireMoveTo('bm');
+  on('#selOut', 'click', async () => {
+    const k = wal.sel.size, nm = activeGroup().name, b = $('#selOut'); b.disabled = true;
+    try { st = await send({ type: 'walletsUngroup', addresses: [...wal.sel], group: st.activeGroup }); afterGroupChange(); toast(`Took ${plural(k, 'wallet')} out of ${nm}`); render(); }
+    catch (e) { b.disabled = false; $('#selErr').textContent = e.message; }
+  });
   on('#selMove', 'click', () => { wal.bulkMove = true; render(); setTimeout(() => $('#bmTo')?.focus(), 0); });
   on('#bmCancel', 'click', () => { wal.bulkMove = false; render(); });
   on('#bmGo', 'click', async () => {
     const b = $('#bmGo'); b.disabled = true;
-    try { const r = await send({ type: 'walletsMove', addresses: [...wal.sel], ...readMoveTo('bm') }); st = r; toast(`Moved ${plural(wal.sel.size, 'wallet')} to ${groupName(r.movedTo)}`); wal.bulkMove = false; wal.select = false; wal.sel = new Set(); afterGroupChange(); render(); }
+    try { const r = await send({ type: 'walletsMove', addresses: [...wal.sel], from: st.activeGroup, ...readMoveTo('bm') }); st = r; toast(`Moved ${plural(wal.sel.size, 'wallet')} to ${groupName(r.movedTo)}`); wal.bulkMove = false; wal.select = false; wal.sel = new Set(); afterGroupChange(); render(); }
     catch (e) { b.disabled = false; $('#bmErr').textContent = e.message; }
   });
   $$('[data-rmsel]').forEach(cb => cb.onchange = () => { cb.checked ? wal.sel.add(cb.dataset.rmsel) : wal.sel.delete(cb.dataset.rmsel); render(); });
@@ -3559,7 +3569,7 @@ function viewWallets() {
   wireMoveTo('mv');
   on('#mvGo', 'click', async () => {
     const a = wal.moving, nm = nameOf(a);
-    try { const r = await send({ type: 'walletsMove', addresses: [a], ...readMoveTo('mv') }); st = r; wal.moving = null; afterGroupChange(); toast(`Moved ${nm} to ${groupName(r.movedTo)}`); render(); }
+    try { const r = await send({ type: 'walletsMove', addresses: [a], from: st.activeGroup, ...readMoveTo('mv') }); st = r; wal.moving = null; afterGroupChange(); toast(`Moved ${nm} to ${groupName(r.movedTo)}`); render(); }
     catch (e) { $('#mvErr') ? $('#mvErr').textContent = e.message : toast(e.message); }
   });
   on('#sweepBtn', 'click', () => openSweep());

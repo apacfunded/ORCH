@@ -101,9 +101,21 @@ async function groupsInfo() {
   for (const w of all) if (!groups.some(g => g.id === map[w.address])) { map[w.address] = active; changed = true; }
   for (const a of Object.keys(map)) if (!all.some(w => w.address === a)) { delete map[a]; changed = true; }
   if (changed) await local.set('walletGroups', map);
-  return { groups, active, map, all };
+  // A wallet can be in several groups: `map` holds one of them and `extra` the others.
+  const extra = (await local.get('walletGroupsExtra')) || {};
+  const of = (a) => [...new Set([map[a], ...(extra[a] || [])])].filter(id => groups.some(x => x.id === id));
+  return { groups, active, map, all, of, has: (a, id) => of(a).includes(id) };
 }
-async function scopedWallets() { const g = await groupsInfo(); return g.all.filter(w => g.map[w.address] === g.active); }
+// Saves which groups each listed wallet is in. Every wallet keeps at least one.
+async function setWalletGroups(changes) {
+  const g = await groupsInfo(), map = { ...g.map }, extra = {};
+  for (const w of g.all) { const ids = changes[w.address] || g.of(w.address); map[w.address] = ids[0]; if (ids.length > 1) extra[w.address] = ids.slice(1); }
+  await local.set('walletGroups', map); await local.set('walletGroupsExtra', extra);
+  // Keep a wallet selected in the open group if the selected one just left it.
+  const sel = await local.get('selected'), now = await groupsInfo();
+  if (sel && !now.has(sel, now.active)) { const left = now.all.find(w => now.has(w.address, now.active)); if (left) { await local.set('selected', left.address); broadcastAccount(); } }
+}
+async function scopedWallets() { const g = await groupsInfo(); return g.all.filter(w => g.has(w.address, g.active)); }
 async function groupCall(msg) {
   const g = await groupsInfo();
   const name = String(msg.name || '').trim().slice(0, 30);
@@ -121,7 +133,9 @@ async function groupCall(msg) {
     await local.set('groups', g.groups.map(x => x.id === msg.id ? { ...x, name } : x));
   } else if (msg.type === 'groupDelete') {
     if (g.groups.length < 2) throw new Error('You need at least one group');
-    if (Object.values(g.map).includes(msg.id)) throw new Error('Move or remove the wallets in this group first');
+    const inIt = g.all.filter(w => g.has(w.address, msg.id));
+    if (inIt.some(w => g.of(w.address).length === 1)) throw new Error('Some wallets are only in this group. Add them to another group first.');
+    await setWalletGroups(Object.fromEntries(inIt.map(w => [w.address, g.of(w.address).filter(id => id !== msg.id)])));
     const rest = g.groups.filter(x => x.id !== msg.id);
     await local.set('groups', rest);
     if (g.active === msg.id) await switchGroup(rest[0].id);
@@ -137,15 +151,15 @@ async function groupCall(msg) {
       else { to = 'g' + Date.now().toString(36); groups = [...groups, { id: to, name: newName }]; await local.set('groups', groups); }
     }
     if (!groups.some(x => x.id === to)) throw new Error('Pick a group');
-    const map = { ...g.map }; for (const a of addrs) map[a] = to;
-    await local.set('walletGroups', map);
-    // Keep a wallet selected in the open group if the active one moved out.
-    const sel = await local.get('selected');
-    if (addrs.includes(sel) && to !== g.active) {
-      const left = g.all.find(w => map[w.address] === g.active);
-      await local.set('selected', left ? left.address : sel); broadcastAccount();
-    }
+    // keep: also stay in every group they're in now. from: leave just that group. Neither: leave all of them.
+    const next = (a) => msg.keep ? [...g.of(a), to] : msg.from ? [...g.of(a).filter(id => id !== msg.from), to] : [to];
+    await setWalletGroups(Object.fromEntries(addrs.map(a => [a, [...new Set(next(a))]])));
     return { ...(await state()), movedTo: to };
+  } else if (msg.type === 'walletsUngroup') {
+    const addrs = (msg.addresses || []).filter(a => g.has(a, msg.group)), only = addrs.filter(a => g.of(a).length === 1);
+    if (!addrs.length) throw new Error('Pick at least one wallet');
+    if (only.length) throw new Error(`${only.length === 1 ? 'One wallet is' : only.length + ' wallets are'} only in this group. Add ${only.length === 1 ? 'it' : 'them'} to another group first.`);
+    await setWalletGroups(Object.fromEntries(addrs.map(a => [a, g.of(a).filter(id => id !== msg.group)])));
   }
   return state();
 }
@@ -155,14 +169,14 @@ async function switchGroup(id) {
   if (sel) remembered[g.active] = sel;
   await local.set('groupSelected', remembered);
   await local.set('activeGroup', id);
-  const inGroup = g.all.filter(w => g.map[w.address] === id);
+  const inGroup = g.all.filter(w => g.has(w.address, id));
   const next = inGroup.find(w => w.address === remembered[id]) || inGroup[0];
   if (next) { await local.set('selected', next.address); broadcastAccount(); }
 }
 
 async function state() {
   const g = await groupsInfo();
-  const wallets = g.all.filter(w => g.map[w.address] === g.active);
+  const wallets = g.all.filter(w => g.has(w.address, g.active));
   let selected = await local.get('selected');
   if (wallets.length && !wallets.some(w => w.address === selected)) { selected = wallets[0].address; await local.set('selected', selected); broadcastAccount(); }
   return {
@@ -170,7 +184,7 @@ async function state() {
     unlocked: !!(await session.get('keys')),
     wallets,
     allCount: g.all.length,
-    groups: g.groups.map(x => ({ ...x, count: g.all.filter(w => g.map[w.address] === x.id).length })),
+    groups: g.groups.map(x => ({ ...x, count: g.all.filter(w => g.has(w.address, x.id)).length })),
     activeGroup: g.active,
     selected,
     friends: (await local.get('friends')) || [],
@@ -1250,7 +1264,7 @@ async function launchSplit({ dev, ticker, count, totalSol, spreadPct, password }
   }
   await saveVault(password, keys);
   const map = (await local.get('walletGroups')) || {};
-  for (const w of made) map[w.address] = g.map[dev] || g.active;
+  for (const w of made) map[w.address] = g.has(dev, g.active) ? g.active : g.map[dev] || g.active;
   await local.set('walletGroups', map);
 
   const j = Math.max(0, Math.min(90, Number(spreadPct) || 0)) / 100;
@@ -3492,7 +3506,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (!pnlBuild || pnlBuild.key !== key) throw new Error('PnL history not loaded yet');
         return pnlBuild.build(Math.floor(Date.now() / 1000) - secs);
       }
-      case 'groupCreate': case 'groupSwitch': case 'groupRename': case 'groupDelete': case 'walletMove': case 'walletsMove': return groupCall(msg);
+      case 'groupCreate': case 'groupSwitch': case 'groupRename': case 'groupDelete': case 'walletMove': case 'walletsMove': case 'walletsUngroup': return groupCall(msg);
       case 'distribute': return keepAlive(distributeLogged(msg));
       case 'getPending': {
         const p = pending.get(msg.id); if (!p) throw new Error('Request expired');
@@ -3529,7 +3543,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'setSellLocks': { const cur = await sellLocks(); const list = Array.isArray(msg.list) ? [...new Set(msg.list.filter(a => b58.isAddress(a)))] : cur.list; await local.set('sellLocks', { list, auto: msg.auto ?? cur.auto }); return sellLocks(); }
       case 'launchRun': return runLaunch(msg);
       // Every wallet in every group (names and addresses only), for the Move wallets screen.
-      case 'walletsAll': { const g = await groupsInfo(); return g.all.map(w => ({ address: w.address, name: w.name, group: g.map[w.address] })); }
+      case 'walletsAll': { const g = await groupsInfo(); return g.all.map(w => ({ address: w.address, name: w.name, groups: g.of(w.address) })); }
       case 'cdStart': case 'cdGet': case 'cdStop': case 'cdResume': case 'cdClear': case 'cdCost': case 'cdWallets': case 'cdRuleAdd': case 'cdRuleDel': case 'cdRuleReset': case 'cdSell': case 'cdBuy': case 'cdSwitch': case 'cdForget': return cdCall(msg);
       case 'cdClaim': case 'cdConsolidate': case 'cdSellVia': return keepAlive(cdCall(msg));
       case 'claimAllFees': return keepAlive(claimAllFees(msg));

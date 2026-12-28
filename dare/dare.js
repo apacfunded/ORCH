@@ -3,7 +3,7 @@
 // encrypted vault, so the wallets you already have in Truth are here after one unlock.
 import { isAddress, encode as b58enc } from '../truth/lib/base58.js';
 import { rpc as rpcCall, isOnCurve, TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from '../truth/lib/solana.js';
-import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=6';
+import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=7';
 
 const send = (m) => new Promise((res, rej) => chrome.runtime.sendMessage(m, r => r?.ok ? res(r.result) : rej(new Error(r?.error || 'No response from the engine'))));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,6 +57,7 @@ let bags = null;                       // { mint, raw: bigint, decimals, holders
 const bagCache = {};                   // mint -> bags, so switching back to a coin shows its bags at once
 let busy = false;                      // a trade, the buy-all queue or a funding run is going
 let queue = null;                      // buy-all: { status: { mint: 'run' | 'ok 3/5' | 'bad …' } }
+let feed = store.get('feed', 'trades');  // narrower screens show one list at a time: trades | holders
 let shownJob = 0;                      // startedAt of the job whose rows are on screen
 let armedAll = 0, armedFund = 0;
 let unit = store.get('unit', 'sol');    // show money as sol | usd
@@ -158,7 +159,7 @@ const pctTxt = (p) => p == null ? '' : (p > 0 ? '+' : p < 0 ? '−' : '') + Math
 const tone = (v) => v == null || Math.abs(v) < 0.0000005 ? '' : v > 0 ? 'gain' : 'loss';
 const unitSeg = () => `<div class="seg small unitseg">${[['sol', 'SOL'], ['usd', 'USD']].map(([k, l]) => `<button data-un="${k}" class="${unit === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 function wireUnit(root) {
-  $$('[data-un]', root).forEach(b => b.onclick = () => { unit = b.dataset.un; store.set('unit', unit); $$('[data-un]').forEach(x => x.classList.toggle('on', x.dataset.un === unit)); paintPnl(); paintPnlPage(); });
+  $$('[data-un]', root).forEach(b => b.onclick = () => { unit = b.dataset.un; store.set('unit', unit); $$('[data-un]').forEach(x => x.classList.toggle('on', x.dataset.un === unit)); paintPnl(); paintPnlPage(); paintLiq(); paintTrades(); });
 }
 
 // ---------------- gate: no vault yet, or locked ----------------
@@ -224,14 +225,18 @@ function renderView() {
       </div>
       <div class="col-right">
         <aside class="card ticket" id="side"></aside>
-        <section class="card trades" id="trades"></section>
-        <section class="card holders" id="holders"></section>
+        <div class="feeds" data-feed="${feed}">
+          <div class="feedtabs" role="tablist">${[['trades', 'Live trades'], ['holders', 'Holders']].map(([k, l]) => `<button role="tab" data-fd="${k}" aria-selected="${feed === k}">${l} <i id="fdN-${k}"></i></button>`).join('')}</div>
+          <section class="card trades" id="trades"></section>
+          <section class="card holders" id="holders"></section>
+        </div>
       </div>
     </div>`;
   $('#impGo').onclick = importCoins;
   $('#imp').onkeydown = (e) => { if (e.key === 'Enter') importCoins(); };
   $('#imp').onpaste = () => setTimeout(importCoins, 0);   // pasting a CA adds it straight away
   $('#buyAll').onclick = buyAll;
+  $$('[data-fd]').forEach(b => b.onclick = () => { feed = b.dataset.fd; store.set('feed', feed); $('.feeds').dataset.feed = feed; $$('[data-fd]').forEach(x => x.setAttribute('aria-selected', String(x === b))); paintTrades(); paintHolders(); });
   renderCoins(); renderChart(); renderTrades(); renderHolders(); renderWallets(); renderSide(); startTrades();
 }
 
@@ -253,7 +258,7 @@ function pickCoin(m, force) {
   sel = m; store.set('sel', sel); bags = bagCache[m] || null; shownJob = 0;
   $$('.coin').forEach(c => c.classList.toggle('on', c.dataset.m === m));
   renderChart(); renderSide(); paintWallets(); startTrades();
-  loadBags(); loadPnl(m); loadInfo([m]);
+  loadBags(); loadPnl(m); loadInfo([m]); loadOwn(); loadHolders(); paintHolders();
 }
 
 // ---------------- chart: shows for any added coin, bought or not ----------------
@@ -284,7 +289,7 @@ async function renderChart() {
         <div class="cb-name"><h1 id="cbName"></h1><button class="ca" id="cbCa" title="Copy address">${esc(m)}</button></div>
         <div class="cb-stat"><span>Market cap</span><b id="cbMc">–</b></div>
         <div class="cb-stat"><span>Bonding curve</span><b id="cbCv">–</b><div class="bar"><i id="cbBar"></i></div></div>
-        <div class="cb-stat cb-liq" id="cbLiqBox" title=""><span>Others' liquidity</span><b id="cbLiq">–</b><small id="cbLiqN"></small></div>
+        <div class="cb-stat cb-liq" id="cbLiqBox" title=""><span>Others' liquidity</span><b id="cbLiq">–</b></div>
         <div class="seg small" id="chSrc">${[['dex', 'DexScreener'], ['bird', 'Birdeye']].map(([k, l]) => `<button data-cs="${k}">${l}</button>`).join('')}</div>
       </div>
       <div class="pnlbar">
@@ -329,20 +334,18 @@ function paintCoinBar() {
   if (i.icon && ico && !$('img', ico)) ico.outerHTML = icoHtml(sel);
   paintLiq();
 }
-// The SOL in the pool, and how much of it is other people's: the pool minus what your own bags would take
-// out if every one of your wallets sold now. That is the money there is to sell into. On the curve it comes
-// from the curve itself; after graduation from DexScreener's pool figures.
+// Others' liquidity: the SOL other people have put in by buying (less what they sold), and nothing else. It is
+// the pool's SOL minus what your own wallets, in every group, and the wallets you sent the coin to put in.
 function paintLiq() {
-  if (!$('#cbLiq') || !sel) return;
-  const i = info[sel] || {}, d = pnl[sel], pl = pairLiq[sel];
-  const liq = i.migrated ? pl?.sol ?? null : i.liqSol ?? null;
-  if (liq == null) { $('#cbLiq').textContent = i.migrated && !pl ? '…' : '–'; $('#cbLiqN').textContent = ''; return; }
-  const mineOk = d && !d.error && d.heldSol != null, yours = mineOk ? Math.min(liq, d.heldSol) : null, others = yours == null ? null : Math.max(0, liq - yours);
-  const m = (v) => money(v, i);
-  $('#cbLiq').textContent = others == null ? m(liq) : m(others);
-  const held = !i.migrated && i.outRaw && mineOk ? Math.max(0, (Number(i.outRaw) - Number(d.heldRaw)) / 10 ** (d.decimals ?? 6) / 1e9 * 100) : null;
-  $('#cbLiqN').textContent = others == null ? 'in the pool · yours loading' : `of ${m(liq)} in the pool · yours ${m(yours)}${held != null ? ` · they hold ${held.toFixed(1)}%` : ''}`;
-  $('#cbLiqBox').title = `${i.migrated ? 'SOL in the trading pool (DexScreener)' : 'SOL in the bonding curve'}: ${f3(liq)} SOL.\nYours: what all your wallets' bags would take out if sold now${mineOk ? ` (${f3(yours)} SOL)` : ''}.\nOthers' liquidity is the rest: SOL other people put in that is there to sell into.${held != null ? `\nOther holders have ${held.toFixed(2)}% of the supply.` : ''}`;
+  const el = $('#cbLiq'); if (!el || !sel) return;
+  const i = info[sel] || {}, pl = pairLiq[sel], ow = owned[sel], v = othersLiq(sel);
+  const pool = i.migrated ? pl?.sol ?? null : i.liqSol ?? null;
+  el.textContent = v != null ? money(v, i) : pool != null && !ow?.err ? '…' : '–';
+  $('#cbLiqBox').title = v == null ? (ow?.err ? 'Couldn\'t read your wallets\' trades from the RPC' : 'Working out which SOL is yours…') : `SOL other people put in by buying, less their sells. Your wallets and wallets you sent the coin to are not counted.\n${i.migrated ? 'Trading pool' : 'Bonding curve'} holds ${f3(pool)} SOL in all.`;
+}
+function othersLiq(m) {
+  const i = info[m] || {}, pool = i.migrated ? pairLiq[m]?.sol ?? null : i.liqSol ?? null, net = owned[m]?.netLam;
+  return pool == null || net == null ? null : Math.max(0, Math.min(pool, pool - net / 1e9));
 }
 
 // ---------------- PnL: bought, sold, own and profit for a coin across the wallet group ----------------
@@ -638,23 +641,23 @@ function renderSide() {
   p.className = 'card ticket ' + side;
   p.innerHTML = `
     <div class="sides">${[['buy', 'Buy'], ['sell', 'Sell']].map(([k, l]) => `<button data-sd="${k}" class="${side === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    ${!has ? '<div class="empty" style="margin-top:18px"><b>Pick a coin</b>Paste a coin on the left. You decide if and when to trade it.</div>' : side === 'buy' ? `
-      <div class="seg" id="segMode">${[['total', 'Split a total'], ['pct', '% of each wallet']].map(([k, l]) => `<button data-m2="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    ${!has ? '<div class="empty" style="margin-top:14px"><b>Pick a coin</b>Paste a coin on the left. You decide if and when to trade it.</div>' : side === 'buy' ? `
+      <div class="lrow"><span class="tlabel">Amount</span><div class="seg small" id="segMode">${[['total', 'Total SOL'], ['pct', '% of each wallet']].map(([k, l]) => `<button data-m2="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="with"><input id="amt" class="big" type="text" inputmode="decimal" autocomplete="off" value="${esc(mode === 'total' ? total : pctOf)}" aria-label="${mode === 'total' ? 'Total SOL to spend' : 'Percent of each wallet'}"><span class="unit">${mode === 'total' ? 'SOL' : '%'}</span></div>
       <div class="chips">${(mode === 'total' ? ['0.5', '1', '2', '5', '10'] : ['10', '25', '50', '75', '100']).map(x => `<button data-a="${x}">${x}${mode === 'pct' ? '%' : ''}</button>`).join('')}</div>` : `
       ${GATHER_ON ? `<div class="seg" id="segSell">${[['each', 'Each wallet sells'], ['gather', 'Gather, then one sell']].map(([k, l]) => `<button data-sm="${k}" class="${sellMode === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
-      <p class="tlabel" style="margin-top:${GATHER_ON ? 14 : 4}px">${sellMode === 'gather' ? 'Sell this much once it is gathered (0 to only gather)' : 'Sell this much of each bag'}</p>
+      <div class="lrow"><span class="tlabel">${sellMode === 'gather' ? 'Sell this much once it is gathered (0 to only gather)' : 'Sell this much of each bag'}</span></div>
       <div class="with"><input id="amt" class="big" type="text" inputmode="decimal" autocomplete="off" value="${esc(sellPct)}" aria-label="Percent of each bag to sell"><span class="unit">%</span></div>
       <div class="chips">${['10', '25', '50', '75', '100'].map(x => `<button data-a="${x}">${x}%</button>`).join('')}</div>
       ${sellMode === 'gather' ? `<label class="field" style="margin:14px 0 0"><span>Gather into</span><select id="gTo">${[...st.wallets].sort((a, b) => solOf(b.address) - solOf(a.address)).map(w => `<option value="${w.address}" ${w.address === gatherTarget() ? 'selected' : ''}>${esc(w.name)} (${bal[w.address] != null ? f3(solOf(w.address)) : '–'} SOL${bagOf(w.address) > 0n ? ', holds it' : ''})</option>`).join('')}</select></label>` : ''}`}
     ${!has ? '' : `
       <div class="use">
-        <div class="row"><p class="tlabel" style="margin:0">${side === 'sell' ? 'Holders to sell from' : 'Wallets to buy with'}</p><span class="sp"></span><b id="useN"></b></div>
+        <div class="lrow"><span class="tlabel">${side === 'sell' ? 'Sell from' : 'Buy with'}</span><b id="useN"></b></div>
         <input type="range" id="useR" min="0" max="100" step="1" value="${usePct}" aria-label="Percent of wallets to use">
-        <div class="chips">${[10, 25, 50, 75, 100].map(x => `<button data-u="${x}">${x}%</button>`).join('')}<button id="useMix" title="Pick a different random set">Reshuffle</button></div>
+        <div class="chips tight">${[10, 25, 50, 75, 100].map(x => `<button data-u="${x}">${x}%</button>`).join('')}<button id="useMix" title="Pick a different random set">Shuffle</button></div>
       </div>
-      <div class="sum"><span id="sumL"></span><span id="sumR"></span></div>
       <button class="go" id="go"></button>
+      <div class="sum"><span id="sumL"></span><span id="sumR"></span></div>
       <p class="err" id="perr"></p>
       <div class="prog" id="prog"></div>`}`;
   $$('[data-sd]', p).forEach(b => b.onclick = () => { if (side === b.dataset.sd) return; side = b.dataset.sd; renderSide(); renderWallets(); });
@@ -684,6 +687,7 @@ const gatherFrom = () => { const to = gatherTarget(); return readyList().filter(
 function paintTicket() {
   const btn = $('#go'); if (!btn) return;
   const n = readyList().length, all = st.wallets.length;
+  { const cur = side === 'sell' ? sellPct : mode === 'total' ? total : pctOf; $$('#side [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === cur)); }
   $$('[data-u]').forEach(b => b.classList.toggle('on', Number(b.dataset.u) === usePct && n === (side === 'sell' ? sellers().length : n)));
   if (side === 'sell' && sellMode === 'gather') {
     const to = gatherTarget(), src = gatherFrom(), holders = st.wallets.filter(w => bagOf(w.address) > 0n).length, p = Math.min(100, num(sellPct)), toHas = bagOf(to) > 0n;
@@ -916,35 +920,142 @@ async function loadBags() {
   paintAll();
 }
 
+// ---------------- long lists: only the rows on screen exist, and a row is never rebuilt while you use it ----------------
+// Keeps your place when new rows arrive above it. rows need a unique `k`; onEnd fires near the bottom.
+function vlist(box, h, render, onEnd) {
+  box.innerHTML = '<div class="vl"></div>';
+  const inner = box.firstChild, live = new Map(); let rows = [], raf = 0;
+  const paint = () => {
+    raf = 0; if (!box.isConnected) return;
+    const top = box.scrollTop, ht = box.clientHeight || 400, a = Math.max(0, Math.floor(top / h) - 6), z = Math.min(rows.length, Math.ceil((top + ht) / h) + 6), want = new Set();
+    for (let i = a; i < z; i++) {
+      const r = rows[i]; want.add(r.k);
+      let e = live.get(r.k), html = render(r, i);
+      if (!e) { const t = document.createElement('template'); t.innerHTML = html; e = { el: t.content.firstElementChild, html }; e.el.style.position = 'absolute'; e.el.style.height = h + 'px'; live.set(r.k, e); inner.append(e.el); }
+      else if (e.html !== html) { const t = document.createElement('template'); t.innerHTML = html; const n = t.content.firstElementChild; e.el.className = n.className; if (n.getAttribute('style')) { e.el.style.cssText = n.getAttribute('style') + `;position:absolute;height:${h}px`; e.y = null; } e.el.replaceChildren(...n.childNodes); e.html = html; }
+      if (e.y !== i) { e.y = i; e.el.style.transform = `translateY(${i * h}px)`; }
+    }
+    for (const [k, e] of live) if (!want.has(k)) { e.el.remove(); live.delete(k); }
+    if (onEnd && rows.length && top + ht > rows.length * h - h * 25) onEnd();
+  };
+  const ask = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  box.addEventListener('scroll', ask, { passive: true });
+  const ro = new ResizeObserver(ask); ro.observe(box);
+  return {
+    box, ask,
+    set(next, anchor = true) {
+      // Keep the row at the top of the view where it is, whatever was added above it.
+      if (anchor && box.scrollTop > h) {
+        const i = Math.floor(box.scrollTop / h), key = rows[i]?.k, at = key == null ? -1 : next.findIndex(r => r.k === key);
+        if (at >= 0 && at !== i) { inner.style.height = next.length * h + 'px'; box.scrollTop += (at - i) * h; }
+      }
+      rows = next; inner.style.height = rows.length * h + 'px'; ask();
+    },
+    reset() { rows = []; box.scrollTop = 0; },
+  };
+}
+
+// ---------------- which wallets are yours, for the coin on screen ----------------
+// Every wallet in Truth (all groups, not just the open one), wallets those sent this coin to, and any you mark
+// by hand. They never show as holders and their SOL never counts as others' liquidity.
+let ownAll = [];                                         // [{ address, name }] every wallet in the vault
+const owned = store.get('owned', {});                    // mint -> { sent: [addresses], netLam, at }
+let marked = store.get('marked', []), ownBusy = null, ownDirty = false, ownTouch = new Set();
+const mineSet = () => new Set([...ownAll.map(w => w.address), ...st.wallets.map(w => w.address)]);
+const sentSet = (m) => new Set([...(owned[m]?.sent || []), ...marked]);
+const ownName = (a) => ownAll.find(w => w.address === a)?.name || nameOf(a);
+async function loadOwn(force) {
+  const m = hdMint(); if (!m) return;
+  if (!force && owned[m]?.live && Date.now() - owned[m].at < 45000) return;
+  if (ownBusy) { if (ownBusy !== m || force) ownDirty = true; return; }
+  ownBusy = m;
+  try {
+    ownAll = await send({ type: 'ownWallets' });
+    const touch = [...ownTouch]; ownTouch.clear();
+    const r = await send({ type: 'coinOwn', mint: m, extra: marked, touch }), was = (owned[m]?.moved || []).filter(x => Date.now() - x[1] < 120000);
+    owned[m] = { sent: [...new Set([...r.sent, ...was.map(x => x[0])])], moved: was, netLam: r.netLam ?? owned[m]?.netLam ?? null, at: Date.now(), live: true, err: r.failed ? `${plural(r.failed, 'wallet')} couldn't be read` : '' };
+    const keep = {}; for (const c of coins) if (owned[c]) keep[c] = { sent: owned[c].sent, netLam: owned[c].netLam, at: 0 }; store.set('owned', keep);
+  } catch (e) { owned[m] = { sent: [], netLam: null, ...owned[m], at: Date.now(), live: true, err: e.message }; }
+  ownBusy = null; paintHolders(); paintLiq(); paintTrades();
+  if (ownDirty) { ownDirty = false; loadOwn(true); }
+}
+// A transfer out of one of your wallets, seen live: the receiver is hidden straight away, then confirmed by a read.
+function sawMove(m, mv) {
+  if (!hd.mint || m !== hdMint()) return;
+  if (hd.by && mv.slot > hd.slot) loadHolders(true);
+  const mine = mineSet(), sent = sentSet(m); if (!mv.from.some(a => mine.has(a) || sent.has(a))) return;
+  const o = (owned[m] ||= { sent: [], netLam: null, at: 0 }); o.sent = [...new Set([...o.sent, ...mv.to])]; o.moved = [...(o.moved || []), ...mv.to.map(a => [a, Date.now()])];
+  mv.from.forEach(a => ownTouch.add(a)); paintHolders(); paintTrades(); clearTimeout(o.t); o.t = setTimeout(() => loadOwn(true), 1200);
+}
+function mark(a, on) { marked = on ? [...new Set([...marked, a])] : marked.filter(x => x !== a); store.set('marked', marked); paintHolders(); paintTrades(); loadOwn(true); }
+
 // ---------------- live trades for the coin on screen, read from your RPC ----------------
-let tw = { mint: null, stop: null, list: [], status: '', mine: store.get('trMine', false) }, trRaf = 0, trBagT = 0;
-const mineSet = () => new Set(st.wallets.map(w => w.address));
-function stopTrades() { tw.stop?.(); tw.stop = null; tw.mint = null; }
+// Every buy and sell: new ones are pushed by the RPC, older ones load a page at a time as you scroll down.
+const TR_FILTERS = [['all', 'All'], ['buy', 'Buys'], ['sell', 'Sells'], ['others', 'Others'], ['mine', 'Mine']];
+let tw = { mint: null, stop: null, list: [], sigs: new Set(), status: '', dirty: false, older: false, end: false }, trRaf = 0, trBagT = 0, trList = null;
+let trF = store.get('trF', 'all'); if (!TR_FILTERS.some(f => f[0] === trF)) trF = 'all';
+const trCache = new Map();                               // mint -> trades already read, so going back to a coin shows them at once
+function stopTrades() { tw.stop?.(); if (tw.mint && tw.list.length) { trCache.delete(tw.mint); trCache.set(tw.mint, tw.list.slice(0, 5000)); if (trCache.size > 8) trCache.delete(trCache.keys().next().value); } tw.stop = null; tw.mint = null; }
 function startTrades() {
   const m = view === 'buy' && sel && coins.includes(sel) ? sel : null;
   if (tw.mint === m && (tw.stop || !m)) return;
-  stopTrades(); tw.list = []; tw.status = ''; tw.mint = m;
+  stopTrades();
+  tw = { mint: m, stop: null, list: [...(trCache.get(m) || [])], sigs: new Set(), status: '', dirty: true, older: false, end: false };
+  tw.list.forEach(t => tw.sigs.add(t.sig)); trList?.reset();
   if (m && st?.settings?.rpc) {
-    const mine = mineSet();
-    tw.stop = watchTrades({ rpcUrl: st.settings.rpc, mint: m,
-      onTrade: (t) => {
-        if (tw.mint !== m || tw.list.some(x => x.sig === t.sig)) return;
-        tw.list.push(t); tw.list.sort((a, b) => b.slot - a.slot || b.at - a.at); if (tw.list.length > 1000) tw.list.length = 1000;
-        // One of your own wallets traded: refresh bags and balances right away instead of waiting for the timer.
-        if (mine.has(t.trader) && Date.now() - t.at < 120000) { clearTimeout(trBagT); trBagT = setTimeout(() => { if (!busy) { loadBags(); loadBal(); } }, 600); }
-        if (!trRaf) trRaf = requestAnimationFrame(() => { trRaf = 0; paintTrades(); });
-      },
-      onStatus: (s) => { tw.status = s; paintTradesHead(); } });
+    const me = tw, take = (l) => {
+      if (tw !== me) return;
+      const mine = mineSet(); me.sent = sentSet(m); let newest = null;
+      for (const t of l) {
+        if (me.sigs.has(t.sig)) continue;
+        me.sigs.add(t.sig); me.list.push(t); me.dirty = true;
+        if (Date.now() - t.at < 120000) {
+          // One of your own wallets traded: refresh bags and balances right away instead of waiting for the timer.
+          if (mine.has(t.trader) || me.sent?.has(t.trader)) { ownTouch.add(t.trader); clearTimeout(trBagT); trBagT = setTimeout(() => { if (!busy) { loadBags(); loadBal(); } loadOwn(true); }, 600); }
+          if (!newest || t.slot >= newest.slot) newest = t;
+        }
+        hdTrade(m, t);
+      }
+      // The market cap follows the trades themselves, so it moves with each one instead of on a timer.
+      if (newest?.mc && Date.now() - newest.at < 15000 && info[m] && newest.slot >= (me.mcSlot || 0)) {
+        me.mcSlot = newest.slot; info[m].mcapSol = newest.mc; if (info[m].solUsd) info[m].mcapUsd = newest.mc * info[m].solUsd;
+        clearTimeout(me.infoT); me.infoT = setTimeout(() => { if (tw === me) loadInfo([m]); }, 500);
+        paintCoinBar();
+      }
+      if (!trRaf) trRaf = requestAnimationFrame(() => { trRaf = 0; paintTrades(); });
+    };
+    me.stop = watchTrades({ rpcUrl: st.settings.rpc, mint: m, backfill: 300, onTrade: (t) => take([t]), onTrades: take, onMove: (mv) => { if (tw === me) sawMove(m, mv); },
+      onStatus: (s) => { if (tw === me) { me.status = s; paintTradesHead(); } } });
   }
   paintTrades();
 }
+async function olderTrades() {
+  const me = tw; if (!me.stop || me.older || me.end) return;
+  if (me.stop.pending() > 40) return;   // the last page is still being read
+  me.older = true; paintTradesHead();
+  try { await me.stop.older(300); me.end = me.stop.atEnd(); me.fails = 0; } catch { me.fails = (me.fails || 0) + 1; await sleep(1500 * me.fails); }
+  me.older = false; if (tw === me) { paintTradesHead(); if (me.fails !== 5) trList?.ask(); }
+}
 function renderTrades() {
   const box = $('#trades'); if (!box) return;
-  box.innerHTML = `<div class="row"><h2>Live trades</h2><span class="trst" id="trSt"></span><span class="sp"></span><span class="muted trsum" id="trSum"></span>
-      <div class="seg small" id="trSeg">${[['all', 'Everyone'], ['mine', 'My wallets']].map(([k, l]) => `<button data-tm="${k}" class="${(tw.mine ? 'mine' : 'all') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    <div class="trt" id="trList"></div>`;
-  $$('[data-tm]', box).forEach(b => b.onclick = () => { tw.mine = b.dataset.tm === 'mine'; store.set('trMine', tw.mine); $$('[data-tm]', box).forEach(x => x.classList.toggle('on', x === b)); paintTrades(); });
-  paintTrades();
+  box.innerHTML = `<div class="fhead"><h2>Live trades</h2><span class="trst" id="trSt"></span><span class="sp"></span><span class="fnum" id="trN"></span></div>
+    <div class="seg small fseg" id="trSeg">${TR_FILTERS.map(([k, l]) => `<button data-tm="${k}" class="${trF === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="press" id="trPress"><i></i><span id="trB"></span><span id="trS"></span></div>
+    <div class="fcols trg"><span>Age</span><span>Wallet</span><span class="r">Amount</span><span class="r">Mkt cap</span></div>
+    <div class="flist" id="trList" tabindex="0" aria-label="Trades"></div><button class="newup" id="trUp" hidden>Back to newest</button>`;
+  $$('[data-tm]', box).forEach(b => b.onclick = () => { trF = b.dataset.tm; store.set('trF', trF); $$('[data-tm]', box).forEach(x => x.classList.toggle('on', x === b)); trList.reset(); paintTrades(); });
+  let mine = null, sent = null, at = 0;
+  trList = vlist($('#trList'), 34, (t) => {
+    if (Date.now() - at > 250) { mine = mineSet(); sent = sentSet(sel); at = Date.now(); }
+    const me = mine.has(t.trader), s2 = !me && sent.has(t.trader), ref = usdRef(), usd = unit === 'usd' && ref.solUsd;
+    const amt = usd ? fmtUsd(t.sol * ref.solUsd) : (t.sol >= 100 ? t.sol.toFixed(1) : t.sol >= 1 ? t.sol.toFixed(2) : t.sol.toFixed(3));
+    return `<a class="trow trg ${t.side}${me || s2 ? ' me' : ''}" style="--w:${Math.min(100, Math.round(Math.sqrt(t.sol / 5) * 100))}%" href="https://solscan.io/tx/${esc(t.tx || t.sig)}" target="_blank" rel="noopener" title="${t.side === 'buy' ? 'Bought' : 'Sold'} ${fmtTok(t.tok, t.dec)} for ${f3(t.sol)} SOL&#10;${esc(t.trader)}">
+      <span class="ago" data-at="${t.at}">${agoShort(t.at)}</span><span class="who">${appBadge(t.app, esc)}${me ? `<b>${esc(ownName(t.trader))}</b>` : `${esc(short(t.trader))}${s2 ? ' <em>yours</em>' : ''}`}</span>
+      <b class="r amt">${t.side === 'buy' ? '+' : '−'}${amt}</b><span class="r muted">${t.mc ? (ref.solUsd ? fmtUsd(t.mc * ref.solUsd) : t.mc.toFixed(0)) : '–'}</span></a>`;
+  }, olderTrades);
+  $('#trList').addEventListener('scroll', (e) => { $('#trUp').hidden = e.target.scrollTop < 200; }, { passive: true });
+  $('#trUp').onclick = () => { $('#trList').scrollTop = 0; };
+  tw.dirty = true; paintTrades();
 }
 function paintTradesHead() {
   const el = $('#trSt'); if (!el) return;
@@ -952,81 +1063,113 @@ function paintTradesHead() {
   el.className = 'trst ' + (s === 'live' ? 'on' : s.startsWith('error') ? 'bad' : '');
   el.textContent = !tw.mint ? '' : s === 'live' ? 'live' : s === 'polling' ? 'every 2s' : s.startsWith('error') ? 'RPC error' : 'connecting…';
   el.title = s.startsWith('error') ? s.slice(7) : s === 'polling' ? 'Your RPC has no websocket, so new trades are checked every 2 seconds' : 'Straight from your RPC';
-  const sum = $('#trSum'); if (!sum) return;
-  const recent = tw.list.filter(t => Date.now() - t.at < 300000), b = recent.filter(t => t.side === 'buy'), sl = recent.filter(t => t.side === 'sell');
-  sum.textContent = recent.length ? `5 min: ${b.length} buys ${money(b.reduce((x, t) => x + t.sol, 0), usdRef())} · ${sl.length} sells ${money(sl.reduce((x, t) => x + t.sol, 0), usdRef())}` : '';
+  $('#trN').textContent = !tw.list.length ? '' : tw.older ? 'loading older…' : tw.end ? `all ${tw.list.length.toLocaleString('en-US')}` : `${tw.list.length.toLocaleString('en-US')} loaded`;
+  const n = $('#fdN-trades'); if (n) n.textContent = tw.list.length ? tw.list.length.toLocaleString('en-US') + (tw.end ? '' : '+') : '';
+  let b = 0, sl = 0, bn = 0, sn = 0; const from = Date.now() - 300000;
+  for (const t of tw.list) { if (t.at < from) break; if (t.side === 'buy') { b += t.sol; bn++; } else { sl += t.sol; sn++; } }
+  const ref = usdRef(), pr = $('#trPress'); pr.classList.toggle('none', !(bn + sn)); $('i', pr).style.width = (b + sl ? b / (b + sl) * 100 : 50) + '%';
+  $('#trB').textContent = bn + sn ? `${plural(bn, 'buy')} ${money(b, ref)}` : 'No trades in the last 5 minutes'; $('#trS').textContent = bn + sn ? `${plural(sn, 'sell')} ${money(sl, ref)}` : ''; pr.title = 'Buys against sells, last 5 minutes';
 }
 function paintTrades() {
-  const box = $('#trList'); if (!box) return;
+  if (!trList || !$('#trList')) return;
+  if (tw.dirty) { tw.list.sort((a, b) => b.slot - a.slot || b.at - a.at); tw.dirty = false; }
   paintTradesHead();
-  if (!tw.mint) { box.innerHTML = ''; return; }
-  const mine = mineSet(), rows = tw.list.filter(t => !tw.mine || mine.has(t.trader)).slice(0, 150);
-  if (!rows.length) { box.innerHTML = `<div class="trempty">${tw.list.length ? 'None of your wallets traded this coin in the trades loaded so far.' : tw.status.startsWith('error') ? 'Couldn\'t read trades from your RPC. Check the RPC in Truth Settings.' : 'Waiting for trades…'}</div>`; return; }
-  const ref = usdRef();
-  box.innerHTML = rows.map(t => { const me = mine.has(t.trader); return `<a class="trr ${t.side}${me ? ' me' : ''}" href="https://solscan.io/tx/${esc(t.tx || t.sig)}" target="_blank" rel="noopener">
-    <span class="ago" data-at="${t.at}">${agoShort(t.at)}</span><b class="sd">${t.side === 'buy' ? 'Buy' : 'Sell'}</b>${appBadge(t.app, esc)}
-    <span class="who">${me ? dotHtml(t.trader) + esc(nameOf(t.trader)) : esc(short(t.trader))}</span>
-    <span class="r">${money(t.sol, ref)}</span><span class="r muted">${fmtTok(t.tok, t.dec)}</span></a>`; }).join('');
+  const mine = mineSet(), sent = sentSet(sel), isMe = (t) => mine.has(t.trader) || sent.has(t.trader);
+  const rows = (trF === 'all' ? tw.list : tw.list.filter(t => trF === 'mine' ? isMe(t) : trF === 'others' ? !isMe(t) : t.side === trF)).map(t => (t.k ??= t.sig, t));
+  trList.set(rows);
+  $('#trList').dataset.empty = rows.length ? '' : !tw.mint ? 'Pick a coin to see its trades.' : tw.list.length ? 'None in the trades loaded so far.' : tw.status.startsWith('error') ? 'Couldn\'t read trades. Check the RPC in Truth Settings.' : 'Waiting for trades…';
+  if (!rows.length && tw.list.length && !tw.end) olderTrades();   // nothing matches yet: keep looking back
 }
-setInterval(() => { if (document.hidden) return; $$('#trList .ago').forEach(el => { el.textContent = agoShort(Number(el.dataset.at)); }); paintTradesHead(); }, 3000);
+setInterval(() => { if (document.hidden) return; $$('#trList .ago').forEach(el => { const t = agoShort(Number(el.dataset.at)); if (el.textContent !== t) el.textContent = t; }); if (tw.mint) paintTradesHead(); }, 1000);
 
-// ---------------- holders of the coin on screen in a dollar range (default $50–$300) ----------------
-// Every wallet holding the coin, read from your RPC, valued at the current market cap. Your wallets and
-// pools / the bonding curve (program accounts) are left out.
-const hd = { mint: null, raw: null, at: 0, busy: false, err: '', total: 0, min: store.get('hdMin', 50), max: store.get('hdMax', 300) };
+// ---------------- holders of the coin on screen ----------------
+// Every wallet holding the coin, read from your RPC, valued at the current market cap, and kept up to date by
+// the live trades between reads. Your wallets, wallets you sent the coin to, and pools / the curve are left out.
+const hd = { mint: null, by: null, slot: 0, prog: {}, at: 0, busy: false, err: '', late: [], min: store.get('hdMin', 50), max: store.get('hdMax', 300) };
+const HD_RANGES = [['All', 0, ''], ['$50–300', 50, 300], ['$300–1K', 300, 1000], ['$1K+', 1000, '']];
+let hdL = null, hdMine = false, hdRaf = 0;
 const hdMint = () => view === 'buy' && sel && coins.includes(sel) ? sel : null;
-async function loadHolders(force) {
-  const m = hdMint(), rpcUrl = st?.settings?.rpc; if (!m || !rpcUrl || hd.busy) return;
-  if (hd.mint !== m) { hd.mint = m; hd.raw = null; hd.err = ''; }
-  if (!force && hd.raw && Date.now() - hd.at < 20000) return;
-  hd.busy = true; paintHolders();
-  try {
-    const get = (prog, extra) => rpcCall(rpcUrl, 'getProgramAccounts', [prog, { encoding: 'base64', commitment: 'confirmed', dataSlice: { offset: 32, length: 40 }, filters: [...extra, { memcmp: { offset: 0, bytes: m } }] }], 3).catch(e => ({ err: e }));
-    const [a, b] = await Promise.all([get(TOKEN_PROGRAM, [{ dataSize: 165 }]), get(TOKEN_2022_PROGRAM, [])]);
-    if (a?.err && b?.err) throw a.err;
-    const by = new Map();
-    for (const acc of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
-      const d = Uint8Array.from(atob(acc.account.data[0]), c => c.charCodeAt(0)); if (d.length < 40) continue;
-      let amt = 0n; for (let i = 7; i >= 0; i--) amt = (amt << 8n) | BigInt(d[32 + i]);
-      if (!amt) continue;
-      const ob = d.slice(0, 32), o = b58enc(ob), prev = by.get(o);
-      by.set(o, { o, pda: prev ? prev.pda : !isOnCurve(ob), raw: (prev?.raw || 0n) + amt });
-    }
-    if (hd.mint === m) { hd.raw = [...by.values()]; hd.total = hd.raw.filter(h => !h.pda).length; hd.at = Date.now(); hd.err = ''; }
-  } catch (e) { hd.err = e.message || 'RPC error'; }
-  hd.busy = false; paintHolders();
+function hdTrade(m, t) {
+  if (hd.mint !== m) return;
+  if (hd.busy) hd.late.push(t);           // a read is under way: applied to its result if it is newer
+  if (!hd.by || t.slot <= hd.slot) return;
+  hdApply(hd.by, t); if (!hdRaf) hdRaf = requestAnimationFrame(() => { hdRaf = 0; paintHolders(); });
 }
-function hdRows() {
-  const m = hdMint(); if (!m || !hd.raw || hd.mint !== m) return null;
+function hdApply(by, t) {
+  const h = by.get(t.trader), raw = Math.max(0, (h?.raw || 0) + (t.side === 'buy' ? t.tok : -t.tok));
+  if (raw > 0) by.set(t.trader, { ...(h || { o: t.trader, k: t.trader, pda: false }), raw }); else by.delete(t.trader);
+}
+async function loadHolders(force) {
+  const m = hdMint(), rpcUrl = st?.settings?.rpc; if (!m || !rpcUrl) return;
+  if (hd.mint !== m) { Object.assign(hd, { mint: m, by: null, slot: 0, at: 0, err: '', late: [], busy: false }); hdL?.reset(); }
+  if (hd.busy || (!force && Date.now() - hd.at < (hd.err ? 8000 : 20000))) return;
+  hd.busy = true; hd.late = []; paintHolders();
+  try {
+    const get = (prog) => rpcCall(rpcUrl, 'getProgramAccounts', [prog, { encoding: 'base64', commitment: 'confirmed', withContext: true, dataSlice: { offset: 32, length: 40 }, filters: [...(prog === TOKEN_PROGRAM ? [{ dataSize: 165 }] : []), { memcmp: { offset: 0, bytes: m } }] }], 3, true);
+    // The first read asks both token programs; after that only the one the coin lives on.
+    const progs = hd.prog[m] ? [hd.prog[m]] : [TOKEN_PROGRAM, TOKEN_2022_PROGRAM];
+    const got = await Promise.all(progs.map(p => get(p).then(r => ({ p, slot: r?.context?.slot || 0, v: r?.value || r || [] })).catch(e => ({ p, e }))));
+    if (hd.mint !== m) return;
+    const good = got.filter(g => g.v?.length); if (!good.length && got.some(g => g.e)) throw got.find(g => g.e).e;
+    if (good.length === 1) hd.prog[m] = good[0].p;
+    const by = new Map(); let slot = Math.min(...good.map(g => g.slot), Infinity); if (!isFinite(slot)) slot = 0;
+    for (const g of good) for (const acc of g.v) {
+      const d = Uint8Array.from(atob(acc.account.data[0]), c => c.charCodeAt(0)); if (d.length < 40) continue;
+      const dv = new DataView(d.buffer), raw = dv.getUint32(32, true) + dv.getUint32(36, true) * 4294967296;
+      if (!raw) continue;
+      const ob = d.slice(0, 32), o = b58enc(ob), prev = by.get(o);
+      by.set(o, { o, k: o, pda: prev ? prev.pda : hdPda(o, ob), raw: (prev?.raw || 0) + raw });
+    }
+    for (const t of hd.late) if (t.slot > slot) hdApply(by, t);
+    Object.assign(hd, { by, slot, err: '' });
+  } catch (e) { if (hd.mint === m) hd.err = e.message || 'RPC error'; }
+  finally { if (hd.mint === m) { hd.busy = false; hd.at = Date.now(); hd.late = []; paintHolders(); } }
+}
+const pdaCache = new Map();
+function hdPda(o, bytes) { let v = pdaCache.get(o); if (v == null) { v = !isOnCurve(bytes); pdaCache.set(o, v); } return v; }
+function hdSplit() {
+  const m = hdMint(); if (!m || !hd.by || hd.mint !== m || !owned[m] || (!owned[m].live && !owned[m].sent.length)) return null;
   const mc = info[m]?.mcapUsd; if (mc == null) return null;
-  const per = mc / 1e9 / 1e6, mine = mineSet(), lo = Number(hd.min) || 0, hi = Number(hd.max) || Infinity;
-  return hd.raw.filter(h => !h.pda && !mine.has(h.o)).map(h => ({ ...h, usd: Number(h.raw) * per, pct: Number(h.raw) / 1e15 * 100 }))
-    .filter(h => h.usd >= lo && h.usd <= hi).sort((x, y) => y.usd - x.usd);
+  const per = mc / 1e15, mine = mineSet(), sent = sentSet(m), others = [], yours = [];
+  for (const h of hd.by.values()) { if (h.pda) continue; h.usd = h.raw * per; h.pct = h.raw / 1e13; h.tag = mine.has(h.o) ? 'mine' : marked.includes(h.o) ? 'marked' : sent.has(h.o) ? 'sent' : ''; (h.tag ? yours : others).push(h); }
+  const big = (x, y) => y.raw - x.raw; return { others: others.sort(big), yours: yours.sort(big) };
+}
+function hdRows(sp = hdSplit()) {
+  if (!sp) return null; if (hdMine) return sp.yours;
+  const lo = Number(hd.min) || 0, hi = Number(hd.max) || Infinity;
+  return sp.others.filter(h => h.usd >= lo && h.usd <= hi);
 }
 function renderHolders() {
   const box = $('#holders'); if (!box) return;
-  box.innerHTML = `<div class="row"><h2>Holders</h2><span class="hdr">$<input id="hdMin" type="number" min="0" step="10" value="${esc(String(hd.min))}" aria-label="Lowest value in dollars"> to $<input id="hdMax" type="number" min="0" step="10" value="${esc(String(hd.max))}" aria-label="Highest value in dollars"></span><span class="sp"></span>
-      <button class="btn small" id="hdCopy">Copy</button><button class="btn small" id="hdRf" title="Refresh holders" aria-label="Refresh holders">↻</button></div>
-    <div class="muted trsum" id="hdSum"></div><div class="trt hdt" id="hdList"></div>`;
-  const setR = (id, k) => { $('#' + id).oninput = (e) => { hd[k] = e.target.value; store.set(id, e.target.value); paintHolders(); }; };
+  hdMine = false;
+  box.innerHTML = `<div class="fhead"><h2>Holders</h2><span class="sp"></span><button class="link" id="hdCopy">Copy addresses</button><button class="ibtn" id="hdRf" title="Refresh holders" aria-label="Refresh holders">↻</button></div>
+    <div class="hdbar"><div class="seg small fseg" id="hdSeg">${HD_RANGES.map(([l], i) => `<button data-hr="${i}">${l}</button>`).join('')}</div>
+      <span class="hdr">$<input id="hdMin" type="text" inputmode="decimal" value="${esc(String(hd.min))}" aria-label="Lowest value in dollars">to<input id="hdMax" type="text" inputmode="decimal" placeholder="any" value="${esc(String(hd.max))}" aria-label="Highest value in dollars"></span></div>
+    <div class="hdsum"><span id="hdSum"></span><button class="link" id="hdYours"></button></div>
+    <div class="fcols hdg"><span>#</span><span>Wallet</span><span class="r">Value</span><span class="r">Supply</span><span></span></div>
+    <div class="flist" id="hdList" tabindex="0" aria-label="Holders"></div>`;
+  const setR = (id, k) => { $('#' + id).oninput = (e) => { hd[k] = e.target.value.trim(); store.set(id, hd[k]); hdL.reset(); paintHolders(); }; };
   setR('hdMin', 'min'); setR('hdMax', 'max');
-  $('#hdRf').onclick = () => loadHolders(true);
-  $('#hdCopy').onclick = () => { const r = hdRows() || []; if (!r.length) return toast('No holders to copy'); navigator.clipboard.writeText(r.map(h => h.o).join('\n')).then(() => toast(`Copied ${plural(r.length, 'address', 'addresses')}`)); };
-  paintHolders(); loadHolders();
+  $$('[data-hr]', box).forEach(b => b.onclick = () => { const [, lo, hi] = HD_RANGES[b.dataset.hr]; hd.min = lo; hd.max = hi; store.set('hdMin', lo); store.set('hdMax', hi); $('#hdMin').value = lo; $('#hdMax').value = hi; hdMine = false; hdL.reset(); paintHolders(); });
+  $('#hdRf').onclick = () => { loadHolders(true); loadOwn(true); };
+  $('#hdYours').onclick = () => { hdMine = !hdMine; hdL.reset(); paintHolders(); };
+  $('#hdCopy').onclick = () => { const r = hdRows() || []; if (!r.length) return toast('No holders to copy'); navigator.clipboard.writeText(r.map(h => h.o).join('\n')).then(() => toast(`Copied ${plural(r.length, 'address', 'addresses')}`)).catch(() => toast('Couldn\'t copy. Allow clipboard access and try again.')); };
+  hdL = vlist($('#hdList'), 34, (h, i) => `<div class="hrow hdg" style="--w:${Math.min(100, h.pct / 2 * 100).toFixed(1)}%"><span class="muted">${i + 1}</span><a class="who" href="https://solscan.io/account/${esc(h.o)}" target="_blank" rel="noopener" title="${esc(h.o)}">${dotHtml(h.o)}${h.tag === 'mine' ? `<b>${esc(ownName(h.o))}</b>` : esc(short(h.o))}${h.tag === 'sent' ? ' <em>you sent it</em>' : h.tag === 'marked' ? ' <em>marked yours</em>' : ''}</a><b class="r">${fmtUsd(h.usd)}</b><span class="r muted">${h.pct.toFixed(2)}%</span>${h.tag === '' ? `<button class="hx" data-hx="${esc(h.o)}" title="This wallet is mine: hide it" aria-label="Hide ${esc(short(h.o))}, it is mine">×</button>` : h.tag === 'marked' ? `<button class="hx" data-hu="${esc(h.o)}" title="Not mine: show it again" aria-label="Show ${esc(short(h.o))} again">↺</button>` : '<span></span>'}</div>`);
+  $('#hdList').onclick = (e) => { const x = e.target.closest('[data-hx]'), u = e.target.closest('[data-hu]'); if (x) { mark(x.dataset.hx, true); toast(`${short(x.dataset.hx)} hidden as yours`); } else if (u) mark(u.dataset.hu, false); };
+  paintHolders(); loadHolders(); loadOwn();
 }
 function paintHolders() {
-  const box = $('#hdList'), sum = $('#hdSum'); if (!box) return;
-  const m = hdMint(), rows = hdRows();
-  if (sum) sum.textContent = !m ? '' : hd.err ? 'Couldn\'t read holders: ' + hd.err : rows ? `${rows.length} of ${hd.total} holders · ${fmtUsd(rows.reduce((t, h) => t + h.usd, 0))} between them${hd.busy ? ' · refreshing…' : ''}` : hd.busy ? 'Reading holders…' : info[m]?.mcapUsd == null ? 'Waiting for the price…' : '';
-  if (!m) { box.innerHTML = '<div class="trempty">Pick a coin to see its holders.</div>'; return; }
-  if (!rows) { box.innerHTML = `<div class="trempty">${hd.err ? 'Check the RPC in Truth Settings.' : 'Reading every holder of this coin…'}</div>`; return; }
-  const keep = box.scrollTop;
-  box.innerHTML = rows.length ? rows.slice(0, 500).map((h, i) => `<a class="trr hdr-r" href="https://solscan.io/account/${esc(h.o)}" target="_blank" rel="noopener">
-      <span class="muted">${i + 1}</span><span class="who">${esc(short(h.o))}</span><b class="r">${fmtUsd(h.usd)}</b><span class="r muted">${h.pct.toFixed(2)}%</span></a>`).join('')
-    : `<div class="trempty">No holders between $${esc(String(hd.min))} and $${esc(String(hd.max))} right now.</div>`;
-  box.scrollTop = keep;
+  const box = $('#hdList'); if (!box || !hdL) return;
+  const m = hdMint(), sp = hdSplit(), rows = hdRows(sp), ow = owned[m];
+  $$('[data-hr]').forEach(b => { const [, lo, hi] = HD_RANGES[b.dataset.hr]; b.classList.toggle('on', !hdMine && String(hd.min || 0) === String(lo) && String(hd.max) === String(hi)); });
+  $('#hdSum').textContent = hd.err ? (sp ? 'Last refresh failed, showing the previous read' : 'Couldn\'t read holders: ' + hd.err) : !sp ? '' : hdMine ? `${plural(rows.length, 'wallet')} of yours, ${rows.reduce((t, h) => t + h.pct, 0).toFixed(2)}%` : `${rows.length.toLocaleString('en-US')} of ${sp.others.length.toLocaleString('en-US')}, holding ${fmtUsd(rows.reduce((t, h) => t + h.usd, 0))}`;
+  const y = $('#hdYours'); y.hidden = !sp || (!sp.yours.length && !hdMine); if (sp) y.textContent = hdMine ? 'Back to holders' : `${sp.yours.length} of yours hidden${ow?.err ? ' (some unread)' : ''}`;
+  y.title = ow?.err || 'Your wallets in every group, and wallets you sent this coin to';
+  const n = $('#fdN-holders'); if (n) n.textContent = sp ? sp.others.length.toLocaleString('en-US') : '';
+  hdL.set(rows || [], false);
+  box.dataset.empty = rows?.length ? '' : !m ? 'Pick a coin to see its holders.' : !sp ? (hd.err ? 'Check the RPC in Truth Settings.' : hd.by && !owned[m]?.live ? 'Sorting out which wallets are yours…' : hd.by ? 'Waiting for the price…' : 'Reading every holder of this coin…') : hdMine ? 'None of your wallets hold this coin.' : 'No holders in this range right now.';
 }
-setInterval(() => { if (document.hidden) return; if (hdMint() && hdMint() !== hd.mint) { hd.raw = null; } if (hdMint()) loadHolders(); paintHolders(); }, 4000);
+setInterval(() => { if (document.hidden || !hdMint()) return; loadHolders(); loadOwn(); }, 3000);
 
 // ---------------- wallet groups: the same groups as Truth, switchable here ----------------
 function groupPicker() {
@@ -1053,11 +1196,12 @@ async function boot() {
   if (!st.wallets.length) { app.innerHTML = `<div class="gate">${MARK}<h1>This wallet group is empty</h1><p>Pick a group that has wallets.</p>${groupPicker()}<a class="btn" href="../truth/" style="margin-top:14px">Open Truth</a></div>`; wireGroupPicker(); return; }
   const saved = store.get('ready.' + st.activeGroup, null) || store.get('ready', null), all = st.wallets.map(w => w.address);
   ready = new Set(saved ? saved.filter(a => all.includes(a)) : all);
+  ownAll = await send({ type: 'ownWallets' }).catch(() => []);
   renderShell();
-  if (sel) loadInfo([sel]); loadInfo(); loadBal(); loadBags(); loadLocks().then(() => { renderWallets(); paintAll(); });
+  if (sel) { loadInfo([sel]); loadPnl(sel); } loadInfo(); loadBal(); loadBags(); loadLocks().then(() => { renderWallets(); paintAll(); });
   if (ticking) return; ticking = true;
   let infoN = 0;
-  setInterval(() => { if (!document.hidden && st?.unlocked && $('#coins')) loadInfo(++infoN % 6 === 0 || !sel ? null : [sel]); }, 4000);
+  setInterval(() => { if (!document.hidden && st?.unlocked && $('#coins')) loadInfo(++infoN % 10 === 0 || !sel ? null : [sel]); }, 2500);
   setInterval(() => { if (!document.hidden && st?.unlocked && $('#page') && !busy) loadBal(); }, 20000);
   setInterval(() => { if (!document.hidden && st?.unlocked && $('#pB') && sel && !busy) loadPnl(sel); }, 30000);
 }

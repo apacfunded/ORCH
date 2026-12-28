@@ -9,16 +9,30 @@
 //  3. A poll of getSignaturesForAddress that pages through every signature since the last one seen, so a
 //     busy minute or a dropped socket never leaves a gap.
 // A transaction that isn't readable yet is retried a few times instead of being dropped.
-import { rpc } from './solana.js';
+import { rpc, isOnCurve } from './solana.js';
+import { decode as b58dec } from './base58.js';
 import { appOf } from './apps.js?v=3';
 export { appBadge, APPS } from './apps.js?v=3';
 
 const WSOL = 'So11111111111111111111111111111111111111112';
+// Two people's wallets can also swap directly (a market maker filling an order): SOL then moves the other way.
+const swapped = (m, ks, mv) => { const i = ks.findIndex(k => keyOf(k) === mv.from[0]); const w = (l) => (l || []).filter(b => b.mint === WSOL && b.owner === mv.from[0]).reduce((t, b) => t + Number(b.uiTokenAmount?.amount || 0), 0); return (i < 0 ? 0 : m.postBalances[i] - m.preBalances[i]) + w(m.postTokenBalances) - w(m.preTokenBalances) > 5_000_000; };
 const keyOf = (k) => typeof k === 'string' ? k : k.pubkey;
 const CURVE_TOK_OFFSET = 73_000_000;   // pump.fun curve: virtual tokens = tokens in the curve + 73M
 const CURVE_SOL_OFFSET = 30;           // pump.fun curve: virtual SOL = SOL in the curve + 30
 
+// Coins sent from one person's wallet to others in this transaction, with no pool or curve on either side.
+// That is a transfer, not a buy or a sell. Returns { from: [], to: [] } or null.
+export function parseMove(tx, mint) {
+  const meta = tx?.meta; if (!meta || meta.err) return null;
+  const d = new Map(), add = (l, s) => { for (const b of l || []) if (b.mint === mint) d.set(b.owner, (d.get(b.owner) || 0) + s * Number(b.uiTokenAmount?.amount || 0)); };
+  add(meta.postTokenBalances, 1); add(meta.preTokenBalances, -1);
+  const ch = [...d].filter(([, x]) => x); if (!ch.length || ch.some(([o]) => !o || !isOnCurve(b58dec(o)))) return null;
+  return { from: ch.filter(([, x]) => x < 0).map(([o]) => o), to: ch.filter(([, x]) => x > 0).map(([o]) => o) };
+}
+
 export function parseTrades(tx, sig, mint) {
+  { const mv = parseMove(tx, mint); if (mv) { const m = tx.meta, ks = tx.transaction?.message?.accountKeys || []; if (!mv.to.length || !mv.from.length || !swapped(m, ks, mv)) return []; } }
   const meta = tx?.meta; if (!meta || meta.err) return [];
   const msg = tx.transaction?.message || {};
   const keys = [...(msg.accountKeys || []).map(keyOf), ...(meta.loadedAddresses?.writable || []), ...(meta.loadedAddresses?.readonly || [])];
@@ -73,7 +87,22 @@ export function parseTrades(tx, sig, mint) {
 
 // watchTrades({ rpcUrl, mint, onTrade, onStatus, backfill }) -> stop(), with stop.older() to load earlier trades.
 // onStatus gets 'live' (websocket), 'polling' (no websocket), 'loading' or 'error: …'.
-export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfill = 150 }) {
+// With a Helius RPC the history comes in pages of full transactions (getTransactionsForAddress), so hundreds of
+// trades take one request. onTrades, if given, gets each page as one list instead of one call per trade.
+export function watchTrades({ rpcUrl, mint, onTrade, onTrades = (l) => l.forEach(onTrade), onMove = () => {}, onStatus = () => {}, backfill = 150 }) {
+  const parse = (tx, sig) => { const l = parseTrades(tx, sig, mint); if (!l.length) { const mv = parseMove(tx, mint); if (mv?.from.length && mv.to.length) onMove({ ...mv, slot: tx.slot || 0 }); } return l; };
+  let hist = /helius/i.test(rpcUrl) ? { token: null } : null;
+  const page = async (n) => {
+    const r = await fetch(rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(25000), body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getTransactionsForAddress', params: [mint, { transactionDetails: 'full', encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, sortOrder: 'desc', limit: n, commitment: 'confirmed', filters: { status: 'succeeded' }, ...(hist.token ? { paginationToken: hist.token } : {}) }] }) });
+    const j = await r.json(); if (!r.ok || j.error || !Array.isArray(j.result?.data)) throw new Error(j.error?.message || 'history page failed');
+    const data = j.result.data, sigOf = (t) => t.transaction?.signatures?.[0];
+    hist.token = j.result.paginationToken || null; if (!hist.token || !data.length) end = true;
+    if (data.length) oldest = sigOf(data[data.length - 1]) || oldest;
+    const out = [];
+    for (const t of data) { const sig = sigOf(t); if (!sig || seen.has(sig)) continue; seen.add(sig); out.push(...parse(t, sig)); }
+    if (!stopped && out.length) onTrades(out);
+    return data;
+  };
   let stopped = false, ws = null, pollT = 0, newest = null, oldest = null, working = 0, mode = '', retry = 0, end = false;
   const seen = new Set(), queue = [], tries = new Map();
   const getTx = (sig) => rpc(rpcUrl, 'getTransaction', [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }], 4);
@@ -85,7 +114,7 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
         // Not readable yet (the socket can be ahead of the RPC's index): try again shortly, a few times.
         if (!tx) { const n = (tries.get(sig) || 0) + 1; tries.set(sig, n); if (n <= 6) setTimeout(() => { if (!stopped) { queue.unshift(sig); pump(); } }, 400 * n); return; }
         tries.delete(sig);
-        for (const t of parseTrades(tx, sig, mint)) onTrade(t);
+        for (const t of parse(tx, sig)) onTrade(t);
       }).catch(() => { const n = (tries.get(sig) || 0) + 1; tries.set(sig, n); if (n <= 4 && !stopped) setTimeout(() => { queue.push(sig); pump(); }, 800 * n); })
         .finally(() => { working--; pump(); });
     }
@@ -94,13 +123,18 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
   const add = (sigs, front = true) => {
     const fresh = sigs.filter(s => !seen.has(s)); fresh.forEach(s => seen.add(s));
     if (front) queue.unshift(...fresh); else queue.push(...fresh);
-    if (seen.size > 20000) { const keep = [...seen].slice(-10000); seen.clear(); keep.forEach(s => seen.add(s)); }
+    if (seen.size > 120000) { const keep = [...seen].slice(-60000); seen.clear(); keep.forEach(s => seen.add(s)); }
     pump();
   };
   // Every signature since the last one seen, paging back up to 10 pages, so nothing is skipped.
   const poll = async () => {
     if (stopped) return;
     try {
+      if (!newest && hist) {
+        try { const d = await page(Math.min(1000, backfill)); if (d.length) newest = d[0].transaction.signatures[0]; else if (!end) hist = null; }
+        catch { hist = null; end = false; }
+      }
+      if (stopped) return;
       if (!newest) {
         const list = await rpc(rpcUrl, 'getSignaturesForAddress', [mint, { limit: Math.min(1000, backfill), commitment: 'confirmed' }], 3) || [];
         if (list.length) { newest = list[0].signature; oldest = list[list.length - 1].signature; }
@@ -144,7 +178,7 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
         const sig = r.signature; if (!sig || seen.has(sig)) return;
         seen.add(sig);
         const tx = r.transaction ? { ...r.transaction, slot: r.slot, blockTime: r.transaction.blockTime || Math.floor(Date.now() / 1000) } : null;
-        if (tx) for (const t of parseTrades(tx, sig, mint)) onTrade(t); else { seen.delete(sig); add([sig]); }
+        if (tx) for (const t of parse(tx, sig)) onTrade(t); else { seen.delete(sig); add([sig]); }
       } else {
         const v = r.value; if (v?.signature && !v.err) add([v.signature]);
       }
@@ -165,6 +199,7 @@ export function watchTrades({ rpcUrl, mint, onTrade, onStatus = () => {}, backfi
   // Earlier trades, one page at a time. Resolves to how many signatures were found (0 = start of history).
   stop.older = async (n = 300) => {
     if (stopped || end || !oldest) return 0;
+    if (hist) return (await page(Math.min(1000, n))).length;
     const list = await rpc(rpcUrl, 'getSignaturesForAddress', [mint, { limit: Math.min(1000, n), commitment: 'confirmed', before: oldest }], 3) || [];
     if (list.length) oldest = list[list.length - 1].signature;
     if (list.length < n) end = true;

@@ -24,7 +24,7 @@ const PUMP_URLS = ['https://pump.fun/*', 'https://*.pump.fun/*'];
 // Things that can be thrown away and read again: old trade-history copies and the PnL / portfolio caches.
 // They are cleared at start-up (the history copies) and whenever a save fails for lack of room, so a full
 // store can never stop wallets, settings or the coin dashboard from saving.
-const OLD_HISTORY = ['chainPnl_v3', 'chainPnl_v4'], CACHES = [...OLD_HISTORY, 'coinPnl_v2', 'pnlSnap', 'portSnap'];
+const OLD_HISTORY = ['chainPnl_v3', 'chainPnl_v4', 'coinPnl_v2'], CACHES = [...OLD_HISTORY, 'coinPnl_v3', 'pnlSnap', 'portSnap'];
 const local = {
   get: async (k) => (await chrome.storage.local.get(k))[k],
   set: async (k, v) => {
@@ -81,7 +81,7 @@ async function settings() {
   // made everything crawl, so 8 is treated as "not set" there and 40 is used. Set your own number in Settings.
   const ownRpc = !/api\.mainnet-beta\.solana\.com/.test(out.rpc || '');
   out.rpcRpsUsed = ownRpc && Number(out.rpcRps) === 8 ? 40 : Number(out.rpcRps) || 8;
-  S.setRpcRate(out.rpcRpsUsed);
+  S.setRpcRate(out.rpcRpsUsed); setHelRate(out.rpcRpsUsed);
   return out;
 }
 
@@ -2148,7 +2148,8 @@ async function fetchJson(url, init) {
 const HISTORY_DAYS = 30, FIRST_PAGES = 6, MORE_PAGES = 20;
 function heliusKey(rpcUrl) { const m = /helius-rpc\.com.*[?&]api-key=([\w-]+)/i.exec(rpcUrl || ''); return m ? m[1] : null; }
 let helLast = 0;
-let helGap = 130;
+let helGap = 130, helFloor = 110;   // paid plans (RPC requests per second set to 40 or more) start and stay faster
+function setHelRate(rps) { const f = Number(rps) >= 40 ? 25 : 110; if (f !== helFloor) { helFloor = f; helGap = f; } }
 async function heliusGet(url) {
   for (let attempt = 1; ; attempt++) {
     // One request every helGap ms across all wallets. Starts quick and slows itself down when Helius says
@@ -2156,7 +2157,7 @@ async function heliusGet(url) {
     const at = Math.max(Date.now(), helLast + helGap); helLast = at;
     if (at > Date.now()) await sleep(at - Date.now());
     const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
-    if (r.status === 429) helGap = Math.min(700, Math.round(helGap * 1.8)); else if (r.ok) helGap = Math.max(110, Math.round(helGap * 0.95));
+    if (r.status === 429) helGap = Math.min(700, Math.round(helGap * 1.8)); else if (r.ok) helGap = Math.max(helFloor, Math.round(helGap * 0.95));
     if ((r.status === 429 || r.status >= 500) && attempt < 9) { await sleep(Math.min(8000, 800 * attempt)); continue; }
     if (!r.ok) throw new Error(`Helius history HTTP ${r.status}`);
     return r.json();
@@ -2970,7 +2971,14 @@ async function coinInfo(mints) {
 // Helius needed, no 30-day limit) and replayed for the whole group as if it were one wallet. Tokens moved
 // between your own wallets carry their cost with them, so buying in one wallet and selling from another
 // still nets out. Total = SOL back from sells - SOL spent on buys + what the bag would sell for right now.
-const CP_KEY = 'coinPnl_v2';
+const CP_KEY = 'coinPnl_v3';
+// Who a wallet's tokens went to when it sent them on instead of selling: the bonding curve is untouched, next to
+// no SOL came back, and the receiver is a person's wallet (pools and curves are program addresses). 0 when none.
+function cpSentTo(tok, sol, curveCh, wallet, gains) {
+  if (!(tok < 0) || curveCh || sol > 5_000_000) return 0;
+  const to = [...gains].filter(([o, x]) => o && o !== wallet && x > 0 && S.isOnCurve(b58.decode(o))).map(([o]) => o);
+  return to.length ? to : 0;
+}
 const cpBusy = new Map();
 function cpParse(tx, wallet, mint, ata, curve) {
   const meta = tx?.meta; if (!meta || meta.err) return null;
@@ -2978,15 +2986,16 @@ function cpParse(tx, wallet, mint, ata, curve) {
   const keys = [...(msg.accountKeys || []).map(k => typeof k === 'string' ? k : k.pubkey), ...(meta.loadedAddresses?.writable || []), ...(meta.loadedAddresses?.readonly || [])];
   const wi = keys.indexOf(wallet);
   let sol = wi >= 0 ? Number(meta.postBalances[wi]) - Number(meta.preBalances[wi]) : 0, tok = 0;
-  const add = (list, sign) => { for (const b of list || []) { if (b.owner !== wallet) continue; const amt = Number(b.uiTokenAmount?.amount || 0); if (b.mint === mint) tok += sign * amt; else if (b.mint === WSOL_MINT) sol += sign * amt; } };
+  const gains = new Map();
+  const add = (list, sign) => { for (const b of list || []) { if (b.mint === mint && b.owner !== wallet) gains.set(b.owner, (gains.get(b.owner) || 0) + sign * Number(b.uiTokenAmount?.amount || 0)); if (b.owner !== wallet) continue; const amt = Number(b.uiTokenAmount?.amount || 0); if (b.mint === mint) tok += sign * amt; else if (b.mint === WSOL_MINT) sol += sign * amt; } };
   add(meta.postTokenBalances, 1); add(meta.preTokenBalances, -1);
   if (!tok) return null;
   // For the fee breakdown: the network fee this wallet paid, rent for a token account opened in this
   // transaction, and how much SOL went into (or came out of) the bonding curve itself.
   const d = (addr) => { const i = keys.indexOf(addr); return i < 0 ? null : [Number(meta.preBalances[i]), Number(meta.postBalances[i])]; };
   const a = d(ata), c = d(curve);
-  return [tx.slot || 0, tx.blockTime || 0, tok, sol, wi === 0 ? Number(meta.fee) || 0 : 0, a && a[0] === 0 && a[1] > 0 ? a[1] : 0, c ? c[1] - c[0] : 0];
-  // [slot, time, token change (raw), SOL change (lamports), network fee, token-account rent, bonding-curve SOL change]
+  return [tx.slot || 0, tx.blockTime || 0, tok, sol, wi === 0 ? Number(meta.fee) || 0 : 0, a && a[0] === 0 && a[1] > 0 ? a[1] : 0, c ? c[1] - c[0] : 0, cpSentTo(tok, sol, c ? c[1] - c[0] : 0, wallet, gains), (tx.transaction?.signatures?.[0] || '').slice(0, 12)];
+  // [slot, time, token change (raw), SOL change (lamports), network fee, token-account rent, bonding-curve SOL change, wallets the tokens were sent to (0 = none), signature start]
 }
 // With a Helius RPC, a wallet's trades of the coin come back parsed, 100 to a request, from the history of
 // its token account. Reading them one transaction at a time from the RPC took a request per trade, which is
@@ -2994,18 +3003,19 @@ function cpParse(tx, wallet, mint, ata, curve) {
 // the bag and falls back to the RPC for any wallet where they don't.
 function cpParseFast(tx, wallet, mint, ata, curve) {
   if (!tx || tx.transactionError) return null;
-  let sol = 0, tok = 0, rent = 0, cv = 0;
+  let sol = 0, tok = 0, rent = 0, cv = 0; const gains = new Map();
   for (const ad of tx.accountData || []) {
     const ch = Number(ad.nativeBalanceChange) || 0;
     if (ad.account === wallet) sol += ch; else if (ad.account === ata) { if (ch > 0) rent = ch; } else if (ad.account === curve) cv = ch;
     for (const tb of ad.tokenBalanceChanges || []) {
-      if (tb.userAccount !== wallet) continue;
       const raw = Number(tb.rawTokenAmount?.tokenAmount) || 0;
+      if (tb.mint === mint && tb.userAccount !== wallet) gains.set(tb.userAccount, (gains.get(tb.userAccount) || 0) + raw);
+      if (tb.userAccount !== wallet) continue;
       if (tb.mint === mint) tok += raw; else if (tb.mint === WSOL_MINT) sol += raw;
     }
   }
   if (!tok) return null;
-  return [tx.slot || 0, tx.timestamp || 0, tok, sol, tx.feePayer === wallet ? Number(tx.fee) || 0 : 0, rent, cv];
+  return [tx.slot || 0, tx.timestamp || 0, tok, sol, tx.feePayer === wallet ? Number(tx.fee) || 0 : 0, rent, cv, cpSentTo(tok, sol, cv, wallet, gains), String(tx.signature || '').slice(0, 12)];
 }
 async function cpSyncFast(key, mint, prog, wallet, c, curve) {
   const k = mint + ':' + wallet; let ata = cdAtaCache.get(k);
@@ -3051,16 +3061,19 @@ const cpChain = new Map();
 // it was at the last read (every buy, sell or move changes it), instead of every 45 seconds: with 50 wallets and
 // a few coins that was hundreds of requests per refresh. A wallet that never had a token account for the coin is
 // not read at all. Everything is re-read every 10 minutes regardless, and when asked (force).
-function cpLedger(s, mint, addresses, force, h, rpcOnly = false) {
+// `peek` = true only brings the wallets' histories up to date and hands back their rows (see coinOwn): the PnL
+// bookkeeping is left alone, and wallets that look like they never held the coin are checked too, because an
+// emptied wallet can have closed its token account after sending the bag on.
+function cpLedger(s, mint, addresses, force, h, rpcOnly = false, peek = false) {
   const run = async () => {
     const prog = cdMintInfo.get(mint).prog;
     const all = (await local.get(CP_KEY)) || {}, m = (all[mint] ||= { w: {} });
     const [curve] = await S.findProgramAddress([new TextEncoder().encode('bonding-curve'), b58.decode(mint)], PUMP_PROGRAM);
     const now = Date.now(), bal = (a) => h?.holdings?.[a] || '0', moveWas = m.move || 0;
-    if (h) for (const a of addresses) if (!m.w[a] && !h.exists?.[a] && force !== true) m.w[a] = { tr: [], newest: null, at: now, bal: '0' };   // never held it: nothing to read
+    if (h && !peek) for (const a of addresses) if (!m.w[a] && !h.exists?.[a] && force !== true) m.w[a] = { tr: [], newest: null, at: now, bal: '0', skip: true };   // never held it: nothing to read
     const stale = addresses.filter(a => {
       const c = m.w[a];
-      if (force === true || (force && force.has?.(a)) || !c || c.error) return true;
+      if (force === true || (force && force.has?.(a)) || !c || c.error || (peek && c.skip)) return true;
       if (!h) return now - (c.at || 0) > 45000;
       return c.bal !== bal(a) || (now - (c.at || 0) > 600000 && (h.exists?.[a] || c.tr.length > 0));
     });
@@ -3072,13 +3085,15 @@ function cpLedger(s, mint, addresses, force, h, rpcOnly = false) {
         let done = false;
         if (hk) { try { await cpSyncFast(hk, mint, prog, a, c, curve); done = true; } catch { c = start(); } }
         if (!done) await cpSync(s, mint, prog, a, c, curve);
-        c.error = null; if (h) c.bal = bal(a); else delete c.bal; m.w[a] = c;
+        c.error = null; delete c.skip; if (h) c.bal = bal(a); else delete c.bal; m.w[a] = c;
       }
       catch (e) { m.w[a] = { ...(m.w[a] || { tr: [], newest: null }), error: e.message }; }
     });
     m.at = Date.now();
     for (const old of Object.keys(all).sort((x, y) => (all[y].at || 0) - (all[x].at || 0)).slice(40)) delete all[old];
     try { await local.set(CP_KEY, all); } catch {}
+    if (peek) return { rows: Object.fromEntries(addresses.map(a => [a, m.w[a]?.tr || []])), failed: addresses.filter(a => m.w[a]?.error).length,
+      offNew: addresses.filter(a => m.w[a] && !m.w[a].error && !m.w[a].full && BigInt(Math.round(m.w[a].tr.reduce((t, r) => t + r[2], 0))) !== BigInt(bal(a))) };
     // Replay the group's trades in order. In one slot: buys, then moves between wallets, then sells.
     // A buy is tokens in for SOL out beyond the network fee and token-account rent; tokens in that only cost
     // the fee or rent (a wallet receiving a gathered bag pays both) are a move, not a buy.
@@ -3153,6 +3168,47 @@ function coinPnl({ mint, force }) {
       partial: L.partial, failed: L.failed, noBuys: bought === 0 && sold > 0 };
   })().finally(() => cpBusy.delete(mint));
   cpBusy.set(mint, p); return p;
+}
+
+// Which wallets are yours for one coin, and how much of the pool's SOL is yours (Dare's holders and liquidity).
+// Yours = every wallet in the vault, in every group, plus wallets those sent the coin to (or that got SOL in a
+// split to several wallets from the Send page), plus wallets *they*
+// sent it on to (3 steps), plus any marked by hand (`extra`). netLam: SOL those wallets put into the pool less
+// what they took out, so the rest of the pool is what other people bought.
+const coBusy = new Map();
+function coinOwn({ mint, extra, touch }) {   // touch: wallets just seen moving the coin, read again even if their bag looks the same
+  if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
+  const running = coBusy.get(mint); if (running) return running;
+  const p = (async () => {
+    const s = await settings(), own = (await groupsInfo()).all.map(w => w.address);
+    const logged = ((await local.get('activityLog')) || []).filter(e => e.kind === 'send' && (e.asset?.mint === mint || (e.asset?.kind === 'SOL' && (e.recipients || []).length > 1))).flatMap(e => (e.recipients || []).filter(a => !(e.notSent || []).includes(a)));
+    const seen = new Set(), rows = [], ok = (a) => b58.isAddress(a) && !seen.has(a);
+    let next = [...new Set([...own, ...logged, ...(extra || [])])].filter(ok), failed = 0;
+    for (let hop = 0; hop < 4 && next.length; hop++) {
+      next = next.slice(0, Math.max(0, 1500 - seen.size)); next.forEach(a => seen.add(a));
+      const h = await cdHoldings(s, mint, next);
+      const hot = new Set(next.filter(a => (touch || []).includes(a)));
+      let L = await cpLedger(s, mint, next, hot.size ? hot : false, h, false, true);
+      if (heliusKey(s.rpc) && L.offNew.length) { await cpLedger(s, mint, next, new Set(L.offNew), h, 'full', true); L = await cpLedger(s, mint, next, false, h, false, true); }
+      failed += L.failed;
+      const to = new Set();
+      for (const a of next) for (const r of L.rows[a]) { rows.push(r); if (r[7]) r[7].forEach(x => to.add(x)); }
+      next = [...to].filter(ok);
+      if (hop === 3) next.forEach(a => seen.add(a));   // the last step is still hidden, just not followed further
+    }
+    // On the curve the SOL change of the curve itself is exact; one transaction can hold several of your
+    // wallets, so it counts once. Off the curve it is what left or reached the wallet, without fee and rent.
+    let net = 0; const did = new Set();
+    for (const r of rows) {
+      if (r[6]) { const k = r[8] || r.join(); if (!did.has(k)) { did.add(k); net += r[6]; } continue; }
+      const out = -r[3] - (r[4] || 0) - (r[5] || 0);
+      if (r[7] || (r[2] > 0 ? out <= 300000 : r[3] <= 0)) continue;   // a move between wallets, not a trade
+      net += out;
+    }
+    const mine = new Set(own);
+    return { mint, at: Date.now(), own, sent: [...seen].filter(a => !mine.has(a)), netLam: failed ? null : net, failed };
+  })().finally(() => coBusy.delete(mint));
+  coBusy.set(mint, p); return p;
 }
 
 // ---------------- message router ----------------
@@ -3321,6 +3377,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'buyRun': return runBuy(msg);
       case 'coinInfo': return coinInfo(msg.mints);
       case 'coinPnl': return keepAlive(coinPnl(msg));
+      case 'coinOwn': return keepAlive(coinOwn(msg));
+      case 'ownWallets': return (await groupsInfo()).all.map(w => ({ address: w.address, name: w.name }));
       // Dare: the same gather-then-sell as the coin dashboard, for any coin (no dashboard needed).
       case 'consolidateSell': { if (!b58.isAddress(msg.mint)) throw new Error('That isn\'t a valid coin address'); return keepAlive(cdConsolidate({ mint: msg.mint, wallets: msg.addresses || [], symbol: String(msg.symbol || '').slice(0, 12) || msg.mint.slice(0, 4), migrated: msg.migrated }, msg)); }
       case 'coinBags': { const h = await cdHoldings(await settings(), msg.mint, (msg.addresses || []).filter(a => b58.isAddress(a)), true); return h; }

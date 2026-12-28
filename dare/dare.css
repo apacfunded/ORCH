@@ -63,9 +63,7 @@ input[type="password"]:focus, input[type="text"]:focus, select:focus { outline: 
 a.pill:hover, button.pill:hover { border-color: var(--muted); color: var(--text); }
 
 /* layout */
-.grid { display: grid; grid-template-columns: 236px minmax(0, 1fr) 360px; gap: 16px; padding: 16px 16px 48px 12px; align-items: start; }
-.col-right { display: grid; gap: 12px; min-width: 0; position: sticky; top: 74px; height: calc(100vh - 90px); grid-template-rows: auto minmax(170px, 3fr) minmax(140px, 2fr); overflow-y: auto; }
-.col-right .ticket { position: static; max-height: none; min-height: 0; }
+.grid { display: grid; grid-template-columns: 236px minmax(0, 1fr) 392px; gap: 16px; padding: 16px 16px 48px 12px; align-items: start; }
 .card { background: linear-gradient(180deg, rgba(255, 255, 255, .035), transparent 120px), var(--plum); border: 1px solid var(--line-soft); border-radius: var(--r); padding: 18px; box-shadow: 0 24px 50px -34px rgba(0, 0, 0, .9); }
 .col-mid { min-width: 0; display: grid; gap: 18px; }
 .col-coins { position: sticky; top: 78px; max-height: calc(100vh - 96px); overflow: auto; }
@@ -117,8 +115,8 @@ a.pill:hover, button.pill:hover { border-color: var(--muted); color: var(--text)
 
 /* PnL strip + page */
 .gain { color: var(--buy) !important; } .loss { color: var(--sell) !important; }
-.pnlbar { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--line-soft); background: rgba(0, 0, 0, .16); }
-.ps { min-width: 100px; cursor: default; }
+.pnlbar { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--line-soft); background: rgba(0, 0, 0, .16); }
+.ps { min-width: 84px; cursor: default; }
 .ps span { display: block; font-size: 11.5px; color: var(--muted); }
 .ps b { display: block; font: 600 17px/1.3 var(--display); }
 .ps small { display: block; font-size: 11.5px; color: var(--muted); min-height: 16px; }
@@ -221,16 +219,13 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 
 @media (max-width: 1240px) {
   .grid { grid-template-columns: 220px minmax(0, 1fr); }
-  .grid > .col-right { grid-column: 1 / -1; grid-row: 1; position: static; max-height: none; height: auto; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto auto; }
-  .grid > .col-right > .ticket { grid-column: 1; grid-row: 1 / span 2; } .grid > .col-right > .trades { grid-column: 2; grid-row: 1; } .grid > .col-right > .holders { grid-column: 2; grid-row: 2; }
-  .grid > .col-right > .trades .trt { max-height: 340px; } .grid > .col-right > .holders .hdt { max-height: 260px; }
   .fundgrid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
   .grid { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 36px; gap: 12px; }
-  .col-mid { gap: 12px; grid-row: 2; } .grid > .col-right { grid-row: 3; grid-template-columns: minmax(0, 1fr); } .grid > .col-right > * { grid-column: 1 !important; grid-row: auto !important; } .col-coins { position: static; max-height: none; grid-row: 1; }
+  .col-mid { gap: 12px; grid-row: 2; } .col-coins { position: static; max-height: none; grid-row: 1; }
   .fundgrid > .ticket { grid-row: 1; }
-  .top { padding: 10px 12px; gap: 8px; } #pillSet { display: none; } #nav { margin-left: 4px; } #nav button { padding: 8px 8px; font-size: 13px; }
+  .top { padding: 10px 12px; gap: 8px; flex-wrap: wrap; } .word { display: none; } #pillSet { display: none; } #nav { margin-left: 4px; } #nav button { padding: 8px 8px; font-size: 13px; }
   .chartbox { height: 360px; } .coinbar { gap: 12px; padding: 12px; } .coinbar .seg { order: 9; }
   .wh, .w { grid-template-columns: 18px minmax(0, 1fr) 58px 80px 58px; gap: 8px; padding: 9px 10px; }
   .pnlbar { gap: 12px 16px; padding: 12px; } .ps { min-width: 42%; }
@@ -254,62 +249,113 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .w.locked .sp2 { color: var(--flame); }
 .lkauto { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); margin-top: 8px; cursor: pointer; }
 .lkauto input { accent-color: var(--flame); }
-/* others' liquidity */
-.cb-liq { min-width: 150px; }
-.cb-liq small { display: block; font-size: 11px; color: var(--muted); max-width: 240px; }
-
-/* live trades */
-.trst { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 2px 9px; }
-.trst.on { color: var(--buy); border-color: color-mix(in srgb, var(--buy) 45%, transparent); }
-.trst.on::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--buy); margin-right: 6px; vertical-align: 1px; animation: trpulse 1.4s infinite; }
-.trst.bad { color: var(--sell); }
-@keyframes trpulse { 50% { opacity: .3; } }
-.trsum { font-size: 12px; }
-.trt { margin-top: 12px; border: 1px solid var(--line-soft); border-radius: 12px; max-height: 300px; overflow: auto; background: rgba(0, 0, 0, .14); }
-.trr { display: grid; grid-template-columns: 38px 42px 118px minmax(0, 1fr) 104px 74px; gap: 10px; align-items: center; padding: 7px 14px; font-size: 13px; text-decoration: none; color: var(--text); border-top: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
-.trr:first-child { border-top: 0; }
-.trr:hover { background: rgba(255, 255, 255, .03); }
-.trr .ago { color: var(--muted); font-size: 12px; }
-.trr.buy .sd { color: var(--buy); } .trr.sell .sd { color: var(--sell); }
-.trr .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-family: var(--mono); font-size: 12px; }
-.trr.me { background: rgba(255, 122, 47, .07); }
-.trr.me .who { font-family: var(--sans); font-weight: 600; color: var(--text); }
-.trr .r { text-align: right; }
-.trempty { padding: 18px 14px; color: var(--muted); font-size: 13px; text-align: center; }
-@media (max-width: 640px) { .trr { grid-template-columns: 32px 36px 22px minmax(0, 1fr) 90px; } .trr .appb { font-size: 0; gap: 0; } .trr > :last-child { display: none; } .trsum { display: none; } }
-
-.appb { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.appb img { width: 16px; height: 16px; border-radius: 4px; flex: 0 0 auto; background: var(--plum-3); }
-.appb.venue, .appb.none { color: var(--muted); }
-
-/* small live-trades box, top right */
-.card.trades { padding: 12px 12px 10px; container-type: inline-size; }
-.trades h2 { font-size: 14px; }
-.trades .row { flex-wrap: wrap; gap: 6px 8px; }
-.trades .trsum { display: none; }
-.trades .seg.small button { padding: 4px 8px; font-size: 11.5px; }
-.trades .trt { max-height: none; margin-top: 8px; flex: 1 1 0; min-height: 60px; }
-.trades .trr { grid-template-columns: 26px 30px 20px minmax(0, 1fr) 78px; gap: 6px; padding: 6px 8px; font-size: 12px; }
-.trades .trr > :last-child { display: none; }
-.trades .trr .appb { font-size: 0; gap: 0; }
-.trades .trr .appb img { width: 15px; height: 15px; }
-@container (min-width: 520px) { .trades .trr { grid-template-columns: 34px 36px 110px minmax(0, 1fr) 96px 70px; font-size: 12.5px; } .trades .trr > :last-child { display: block; } .trades .trr .appb { font-size: 12px; gap: 6px; } .trades .trsum { display: inline; } }
 /* wallet group picker */
 .grp { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
 .grp select { width: auto; padding: 6px 28px 6px 10px; border-radius: 99px; font-size: 12.5px; background-color: var(--ink); }
 .gate .grp { margin-top: 10px; }
 @media (max-width: 860px) { .grp span { display: none; } }
 
-/* holders in a dollar range */
-.holders .row { flex-wrap: wrap; gap: 6px; }
-.holders .hdr { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); }
-.holders .hdr input { width: 54px; padding: 3px 5px; font-size: 12px; }
-.holders .trsum { display: block !important; margin-top: 6px; font-size: 12px; }
-.holders .hdt { max-height: none; min-height: 60px; margin-top: 8px; flex: 1 1 0; }
-.holders .hdr-r { grid-template-columns: 26px minmax(0, 1fr) 70px 54px !important; gap: 8px; padding: 6px 10px; font-size: 12.5px; }
-.holders .hdr-r .r { text-align: right; }
+/* ---- right side: buy / sell on top, then live trades and holders ----
+   The column itself scrolls when the window is too short for all of it. */
+.col-right { min-width: 0; position: sticky; top: 74px; height: calc(100vh - 90px); display: flex; flex-direction: column; gap: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; border-radius: var(--r); }
+.col-right > .ticket { position: static; flex: none; max-height: none; overflow: visible; padding: 0 16px 14px; }
+.feeds { flex: 1 0 340px; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.feeds > .card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 12px; position: relative; }
+.feedtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--ink); border: 1px solid var(--line-soft); border-radius: 12px; padding: 4px; margin-bottom: -4px; flex: none; }
+.feedtabs button { border: 0; background: none; border-radius: 9px; padding: 9px 8px; font: 600 14px var(--display); color: var(--muted); }
+.feedtabs button:hover { color: var(--text); }
+.feedtabs button[aria-selected="true"] { background: var(--plum-3); color: var(--text); }
+.feedtabs i { font: 500 12px var(--sans); color: var(--muted); margin-left: 4px; }
+.feeds[data-feed="trades"] > .holders, .feeds[data-feed="holders"] > .trades { display: none; }
 
-.card.holders { padding: 12px 12px 10px; min-height: 0; }
-.col-right .ticket { overflow: visible; }
-/* buy/sell on top at its full height; live trades and holders share what's left and scroll inside */
-.col-right > .trades, .col-right > .holders { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+/* ticket */
+.ticket .sides { margin: 0 -16px 12px; }
+.ticket .sides button { padding: 12px 0 10px; }
+.lrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
+.lrow .tlabel { margin: 0; }
+.lrow b { font: 600 13.5px var(--display); }
+.lrow .seg.small button { padding: 4px 9px; font-size: 12px; }
+#side .with { margin-top: 6px; }
+#side input.big { font-size: 26px; padding: 12px 58px 12px 14px; }
+#side .chips button { padding: 7px 2px; font-size: 12.5px; }
+#side .use { margin-top: 12px; padding: 10px 12px 12px; }
+#side .use .chips { margin-top: 4px; gap: 5px; }
+#side .use .chips button { padding: 5px 2px; font-size: 12px; }
+#side #useMix { flex: 1.5; }
+#side .go { margin-top: 12px; padding: 14px 12px; font-size: 15px; }
+#side .sum { margin: 9px 2px 0; font-size: 12.5px; }
+#side .err { min-height: 0; margin: 0; } #side .err:not(:empty) { margin-top: 8px; }
+#side .prog:not(:empty) { margin-top: 12px; padding-top: 12px; }
+#side .prows { max-height: 168px; }
+
+/* live trades and holders */
+.fhead { display: flex; align-items: center; gap: 9px; min-height: 24px; flex: none; }
+.fnum { font-size: 12px; color: var(--muted); }
+.fseg { display: flex !important; margin-top: 8px; flex: none; } .fseg button { flex: 1 !important; padding: 5px 4px !important; font-size: 12px !important; }
+.trst { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 9px; }
+.trst:empty { display: none; }
+.trst.on { color: var(--buy); border-color: color-mix(in srgb, var(--buy) 45%, transparent); }
+.trst.on::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--buy); margin-right: 6px; vertical-align: 1px; }
+.trst.bad { color: var(--sell); }
+/* buys against sells over the last five minutes */
+.press { position: relative; display: flex; justify-content: space-between; margin-top: 9px; padding-top: 8px; font-size: 12px; flex: none; }
+.press::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 9px; background: var(--sell); }
+.press i { position: absolute; left: 0; top: 0; height: 4px; border-radius: 9px 0 0 9px; background: var(--buy); box-shadow: 2px 0 0 var(--plum); transition: width .3s; }
+.press #trB { color: var(--buy); } .press #trS { color: var(--sell); }
+.press.none::before { background: var(--plum-3); } .press.none i { display: none; } .press.none #trB { color: var(--muted); }
+.fcols { margin-top: 8px; padding: 0 10px 5px !important; font-size: 11.5px; color: var(--muted); flex: none; }
+.trg { display: grid; grid-template-columns: 30px minmax(0, 1fr) 82px 62px; gap: 8px; align-items: center; padding: 0 10px; }
+.hdg { display: grid; grid-template-columns: 30px minmax(0, 1fr) 72px 50px 20px; gap: 8px; align-items: center; padding: 0 6px 0 10px; }
+.flist { flex: 1 1 0; min-height: 120px; overflow-y: auto; overflow-x: hidden; position: relative; border-radius: 10px; background: rgba(0, 0, 0, .18); scrollbar-width: thin; scrollbar-color: var(--line) transparent; overflow-anchor: none; }
+.flist:not([data-empty=""])::before { content: attr(data-empty); display: block; padding: 26px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+.vl { position: relative; }
+.trow, .hrow { left: 0; right: 0; font-size: 13px; text-decoration: none; color: var(--text); border-bottom: 1px solid rgba(255, 255, 255, .035); }
+.trow { background: linear-gradient(90deg, var(--bg-t) var(--w), transparent var(--w)); }
+.trow.buy { --bg-t: rgba(55, 217, 154, .10); } .trow.sell { --bg-t: rgba(255, 93, 115, .11); }
+.trow.buy .amt { color: var(--buy); } .trow.sell .amt { color: var(--sell); }
+.trow.me { box-shadow: inset 3px 0 0 var(--flame); }
+.trow:hover, .hrow:hover { background-color: rgba(255, 255, 255, .045); }
+.trow .ago { color: var(--muted); font-size: 12px; } .trow .muted, .hrow .muted { font-size: 12px; }
+.trow .who, .hrow .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); text-decoration: none; }
+.hrow .who:hover { color: var(--text); text-decoration: underline; }
+.trow em, .hrow em { font-style: normal; font-size: 11px; color: var(--flame-2); }
+.trow b, .hrow b { font-weight: 600; } .trow .who b, .hrow .who b { color: var(--text); }
+.trow .appb { font-size: 0; margin-right: 7px; vertical-align: -3px; }
+.trow .appb img { width: 15px; height: 15px; border-radius: 4px; background: var(--plum-3); }
+.hrow { background: linear-gradient(90deg, rgba(154, 140, 171, .13) var(--w), transparent var(--w)); }
+.hx { border: 0; background: none; color: var(--muted); padding: 0; width: 20px; height: 24px; border-radius: 6px; opacity: .45; line-height: 1; }
+.hrow:hover .hx, .hx:focus-visible { opacity: 1; } .hx:hover { background: var(--plum-3); color: var(--text); }
+.newup { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); border: 0; border-radius: 99px; padding: 7px 14px; font-size: 12.5px; font-weight: 600; background: var(--text); color: var(--ink); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .8); }
+.ibtn { width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--text-2); line-height: 1; } .ibtn:hover { color: var(--text); border-color: var(--muted); }
+.hdbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex: none; } .hdbar .fseg { flex: 1; margin: 0; }
+.hdr { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.hdr input[type="text"] { width: 42px; padding: 4px 5px; font-size: 12px; border-radius: 7px; }
+.hdsum { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--text-2); min-height: 18px; flex: none; } .hdsum .link { font-size: 12px; white-space: nowrap; }
+.feeds .appb { display: inline-flex; }
+
+/* narrower than that, the tabs already name the list */
+@media (max-width: 1679px) { .feeds h2 { display: none; } }
+@media (min-width: 1241px) and (max-width: 1679px) and (max-height: 820px) {
+  #side input[type="range"] { display: none; } #side .use { margin-top: 8px; padding: 6px 10px 9px; } #side .go { margin-top: 9px; padding: 12px; }
+  .ticket .sides { margin-bottom: 8px; } .ticket .sides button { padding: 9px 0 7px; font-size: 16px; } #side input.big { font-size: 22px; padding: 8px 54px 8px 12px; } #side .chips { margin-top: 6px; }
+  #side .sum { margin-top: 7px; } .col-right { gap: 9px; } .col-right > .ticket { padding-bottom: 10px; }
+  .feeds { flex-basis: max(100%, 420px); gap: 9px; } .feedtabs button { padding: 6px; } .feeds > .card { padding: 9px; }
+}
+
+/* big screens: trades and holders get their own full-height column beside the ticket */
+@media (min-width: 1680px) {
+  .grid { grid-template-columns: 236px minmax(0, 1fr) 772px; }
+  .fundgrid { grid-template-columns: minmax(0, 1fr) 390px; } .pnlgrid { grid-template-columns: minmax(0, 1fr); }
+  .col-right { display: grid; grid-template-columns: 392px 368px; grid-template-rows: minmax(0, 1fr); overflow: visible; }
+  .col-right > .ticket { order: 2; align-self: start; max-height: 100%; overflow-y: auto; }
+  .feeds { min-height: 0; } .feedtabs { display: none; }
+  .feeds > .trades { display: flex !important; flex-grow: 3; } .feeds > .holders { display: flex !important; flex-grow: 2; }
+}
+@media (max-width: 1240px) {
+  .grid > .col-right { grid-column: 1 / -1; grid-row: 1; position: static; height: 560px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: visible; }
+  .grid > .col-right > .ticket { align-self: start; max-height: 100%; overflow-y: auto; }
+}
+@media (max-width: 860px) {
+  .grid > .col-right { grid-row: 3; display: flex; height: auto; }
+  .grid > .col-right > .ticket { max-height: none; align-self: stretch; } .feeds { flex: none; height: 520px; }
+}

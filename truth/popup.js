@@ -2,7 +2,7 @@ import { toRaw, fromRaw, ATA_RENT_LAMPORTS, rpc as rpcCall, isOnCurve, TOKEN_PRO
 import { isAddress, encode as b58enc, decode as b58dec } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
 import { mintKeypairFromSecret } from './lib/keys.js?v=2';
-import { newRoomKey, validRoomKey, pingKol } from '../kol/room.js?v=1';
+import { newRoomKey, validRoomKey, pingKol } from '../kol/room.js?v=2';
 import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=7';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);

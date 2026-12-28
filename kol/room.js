@@ -1,9 +1,9 @@
 // Private room between the launch screen and a KOL's browser, used to get the KOL's signature on their own
 // block 0 buy. The secret sits in the link's #hash. Messages are AES-GCM encrypted with it before they go
-// through ntfy.sh (a public message relay), so the relay only ever sees scrambled text. No private keys are sent.
+// through a small relay on Vercel, so the relay only ever sees scrambled text. No private keys are sent.
 import * as b58 from './base58.js';
 
-const RELAY = 'https://ntfy.sh/';
+const RELAY = 'https://truth-kol-room.vercel.app/api/room';
 export const PUMP_PROGRAM = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P';
 const SYSTEM = '11111111111111111111111111111111';
 const COMPUTE = 'ComputeBudget111111111111111111111111111111';
@@ -19,44 +19,51 @@ export const newRoomKey = () => url64.enc(crypto.getRandomValues(new Uint8Array(
 export const validRoomKey = (k) => /^[A-Za-z0-9_-]{43}$/.test(String(k || ''));
 export const newId = () => url64.enc(crypto.getRandomValues(new Uint8Array(9)));
 
-export async function openRoom(roomKey, onMsg, onState) {
+export async function openRoom(roomKey, role, onMsg, onState) {
   if (!validRoomKey(roomKey)) throw new Error('This link is incomplete');
   const raw = url64.dec(roomKey);
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array([...new TextEncoder().encode('kol-room:'), ...raw])));
   const topic = 'k' + [...hash.slice(0, 20)].map(b => b.toString(16).padStart(2, '0')).join('');
   const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-  const me = newId(), seen = new Set();
-  let es = null, last = '', closed = false, retry = null;
+  const seen = [], outbox = [], stop = new AbortController();
+  let closed = false, sending = Promise.resolve();
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
-  function connect() {
-    if (closed) return;
-    es = new EventSource(`${RELAY}${topic}/sse${last ? '?since=' + encodeURIComponent(last) : ''}`);
-    es.onopen = () => onState?.(true);
-    es.onerror = () => { onState?.(false); es.close(); clearTimeout(retry); if (!closed) retry = setTimeout(connect, 1500); };
-    es.onmessage = async (ev) => {
+  // Long poll: the relay answers as soon as the other side sends something, or after ~20s with nothing.
+  (async () => {
+    let up = null;
+    while (!closed) {
       try {
-        const m = JSON.parse(ev.data);
-        if (m.event !== 'message' || seen.has(m.id)) return;
-        seen.add(m.id); last = m.id;
-        const box = b64.dec(m.message);
-        const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.slice(0, 12) }, key, box.slice(12));
-        const msg = JSON.parse(new TextDecoder().decode(pt));
-        // Old messages can come back after a reconnect; anything over 90 seconds old is ignored.
-        if (msg.from === me || Math.abs(Date.now() / 1000 - m.time) > 90 && Math.abs(Date.now() - msg.at) > 90000) return;
-        onMsg(msg);
-      } catch { /* not one of ours */ }
-    };
-  }
-  connect();
+        const r = await fetch(`${RELAY}?topic=${topic}&role=${role}&seen=${seen.join(',')}`, { cache: 'no-store', signal: AbortSignal.any ? AbortSignal.any([stop.signal, AbortSignal.timeout(28000)]) : stop.signal });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const { msgs } = await r.json();
+        if (closed) return;
+        if (up !== true) onState?.(up = true);
+        for (const m of msgs) {
+          if (seen.includes(m.id)) continue;
+          seen.push(m.id); if (seen.length > 12) seen.shift();
+          try {
+            const box = b64.dec(m.d);
+            const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.slice(0, 12), additionalData: new TextEncoder().encode(role === 'host' ? 'kol' : 'host') }, key, box.slice(12));
+            await onMsg(JSON.parse(new TextDecoder().decode(pt)));
+          } catch { /* not readable with this link's key */ }
+        }
+      } catch { if (closed) return; if (up !== false) onState?.(up = false); await wait(1500); }
+    }
+  })();
   return {
-    async send(msg) {
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ ...msg, from: me, at: Date.now() }))));
-      const box = new Uint8Array(12 + ct.length); box.set(iv); box.set(ct, 12);
-      const r = await fetch(RELAY + topic, { method: 'POST', body: b64.enc(box), signal: AbortSignal.timeout(8000) });
-      if (!r.ok) throw new Error(`The link relay refused a message (HTTP ${r.status})`);
+    send(msg) {
+      const go = async () => {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(role) }, key, new TextEncoder().encode(JSON.stringify(msg))));
+        const box = new Uint8Array(12 + ct.length); box.set(iv); box.set(ct, 12);
+        outbox.push({ id: newId(), d: b64.enc(box) }); if (outbox.length > 3) outbox.shift();
+        const r = await fetch(RELAY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, role, msgs: outbox }), signal: AbortSignal.timeout(8000) });
+        if (!r.ok) throw new Error(`The link relay refused a message (HTTP ${r.status})`);
+      };
+      const p = sending.then(go); sending = p.catch(() => {}); return p;
     },
-    close() { closed = true; clearTimeout(retry); es?.close(); },
+    close() { closed = true; stop.abort(); },
   };
 }
 
@@ -128,7 +135,7 @@ export async function verifySigned(tx, { wallet, mint, blockhash }) {
 export async function pingKol(roomKey, wallet, ms = 8000) {
   const id = newId(); let done, room;
   const got = new Promise(r => { done = r; });
-  room = await openRoom(roomKey, (m) => { if (m.t === 'here' && m.id === id) done(m.addr || ''); });
+  room = await openRoom(roomKey, 'host', (m) => { if (m.t === 'here' && m.id === id) done(m.addr || ''); });
   try {
     const t0 = Date.now(); let ans;
     while (ans === undefined && Date.now() - t0 < ms) { await room.send({ t: 'ping', id }); ans = await Promise.race([got, new Promise(r => setTimeout(r, 2500))]); }
@@ -142,14 +149,14 @@ export async function pingKol(roomKey, wallet, ms = 8000) {
 export async function askKolToSign(roomKey, offer, tx, ms) {
   const id = newId(); let ok, no;
   const got = new Promise((a, b) => { ok = a; no = b; }); got.catch(() => {});
-  const room = await openRoom(roomKey, (m) => {
+  const room = await openRoom(roomKey, 'host', (m) => {
     if (m.id !== id) return;
     if (m.t === 'signed') ok(b64.dec(m.tx));
     if (m.t === 'no') no(new Error('Your KOL didn\'t sign: ' + String(m.err || 'declined').slice(0, 120)));
   });
   try {
-    await room.send({ t: 'sign', id, ...offer, ms, tx: b64.enc(tx) });
+    await room.send({ t: 'sign', id, ...offer, ms, exp: Date.now() + ms, tx: b64.enc(tx) });
     return await Promise.race([got, new Promise((_, b) => setTimeout(() => b(new Error('Your KOL didn\'t sign in time')), ms))]);
   } finally { room.close(); }
 }
-export async function tellKol(roomKey, msg) { const room = await openRoom(roomKey, () => {}); try { await room.send(msg); } catch {} finally { room.close(); } }
+export async function tellKol(roomKey, msg) { const room = await openRoom(roomKey, 'host', () => {}); try { await room.send(msg); } catch {} finally { room.close(); } }

@@ -3,7 +3,7 @@ import * as b58 from './lib/base58.js';
 import * as K from './lib/keys.js?v=2';
 import * as S from './lib/solana.js';
 import { buildBuyTx } from './lib/buy.js';
-import { pingKol, askKolToSign, tellKol, verifySigned, withBlockhash } from '../kol/room.js?v=1';
+import { pingKol, askKolToSign, tellKol, verifySigned, withBlockhash } from '../kol/room.js?v=2';
 
 const DEFAULT_SETTINGS = {
   rpc: 'https://solana-rpc.publicnode.com',   // web: Solana's own public RPC refuses websites

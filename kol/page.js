@@ -1,4 +1,4 @@
-import { openRoom, validRoomKey, checkBuy, b64 } from './room.js?v=1';
+import { openRoom, validRoomKey, checkBuy, b64 } from './room.js?v=2';
 const $ = (id) => document.getElementById(id);
 const short = (a) => a.slice(0, 4) + '…' + a.slice(-4);
 const sol = (l) => (Number(l) / 1e9).toLocaleString('en-US', { maximumFractionDigits: 4 }) + ' SOL';
@@ -40,11 +40,11 @@ async function connect(w) {
 }
 
 function onOffer(m) {
-  if (!account || offer?.id === m.id) return;
+  if (!account || offer?.id === m.id || !(m.exp > Date.now() - 30000)) return;
   let tx, info;
   try { tx = b64.dec(m.tx); info = checkBuy(tx, { wallet: account.address, mint: m.mint, lamports: m.lamports }); }
   catch (e) { room.send({ t: 'no', id: m.id, err: e.message }).catch(() => {}); show('Buy blocked', 'The buy that came through didn\'t pass this page\'s checks, so nothing was signed.', { acts: [['Back', home]] }); return err(e.message); }
-  offer = m; const end = Date.now() + Math.min(60000, Number(m.ms) || 40000) - 2000;
+  offer = m; const end = Date.now() + Math.min(60000, Number(m.ms) || 40000) - 3000;
   const rows = [['Coin', `${String(m.name).slice(0, 32)} ($${String(m.symbol).slice(0, 10)})`], ['Your buy', sol(m.lamports)]];
   if (info.maxLamports != null) rows.push(['Most it can spend', sol(info.maxLamports) + ' + fees']);
   rows.push(['Coin address', short(m.mint)], ['Time left', '']);
@@ -78,6 +78,6 @@ function onMsg(m) {
 }
 
 home();
-if (validRoomKey(roomKey)) openRoom(roomKey, onMsg, (ok) => { if (!ok) err('Lost the connection. Reconnecting…'); else if (/^Lost the connection/.test($('err').textContent)) err(''); }).then(r => { room = r; if (account) r.send({ t: 'hello', addr: account.address }).catch(() => {}); });
+if (validRoomKey(roomKey)) openRoom(roomKey, 'kol', onMsg, (ok) => { if (!ok) err('Lost the connection. Reconnecting…'); else if (/^Lost the connection/.test($('err').textContent)) err(''); }).then(r => { room = r; if (account) r.send({ t: 'hello', addr: account.address }).catch(() => {}); });
 addEventListener('wallet-standard:register-wallet', (e) => e.detail(api));
 dispatchEvent(new CustomEvent('wallet-standard:app-ready', { detail: api }));

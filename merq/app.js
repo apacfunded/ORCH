@@ -40,7 +40,7 @@ const pr=gl.createProgram();gl.attachShader(pr,mk(35633,'attribute vec2 a;void m
 gl.bindBuffer(34962,gl.createBuffer());gl.bufferData(34962,new Float32Array([-1,-1,3,-1,-1,3]),35044);gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(pr,'a'),2,5126,false,0,0);
 const U={};for(const k of['R','O','T','Z','W','B','H','E'])U[k]=gl.getUniformLocation(pr,k);
 let q=innerWidth<700?1:1.150,W,Hh,O=[0,0],Z=1;
-function size(){const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,1.600)*q*.85;W=cv.width=w*d|0;Hh=cv.height=h*d|0;gl.viewport(0,0,W,Hh);const a=w/h;if(a>1.15){Z=1.2;O=[a*.215*Z,.125*Z]}else{Z=a<.7?2.45:1.9;O=[.03*Z*a,.262*Z]}}
+function size(){const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,1.600)*q*.85;W=cv.width=w*d|0;Hh=cv.height=h*d|0;gl.viewport(0,0,W,Hh);const a=w/h;if(a>1.15){Z=1.2;O=[a*.215*Z,.125*Z]}else{Z=a<.7?2.8:2;O=[.08*Z*a,.285*Z]}}
 addEventListener('resize',size);size();
 // 8 body blobs on springs, one pointer blob, one falling drop
 const b=[...Array(8)].map((_,i)=>{const a=i*2.400,r=i?.70+.13*(i%3):0;return{h:[Math.cos(a)*r*1.1,Math.sin(a)*r*.86+(i%2?.06:-.06),Math.sin(a*1.700)*.36],p:[0,0,0],v:[0,0,0],r:i?.20+.17*((i*5)%4)/3:.66,s:i*1.300}});b.forEach(k=>k.p=k.h.map(x=>x*3.500));

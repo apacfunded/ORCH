@@ -10,7 +10,8 @@
 <meta property="og:description" content="Tap a box. If the price runs through it, you win.">
 <meta property="og:image" content="https://httpss.lol/bop/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23ff7a3d'/%3E%3Crect x='21' y='11' width='16' height='16' rx='4' fill='%23fff3e2'/%3E%3Cpath d='M7 37l9-8 6 3 7-13 12-9' fill='none' stroke='%230e0b09' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" as="image" href="hero.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,7 +29,7 @@ canvas#stage{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cur
 
 /* rail */
 .rail{position:fixed;left:0;top:0;bottom:0;width:var(--rail);background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0;z-index:5}
-.mark{width:48px;height:48px;margin-bottom:14px;padding:0}
+.mark{width:60px;height:52px;margin-bottom:12px;padding:0;display:grid;place-items:center}.mark img{display:block}
 .mark svg{display:block;width:48px;height:48px}
 .nav{width:56px;height:52px;border-radius:12px;display:grid;place-items:center;align-content:center;gap:2px;color:var(--mt);font-size:12px;line-height:1.1;transition:color .15s,background-color .15s}
 .nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -185,7 +186,7 @@ body.in :is(.top,.dock,.rail,.coach){opacity:0;visibility:hidden}body.in .top{tr
 <div class="bigwin" id="bigwin" hidden aria-hidden="true"></div>
 
 <nav class="rail" aria-label="Main">
-  <button class="mark" data-close aria-label="Bop, back to the game"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#ff7a3d"/><rect x="21" y="11" width="16" height="16" rx="4" fill="#fff3e2"/><path d="M7 37l9-8 6 3 7-13 12-9" fill="none" stroke="#0e0b09" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button class="mark" data-close aria-label="Bop, back to the game"><img src="logo.webp" width="58" height="42" alt=""></button>
   <button class="nav" data-p="how"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 15l3-3 2 1 3-4"/></svg>Rules</button>
   <button class="nav" data-p="best"><svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v5M8 20h8"/></svg>Bests</button>
   <button class="nav" data-p="log"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Receipts</button>
@@ -319,7 +320,7 @@ const live=a=>a.p&&performance.now()-a.seen<9000;
 /* ---------- play ---------- */
 let motes=[],shards=[],ripples=[],rings=[],orbs=[],floats=[],heat=0,pend=0;
 let mood='ride',moodT=0,intro=true,enterT=0,shown=S.bal,punch={s:0,v:0,x:0,vx:0,y:0,vy:0},hl=new Map;
-const IMG={};for(const n of['ride','win','miss']){IMG[n]=new Image;IMG[n].src=n+'.webp'}
+const IMG={};for(const n of['ride','win','miss','logo']){IMG[n]=new Image;IMG[n].src=n+'.webp'}
 const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x,spr=x=>{x=clamp(x)-1;return 1+2.4*x*x*x+1.4*x*x},out3=x=>1-(1-clamp(x))**3,R=(a,b)=>a+Math.random()*(b-a);
 const feel=m=>{mood=m;moodT=now()};
 const kick=(s,x=0,y=0)=>{if(!calm.matches){punch.v+=s;punch.vx+=x;punch.vy+=y}};
@@ -598,7 +599,7 @@ async function share(r){
   for(let i=0;i<7;i++)for(let j=0;j<9;j++){const d=Math.hypot(i-3,j-3.4)/5;x.fillStyle=`rgba(255,122,61,${Math.max(.05,.5-d*.5)})`;x.beginPath();x.roundRect(690+i*84,-30+j*84,76,76,12);x.fill()}
   if(IMG.win.naturalWidth)x.drawImage(IMG.win,640,150,540,540*373/480);
   x.fillStyle='#fff0d8';x.font='400 150px "Dela Gothic One",sans-serif';x.fillText(fm(r.m)+'x',60,350);x.font=w(44);x.fillText(`${r.k} box hit, +${(r.s*r.m).toFixed(3)} play SOL`,66,430);
-  x.fillStyle='#b3a398';x.font=w(32);x.fillText('httpss.lol/bop',66,610);x.fillStyle='#ff7a3d';x.font='400 60px "Dela Gothic One",sans-serif';x.fillText('bop',64,110);
+  x.fillStyle='#b3a398';x.font=w(32);x.fillText('httpss.lol/bop',66,610);if(IMG.logo.naturalWidth)x.drawImage(IMG.logo,58,44,190,190*IMG.logo.naturalHeight/IMG.logo.naturalWidth);
   const b=await new Promise(f=>c.toBlob(f)),fl=new File([b],'bop-hit.png',{type:'image/png'});
   try{if(navigator.canShare&&navigator.canShare({files:[fl]})&&matchMedia('(pointer:coarse)').matches)return await navigator.share({files:[fl],text:`${fm(r.m)}x on Bop`})}catch(e){if(e.name=='AbortError')return}
   const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='bop-hit.png';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),9e3);toast('Card saved to your downloads.');

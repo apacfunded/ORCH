@@ -10,7 +10,7 @@ $('#snd').onclick=e=>{sound=!sound;ac=ac||new(window.AudioContext||webkitAudioCo
 
 /* ---------- hero: ray-marched liquid mercury ---------- */
 const hero=(()=>{const cv=$('#gl'),gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'});if(!gl)return{drop(){}};
-const N=10,FS=`precision highp float;uniform vec2 R,O;uniform float T,Z,W;uniform vec4 B[${N}];uniform vec3 H;uniform vec2 E;
+const N=10,FS=`precision highp float;uniform vec2 R,O;uniform float T,Z,W,K;uniform vec4 B[${N}];uniform vec3 H;uniform vec2 E;
 float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float map(vec3 p){float d=1e3;for(int i=0;i<${N};i++){if(B[i].w>.001)d=sm(d,length(p-B[i].xyz)-B[i].w,.46);}
 float q=length(p-H);d+=W*.05*sin(q*13.-T*15.)*exp(-q*1.900);return d+.008*sin(p.x*3.+T)*sin(p.y*4.-T*1.200);}
@@ -27,7 +27,7 @@ c=mix(c,vec3(1.,.27,.07),.95*box(vec2(a,y),vec2(-.95,.10),vec2(.035,.36),.035));
 return c;}
 void main(){vec2 uv=(gl_FragCoord.xy-.5*R)/R.y*Z-O;vec3 ro=vec3(0.,.35,6.),rd=normalize(vec3(uv,-1.900));
 rd.yz=mat2(.9983,.0583,-.0583,.9983)*rd.yz;
-float t=3.,d=1.,m=1.,tm=3.,px=1.6*Z/(R.y*1.9);vec3 oc=ro+rd*dot(-ro,rd);float col0=length(vec2(dot(vec3(B[9].xyz)-ro,vec3(1.,0.,0.))-(rd*6.).x,(ro+rd*6.).y-B[9].y));bool skip=dot(oc,oc)>5.3&&(B[9].w<.001||col0>.6);
+float t=3.,d=1.,m=1.,tm=3.,px=1.6*Z/(R.y*1.9);vec3 oc=ro+rd*dot(-ro,rd);float col0=length(vec2(dot(vec3(B[9].xyz)-ro,vec3(1.,0.,0.))-(rd*6.).x,(ro+rd*6.).y-B[9].y));bool skip=dot(oc,oc)>K&&(B[9].w<.001||col0>.6);
 if(!skip)for(int i=0;i<56;i++){d=map(ro+rd*t);if(d/t<m){m=d/t;tm=t;}if(d<.0015||t>10.)break;t+=d*.9;}
 float cov=1.-smoothstep(px*.15,px,m);t=tm;vec4 col=vec4(0.);if(cov>0.){vec3 p=ro+rd*t;vec2 e=vec2(.003,-.003);vec3 n=normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));
 vec3 r=reflect(rd,n);float s=.05,h=1.;for(int i=0;i<12;i++){h=map(p+n*.02+r*s);if(h<.01||s>3.)break;s+=h;}
@@ -39,12 +39,12 @@ sh=clamp(sh*.36,0.,.42);gl_FragColor=col+vec4(vec3(.05,.07,.09)*sh,sh)*(1.-col.a
 const mk=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,35713))console.error(gl.getShaderInfoLog(x));return x};
 const pr=gl.createProgram();gl.attachShader(pr,mk(35633,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(pr,mk(35632,FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,35714))return{drop(){}};gl.useProgram(pr);
 gl.bindBuffer(34962,gl.createBuffer());gl.bufferData(34962,new Float32Array([-1,-1,3,-1,-1,3]),35044);gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(pr,'a'),2,5126,false,0,0);
-const U={};for(const k of['R','O','T','Z','W','B','H','E'])U[k]=gl.getUniformLocation(pr,k);
+const U={};for(const k of['R','O','T','Z','W','B','H','E','K'])U[k]=gl.getUniformLocation(pr,k);
 let q=innerWidth<700?1:1.150,W,Hh,O=[0,0],Z=1;
 function size(){const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,1.600)*q*.85;W=cv.width=w*d|0;Hh=cv.height=h*d|0;gl.viewport(0,0,W,Hh);const a=w/h;if(a>1.15){Z=1.2+clamp(1.6-a,0,.5)*1.1;O=[a*(.215+clamp(1.6-a,0,.5)*.09)*Z,(.125+clamp(1.6-a,0,.5)*.22)*Z]}else{Z=a<.7?2.8:2;O=[.08*Z*a,.285*Z]}}
 addEventListener('resize',size);size();
 // 8 body blobs on springs, one pointer blob, one falling drop
-const b=[...Array(8)].map((_,i)=>{const a=i*2.400,r=i?.70+.13*(i%3):0;return{h:[Math.cos(a)*r*1.1,Math.sin(a)*r*.86+(i%2?.06:-.06),Math.sin(a*1.700)*.36],p:[0,0,0],v:[0,0,0],r:i?.20+.17*((i*5)%4)/3:.66,s:i*1.300}});b.forEach(k=>k.p=k.h.map(x=>x*3.500));
+const b=[...Array(8)].map((_,i)=>{const a=i*2.400,r=i?.70+.13*(i%3):0;return{h:[Math.cos(a)*r*1.1,Math.sin(a)*r*.86+(i%2?.06:-.06),Math.sin(a*1.700)*.36],p:[0,0,0],v:[0,0,0],r:i?.20+.17*((i*5)%4)/3:.66,s:i*1.300}});b.forEach(k=>k.p=k.h.map(x=>x*2.2));
 const mouse={x:9,y:9,tx:9,ty:9,r:0,on:0},fall={y:9,x:0,v:0,r:0,live:false},hit=[0,.8,.2];let amp=0,e=[0,0],vis=true,last=0,queue=0,slow=0;
 const toW=ev=>{const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left-r.width/2)/r.height*Z-O[0],y=-(ev.clientY-r.top-r.height/2)/r.height*Z-O[1];return[x*3.160,y*3.160+.02]};
 const sec=$('#hero');sec.addEventListener('pointermove',ev=>{const[x,y]=toW(ev);mouse.tx=x;mouse.ty=y;mouse.on=1});sec.addEventListener('pointerleave',()=>mouse.on=0);
@@ -56,7 +56,7 @@ if(!fall.live&&queue){queue--;fall.live=true;fall.y=3;fall.x=(Math.random()-.5)*
 if(fall.live){fall.v-=11*dt;fall.y+=fall.v*dt;if(fall.y<.62){hit[0]=fall.x;hit[1]=.75;hit[2]=.25;amp=.85;for(const k of b){const d=Math.hypot(k.p[0]-fall.x,k.p[1]-.7);k.v[1]-=1.900*Math.exp(-d*1.400);k.v[0]+=(k.p[0]-fall.x)*.8*Math.exp(-d)}fall.live=false;fall.r=0;fall.y=9}}
 amp*=Math.exp(-dt*2.300);e[0]+=((mouse.on?mouse.tx*.5:Math.sin(s*.25))-e[0])*dt*2;e[1]+=((mouse.on?mouse.ty*.6:0)-e[1])*dt*2}
 function draw(t){b.forEach((k,i)=>buf.set([...k.p,k.r],i*4));buf.set([mouse.x,mouse.y,.45,mouse.r],32);buf.set([fall.x,fall.y,.25,fall.r],36);
-gl.uniform2f(U.R,W,Hh);gl.uniform2f(U.O,O[0],O[1]);gl.uniform1f(U.T,t/1000%1000);gl.uniform1f(U.Z,Z);gl.uniform1f(U.W,amp);gl.uniform4fv(U.B,buf);gl.uniform3fv(U.H,hit);gl.uniform2f(U.E,e[0],e[1]);gl.drawArrays(4,0,3)}
+let ex=mouse.r>.001?Math.hypot(mouse.x,mouse.y,.45)+mouse.r:0;for(const k of b)ex=Math.max(ex,Math.hypot(...k.p)+k.r);gl.uniform1f(U.K,(ex+.25)**2);gl.uniform2f(U.R,W,Hh);gl.uniform2f(U.O,O[0],O[1]);gl.uniform1f(U.T,t/1000%1000);gl.uniform1f(U.Z,Z);gl.uniform1f(U.W,amp);gl.uniform4fv(U.B,buf);gl.uniform3fv(U.H,hit);gl.uniform2f(U.E,e[0],e[1]);gl.drawArrays(4,0,3)}
 let run=false;function loop(t){if(!vis||document.hidden){run=false;return}const raw=t-last;last=t;const dt=clamp(raw/1000,.001,.033);step(t,dt*.5);step(t,dt*.5);draw(t);
 if(raw>36&&raw<400){if(++slow>45&&q>.72){q=Math.max(.7,q*.88);slow=0;size()}}else slow=Math.max(0,slow-.4);requestAnimationFrame(loop)}
 const go=()=>{if(!run&&vis&&!document.hidden){run=true;last=performance.now();requestAnimationFrame(loop)}};

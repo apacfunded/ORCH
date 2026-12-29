@@ -26,7 +26,7 @@ const PUMP_URLS = ['https://pump.fun/*', 'https://*.pump.fun/*'];
 // Things that can be thrown away and read again: old trade-history copies and the PnL / portfolio caches.
 // They are cleared at start-up (the history copies) and whenever a save fails for lack of room, so a full
 // store can never stop wallets, settings or the coin dashboard from saving.
-const OLD_HISTORY = ['chainPnl_v3', 'chainPnl_v4', 'coinPnl_v2'], CACHES = [...OLD_HISTORY, 'coinPnl_v3', 'pnlSnap', 'portSnap'];
+const OLD_HISTORY = ['chainPnl_v3', 'chainPnl_v4', 'coinPnl_v2', 'coinPnl_v3'], CACHES = [...OLD_HISTORY, 'coinPnl_v4', 'pnlSnap', 'portSnap'];
 const local = {
   get: async (k) => (await chrome.storage.local.get(k))[k],
   set: async (k, v) => {
@@ -1720,7 +1720,9 @@ async function runLaunch(msg) {
     if (job.rows[0]?.state === 'bought') {
       const got = job.rows.filter(r => r.state === 'bought' && !r.ext);
       try { await cdStart({ mint, symbol, dev, wallets: got.map(r => r.address), costLamports: got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports }); job.dash = true;
-        if (slPct) { const cd = await cdGet(); if (cd?.mint === mint) { cd.rules.push({ id: Date.now().toString(36), kind: 'loss', level: slPct, sellPct: 100, wallets: null, fired: false }); await cdSave(cd); job.stopLoss = slPct; } }
+        if (slPct) { const cd = await cdGet(); if (cd?.mint === mint) {
+          const paid = got.reduce((t, r) => t + Number(r.lamports), 0) + Number(tipLamports), gone = job.rows.filter(r => r.role === 'share' && r.ext && r.state === 'bought').reduce((t, r) => t + r.bps, 0) / 10000 * Number(devLamports);
+          cd.rules.push({ base: paid > 0 ? -(gone / paid) * 100 : 0, id: Date.now().toString(36), kind: 'loss', level: slPct, sellPct: 100, wallets: null, fired: false }); await cdSave(cd); job.stopLoss = slPct; } }
       }
       catch (e) { job.dashError = e.message; }
     }
@@ -1981,7 +1983,7 @@ async function cdChain(s, cd, now, add) {
   const retry = miss > 0;
   if (!local0 && !look && !full && !retry) return false;
   let addrs = cd.wallets;
-  if (!cd.walletsManual) addrs = [...new Set([...cd.wallets, ...(await scopedWallets()).map(w => w.address)])];
+  if (!cd.walletsManual) addrs = [...new Set([...cd.wallets, ...(await scopedWallets()).map(w => w.address), ...(cd.allGroups ? (await groupsInfo()).all.map(w => w.address) : [])])];
   const hh = await cdHoldings(s, cd.mint, addrs), h = hh.holdings;
   cd.chainLookAt = now;
   const sameSet = !!seen && addrs.length === Object.keys(seen).length && addrs.every(a => a in seen);
@@ -1992,6 +1994,9 @@ async function cdChain(s, cd, now, add) {
   // sold from there straight away: read every wallet again so that sale is counted.
   L = await cpRepair(s, cd.mint, addrs, hh, L);
   if (!L.failed && L.moveNet !== (cd.chainMove || 0)) L = await cpRepair(s, cd.mint, addrs, hh, await cpLedger(s, cd.mint, addrs, true, hh));
+  // Some of the bag moved outside these wallets. If you have wallets in other groups, count those from now on, so
+  // a bag sent to one of them isn't mistaken for a loss.
+  if (!cd.walletsManual && !cd.allGroups && !L.failed && L.moveNet !== 0 && (await groupsInfo()).all.some(w => !addrs.includes(w.address))) { cd.allGroups = true; cd.chainMiss = Math.max(1, miss); cd.holdingsAt = 0; return true; }
   const heldRaw = addrs.reduce((t, a) => t + BigInt(h[a] || 0), 0n);
   cd.chainTryAt = now;
   if (L.failed || L.partial || BigInt(Math.round(L.qty)) !== heldRaw) {
@@ -2081,7 +2086,7 @@ async function cdTick(cd) {
   if (pending.length && unlocked && !busy && raw > 0n) {
     const hit = pending.find(r => (r.kind === 'pnl' && cd.pnlPct != null && cd.pnlPct >= r.level)
       || (r.kind === 'mcap' && cd.mcapUsd != null && cd.mcapUsd >= r.level)
-      || (r.kind === 'loss' && cd.pnlPct != null && cd.pnlPct <= -r.level));
+      || (r.kind === 'loss' && cd.pnlPct != null && cd.pnlPct <= (r.base || 0) - r.level * (1 + (r.base || 0) / 100)));
     if (hit) {
       hit.fired = true; hit.firedAt = now;
       const holders = (hit.wallets?.length ? hit.wallets : cd.wallets).filter(a => BigInt(cd.holdings[a] || 0) > 0n);
@@ -2443,7 +2448,7 @@ function replayTrades(addresses, hist, since = 0) {
         const sold = -e.d, covered = Math.min(sold, Math.max(0, a.qty));
         if (covered > 1e-9) {
           const c = a.cost * Math.min(1, covered / a.qty), gain = e.sol * (covered / sold) - c;
-          a.cost -= c; a.realized += gain; a.proc += e.sol; a.sells++; events.push([e.ts, +gain.toFixed(6)]);
+          a.cost -= c; a.realized += gain; a.proc += e.sol; a.sells++; events.push([e.ts, +gain.toFixed(6), e.w]);
           if (e.ts >= since) { a.realizedIn += gain; a.sellsIn++; a.act = true; }
         } else a.unknown = true;
         a.qty += e.d; a.last = Math.max(a.last, e.ts);
@@ -2529,14 +2534,17 @@ async function chainPnl(key, addresses, force) {
   return all;
 }
 async function pnlFromChain(key, addresses, force) {
+  // Every wallet in Truth is replayed, not just this group's: a bag sent here from a wallet in another group brings
+  // its cost with it. Before, it arrived with no cost and selling it counted as pure profit. Only this group is shown.
+  const mine = new Set(addresses), replayed = [...addresses, ...(await groupsInfo()).all.map(w => w.address).filter(a => !mine.has(a))];
   const [hist, overview] = await Promise.all([
-    chainPnl(key, addresses, force),
+    chainPnl(key, replayed, force),
     fetchJson('https://profile-api.pump.fun/wallet-overview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallets: addresses }) }).catch(() => ({ wallets: {} })),
   ]);
-  const { pos, events } = replayTrades(addresses, hist);
+  const { pos, events: allEvents } = replayTrades(replayed, hist), events = allEvents.filter(e => mine.has(e[2]));
   const shown = (a) => a.basis > 0 && (a.sells > 0 || a.qty > 1e-6);   // something to measure, and still held or sold
   const openMints = new Set(), metaMints = new Set();
-  for (const [, coins] of pos) for (const [m, a] of coins) if (shown(a)) { metaMints.add(m); if (a.qty > 1e-6) openMints.add(m); }
+  for (const [w, coins] of pos) if (mine.has(w)) for (const [m, a] of coins) if (shown(a)) { metaMints.add(m); if (a.qty > 1e-6) openMints.add(m); }
   const [prices, meta] = await Promise.all([usdPrices([WSOL_MINT, ...openMints]), tokenMeta([...metaMints])]);
   const solUsd = prices[WSOL_MINT] || Object.values(overview?.wallets || {}).find(o => o.sol_price_usd)?.sol_price_usd || 0;
   let oldest = 0;
@@ -2548,7 +2556,7 @@ async function pnlFromChain(key, addresses, force) {
   //   coins      = only the ones traded in the period
   // The cost of a sell always comes from the whole history, so selling an older bag in the period is right.
   const build = (since) => {
-    const P = since ? replayTrades(addresses, hist, since).pos : pos;
+    const P = since ? replayTrades(replayed, hist, since).pos : pos;
     const wallets = [], positions = [];
     for (const addr of addresses) {
       const c = hist[addr] || {}, ov = overview?.wallets?.[addr] || {};
@@ -3181,9 +3189,16 @@ async function coinInfo(mints) {
 // Helius needed, no 30-day limit) and replayed for the whole group as if it were one wallet. Tokens moved
 // between your own wallets carry their cost with them, so buying in one wallet and selling from another
 // still nets out. Total = SOL back from sells - SOL spent on buys + what the bag would sell for right now.
-const CP_KEY = 'coinPnl_v3';
+const CP_KEY = 'coinPnl_v4';
 // Who a wallet's tokens went to when it sent them on instead of selling: the bonding curve is untouched, next to
 // no SOL came back, and the receiver is a person's wallet (pools and curves are program addresses). 0 when none.
+// Bundled buys put up to 4 wallets in one transaction, so the curve's SOL change belongs to all of them. This
+// wallet's part is its share of the coins that came out (1 when it was alone).
+function cpPart(tok, gains, wallet) {
+  if (!(tok > 0)) return 1;
+  let all = tok; for (const [o, x] of gains) if (o && o !== wallet && x > 0 && S.isOnCurve(b58.decode(o))) all += x;
+  return tok / all;
+}
 function cpSentTo(tok, sol, curveCh, wallet, gains) {
   if (!(tok < 0) || curveCh || sol > 5_000_000) return 0;
   const to = [...gains].filter(([o, x]) => o && o !== wallet && x > 0 && S.isOnCurve(b58.decode(o))).map(([o]) => o);
@@ -3204,8 +3219,8 @@ function cpParse(tx, wallet, mint, ata, curve) {
   // transaction, and how much SOL went into (or came out of) the bonding curve itself.
   const d = (addr) => { const i = keys.indexOf(addr); return i < 0 ? null : [Number(meta.preBalances[i]), Number(meta.postBalances[i])]; };
   const a = d(ata), c = d(curve);
-  return [tx.slot || 0, tx.blockTime || 0, tok, sol, wi === 0 ? Number(meta.fee) || 0 : 0, a && a[0] === 0 && a[1] > 0 ? a[1] : 0, c ? c[1] - c[0] : 0, cpSentTo(tok, sol, c ? c[1] - c[0] : 0, wallet, gains), (tx.transaction?.signatures?.[0] || '').slice(0, 12)];
-  // [slot, time, token change (raw), SOL change (lamports), network fee, token-account rent, bonding-curve SOL change, wallets the tokens were sent to (0 = none), signature start]
+  return [tx.slot || 0, tx.blockTime || 0, tok, sol, wi === 0 ? Number(meta.fee) || 0 : 0, a && a[0] === 0 && a[1] > 0 ? a[1] : 0, c ? c[1] - c[0] : 0, cpSentTo(tok, sol, c ? c[1] - c[0] : 0, wallet, gains), (tx.transaction?.signatures?.[0] || '').slice(0, 12), cpPart(tok, gains, wallet)];
+  // [slot, time, token change (raw), SOL change (lamports), network fee, token-account rent, bonding-curve SOL change, wallets the tokens were sent to (0 = none), signature start, this wallet's part of the curve change]
 }
 // With a Helius RPC, a wallet's trades of the coin come back parsed, 100 to a request, from the history of
 // its token account. Reading them one transaction at a time from the RPC took a request per trade, which is
@@ -3225,7 +3240,7 @@ function cpParseFast(tx, wallet, mint, ata, curve) {
     }
   }
   if (!tok) return null;
-  return [tx.slot || 0, tx.timestamp || 0, tok, sol, tx.feePayer === wallet ? Number(tx.fee) || 0 : 0, rent, cv, cpSentTo(tok, sol, cv, wallet, gains), String(tx.signature || '').slice(0, 12)];
+  return [tx.slot || 0, tx.timestamp || 0, tok, sol, tx.feePayer === wallet ? Number(tx.fee) || 0 : 0, rent, cv, cpSentTo(tok, sol, cv, wallet, gains), String(tx.signature || '').slice(0, 12), cpPart(tok, gains, wallet)];
 }
 async function cpSyncFast(key, mint, prog, wallet, c, curve) {
   const k = mint + ':' + wallet; let ata = cdAtaCache.get(k);
@@ -3320,7 +3335,7 @@ function cpLedger(s, mint, addresses, force, h, rpcOnly = false, peek = false) {
         qty += tok; cost += -sol; bought += -sol;
         if (spent(r) > 300000) {
           buys++; fee.buyNet += r[4] || 0; fee.rent += r[5] || 0;
-          if (r[6] > 0) fee.buyTrade += Math.max(0, spent(r) - r[6]); else fee.unknown++;
+          if (r[6] > 0) fee.buyTrade += Math.max(0, spent(r) - r[6] * (r[9] ?? 1)); else fee.unknown++;
         } else { fee.buyNet += -sol - (r[5] || 0); fee.rent += r[5] || 0; }
       }
       else if (k === 2) { const part = qty > 0 ? Math.min(1, -tok / qty) : 1, out = cost * part; realized += sol - out; cost -= out; qty += tok; sold += sol; sells++; fee.sellNet += r[4] || 0; if (r[6] < 0) fee.sellTrade += Math.max(0, -r[6] - sol - (r[4] || 0)); }
@@ -3350,8 +3365,16 @@ function coinPnl({ mint, force }) {
   const running = cpBusy.get(mint); if (running) return running;
   const p = (async () => {
     const s = await settings();
-    const addresses = (await scopedWallets()).map(w => w.address);
-    const h = await cdHoldings(s, mint, addresses, true);
+    let addresses = (await scopedWallets()).map(w => w.address), h = await cdHoldings(s, mint, addresses, true);
+    let wide = null;
+    {
+      const own = (await groupsInfo()).all.map(w => w.address);
+      if (own.length > addresses.length) {
+        const L0 = await cpLedger(s, mint, addresses, !!force, h);
+        // Coins came from or went to somewhere outside this group: look at all of your wallets together.
+        if (!L0.failed && L0.moveNet !== 0) { const h2 = await cdHoldings(s, mint, own, true); const L1 = await cpRepair(s, mint, own, h2, await cpLedger(s, mint, own, new Set(own.filter(x => !addresses.includes(x))), h2)); if (!L1.failed && Math.abs(L1.moveNet) < Math.abs(L0.moveNet)) { addresses = own; h = h2; wide = true; } }
+      }
+    }
     const heldRaw = Object.values(h.holdings).reduce((t, x) => t + BigInt(x || 0), 0n);
     // The bag's value and the SOL price don't depend on the history: fetch them while it is being read.
     const valueP = (async () => {
@@ -3362,7 +3385,7 @@ function coinPnl({ mint, force }) {
       return v == null ? null : v * 1e9;
     })();
     const solUsdP = usdPrices([WSOL_MINT]).then(x => x[WSOL_MINT] ?? null).catch(() => null);
-    let L = await cpRepair(s, mint, addresses, h, await cpLedger(s, mint, addresses, !!force, h));
+    let L = await cpRepair(s, mint, addresses, h, await cpLedger(s, mint, addresses, !!force && !wide, h));
     // Tokens moved to or from a wallet whose bag looks unchanged (gathered into an empty wallet and sold from it
     // straight away): read every wallet once more.
     if (!force && !L.failed && L.moveNet !== L.moveWas) L = await cpRepair(s, mint, addresses, h, await cpLedger(s, mint, addresses, true, h));
@@ -3373,7 +3396,7 @@ function coinPnl({ mint, force }) {
     const pnl = heldLam == null ? null : sold - bought + heldLam;
     return { mint, at: Date.now(), solUsd, boughtSol: bought / 1e9, soldSol: sold / 1e9, heldSol: heldLam == null ? null : heldLam / 1e9, heldRaw: heldRaw.toString(), decimals: h.decimals,
       holders: Object.values(h.holdings).filter(x => BigInt(x || 0) > 0n).length, realizedSol: realized / 1e9, openCostSol: cost / 1e9, pnlSol: pnl == null ? null : pnl / 1e9,
-      pct: pnl != null && bought > 0 ? pnl / bought * 100 : null, buys, sells, first, last, wallets: addresses.length,
+      pct: pnl != null && bought > 0 ? pnl / bought * 100 : null, buys, sells, first, last, wallets: addresses.length, allGroups: !!wide,
       feeBuySol: (fee.buyNet + fee.buyTrade) / 1e9, feeBuyNetSol: fee.buyNet / 1e9, feeBuyTradeSol: fee.buyTrade / 1e9, rentSol: fee.rent / 1e9, feeSellSol: (fee.sellNet + fee.sellTrade) / 1e9, feeUnknownBuys: fee.unknown,
       partial: L.partial, failed: L.failed, noBuys: bought === 0 && sold > 0 };
   })().finally(() => cpBusy.delete(mint));

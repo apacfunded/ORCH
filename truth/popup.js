@@ -465,7 +465,7 @@ async function pollRefresh() {
   const was = st?.jobs?.buy, now = next?.jobs?.buy;
   const openDash = now?.side === 'launch' && now.done && now.dash && was && !was.done && was.startedAt === now.startedAt;
   st = next;
-  if (openDash) { coin.data = null; go({ tab: 'bcoin' }); toast('Launched. Opening the coin dashboard'); return; }
+  if (openDash) { coin.data = null; go({ tab: 'bcoin' }); toast(now.first?.ok ? 'Launched, and you filled first' : 'Launched. Opening the coin dashboard'); return; }
   // A trade just finished while the coin dashboard is open: pull fresh bags and balances right away.
   if (tab === 'bcoin' && was && !was.done && now?.done) { setTimeout(loadCoin, 350); setTimeout(loadCoin, 1300); }
   if (same) { pollWhileRunning(); return; }
@@ -501,7 +501,7 @@ function jobBanner() {
 }
 const wireBanner = () => $$('[data-go]').forEach(b => b.onclick = () => go({ tab: b.dataset.go }));
 
-const LAUNCH_STAGE = { uploading: 'Uploading image', building: 'Building the bundle', kol: 'Waiting for your KOL to sign', sending: 'Waiting for the bundle to land', after: 'Buying from the rest', sharing: 'Sending the dev bag to your wallets', done: '' };
+const LAUNCH_STAGE = { uploading: 'Uploading image', building: 'Building the bundle', kol: 'Waiting for your KOL to sign', testing: 'Test run on the live chain', sending: 'Waiting for the bundle to land', after: 'Buying from the rest', sharing: 'Sending the dev bag to your wallets', done: '' };
 function launchJobHtml(job, p) {
   const landed = job.rows[0]?.state === 'bought';
   const okN = job.rows.filter(r => r.state === 'bought').length;
@@ -512,6 +512,7 @@ function launchJobHtml(job, p) {
     <div class="coinline"><b>${esc(job.name)}</b><span class="muted">$${esc(job.symbol)}</span><span class="mono muted trunc">${short(job.mint)}</span>${landed ? `<button class="btn icon ghost" id="copyCa" title="Copy CA" aria-label="Copy CA">${I.copy}</button><a class="btn icon ghost" title="Open on pump.fun" target="_blank" rel="noopener" href="https://pump.fun/coin/${job.mint}">${I.ext}</a>` : ''}</div>
     ${job.done && job.error && !landed ? `<div class="note bad">${esc(job.error)}</div>` : ''}
     ${job.tp && st.jobs?.tp?.mint === job.mint ? tpCardHtml(st.jobs.tp) : ''}${job.tpError ? `<div class="note warn">Take profit didn't start: ${esc(job.tpError)}</div>` : ''}
+    ${landed && job.first ? (job.first.ok ? '<div class="note ok"><b>You filled first.</b> Your launch bundle holds the first buys of this coin, all in one block, checked on-chain.</div>' : '<div class="note warn">Your launch bundle isn\'t the first thing on this coin on-chain. Check it on Solscan.</div>') : ''}${job.stopLoss ? `<div class="note ok">Stop loss set: sells everything if you\'re down ${esc(job.stopLoss)}%. Keep Truth open and unlocked.</div>` : ''}
     <div class="list" style="margin-top:12px">${job.rows.map(r => `<div class="item">${statusDot(r.state)}<div class="grow">
       <div class="name">${esc(nameOf(r.address))}</div>
       <div class="sub num">${amtTxt(r)} · ${role(r)}</div>
@@ -519,7 +520,7 @@ function launchJobHtml(job, p) {
       ${r.signature && r.state === 'bought' ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${r.signature}">${I.ext}</a>` : ''}</div>`).join('')}</div>
     ${job.done && landed ? `<div class="actions"><button class="btn primary" data-go="bcoin">Open coin dashboard</button></div>${job.dashError ? `<p class="hint">Dashboard didn't start by itself (${esc(job.dashError)}). Open it and paste the CA.</p>` : ''}` : ''}
     ${job.done && landed ? `<div class="actions"><button class="btn" data-disc="1">Copy disclosure for X</button></div><p class="hint">CA, dev wallet and every wallet that got part of the bag or bought.</p>` : ''}${job.shareError ? `<div class="note warn">Sending the dev bag out hit a problem: ${esc(job.shareError)}. Anything not sent is still in the dev wallet. Use Send to move it.</div>` : ''}
-    ${job.done ? `<div class="actions"><button class="btn primary" id="${p}done">Done</button></div>` : '<p class="hint">You can close this popup. It keeps running.</p>'}`;
+    ${job.done ? `<div class="actions"><button class="btn primary" id="${p}done">Done</button></div>` : `<p class="hint">${IS_WEB ? 'Keep this tab open until it finishes.' : 'You can close this popup. It keeps running.'}</p>`}`;
 }
 function jobHtml(job, p = '') {
   if (job.side === 'launch') return launchJobHtml(job, p);
@@ -535,7 +536,7 @@ function jobHtml(job, p = '') {
       ${r.error ? `<div class="sub" style="color:var(--loss)">${esc(r.error)}</div>` : ''}</div>
       ${r.signature ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${r.signature}">${I.ext}</a>` : ''}</div>`).join('')}</div>
     ${job.done && failN ? `<div class="note warn">${plural(failN, 'wallet')} failed. The others went through. Check Solscan before trying those again.</div>` : ''}
-    ${job.done ? `<div class="actions"><button class="btn primary" id="${p}done">Done</button></div>` : '<p class="hint">You can close this popup. It keeps running.</p>'}`;
+    ${job.done ? `<div class="actions"><button class="btn primary" id="${p}done">Done</button></div>` : `<p class="hint">${IS_WEB ? 'Keep this tab open until it finishes.' : 'You can close this popup. It keeps running.'}</p>`}`;
 }
 
 // ---------------- Home ----------------
@@ -1763,8 +1764,8 @@ function wireTp() {
 // ---------------- Launch plan ----------------
 // The dev wallet buys in block 0, inside the create, plus (optional) one KOL wallet right behind it. After the coin exists, Truth can (a) send shares of
 // the dev's bag to other wallets and (b) have other wallets buy right after. The plan is saved in this browser.
-const LAUNCH_KEEP = ['dev', 'name', 'symbol', 'desc', 'twitter', 'telegram', 'website', 'devBuy', 'tip', 'tp', 'gas', 'rows', 'order', 'qN', 'qPct', 'qSpread', 'toAddr', 'toPct', 'kolAddr', 'kolSol', 'kolRoom', 'bN', 'bSol', 'tipV'];
-const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '', tipV: 0, tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', toAddr: '', toPct: '50', bN: '', bSol: '', kolAddr: '', kolSol: '', kolRoom: '', kolMsg: '', kolOk: false, mintKey: '', mintAddr: '', mintErr: '', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
+const LAUNCH_KEEP = ['dev', 'name', 'symbol', 'desc', 'twitter', 'telegram', 'website', 'devBuy', 'tip', 'tp', 'gas', 'rows', 'order', 'qN', 'qPct', 'qSpread', 'toAddr', 'toPct', 'kolAddr', 'kolSol', 'kolRoom', 'bN', 'bSol', 'tipV', 'sl'];
+const launch = Object.assign({ dev: '', name: '', symbol: '', desc: '', twitter: '', telegram: '', website: '', image: '', devBuy: '1', tip: '', tipV: 0, sl: '', tp: '', gas: '0.005', rows: {}, order: [], qN: '5', qPct: '80', qSpread: '25', toAddr: '', toPct: '50', bN: '', bSol: '', kolAddr: '', kolSol: '', kolRoom: '', kolMsg: '', kolOk: false, mintKey: '', mintAddr: '', mintErr: '', onlyPicked: false, newN: '', newPw: '', stage: 'form', busy: false, err: '' }, store.get('launchPlan', {}));
 // The old fixed default becomes the live tip; anything typed by hand stays.
 if (!launch.tipV) { if (String(launch.tip) === '0.003') launch.tip = ''; launch.tipV = 1; }
 const saveLaunch = () => store.set('launchPlan', Object.fromEntries(LAUNCH_KEEP.map(k => [k, launch[k]])));
@@ -1786,6 +1787,8 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-disc]'); const job = st?.jobs?.buy; if (!b || job?.side !== 'launch') return;
   e.preventDefault(); copy(launchDisclosure(job), 'Disclosure copied');
 });
+// Closing or reloading the tab in the middle of a launch would drop the follow-up buys, so the browser asks first.
+window.addEventListener('beforeunload', (e) => { const j = st?.jobs?.buy; if (j?.side === 'launch' && !j.done) { e.preventDefault(); e.returnValue = ''; } });
 const launchPicked = () => launch.order.filter(a => a !== launch.dev && launch.rows[a] && st.wallets.some(w => w.address === a));
 function launchPlan() {
   const ready = trade.bal && trade.bal !== 'loading';
@@ -1838,6 +1841,7 @@ function launchPlan() {
     : !launch.dev ? 'Pick a dev wallet' : !/^\d*\.?\d*$/.test(launch.devBuy || '0') ? 'Dev buy must be a number'
     : !tipAuto && !(Number(launch.tip) >= 0.001) ? 'Jito tip must be at least 0.001 SOL'
     : String(launch.tp || '').trim() && !(Number(launch.tp) > 0) ? 'Take profit must be a percent above 0'
+    : String(launch.sl || '').trim() && !(Number(launch.sl) >= 10 && Number(launch.sl) < 100) ? 'Stop loss must be between 10 and 99'
     : toErr ? toErr
     : kolErr ? kolErr
     : rows.some(r => r.mode === 'share' && r.err) ? 'Fix the wallets that get a share (enter % of bag)'
@@ -1865,7 +1869,7 @@ function viewBundleLaunch(v) {
         ${step(1, `Create $${esc(sym)} + dev buy`, `${esc(nameOf(launch.dev))} buys ${p.devBuy} SOL ≈ ${pc(p.bagPct)} of supply, in block 0.${p.kol ? ` ${esc(p.kol.ext ? short(p.kol.address) : nameOf(p.kol.address))} (KOL) buys ${esc(p.kol.sol)} SOL right behind it in the same block${p.kol.ext ? ', once he signs on his page' : ''}. Both land or neither does.` : p.block0.length ? '' : ' Only the dev.'}${p.block0.length ? ` ${plural(p.block0.length, 'more wallet')} ${p.block0.length === 1 ? 'buys' : 'buy'} ${p.block0Total.toFixed(3)} SOL in the same block. All of it lands together or none of it does.` : ''}${launch.mintAddr ? ` Coin address: <span class="mono">${esc(launch.mintAddr)}</span>` : ''}`)}
         ${p.buys.length ? step(2, p.buys.length === 1 ? '1 wallet buys right after' : `${p.buys.length} wallets buy right after`, `${p.buyTotal.toFixed(3)} SOL total, signed ahead and sent the moment the coin exists. If bots push the price more than ${esc(st.settings.slippagePct)}% past yours, they skip instead of overpaying.`) : ''}
         ${p.shares.length ? step(p.buys.length ? 3 : 2, `Send ${p.sharePct.toFixed(1)}% of the dev bag to ${plural(p.shares.length, 'wallet')}`, `≈ ${pc(p.bagPct * p.sharePct / 100)} of supply moves out. Dev keeps ≈ ${pc(p.bagPct * (100 - p.sharePct) / 100)}. ${p.shares.some(r => !r.ext) ? `Each of your wallets is topped up to ${p.gas} SOL for fees.` : ''}${p.shares.some(r => r.ext) ? ` ${plural(p.shares.filter(r => r.ext).length, 'pasted address', 'pasted addresses')} get tokens only.` : ''}`) : ''}
-        ${step(1 + (p.buys.length ? 1 : 0) + (p.shares.length ? 1 : 0) + 1, 'Coin dashboard opens', `Live chart, profit and sell buttons for every wallet.${String(launch.tp || '').trim() ? ` Take profit sells everything at +${esc(launch.tp)}%.` : ''}`)}
+        ${step(1 + (p.buys.length ? 1 : 0) + (p.shares.length ? 1 : 0) + 1, 'Coin dashboard opens', `Live chart, profit and sell buttons for every wallet.${String(launch.tp || '').trim() ? ` Take profit sells everything at +${esc(launch.tp)}%.` : ''}${String(launch.sl || '').trim() ? ` Stop loss sells everything at −${esc(launch.sl)}%.` : ''}`)}
       </div>
       <div class="lp-table"><div class="lp-tr lp-th"><span>Wallet</span><span>Action</span><span>Amount</span><span>Supply</span></div>
         <div class="lp-tr"><span class="trunc">${esc(nameOf(launch.dev))}</span><span><span class="badge on">Dev · block 0</span></span><span class="num">${p.devBuy} SOL</span><span class="num">${pc(p.bagPct * (100 - p.sharePct) / 100)}</span></div>
@@ -1888,7 +1892,7 @@ function viewBundleLaunch(v) {
       if (launch.busy) return;
       launch.busy = true; $('#go').disabled = true; $('#go').textContent = p.kol?.ext ? 'Checking your KOL…' : 'Uploading…';
       try {
-        await send({ type: 'launchRun', mintKey: launch.mintKey.trim() || undefined, mintAddr: launch.mintAddr || undefined, dev: launch.dev, name: launch.name.trim(), symbol: launch.symbol.trim(), description: launch.desc, twitter: launch.twitter.trim(), telegram: launch.telegram.trim(), website: launch.website.trim(), image: launch.image, devBuySol: launch.devBuy || '0', tipSol: launch.tip, takeProfitPct: String(launch.tp || '').trim(), gasSol: launch.gas || '0',
+        await send({ type: 'launchRun', mintKey: launch.mintKey.trim() || undefined, mintAddr: launch.mintAddr || undefined, dev: launch.dev, name: launch.name.trim(), symbol: launch.symbol.trim(), description: launch.desc, twitter: launch.twitter.trim(), telegram: launch.telegram.trim(), website: launch.website.trim(), image: launch.image, devBuySol: launch.devBuy || '0', tipSol: launch.tip, takeProfitPct: String(launch.tp || '').trim(), stopLossPct: String(launch.sl || '').trim(), gasSol: launch.gas || '0',
           kol: p.kol ? { address: p.kol.address, sol: p.kol.sol, room: launch.kolRoom } : undefined,
           snipers: [...p.block0.map(r => ({ address: r.address, sol: r.amt, block0: true })), ...p.buys.map(r => ({ address: r.address, sol: r.amt }))], shares: p.shares.map(r => ({ address: r.address, pct: r.amt, ...(r.ext ? { ext: true } : {}) })) });
         launch.busy = false; launch.stage = 'form'; launch.mintKey = launch.mintAddr = ''; await refresh();
@@ -1976,8 +1980,9 @@ function viewBundleLaunch(v) {
     <div class="grid2">
       <label class="field"><span class="lbl">SOL for fees per share wallet</span><div class="with"><input id="lGas" inputmode="decimal" value="${esc(launch.gas)}" autocomplete="off"><span class="unit">SOL</span></div></label>
       <label class="field"><span class="lbl">Take profit (optional)</span><div class="with"><input id="lTp" inputmode="decimal" value="${esc(launch.tp)}" placeholder="Off" autocomplete="off"><span class="unit">%</span></div></label>
+      <label class="field"><span class="lbl">Stop loss (optional)</span><div class="with"><input id="lSl" inputmode="decimal" value="${esc(launch.sl)}" placeholder="Off" autocomplete="off"><span class="unit">%</span></div></label>
     </div>
-    <p class="hint">Share wallets are topped up to that much SOL so they can sell later. Take profit sells everything from every launch wallet at that profit. You can also set auto-sell rules on the coin dashboard, which opens when the launch lands.</p>
+    <p class="hint">Share wallets are topped up to that much SOL so they can sell later. Take profit sells everything from every launch wallet at that profit. Stop loss does the same if you're down that much. Both only work while Truth is open and unlocked, and a fast drop can fill lower than your number. You can also set auto-sell rules on the coin dashboard, which opens when the launch lands.</p>
     ${p.formErr ? `<p class="hint" style="color:var(--warn)">${esc(p.formErr)}</p>` : ''}
     <div class="actions"><button class="btn primary" id="review" ${p.formErr ? 'disabled' : ''}>Review launch plan</button></div>`;
 
@@ -1986,7 +1991,7 @@ function viewBundleLaunch(v) {
   // Typing updates the plan right away; the screen re-draws a moment after you stop, so typing stays smooth with many wallets.
   const soon = () => { clearTimeout(launch.t); launch.t = setTimeout(() => { if (tab === 'blaunch' && launch.stage === 'form' && !st.jobs?.buy) render(); }, 350); };
   const bind = (sel, key) => on(sel, 'input', (e) => { launch[key] = e.target.value; saveLaunch(); soon(); });
-  bind('#lName', 'name'); bind('#lSym', 'symbol'); bind('#lDesc', 'desc'); bind('#lTw', 'twitter'); bind('#lTg', 'telegram'); bind('#lWeb', 'website'); bind('#lDevBuy', 'devBuy'); bind('#lTip', 'tip'); bind('#lTp', 'tp'); bind('#lGas', 'gas'); bind('#lTo', 'toAddr'); bind('#lToPct', 'toPct');
+  bind('#lName', 'name'); bind('#lSym', 'symbol'); bind('#lDesc', 'desc'); bind('#lTw', 'twitter'); bind('#lTg', 'telegram'); bind('#lWeb', 'website'); bind('#lDevBuy', 'devBuy'); bind('#lTip', 'tip'); bind('#lTp', 'tp'); bind('#lSl', 'sl'); bind('#lGas', 'gas'); bind('#lTo', 'toAddr'); bind('#lToPct', 'toPct');
   for (const k of ['qN', 'qPct', 'qSpread', 'newN', 'newPw']) on('#' + k, 'input', (e) => { launch[k] = e.target.value.trim(); if (k !== 'newPw') saveLaunch(); });
   for (const k of ['bN', 'bSol']) on('#' + k, 'input', (e) => { launch[k] = e.target.value.trim(); saveLaunch(); });
   on('#bGo', 'click', (e) => {
@@ -2432,6 +2437,7 @@ function viewCoin() {
     stats: [['Bought', cost.toFixed(2) + ' SOL'], ['Sold', realized.toFixed(2) + ' SOL'], ['Holding', (cd.fillSol ?? 0).toFixed(2) + ' SOL'], ['Mcap', cd.mcapUsd != null ? fmtCompact(cd.mcapUsd) : '–']] };
   v.innerHTML = `<div class="cdx">${coinsHtml}
     <div class="cdx-main">
+      ${job?.side === 'launch' && job.done && job.mint === cd.mint && job.first ? (job.first.ok ? '<div class="note ok" style="margin:0 0 10px"><b>You filled first.</b> Your launch bundle holds the first buys of this coin, all in one block. Checked on-chain.</div>' : '<div class="note warn" style="margin:0 0 10px">Your launch bundle isn\'t the first thing on this coin on-chain. Check it on Solscan.</div>') : ''}
       <div class="cdx-top">
         <div class="cdx-name"><b>$${esc(cd.symbol || short(cd.mint))}</b>${cd.state === 'live' ? '<span class="badge on live"><span class="dot"></span>live</span>' : '<span class="badge">paused</span>'}
           <button class="btn icon ghost" id="cdCopy" title="Copy CA" aria-label="Copy CA">${I.copy}</button><a class="btn icon ghost" target="_blank" rel="noopener" href="https://pump.fun/coin/${esc(cd.mint)}" title="Open on pump.fun" aria-label="Open on pump.fun">${I.ext}</a></div>

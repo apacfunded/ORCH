@@ -2474,8 +2474,8 @@ function viewCoin() {
         <div class="cdx-tr cdx-th"><span></span><span>Total · ${plural(holders.length, 'holder')}</span><span class="num">${sup(raw).toFixed(2)}%</span><span class="num">${raw > 0n ? (usdTxt(Number(raw) * perTok) || (Number(raw) * perTok).toFixed(3) + ' SOL') : '–'}</span><span class="num">${cd.wallets.reduce((t, a) => t + solOf(a), 0).toFixed(2)} SOL</span><span></span><span></span></div></div>`}
     </div>
     <div class="cdx-side">
-      <button class="btn cdx-nuke" id="cdBig" ${holders.length > 1 && !busy ? '' : 'disabled'} style="width:100%">${coin.big > Date.now() ? `Click again: sell all ${plural(holders.length, 'wallet')}, biggest first` : 'Sell all, biggest first'}</button>
       <div class="seg cdx-bs"><button data-side="buy" class="${coin.side === 'buy' ? 'active buy' : ''}">Buy</button><button data-side="sell" class="${coin.side === 'sell' ? 'active sell' : ''}">Sell</button></div>
+      <button class="btn cdx-big" id="cdBig" ${holders.length && !busy ? '' : 'disabled'} title="Sells 100% from every wallet, biggest bags first">${coin.big > Date.now() ? `CLICK AGAIN TO NUKE ${plural(holders.length, 'wallet').toUpperCase()}` : 'NUKE'}</button>
       ${coin.side === 'buy' ? `
         <div class="cdx-box"><div class="cdx-h"><b>Buy from ticked wallets</b><span>${picked.length}</span></div>
           <div class="cdx-sup">${['0.05', '0.1', '0.25', '0.5', '1'].map(x => `<button data-bs="${x}" ${picked.length && !busy ? '' : 'disabled'}>${x}</button>`).join('')}</div>
@@ -2554,7 +2554,7 @@ function viewCoin() {
   $$('[data-bs]').forEach(b => b.onclick = () => buy(b.dataset.bs));
   on('#cdBuySol', 'input', (e) => { coin.buySol = e.target.value.trim(); });
   on('#cdBuyGo', 'click', () => buy(coin.buySol));
-  on('#cdBig', 'click', () => { if (coin.big > Date.now()) { coin.big = 0; sell({ pct: 100, addresses: holders, order: 'big', noVia: true }, `Selling all ${plural(holders.length, 'wallet')}, biggest first`); } else { coin.big = Date.now() + 4000; render(); setTimeout(() => { if (tab === 'bcoin') render(); }, 4100); } });
+  on('#cdBig', 'click', () => { if (coin.big > Date.now()) { coin.big = 0; sell({ pct: 100, addresses: holders, order: 'big', noVia: true }, `Nuking ${plural(holders.length, 'wallet')}, biggest first`); } else { coin.big = Date.now() + 4000; render(); setTimeout(() => { if (tab === 'bcoin') render(); }, 4100); } });
   on('#cdNuke', 'click', () => { if (coin.nuke > Date.now()) { coin.nuke = 0; sell({ pct: 100, addresses: holders }, `Selling everything from ${plural(holders.length, 'wallet')}`); } else { coin.nuke = Date.now() + 4000; render(); setTimeout(() => { if (tab === 'bcoin') render(); }, 4100); } });
   on('#cdConTo', 'change', (e) => { coin.conTo = e.target.value; render(); });
   on('#cdConPct', 'input', (e) => { coin.conPct = e.target.value.trim(); });

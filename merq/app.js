@@ -9,7 +9,7 @@ function drop(i=0,v=.05){if(!sound||!ac)return;const t=ac.currentTime,o=ac.creat
 $('#snd').onclick=e=>{sound=!sound;ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume();const b=e.currentTarget;b.setAttribute('aria-pressed',sound);b.lastElementChild.textContent=sound?'Sound on':'Sound off';drop(4,.08)};
 
 /* ---------- hero: ray-marched liquid mercury ---------- */
-const hero=(()=>{const cv=$('#gl'),gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'});if(!gl)return{drop(){}};
+const hero=(()=>{const cv=$('#gl'),gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'});const plain=()=>{cv.replaceWith(Object.assign(new Image,{src:'blob.webp',alt:'',className:'plain'}));return{drop(){}}};if(!gl)return plain();
 const N=10,FS=`precision highp float;uniform vec2 R,O;uniform float T,Z,W,K;uniform vec4 B[${N}];uniform vec3 H;uniform vec2 E;
 float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float map(vec3 p){float d=1e3;for(int i=0;i<${N};i++){if(B[i].w>.001)d=sm(d,length(p-B[i].xyz)-B[i].w,.46);}
@@ -37,7 +37,7 @@ c*=.80+.20*smoothstep(-1.400,-.2,p.y);col=vec4(c*cov,cov);}
 float sh=0.;if(rd.y<0.){float k=(-1.62-ro.y)/rd.y;vec3 q=ro+rd*k;for(int i=0;i<${N};i++){vec2 g=(q.xz-B[i].xz)/vec2(1.,1.300);float hh=max(B[i].y+1.62,.1);sh+=B[i].w*exp(-dot(g,g)/(B[i].w*B[i].w*1.500+hh*.45))/(1.+hh*1.300);}}
 sh=clamp(sh*.36,0.,.42);gl_FragColor=col+vec4(vec3(.05,.07,.09)*sh,sh)*(1.-col.a);}`;
 const mk=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,35713))console.error(gl.getShaderInfoLog(x));return x};
-const pr=gl.createProgram();gl.attachShader(pr,mk(35633,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(pr,mk(35632,FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,35714))return{drop(){}};gl.useProgram(pr);
+const pr=gl.createProgram();gl.attachShader(pr,mk(35633,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(pr,mk(35632,FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,35714))return plain();gl.useProgram(pr);
 gl.bindBuffer(34962,gl.createBuffer());gl.bufferData(34962,new Float32Array([-1,-1,3,-1,-1,3]),35044);gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(pr,'a'),2,5126,false,0,0);
 const U={};for(const k of['R','O','T','Z','W','B','H','E','K'])U[k]=gl.getUniformLocation(pr,k);
 let q=innerWidth<700?1:1.150,W,Hh,O=[0,0],Z=1;

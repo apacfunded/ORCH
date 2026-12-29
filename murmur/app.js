@@ -135,12 +135,12 @@ async function tape() {            // one shared snapshot of the watched wallets
     if (had) fresh.push(...events(w.a).filter(e => !old.has(e.k) && Date.now() - e.t2 < 6e5)); }
   return fresh;
 }
-const repaint = () => { paintFeed(); paintSide(); if (view.name === "callouts") paintCallouts(); };
+const repaint = () => { paintFeed(); paintSide(); if (view.name === "callouts") paintCallouts(); if (view.name === "trade" && !document.body.classList.contains("tko") && !T.drag && !T.hold?.length && watch.some(x => S.st[x]?.pos[T.coin])) route(true); };
 async function bootFeed() {
-  try { await tape(); repaint(); } catch {}
+  try { await tape(); setWatch(); repaint(); } catch {}
   setWatch(); const q = watch.filter(a => !S.st[a]); let n = 0;
   await Promise.all([0, 1].map(async () => { while (q.length) { await pull(q.shift()).catch(() => {}); if (++n % 3 === 0 || !q.length) repaint(); } }));
-  S.ready = true; repaint(); poller();
+  S.ready = true; repaint(); { const e = $(".flk"); if (view.name === "trade" && e && !T.hold?.length) e.textContent = "No top traders in this one right now"; } poller();
   for (;;) { await sleep(document.hidden ? 9e4 : 32000); try { const f = await tape(); setWatch(); if (f.length) { f.forEach(e => flock.burst(e.side)); if (view.name === "feed") newItems(); } paintSide(); } catch {} }
 }
 async function poller() {          // wallets the tape doesn't cover, and anyone you're auto-tailing, are polled directly
@@ -797,6 +797,6 @@ setInterval(() => loadMk().catch(() => {}), 60000); setInterval(() => { if (!doc
 (async () => {
   await Promise.allSettled([loadMk(), loadLeaders(), loadPosts()]); S.booted = true; setWatch();
   if (["trade", "traders", "callouts"].includes(view.name)) route(true); else { paintFeed(); live(); }
-  await bootFeed(); if (view.name === "trade") route(true);
+  bootFeed();
 })();
 })();

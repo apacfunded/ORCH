@@ -99,7 +99,7 @@ export function checkLaunchTx(tx, { mint, wallets, dev = null, tip = 0n }) {
 const SELL_TAG = [0x33, 0x32, 0x85, 0xa4, 0x01, 0x7f, 0x83, 0xad], WSOL = 'So11111111111111111111111111111111111111112';
 function open(tx) {
   let i = 0; const rd = () => { let n = 0, s = 0; for (;;) { const b = tx[i++]; if (b === undefined) throw new Error('Cut-off transaction'); n |= (b & 127) << s; if (!(b & 128)) return n; s += 7; } };
-  i += rd() * 64; const v0 = !!(tx[i] & 128); if (v0) i++;
+  const nSig = rd(); i += nSig * 64; const v0 = !!(tx[i] & 128); if (v0) i++;
   const [ns, rs, ru] = tx.slice(i, i + 3); i += 3; const nk = rd(), metas = [];
   for (let k = 0; k < nk; k++, i += 32) metas.push({ id: b58.encode(tx.slice(i, i + 32)), s: k < ns, w: k < ns ? k < ns - rs : k < nk - ru });
   const hash = tx.slice(i, i + 32); i += 32; const n = rd(), ixs = [];

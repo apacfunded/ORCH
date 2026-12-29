@@ -27,7 +27,8 @@ c=mix(c,vec3(1.,.27,.07),.95*box(vec2(a,y),vec2(-.95,.10),vec2(.035,.36),.035));
 return c;}
 void main(){vec2 uv=(gl_FragCoord.xy-.5*R)/R.y*Z-O;vec3 ro=vec3(0.,.35,6.),rd=normalize(vec3(uv,-1.900));
 rd.yz=mat2(.9983,.0583,-.0583,.9983)*rd.yz;
-float t=3.,d=1.,m=1.,tm=3.,px=1.6*Z/(R.y*1.9);for(int i=0;i<64;i++){d=map(ro+rd*t);if(d/t<m){m=d/t;tm=t;}if(d<.0015||t>10.)break;t+=d*.9;}
+float t=3.,d=1.,m=1.,tm=3.,px=1.6*Z/(R.y*1.9);vec3 oc=ro+rd*dot(-ro,rd);float col0=length(vec2(dot(vec3(B[9].xyz)-ro,vec3(1.,0.,0.))-(rd*6.).x,(ro+rd*6.).y-B[9].y));bool skip=dot(oc,oc)>5.3&&(B[9].w<.001||col0>.6);
+if(!skip)for(int i=0;i<56;i++){d=map(ro+rd*t);if(d/t<m){m=d/t;tm=t;}if(d<.0015||t>10.)break;t+=d*.9;}
 float cov=1.-smoothstep(px*.15,px,m);t=tm;vec4 col=vec4(0.);if(cov>0.){vec3 p=ro+rd*t;vec2 e=vec2(.003,-.003);vec3 n=normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));
 vec3 r=reflect(rd,n);float s=.05,h=1.;for(int i=0;i<12;i++){h=map(p+n*.02+r*s);if(h<.01||s>3.)break;s+=h;}
 vec3 c=env(r);if(h<.03){vec3 q=p+r*s;vec3 g=normalize(e.xyy*map(q+e.xyy)+e.yyx*map(q+e.yyx)+e.yxy*map(q+e.yxy)+e.xxx*map(q+e.xxx));c=env(reflect(r,g))*.82;}
@@ -40,7 +41,7 @@ const pr=gl.createProgram();gl.attachShader(pr,mk(35633,'attribute vec2 a;void m
 gl.bindBuffer(34962,gl.createBuffer());gl.bufferData(34962,new Float32Array([-1,-1,3,-1,-1,3]),35044);gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(pr,'a'),2,5126,false,0,0);
 const U={};for(const k of['R','O','T','Z','W','B','H','E'])U[k]=gl.getUniformLocation(pr,k);
 let q=innerWidth<700?1:1.150,W,Hh,O=[0,0],Z=1;
-function size(){const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,1.600)*q*.85;W=cv.width=w*d|0;Hh=cv.height=h*d|0;gl.viewport(0,0,W,Hh);const a=w/h;if(a>1.15){Z=1.2;O=[a*.215*Z,.125*Z]}else{Z=a<.7?2.8:2;O=[.08*Z*a,.285*Z]}}
+function size(){const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,1.600)*q*.85;W=cv.width=w*d|0;Hh=cv.height=h*d|0;gl.viewport(0,0,W,Hh);const a=w/h;if(a>1.15){Z=1.2+clamp(1.6-a,0,.5)*1.1;O=[a*(.215+clamp(1.6-a,0,.5)*.09)*Z,(.125+clamp(1.6-a,0,.5)*.22)*Z]}else{Z=a<.7?2.8:2;O=[.08*Z*a,.285*Z]}}
 addEventListener('resize',size);size();
 // 8 body blobs on springs, one pointer blob, one falling drop
 const b=[...Array(8)].map((_,i)=>{const a=i*2.400,r=i?.70+.13*(i%3):0;return{h:[Math.cos(a)*r*1.1,Math.sin(a)*r*.86+(i%2?.06:-.06),Math.sin(a*1.700)*.36],p:[0,0,0],v:[0,0,0],r:i?.20+.17*((i*5)%4)/3:.66,s:i*1.300}});b.forEach(k=>k.p=k.h.map(x=>x*3.500));
@@ -57,7 +58,7 @@ amp*=Math.exp(-dt*2.300);e[0]+=((mouse.on?mouse.tx*.5:Math.sin(s*.25))-e[0])*dt*
 function draw(t){b.forEach((k,i)=>buf.set([...k.p,k.r],i*4));buf.set([mouse.x,mouse.y,.45,mouse.r],32);buf.set([fall.x,fall.y,.25,fall.r],36);
 gl.uniform2f(U.R,W,Hh);gl.uniform2f(U.O,O[0],O[1]);gl.uniform1f(U.T,t/1000%1000);gl.uniform1f(U.Z,Z);gl.uniform1f(U.W,amp);gl.uniform4fv(U.B,buf);gl.uniform3fv(U.H,hit);gl.uniform2f(U.E,e[0],e[1]);gl.drawArrays(4,0,3)}
 let run=false;function loop(t){if(!vis||document.hidden){run=false;return}const raw=t-last;last=t;const dt=clamp(raw/1000,.001,.033);step(t,dt*.5);step(t,dt*.5);draw(t);
-if(raw>26&&raw<400){if(++slow>25&&q>.45){q*=.8;slow=0;size()}}else slow=Math.max(0,slow-.4);requestAnimationFrame(loop)}
+if(raw>36&&raw<400){if(++slow>45&&q>.72){q=Math.max(.7,q*.88);slow=0;size()}}else slow=Math.max(0,slow-.4);requestAnimationFrame(loop)}
 const go=()=>{if(!run&&vis&&!document.hidden){run=true;last=performance.now();requestAnimationFrame(loop)}};
 if(still){for(let i=0;i<300;i++)step(i*16,.016);draw(4800);addEventListener('resize',()=>draw(4800));return{drop(){}}}
 seen(sec,v=>{vis=v;go()});document.addEventListener('visibilitychange',go);go();return{drop(){if(vis)queue=Math.min(queue+1,2)}}})();

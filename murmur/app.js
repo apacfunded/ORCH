@@ -73,10 +73,8 @@ const parsePos = r => Object.fromEntries((r.assetPositions || []).map(x => x.pos
 async function loadState(a) { const r = await info({ type: "clearinghouseState", user: a }); S.st[a] = { v: +r.marginSummary.accountValue, free: +r.withdrawable, pos: parsePos(r) }; S.stAt[a] = Date.now(); return S.st[a]; }
 async function loadFills(a, since) {
   const had = S.fills[a] || []; const from = since ?? (had.length ? had[had.length - 1].time - 5000 : Date.now() - 36 * 36e5);
-  const page = t => info({ type: "userFillsByTime", user: a, startTime: t, aggregateByTime: true });
-  let r = await page(from), last = r;                              // oldest first, 2,000 a page
-  for (let i = 0; i < 1 && last.length >= 2000; i++) { last = await page(last[last.length - 1].time); r = r.concat(last); }
-  if (last.length >= 2000) r = r.concat(await page(Date.now() - 12 * 36e5));
+  let r = await info({ type: "userFillsByTime", user: a, startTime: from, aggregateByTime: true });   // oldest first, capped at 2,000
+  if (r.length >= 1990) r = await info({ type: "userFills", user: a, aggregateByTime: true });        // very busy wallet: take the newest 2,000 instead
   const m = new Map(had.map(f => [f.oid + ":" + f.time + ":" + f.px, f]));
   for (const f of r) if (/^[A-Za-z0-9]+$/.test(f.coin) && /Long|Short/.test(f.dir)) m.set(f.oid + ":" + f.time + ":" + f.px, f);
   S.fills[a] = [...m.values()].sort((x, y) => x.time - y.time).slice(-2500);
@@ -108,12 +106,12 @@ const holding = e => { const s = S.st[e.a]; return !!s && s.pos[e.coin]?.side ==
 /* which wallets we watch */
 function pool() {
   const h = t => t.d[2][2] / t.v, act = S.list.filter(t => t.d[0][2] > 0);
-  const named = act.filter(t => t.n && h(t) < 90).slice(0, 9), rest = act.filter(t => !named.includes(t) && h(t) < 45).slice(0, 18 - named.length);
+  const named = act.filter(t => t.n && h(t) < 90).slice(0, 12), rest = act.filter(t => !named.includes(t) && h(t) < 45).slice(0, 26 - named.length);
   return [...named, ...rest].map(t => t.a);
 }
 let watch = [];
 const must = () => [...new Set([...S.tails.filter(t => !t.closed && t.exit && t.a).map(t => t.a), ...Object.keys(S.auto).filter(a => S.auto[a].on)])];
-function setWatch() { watch = [...new Set([...must(), ...[...S.follow].slice(0, 20), ...pool()])].slice(0, 30); }
+function setWatch() { watch = [...new Set([...must(), ...[...S.follow].slice(0, 20), ...pool()])].slice(0, 36); }
 async function pull(a) { await Promise.all([loadState(a), loadFills(a)]); }
 async function bootFeed() {
   setWatch(); const q = [...watch]; let n = 0;
@@ -511,7 +509,7 @@ const flock = (() => {
     if (calm) { for (let i = 0; i < 160; i++) step(i * 16); draw(); } else loop(performance.now()); };
   const stop = () => { cancelAnimationFrame(raf); raf = 0; io?.disconnect(); removeEventListener("resize", size); };
   function step(t) {
-    const m = w < 600, tx = ptr ? ptr.x : w * (m ? .5 : .74) + Math.cos(t / 2300) * w * (m ? .3 : .2) + Math.sin(t / 5100) * w * .06, ty = ptr ? ptr.y : h * (m ? .2 : .34) + Math.sin(t / 1700) * h * (m ? .1 : .2);
+    const m = w < 600, tx = ptr ? ptr.x : w * (m ? .5 : .74) + Math.cos(t / 2300) * w * (m ? .28 : .13) + Math.sin(t / 5100) * w * .04, ty = ptr ? ptr.y : h * (m ? .2 : .34) + Math.sin(t / 1700) * h * (m ? .1 : .2);
     const cell = 34, G = new Map(); B.forEach(b => { const k = (b.x / cell | 0) + ":" + (b.y / cell | 0); (G.get(k) || G.set(k, []).get(k)).push(b); });
     for (const b of B) {
       let ax = 0, ay = 0, sx = 0, sy = 0, n = 0; const gx = b.x / cell | 0, gy = b.y / cell | 0;

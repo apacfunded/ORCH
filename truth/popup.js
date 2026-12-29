@@ -2269,7 +2269,7 @@ function coinSellPrev(btn) {
   else if (d.allp) { raw = total(sellSet) * Number(d.allp) / 100; what = `${d.allp}% of each bag`; }
   else if (d.sp) { const list = d.grp === 'dev' ? [cd.dev] : sellSet; who = list.length; raw = d.sp === 'max' ? total(list) : Math.min(total(list), Number(d.sp) / 100 * 1e9 * 10 ** dec); what = d.sp === 'max' ? 'everything' : `${d.sp}% of supply`; }
   else if (btn?.id === 'cdAnyGo') { const p = Math.min(100, Number(document.getElementById('cdAnyPct')?.value ?? coin.anyPct) || 0); raw = total(sellSet) * p / 100; what = p ? `${p}% of each bag` : ''; }
-  else if (btn?.id === 'cdNuke') { const list = cd.wallets.filter(a => rawOf(a) > 0n); who = list.length; raw = total(list); what = 'everything'; }
+  else if (btn?.id === 'cdBig' || btn?.id === 'cdNuke') { const list = cd.wallets.filter(a => rawOf(a) > 0n); who = list.length; raw = total(list); what = 'everything'; }
   else { raw = total(sellSet); what = 'all of it'; }
   if (!raw || !what) { el.innerHTML = sellSet.length ? '' : '<span class="sub">Nothing to sell</span>'; return; }
   const sol = raw * perTok;
@@ -2474,6 +2474,7 @@ function viewCoin() {
         <div class="cdx-tr cdx-th"><span></span><span>Total · ${plural(holders.length, 'holder')}</span><span class="num">${sup(raw).toFixed(2)}%</span><span class="num">${raw > 0n ? (usdTxt(Number(raw) * perTok) || (Number(raw) * perTok).toFixed(3) + ' SOL') : '–'}</span><span class="num">${cd.wallets.reduce((t, a) => t + solOf(a), 0).toFixed(2)} SOL</span><span></span><span></span></div></div>`}
     </div>
     <div class="cdx-side">
+      <button class="btn cdx-nuke" id="cdBig" ${holders.length > 1 && !busy ? '' : 'disabled'} style="width:100%">${coin.big > Date.now() ? `Click again: sell all ${plural(holders.length, 'wallet')}, biggest first` : 'Sell all, biggest first'}</button>
       <div class="seg cdx-bs"><button data-side="buy" class="${coin.side === 'buy' ? 'active buy' : ''}">Buy</button><button data-side="sell" class="${coin.side === 'sell' ? 'active sell' : ''}">Sell</button></div>
       ${coin.side === 'buy' ? `
         <div class="cdx-box"><div class="cdx-h"><b>Buy from ticked wallets</b><span>${picked.length}</span></div>
@@ -2528,7 +2529,7 @@ function viewCoin() {
   coin.prev = { sellSet, rawOf, perTok, dec, usdTxt, sup, cd };
   coinSellPrev();
   // Hovering any sell button shows exactly what it would sell before you click.
-  const sellBtns = '[data-sq],[data-allp],[data-sp],#cdAnyGo,#cdNuke';
+  const sellBtns = '[data-sq],[data-allp],[data-sp],#cdAnyGo,#cdNuke,#cdBig';
   $$(sellBtns).forEach(b => { b.onmouseenter = b.onfocus = () => coinSellPrev(b); b.onmouseleave = b.onblur = () => coinSellPrev(); });
   on('#cdAnyPct', 'input', () => coinSellPrev($('#cdAnyGo')));
   startCoinTrades(cd);
@@ -2553,6 +2554,7 @@ function viewCoin() {
   $$('[data-bs]').forEach(b => b.onclick = () => buy(b.dataset.bs));
   on('#cdBuySol', 'input', (e) => { coin.buySol = e.target.value.trim(); });
   on('#cdBuyGo', 'click', () => buy(coin.buySol));
+  on('#cdBig', 'click', () => { if (coin.big > Date.now()) { coin.big = 0; sell({ pct: 100, addresses: holders, order: 'big', noVia: true }, `Selling all ${plural(holders.length, 'wallet')}, biggest first`); } else { coin.big = Date.now() + 4000; render(); setTimeout(() => { if (tab === 'bcoin') render(); }, 4100); } });
   on('#cdNuke', 'click', () => { if (coin.nuke > Date.now()) { coin.nuke = 0; sell({ pct: 100, addresses: holders }, `Selling everything from ${plural(holders.length, 'wallet')}`); } else { coin.nuke = Date.now() + 4000; render(); setTimeout(() => { if (tab === 'bcoin') render(); }, 4100); } });
   on('#cdConTo', 'change', (e) => { coin.conTo = e.target.value; render(); });
   on('#cdConPct', 'input', (e) => { coin.conPct = e.target.value.trim(); });

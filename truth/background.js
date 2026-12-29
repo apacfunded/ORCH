@@ -3,7 +3,7 @@ import * as b58 from './lib/base58.js';
 import * as K from './lib/keys.js?v=2';
 import * as S from './lib/solana.js';
 import { buildBuyTx } from './lib/buy.js';
-import { fitTx, capBuys, checkLaunchTx } from './lib/pack.js?v=3';
+import { fitTx, capBuys, checkLaunchTx, mergeTxs, checkSellTx, TX_MAX } from './lib/pack.js?v=4';
 import { pingKol, askKolToSign, tellKol, verifySigned, withBlockhash } from '../kol/room.js?v=3';
 
 const DEFAULT_SETTINGS = {
@@ -1166,7 +1166,84 @@ async function lockedFor(s, mint) {
   }
   return out;
 }
-async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
+// Sell all, biggest bag first. On the bonding curve, sells are joined 4 wallets to a transaction and 16 to a Jito
+// bundle, so they land in one block in exactly this order with nobody in between; more wallets follow in the next
+// bundle the moment the last one is seen. Graduated coins, or a bundle that doesn't get in, are sold one by one in
+// the same order, each sent just after the one before. Every sell is "100% of what's there", so nothing can sell twice.
+async function sellBigFirst(s, job, save, mint, bal) {
+  const waiting = () => job.rows.filter(r => r.state === 'waiting');
+  const price = await cdPrice(s, mint).catch(() => null);
+  if (price && price.migrated === false && waiting().length > 1) {
+    try { await sellBundles(s, job, save, mint, bal, waiting()); }
+    catch (e) { console.warn('bundled sell not used', e); job.note = e.message; for (const r of job.rows) if (r.state === 'preparing') r.state = 'waiting'; }
+  }
+  const rest = waiting(); if (!rest.length) return;
+  await save();
+  const s2 = price?.migrated === false ? { ...s, buyRoute: 'pumpportal' } : s;
+  const gates = new Map(rest.map(r => { let open; const p = new Promise(x => { open = x; }); return [r.address, { p, open }]; }));
+  gates.get(rest[0].address).open();
+  await fireEach(s2, job, save, async (row) => {
+    const i = rest.indexOf(row), next = () => { const n = rest[i + 1]; if (n) setTimeout(gates.get(n.address).open, 250); };
+    try { const out = await prepareSell(s2, row.address, mint, 100, BigInt(row.tokenRaw), undefined, bal[row.address]); await Promise.race([gates.get(row.address).p, sleep(15000)]); return out; }
+    finally { next(); }
+  }, 'sold');
+}
+async function sellBundles(s, job, save, mint, bal, rows) {
+  for (const r of rows) r.state = 'preparing'; await save();
+  const built = await Promise.all(rows.map(r => buildBuyTx({ side: 'sell', route: 'pumpportal', wallet: r.address, mint, pct: 100, slippagePct: Number(s.slippagePct), priorityFeeSol: 0.00001 }).then(x => x.tx)));
+  const richest = (list) => list.reduce((x, y) => BigInt(bal[y.address] || 0) > BigInt(bal[x.address] || 0) ? y : x).address;
+  const { value } = await S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }]), tip = await autoTip(), groups = [];
+  for (let i = 0; i < rows.length;) {
+    const g = { rows: [], sent: [], signed: [] };
+    while (i < rows.length && g.signed.length < 4) {
+      let k = Math.min(4, rows.length - i), part, tx;
+      for (;; k--) { part = rows.slice(i, i + k); tx = mergeTxs(built.slice(i, i + k), richest(part)); if (tx.length <= TX_MAX) break; if (k === 1) throw new Error('A sell is too big to bundle'); }
+      checkSellTx(tx, { mint, wallets: part.map(r => r.address) });
+      let out = withBlockhash(tx, value.blockhash); const { signerKeys, message } = S.splitTx(out);
+      for (const a of signerKeys) out = S.applySignature(out, a, await K.sign(await seedFor(a), message));
+      g.signed.push(out); g.sent.push({ signature: firstSig(out), rows: part }); g.rows.push(...part); i += k;
+    }
+    const payer = richest(g.rows), { message } = S.compileMessage(payer, [S.ix.solTransfer(payer, JITO_TIP_ACCOUNT, tip)], value.blockhash);
+    g.signed.push(S.serializeTx(message, [await K.sign(await seedFor(payer), message)])); groups.push(g);
+  }
+  // Test run of the first bundle (the biggest bags); the later ones sell at whatever price is left after it.
+  const v = await simBundle(s, groups[0].signed);
+  if (!v) throw new Error('Couldn\'t test the bundle');
+  const bad = v.transactionResults.find(x => x.err); if (bad || v.summary !== 'succeeded') throw new Error('Test run failed: ' + JSON.stringify(bad?.err || v.summary).slice(0, 120));
+  for (let n = 0; n < groups.length; n++) {
+    const g = groups[n], sigs = g.sent.map(e => e.signature), t0 = Date.now(); let last = 0, seen = false;
+    for (const e of g.sent) for (const r of e.rows) { r.state = 'selling'; r.signature = e.signature; r.route = 'biggest first · Jito'; } save();
+    while (Date.now() - t0 < 4000 && !seen) {
+      if (Date.now() - last > 1200) { last = Date.now(); sendJitoBundle(g.signed).catch(() => {}); }
+      await sleep(180);
+      const st = await S.rpc(s.rpc, 'getSignatureStatuses', [sigs]).then(x => x.value).catch(() => null);
+      if (st?.every(x => x && !x.err)) seen = true;
+    }
+    if (!seen) { for (const x of groups.slice(n)) for (const r of x.rows) { r.state = 'waiting'; r.signature = null; } job.note = 'The bundle didn\'t get in, so these were sold one by one, biggest first.'; return; }
+    g.done = settleSells(s, g, save);
+  }
+  await Promise.all(groups.map(g => g.done));
+}
+// Waits for a sell bundle to be confirmed and reads what each wallet really got.
+async function settleSells(s, g, save) {
+  await S.confirmMany(s.rpc, g.sent.map(e => ({ signature: e.signature, e })), { timeoutMs: 60000, onDone: (x, err) => { for (const r of x.e.rows) { if (err) { r.state = 'failed'; r.error = err.message; } else r.state = 'sold'; } } });
+  await Promise.all(g.sent.map(async (e) => {
+    for (let i = 0; i < 4; i++) {
+      const tx = await S.rpc(s.rpc, 'getTransaction', [e.signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }]).catch(() => null);
+      if (tx?.meta) { const keys = tx.transaction.message.accountKeys; for (const r of e.rows) { const k = keys.indexOf(r.address); if (k >= 0) r.solChange = (tx.meta.postBalances[k] - tx.meta.preBalances[k]) / 1e9; } return; }
+      await sleep(500);
+    }
+  }));
+  await save();
+}
+async function simBundle(s, signed) {
+  const params = [{ encodedTransactions: signed.map(t => { let x = ''; for (const c of t) x += String.fromCharCode(c); return btoa(x); }) }, { skipSigVerify: true, replaceRecentBlockhash: true, preExecutionAccountsConfigs: signed.map(() => null), postExecutionAccountsConfigs: signed.map(() => null) }];
+  for (const url of [...new Set([s.rpc, DRY_RPC])]) {
+    try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'simulateBundle', params }), signal: AbortSignal.timeout(4000) }); const v = (await r.json())?.result?.value; if (v?.transactionResults) return v; } catch {}
+  }
+  return null;
+}
+async function runSell({ mint, addresses, pct, slippagePct, route, raws, order }) {
   await tradeFree();
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   if (!addresses.length) throw new Error('Pick at least one wallet');
@@ -1190,10 +1267,12 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws }) {
     else if (BigInt(bal[a]) < 3_000_000n) { row.state = 'skipped'; row.error = 'Needs ~0.003 SOL for fees'; }
     job.rows.push(row);
   }
+  const big = order === 'big' && pct === 100;
+  if (big) { job.order = 'big'; job.rows.sort((x, y) => { const a = BigInt(x.tokenRaw), c = BigInt(y.tokenRaw); return a > c ? -1 : a < c ? 1 : 0; }); }
   const save = () => session.set('job_buy', job);
   await save();
   keepAlive((async () => {
-    try { await fireEach(s, job, save, (row) => prepareSell(s, row.address, mint, row.exact ? 100 : pct, BigInt(row.tokenRaw), row.exact ? Number(row.tokenRaw) / 10 ** row.decimals : undefined, bal[row.address]), 'sold'); }
+    try { if (big) await sellBigFirst(s, job, save, mint, bal); else await fireEach(s, job, save, (row) => prepareSell(s, row.address, mint, row.exact ? 100 : pct, BigInt(row.tokenRaw), row.exact ? Number(row.tokenRaw) / 10 ** row.decimals : undefined, bal[row.address]), 'sold'); }
     catch (e) { for (const r of job.rows) if (!['sold', 'failed', 'skipped'].includes(r.state)) { r.state = 'failed'; r.error = e.message; } }
     job.done = true; await save(); cdKick(); await logTrade(job);
   })());
@@ -2315,7 +2394,7 @@ async function cdCall(msg) {
       pct = Math.min(100, Math.round(Number(msg.supplyPct) / 100 * 1e15 / Number(held) * 10000) / 100);
     }
     if (!(pct > 0 && pct <= 100)) throw new Error('Sell percent must be above 0 and at most 100');
-    const j = await runSell({ mint: cd.mint, addresses: addrs, pct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)), route: cdRoute(cd) });
+    const j = await runSell({ mint: cd.mint, addresses: addrs, pct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)), route: cdRoute(cd), order: msg.order });
     cd.events.push({ at: j.startedAt, kind: 'sell', pct, wallets: addrs.length, sol: null, by: 'you' });
     await cdSave(cd); cdRun();
   } else if (msg.type === 'cdBuy') {

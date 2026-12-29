@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pavé watch launchpad</title>
+<meta name="claude:search" content="Storefront and launchpad for tokenized luxury watches on Solana. Browse about 100 Rolex, Audemars Piguet, Patek Philippe, Cartier, Richard Mille, Omega and iced-out listings, open practice versions of 30 watch boxes with every watch listed, and set up a coin that trades against a watch. A sparkling diamond watch goes from a white room to glowing in the dark as you scroll.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Rolex, AP, Patek and iced-out watches. One watch, one token. Open a watch box with the odds printed on it."><meta property="og:title" content="Pavé"><meta property="og:description" content="One watch, one token."><meta property="og:image" content="https://httpss.lol/pave/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..600&display=swap" rel="stylesheet">
+<style>
+/* Pavé: one white room, lights go out as you scroll, the dial keeps glowing */
+@property --bg{syntax:'<color>';inherits:true;initial-value:#fff}
+@property --ink{syntax:'<color>';inherits:true;initial-value:#0b1210}
+@property --mut{syntax:'<color>';inherits:true;initial-value:#55615c}
+@property --line{syntax:'<color>';inherits:true;initial-value:#d9dfdc}
+@property --card{syntax:'<color>';inherits:true;initial-value:#f1f4f2}
+:root{color-scheme:light;--lume:#a9ffd0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px;scroll-behavior:smooth}
+body{--bg:#fff;--ink:#0b1210;--mut:#55615c;--line:#d9dfdc;--card:#f1f4f2;--btn:#0b1210;--btnt:#fff;margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Archivo,Helvetica,Arial,sans-serif;overflow-x:clip;transition:--bg .7s,--ink .7s,--mut .7s,--line .7s,--card .7s}
+body.dark{--bg:#060c0a;--ink:#eefbf4;--mut:#93a89e;--line:#1f2d27;--card:#0e1814;--btn:#a9ffd0;--btnt:#06110c}
+h1,h2,h3{font-weight:600;font-stretch:118%;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:clamp(32px,4.4vw,52px)}p{margin:0}button,input,select{font:inherit;color:inherit}
+.w{max-width:1240px;margin-inline:auto;padding-inline:max(5vw,16px)}.sec{padding-block:clamp(72px,10vw,140px)}
+.b{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:99px;border:1px solid var(--btn);background:var(--btn);color:var(--btnt);font-weight:600;text-decoration:none;cursor:pointer;transition:transform .15s}
+.b:hover{transform:translateY(-2px)}.b:active{transform:none}.b.o{background:none;color:var(--ink);border-color:var(--ink)}.b[disabled]{opacity:.45;cursor:default;transform:none}
+:focus-visible{outline:3px solid #19a56a;outline-offset:3px}
+.note{color:var(--mut);font-size:14px}.sub{color:var(--mut);font-size:17px;max-width:56ch;margin-top:16px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after,body{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+nav{position:fixed;inset:0 0 auto;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .w{display:flex;align-items:center;gap:26px;height:64px}
+nav a{color:var(--ink);text-decoration:none;font-weight:500;display:flex;align-items:center;min-height:44px}
+.logo{font-weight:600;font-stretch:125%;font-size:20px;gap:10px;margin-right:auto}
+.logo svg{width:26px}
+nav .b{min-height:44px;padding:0 18px}
+@media(max-width:760px){nav .w{gap:16px}nav .b{display:none}nav a:not(.logo){font-size:15px}.logo span{display:none}}
+nav a[aria-current=page]{text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px}nav a.b{text-decoration:none!important}[hidden]{display:none!important}.pg{padding-top:calc(64px + clamp(40px,6vw,80px))!important}@media(max-width:420px){nav .w{gap:14px}nav a:not(.logo){font-size:14px}}
+#hero{height:260vh;position:relative}
+#stage{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;background:var(--bg)}
+#hv{position:absolute;right:max(-2vw,calc(50% - 720px));top:64px;bottom:0;margin-block:auto;height:min(calc(100% - 64px),58vw);aspect-ratio:4/5;will-change:transform;transform-style:preserve-3d}
+#hv img,#hv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hd{opacity:0}
+.say{position:absolute;inset:64px 0 0;display:flex;align-items:center;pointer-events:none;transition:opacity .45s,transform .45s}
+.say>div{width:100%}.say .in{max-width:min(520px,47vw);pointer-events:auto}
+.say h1,.say h2{font-size:clamp(38px,5.6vw,76px)}
+.say.off{opacity:0;transform:translateY(18px);visibility:hidden;transition:opacity .3s,transform .3s,visibility 0s .3s}
+.say .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.say .note{margin-top:18px}
+@media(max-width:860px){.say .in{max-width:520px}.say{align-items:flex-end}.say .w{background:linear-gradient(transparent,var(--bg) 60px);padding-top:70px;padding-bottom:26px}.say .sub{font-size:16px;margin-top:12px}.say .row{margin-top:18px}.say .b{padding:0 18px}#hv{height:auto;width:min(104vw,66vh);right:auto;left:50%;margin-left:calc(min(104vw,66vh)/-2);top:52px;bottom:auto;margin-block:0}}
+</style>
+<nav><div class="w">
+<a class="logo" href="#home" aria-label="Pavé, top of page"><svg viewBox="0 0 26 26" aria-hidden="true" fill="currentColor"><circle cx="13" cy="13" r="3.7"/><circle cx="21.200" cy="13" r="3.7"/><circle cx="4.800" cy="13" r="3.7"/><circle cx="17.100" cy="5.900" r="3.7"/><circle cx="8.900" cy="5.900" r="3.7"/><circle cx="17.100" cy="20.100" r="3.7"/><circle cx="8.900" cy="20.100" r="3.7"/></svg><span>Pavé</span></a>
+<a href="#watches">Watches</a><a href="#boxes">Boxes</a><a href="#launch">Launch</a><a href="#sell">Sell</a><a href="#account" class="me" aria-label="Your account"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M4 20.5c1.2-4 4.300-5.500 8-5.500s6.800 1.500 8 5.500"/></svg></a>
+<a class="b" href="#launch">Launch a coin</a>
+</div></nav>
+<header id="hero" data-v="home"><div id="stage">
+<div id="hv"><img id="hl" src="img/hero.webp" alt="Diamond paved watch with a green dial" fetchpriority="high"><img id="hd" src="img/hero-dark.webp" alt=""><canvas id="hs" aria-hidden="true"></canvas></div>
+<div class="say" id="s1"><div class="w"><div class="in">
+<h1>Real watches. One token each.</h1>
+<p class="sub">Rolex, AP, Patek and iced-out pieces. Buy one with SOL, trade it like a coin, or burn the token and have the watch shipped to you.</p>
+<div class="row"><a class="b" href="#watches">Shop watches</a><a class="b o" href="#boxes">Open a watch box</a></div>
+<p class="note">Preview. Checkout is not open yet.</p>
+</div></div></div>
+<div class="say off" id="s2"><div class="w"><div class="in">
+<h2>Lights out. It still glows.</h2>
+<p class="sub">You hold the token, the vault holds the watch. Every token is backed by a watch on the vault list, with its serial number, photos and condition report.</p>
+</div></div></div>
+</div></header>
+
+<main>
+<style>
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:28px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px;margin:0 -4px;scrollbar-width:none}
+.tabs button{flex:none;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:none;cursor:pointer;font-weight:500}
+.tabs [aria-pressed=true]{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+#bar{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:10px;margin:16px 0 26px}
+#bar input,#bar select{height:50px;border-radius:14px;border:1px solid #8d9994;background:var(--bg);padding:0 16px;width:100%;font-size:16px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:16px}
+.wc{border:0;background:var(--card);border-radius:20px;padding:0 18px 18px;text-align:left;cursor:pointer;overflow:hidden;display:block;line-height:1.35}
+.wc .pic{position:relative;height:290px;margin:0 -18px 14px;display:grid;place-items:center;overflow:hidden}
+.pic i{position:relative;display:block;height:268px;aspect-ratio:4/5;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.wc:hover .pic i{transform:scale(1.09)}.pic img,.pic canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wc small{font-size:14px;color:var(--mut)}.wc b{display:block;font-weight:600;font-size:17px;font-stretch:108%}.wc strong{display:block;margin-top:10px;font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+#ice .wc{background:#060c0a;color:#eefbf4}#ice .wc small{color:#93a89e}
+#more{margin:28px auto 0;display:flex}
+@media(max-width:560px){#grid{grid-template-columns:1fr 1fr;gap:10px}.wc{padding:0 12px 14px;border-radius:16px}.wc .pic{height:200px;margin:0 -12px 10px}.pic i{height:186px}.wc b{font-size:15px}.wc strong{font-size:16px}#bar{grid-template-columns:minmax(0,1fr) 132px}#bar select{padding:0 10px}}
+.wc.ice{background:#060c0a;color:#eefbf4}.wc.ice small{color:#93a89e}
+</style>
+<section class="sec" id="watches" data-v="home"><div class="w">
+<div class="head"><div><h2>Shop the watches</h2><p class="sub">One full token gets you one whole watch of that reference. Diamonds added after the watch left its maker are always listed as aftermarket.</p></div></div>
+<div class="tabs" id="tabs" role="group" aria-label="Brand"></div>
+<div id="bar"><input id="q" type="search" placeholder="Search a model or reference" aria-label="Search watches"><select id="sort" aria-label="Sort"><option value="">Featured</option><option value="lo">Price, low first</option><option value="hi">Price, high first</option></select></div>
+<div id="grid"></div><button class="b o" id="more">Show more watches</button>
+<p class="note" style="margin-top:24px;max-width:80ch">Prices are estimated market prices from WatchCharts, December 2026. A few watches under $250 use store prices. Your final price is confirmed before you pay. Pictures show the style, and dials vary. You get real photos of the exact watch first.</p>
+</div></section>
+
+<style>
+#boxes .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center;margin-top:36px}
+#table{position:relative;height:620px;border-radius:28px;background:radial-gradient(circle at 50% 60%,#235a44,#0c1c15 66%);overflow:hidden;perspective:1200px}
+#box{position:absolute;left:50%;bottom:64px;width:min(440px,92%);margin-left:calc(min(440px,92%)/-2);border:0;background:none;padding:0;cursor:pointer;transition:transform .8s cubic-bezier(.3,.9,.3,1),opacity .5s}
+#box img{display:block;width:100%}#box .op{position:absolute;inset:0;opacity:0}
+#box:hover .sh{transform:translateY(-6px)}#box .sh{transition:transform .3s}
+#table.shake .sh{animation:shk .6s linear}@keyframes shk{20%{transform:rotate(-2.4deg)}40%{transform:rotate(2.8deg) scale(1.02)}60%{transform:rotate(-3deg) scale(1.03)}80%{transform:rotate(2deg) scale(1.05)}}
+#table.open .sh{opacity:0}#table.open .op{opacity:1}#table.open #box{pointer-events:none}#table.up #box{transform:translateY(90px) scale(.94)}
+#beam{position:absolute;left:50%;bottom:170px;width:640px;height:640px;margin-left:-320px;background:conic-gradient(from 300deg at 50% 100%,#fff0 0 3%,#fffbe866 7%,#fff0 11%,var(--rc,#fff) 16.7%,#fff0 22%,#fffbe866 26%,#fff0 31%);transform-origin:50% 100%;transform:scale(.1,0);opacity:0;-webkit-mask:radial-gradient(circle at 50% 100%,#000,transparent 72%);mask:radial-gradient(circle at 50% 100%,#000,transparent 72%);transition:transform .7s cubic-bezier(.2,.9,.2,1),opacity .4s}
+#table.open #beam{transform:none;opacity:.8}#table.up #beam{opacity:.38}
+#prize{position:absolute;left:50%;top:22px;width:360px;height:450px;margin-left:-180px;transform:translateY(var(--py,40px)) scale(var(--ps,.5));opacity:0;pointer-events:none;transition:transform .9s cubic-bezier(.2,1.3,.35,1),opacity .12s;filter:drop-shadow(0 26px 26px #000a)}
+#table.won #prize{transform:none;opacity:1}
+#ring{position:absolute;inset:0;pointer-events:none}#ring div{position:absolute;left:50%;top:0;will-change:transform,opacity;backface-visibility:hidden}#ring img{width:100%;height:100%;object-fit:contain;display:block}#ring.sl img{object-fit:cover;border-radius:10px;border:5px solid #e9f1ee}
+#table.won #ring{opacity:0;transition:opacity .15s}
+#snd{position:absolute;top:10px;right:10px;z-index:200;min-height:44px;padding:0 14px;background:none;border:0;color:inherit;font:inherit;font-size:14px;opacity:.75;cursor:pointer}#snd:hover{opacity:1}#first{display:flex;align-items:center;gap:26px;margin-top:28px;padding:22px 28px;border-radius:22px;background:#123126}#first>b{flex:none;min-width:max-content;font-size:64px;line-height:1;font-weight:600;font-stretch:125%;color:#a9ffcf}#first h2{font-size:22px;margin:0 0 6px;color:#eefbf4}#first>div{flex:1}#first .b{flex:none}@media(max-width:760px){#first{flex-wrap:wrap}#first .b{width:100%}#first>div{flex:1 1 0}}#first p{margin:0;max-width:62ch;color:#b9d2c6;font-size:16px;line-height:1.5}@media(max-width:560px){#first{gap:16px;padding:18px;align-items:flex-start}#first>b{font-size:42px}#first h2{font-size:19px}}#table{container-type:inline-size}#msg i{display:block;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#msg i+i{font-size:14px;font-weight:400;color:#b9d2c6}#big{position:absolute;left:0;right:0;bottom:78px;z-index:5;text-align:center;font-size:min(104px,17.5cqw);line-height:1;font-weight:600;font-stretch:118%;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 3px 0 #04100b,0 0 34px #04100b,0 0 12px #04100b;opacity:0;transform:scale(.2);pointer-events:none}#big.on{opacity:1;transform:none;transition:transform .55s cubic-bezier(.2,1.8,.4,1),opacity .12s}#big.hit{animation:hit .35s ease-out}@keyframes hit{40%{transform:scale(1.14)}}#big.up{color:#a9ffcf}#table.won #msg{padding-top:90px}
+#warn{margin:auto;height:fit-content;max-height:calc(100dvh - 32px);width:min(520px,calc(100vw - 32px));border-radius:24px;padding:30px;overflow:auto}#warn[open]{animation:pop .3s cubic-bezier(.2,1.4,.4,1)}@keyframes pop{from{transform:scale(.85);opacity:0}}#warn h2{font-size:30px}#warn .wn{display:flex;gap:10px;margin:20px 0 4px}#warn .wn div{flex:1;background:#f1f4f2;border-radius:16px;padding:14px 16px;font-size:14px;color:#55615c}#warn .wn b{display:block;font-size:26px;font-weight:600;font-stretch:112%;color:#0b1210;line-height:1.2}#warn ul{margin:16px 0 22px;padding-left:20px;line-height:1.5}#warn li{margin-bottom:8px}#warn .b{width:100%}#warn .b+.b{margin-top:10px}
+#account .mk{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:22px}#account .ms{width:auto}#account .ms img{height:150px}#account .fg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:32px}#account .fg div{background:var(--card);border-radius:18px;padding:18px 20px;font-size:15px;color:var(--mut)}#account .fg b{display:block;font-size:clamp(26px,3.2vw,40px);font-weight:600;font-stretch:114%;line-height:1.15;color:var(--ink)}@media(max-width:760px){#account .fg{grid-template-columns:1fr 1fr}}#af{max-width:440px;margin-top:28px}#af label{display:block;font-weight:500;margin-bottom:8px}#af input{width:100%;height:52px;border-radius:14px;border:1px solid #8d9994;background:none;padding:0 16px;font-size:16px}#af .b{margin-top:14px}#aw{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}#ae{color:#ff9d8f;font-size:15px;min-height:24px;margin-top:8px}nav .me{min-width:44px;justify-content:center;margin-right:-8px}nav .me[aria-current=page]{color:#19a56a}
+#now{position:absolute;bottom:0;left:0;right:0;padding:34px 18px 20px;text-align:center;color:#eefbf4;font-size:16px;font-weight:500;background:linear-gradient(transparent,#0a1812 55%)}#now:empty{display:none}#table.spin{cursor:pointer}#prize img,#prize canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.slab{position:absolute;left:50%;top:6px;width:262px;height:436px;margin-left:-131px;border-radius:14px;background:#e9f1eeee;border:1px solid #fff;padding:12px;color:#0b1210}
+.slab .lb{height:62px;border-radius:6px;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 12px;border-top:6px solid var(--rc);font-size:13px;line-height:1.25}.slab b{font-weight:600;font-size:15px;display:block}.slab strong{font-size:30px;font-weight:600}
+#prize .slab img{position:static;height:338px;margin-top:10px;border-radius:8px;object-fit:cover;border:7px solid var(--rc)}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#msg{position:absolute;bottom:0;left:0;right:0;padding:34px 18px 20px;text-align:center;color:#eefbf4;font-size:16px;font-weight:500;background:linear-gradient(transparent,#0a1812 55%)}
+#acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;justify-content:center}
+#mine{display:flex;gap:12px;overflow-x:auto;padding:4px 0 10px;margin-top:16px}
+.ms{flex:none;width:124px;background:var(--card);border-radius:14px;padding:10px;font-size:13px;line-height:1.35}.ms img{width:100%;height:126px;object-fit:contain;display:block;margin-bottom:6px}
+@media(max-width:900px){#boxes .cols{grid-template-columns:minmax(0,1fr)}#table{height:540px}#prize{transform-origin:50% 0;top:14px;width:304px;height:380px;margin-left:-152px}.slab{transform:scale(.86);transform-origin:50% 0}}
+#bg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:14px;margin-top:30px}
+.bx{border:1px solid var(--line);background:radial-gradient(circle at 50% 38%,#1c4334,#0e1814 70%);border-radius:20px;padding:0 16px 16px;text-align:left;cursor:pointer;line-height:1.35;overflow:hidden}
+.bx .im{position:relative;height:186px;margin:0 -16px 10px;display:block}.bx .im img{position:absolute;left:9%;bottom:-14px;width:82%;transition:opacity .25s,transform .35s}.bx .im .op{opacity:0}.bx:hover .op,.bx:focus-visible .op{opacity:1}.bx:hover .sh{opacity:0}
+.bx b{display:block;font-weight:600;font-size:18px;font-stretch:108%}.bx small{display:block;font-size:14px;color:var(--mut)}.bx strong{display:block;margin-top:8px;font-weight:600;font-size:18px}
+#in{max-height:430px;overflow-y:auto;border-block:1px solid var(--line);margin-top:18px;scrollbar-width:thin}
+.it{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 6px 8px 0;border-bottom:1px solid var(--line);line-height:1.3;font-size:15px}.it:last-child{border:0}.it img{width:46px;height:56px;object-fit:contain}.it small{display:block;color:var(--mut);font-size:14px}.it span:last-child{text-align:right;font-variant-numeric:tabular-nums}.it.no{opacity:.4}
+#fig{display:flex;gap:34px;flex-wrap:wrap;margin-top:18px}#fig b{display:block;font-weight:600;font-size:28px;font-stretch:112%;line-height:1.15}#fig span{color:var(--mut);font-size:15px}
+#back{min-height:44px;background:none;border:0;padding:0;font-weight:600;cursor:pointer;margin-bottom:14px;text-decoration:underline;text-underline-offset:5px}
+@media(max-width:560px){#bg{grid-template-columns:1fr 1fr;gap:10px}.bx{padding:0 12px 14px;border-radius:16px}.bx .im{height:132px;margin:0 -12px 8px}.bx b{font-size:16px}.bx strong{font-size:16px}}
+</style>
+<section class="sec pg" id="account" data-v="account" data-dark hidden><div class="w">
+<div id="ano"><h1 style="font-size:clamp(36px,5vw,60px)">Make your account</h1><p class="sub">See what you kept, what it's worth and your best pull in one place.</p>
+<form id="af" novalidate><label for="au">Username</label><input id="au" maxlength="20" autocomplete="off" spellcheck="false" aria-describedby="ae"><p id="ae" role="alert"></p><button class="b" style="width:100%">Make my account</button><button class="b o" type="button" id="aph" style="width:100%">Use Phantom instead</button></form>
+<p class="note" style="margin-top:18px;max-width:52ch">For now your account is saved only in this browser. Phantom shares your public address and nothing else. We never ask for a password or seed phrase.</p></div>
+<div id="ayes" hidden><h1 id="an" style="font-size:clamp(36px,5vw,60px);overflow-wrap:anywhere"></h1><p class="sub" id="ap"></p><div class="fg" id="as"></div>
+<h2 style="font-size:28px;margin-top:48px">Your vault</h2><div class="mk" id="am"></div>
+<div id="aw"><a class="b" href="#boxes">Open a box</a><button class="b o" id="awb"></button><button class="b o" id="ad">Delete account</button></div>
+<p class="note" style="margin-top:18px;max-width:60ch">Practice pulls aren't real and can't be cashed out. Your account is saved only in this browser for now.</p></div>
+</div></section>
+<section class="sec pg" id="boxes" data-v="boxes" data-dark hidden><div class="w">
+<div id="wall"><h1 style="font-size:clamp(36px,5vw,60px)">Pick a watch box</h1><p class="sub">30 boxes, each holding 50 to 100 watches. Every watch in a box is listed with how many are left, so you can work out your own odds.</p>
+<div id="first"><b>50</b><div><h2>First 50 holders get a free box</h2><p>50 watches, one for each of you, worth $110 to $238 each. Yours comes as a token: hold it, trade it, or redeem it for the real watch. How to claim will be posted at launch.</p></div><a class="b" href="#box-starter">See the starter box</a></div>
+<div class="tabs" id="kind" role="group" aria-label="Sort boxes" style="margin-top:22px"></div><div id="bg"></div><p class="note" style="margin-top:20px">Example contents and prices until launch.</p></div>
+<div id="one" hidden><button id="back">All boxes</button><h1 id="bn" style="font-size:clamp(34px,4.6vw,56px)"></h1><p class="sub" id="bs"></p>
+<div class="cols"><div><div id="table"><button id="snd" type="button" aria-label="Sound" aria-pressed="true">Sound on</button><div id="beam"></div><button id="box" aria-label="Open a practice box"><img class="sh" alt=""><img class="op" alt=""></button><div id="ring" aria-hidden="true"></div><div id="prize"></div><canvas id="fx" aria-hidden="true"></canvas><div id="big" aria-hidden="true"></div><div id="msg" role="status"></div><div id="now" aria-hidden="true"></div></div><div id="acts"></div></div>
+<div><div id="fig"></div><div id="in" tabindex="0" aria-label="Everything in this box"></div><p class="note" id="ev" style="margin-top:14px"></p></div></div></div>
+<div style="margin-top:44px"><h3 style="font-size:22px">Your practice vault</h3><p class="note" id="mt" style="margin-top:6px"></p><div id="mine"></div></div>
+</div></section>
+<style>
+#launch .cols{align-items:start}
+#pc{background:#060c0a;color:#eefbf4;border-radius:28px;padding:28px;overflow:hidden;position:sticky;top:84px}
+#duo{position:relative;height:380px;background:radial-gradient(circle at 60% 50%,#235a44,transparent 62%)}#duo #cw{position:absolute;right:0;top:0;height:380px;width:304px;object-fit:contain}
+#ci{position:absolute;left:0;bottom:22px;width:184px;height:184px;border-radius:50%;object-fit:cover;background:#a9ffd0;color:#06110c;display:grid;place-items:center;font-weight:600;font-stretch:118%;font-size:44px;border:6px solid #060c0a;overflow:hidden;box-shadow:0 0 0 2px #a9ffd0}#ci img{width:100%;height:100%;object-fit:cover}
+#pc h3{font-size:26px;margin-top:18px;overflow-wrap:anywhere}#pc dl{display:grid;grid-template-columns:auto 1fr;margin:16px 0 0}#pc dt,#pc dd{margin:0;padding:11px 0;border-top:1px solid #1f2d27}#pc dt{color:#93a89e}#pc dd{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+#pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;max-height:392px;overflow-y:auto;margin-top:10px;padding:3px}
+#pick button{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:6px 6px 10px;cursor:pointer;font-size:13px;line-height:1.3;font-weight:500}#pick img{width:100%;height:92px;object-fit:contain;display:block;margin-bottom:4px}#pick small{display:block;color:var(--mut);font-weight:400;font-size:13px}#pick [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}input[type=range]{accent-color:#0b1210;padding:0!important;border:0!important;height:44px!important}
+@media(max-width:860px){#pc{position:static}#duo,#duo #cw{height:310px}#duo #cw{width:248px}#ci{width:140px;height:140px;font-size:34px}}
+</style>
+<section class="sec pg" id="launch" data-v="launch" hidden><div class="w">
+<h1 style="font-size:clamp(36px,5vw,60px)">Launch a coin against a watch</h1><p class="sub">Pick any watch in the store. Your coin trades against that watch's token instead of SOL, so its price is counted in Rolexes, not dollars.</p>
+<div class="cols" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:clamp(24px,5vw,72px);margin-top:44px">
+<form id="cf" novalidate>
+<div class="two"><label for="cname">Coin name<input id="cname" maxlength="32" autocomplete="off" placeholder="Wrist Check"></label><label for="ctick">Ticker<input id="ctick" maxlength="10" autocomplete="off" placeholder="WRIST"></label></div>
+<label for="cimg">Coin picture<input id="cimg" type="file" accept="image/*"></label>
+<fieldset style="margin-bottom:24px"><legend>Watch to pair with</legend><input id="cq" type="search" placeholder="Search a model or reference" aria-label="Search watches to pair with" style="margin:0"><div id="pick"></div></fieldset>
+<label for="ccap">Starting market cap, <span id="cv"></span><input id="ccap" type="range" min="3000" max="100000" step="1000" value="5000"></label>
+<p id="cerr" role="alert" style="color:#b3261e;min-height:24px;font-size:15px"></p><button class="b" style="width:100%">Launch this coin</button>
+</form>
+<div id="pc"><div id="duo"><img id="cw" alt=""><div id="ci"></div></div><h3 id="ct"></h3><dl id="cd"></dl></div>
+</div>
+<ol class="st2"><li><h3>Pick a watch</h3><p>Each reference has its own token. One full token gets you one real watch.</p></li><li><h3>Launch the coin</h3><p>The pool opens with your coin on one side and the watch token on the other.</p></li><li><h3>It moves with the watch</h3><p>If the watch goes up 10% and nobody trades, your coin is worth 10% more in dollars.</p></li><li><h3>Fees come in watches</h3><p>Creator fees are paid in the watch token. Collect a full one and have the watch shipped.</p></li></ol>
+</div></section>
+<style>
+#sell .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);margin-top:44px;align-items:stretch}
+#pv{background:var(--card);border-radius:28px;display:flex;flex-direction:column;align-items:center;padding:28px;justify-content:space-between}
+#pvw{display:grid;place-items:center;height:430px;overflow:hidden;width:100%}#pvw img{height:100%;max-width:100%;object-fit:contain;border-radius:14px}#pvw{flex:1;min-height:430px}#pvw img{max-height:600px}form input[type=file]{padding:12px 16px}
+#pvt{display:flex;justify-content:space-between;gap:16px;width:100%;font-weight:600;font-size:18px;overflow-wrap:anywhere}
+form fieldset,form label{display:block;border:0;padding:0;margin:0 0 24px;font-weight:600}
+form legend{padding:0;margin-bottom:10px}
+form input,form select{display:block;width:100%;height:52px;margin-top:8px;border:1px solid #8d9994;border-radius:12px;background:var(--bg);padding:0 16px;font-weight:400}
+.sw{display:flex;flex-wrap:wrap;gap:10px}.sw button{min-height:46px;border-radius:99px;border:1px solid var(--line);background:none;padding:0 18px;display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:500}
+.sw i{width:28px;height:28px;border-radius:50%;border:1px solid #0002}.sw [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+#get{display:flex;justify-content:space-between;padding:16px 0;border-top:1px solid var(--line);margin-bottom:12px}#get b{font-weight:600}
+#err{color:#b3261e;min-height:24px;font-size:15px}
+.st2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:80px;padding:0;list-style:none}
+.st2 li{border-top:3px solid var(--ink);padding-top:16px}.st2 h3{font-size:20px;margin-bottom:8px}.st2 p{color:var(--mut)}
+@media(max-width:860px){#sell .cols{grid-template-columns:minmax(0,1fr)}#pvw{height:330px}.st2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.st2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sec pg" id="sell" data-v="sell" hidden><div class="w">
+<h1 style="font-size:clamp(36px,5vw,60px)">Sell your watch</h1><p class="sub">Set it up here, send it in, and it goes on sale as a token.</p>
+<div class="cols"><div id="pv"><div id="pvw"><img id="pi" alt="Your watch"></div><div id="pvt"><span id="pn"></span><span id="pp"></span></div></div>
+<form id="f" novalidate>
+<label for="wbrand">Brand<select id="wbrand"></select></label>
+<label for="wmodel">Model<select id="wmodel"></select></label>
+<label for="wfile">Your own photo<input id="wfile" type="file" accept="image/*"></label>
+<fieldset><legend>What comes with it</legend><div class="sw" id="sw-set"></div></fieldset>
+<label for="wprice">Asking price in dollars<input id="wprice" inputmode="numeric" autocomplete="off"></label>
+<div id="get"><span>You get after the 3% fee</span><b id="net"></b></div>
+<p id="err" role="alert"></p><button class="b" style="width:100%">Sell this watch</button>
+</form></div>
+<ol class="st2"><li><h3>Send it in</h3><p>You get an insured shipping label for the watch.</p></li><li><h3>Get it checked</h3><p>A watchmaker opens it, tests it and writes down every aftermarket part.</p></li><li><h3>Mint the token</h3><p>The watch goes in the vault and one token for that reference goes to your wallet.</p></li><li><h3>Sell or hold</h3><p>List it at your price. Whoever burns a full token gets a watch.</p></li></ol>
+</div></section>
+
+<style>
+#tok .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,90px);align-items:end}
+#split{display:flex;height:150px;border-radius:20px;overflow:hidden;color:#06110c}#split div{padding:16px;line-height:1.25;font-size:15px}#split b{display:block;font-size:26px;font-weight:600;font-stretch:112%}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;font-weight:600;font-size:19px;padding:20px 0;min-height:44px}details p{color:var(--mut);padding-bottom:22px;max-width:65ch}
+footer{overflow:hidden}footer .big{font-weight:600;font-stretch:125%;font-size:27vw;line-height:.8;letter-spacing:-.05em;color:transparent;-webkit-text-stroke:2px var(--lume);text-align:center;margin-bottom:-.06em;filter:none}
+footer .w{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;padding-block:36px}
+@media(max-width:860px){#tok .cols{grid-template-columns:minmax(0,1fr)}#split{flex-direction:column;height:auto}#split div{width:100%!important}}
+</style>
+<section class="sec" id="tok" data-v="home" data-dark><div class="w"><div class="cols">
+<div><h2>What $PAVE does</h2><p class="sub">Each watch sale pays a 3% fee. Half of it buys $PAVE on the market and burns it, so every watch that sells takes coins out of supply.</p><p class="note" style="margin-top:18px">Planned split. Contract address drops at launch.</p></div>
+<div id="split"><div style="width:50%;background:#a9ffd0"><b>1.5%</b>buy and burn $PAVE</div><div style="width:30%;background:#5fd39b"><b>1%</b>vault and insurance</div><div style="width:20%;background:#eefbf4"><b>0.5%</b>running costs</div></div>
+</div></div></section>
+<section class="sec" id="faq" data-v="home"><div class="w" style="max-width:900px"><h2 style="margin-bottom:24px">Before you buy</h2>
+<details open><summary>Do I own the whole watch?</summary><p>Yes, with one full token. Tokens can be split into small pieces so coins can trade against them, but a piece on its own can't be shipped as a watch.</p></details>
+<details><summary>How do I get the watch in my hands?</summary><p>Burn one full token and enter a shipping address. The vault ships the watch insured, and the token is gone for good.</p></details>
+<details><summary>What if I don't want what's in my box?</summary><p>Sell it back for 85% of its listed value, or list it for sale yourself.</p></details>
+<details><summary>Can I lose money on boxes?</summary><p>Yes, and on average you will. The average pull is worth less than the box costs, and that number is printed under the odds. Boxes are for adults only.</p></details>
+<details><summary>Are you connected to Rolex, AP or the other brands?</summary><p>No. Pavé is an independent reseller and not an authorized dealer. Brand names belong to their owners and only say what each watch is. A watch with aftermarket diamonds has been changed since it left its maker, and the maker's warranty no longer applies.</p></details>
+</div></section>
+</main>
+<footer data-dark><div class="w"><span>Pavé, preview build</span><span class="note">Independent reseller, not affiliated with any watch brand. Practice boxes use no real money.</span></div><div class="big" aria-hidden="true">Pavé</div></footer>
+<style>
+dialog{border:0;padding:0;margin:0 0 0 auto;height:100dvh;max-height:none;width:min(480px,100vw);max-width:none;background:#fff;color:#0b1210;--mut:#55615c;--line:#d9dfdc;--btn:#0b1210;--btnt:#fff;--ink:#0b1210}
+dialog[open]{animation:sl .35s cubic-bezier(.2,.9,.3,1)}@keyframes sl{from{transform:translateX(100%)}}dialog::backdrop{background:#04100bb0}
+dialog .p{background:#f1f4f2;height:380px;display:grid;place-items:center;overflow:hidden}dialog .p i{position:relative;display:block;height:360px;aspect-ratio:4/5}dialog .p img,dialog .p canvas{position:absolute;inset:0;width:100%;height:100%}dialog .p.ice{background:#060c0a}
+dialog .t{padding:24px}dialog dl{display:grid;grid-template-columns:auto 1fr;gap:0;margin:20px 0}dialog dt,dialog dd{padding:11px 0;border-bottom:1px solid var(--line);margin:0}dialog dd{text-align:right;font-weight:500}dialog dt{color:var(--mut)}
+#x{position:absolute;top:14px;right:14px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;font-size:22px;cursor:pointer}
+#toast{position:fixed;z-index:99;left:50%;bottom:24px;translate:-50% 100px;background:#a9ffd0;color:#06110c;padding:14px 22px;border-radius:16px;font-weight:600;transition:translate .35s;max-width:calc(100vw - 32px);width:max-content;visibility:hidden}#toast.on{translate:-50% 0;visibility:visible}
+</style>
+<dialog id="dlg" aria-labelledby="dn"><div class="p" id="dp"></div><button id="x" aria-label="Close">×</button><div class="t"><h2 id="dn" style="font-size:32px"></h2><dl id="dd"></dl><button class="b" id="buy" style="width:100%"></button><button class="b o" id="pairb" style="width:100%;margin-top:10px">Launch a coin against it</button><p class="note" id="dnote" role="status" style="margin-top:12px"></p></div></dialog>
+<dialog id="warn" aria-labelledby="wh"><h2 id="wh">Read this before you open a box</h2><div class="wn" id="wp"></div><ul><li>What you get is random. Most boxes pay out less than they cost, so you can lose money.</li><li>This is a practice version. No real money moves, and nothing you pull here gets shipped.</li><li>Boxes are for people 21 and over. If gambling is hard for you to stop, get free help at <a href="https://www.ncpgambling.org" target="_blank" rel="noopener" style="color:inherit">ncpgambling.org</a>.</li></ul><button class="b" id="wy">I'm 21 or older, open it</button><button class="b o" id="wx">Go back</button></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const C=[["Iced","Datejust 41, full ice","","Steel, diamonds",41,0,"iced-steel"],
+["Iced","Day-Date 40, green dial","","Yellow gold, diamonds",40,0,"iced-gold"],
+["Iced","Nautilus, full ice","","Steel, diamonds",40,0,"iced-sport"],
+["Iced","Daytona, full ice","","Steel, diamonds",40,0,"iced-chrono"],
+["Iced","Datejust 41, black dial","","Rose gold, diamonds",41,0,"iced-rose"],
+["Iced","Rainbow bezel, pavé dial","","Yellow gold, sapphires",40,0,"iced-president"],
+["Iced","Datejust 36, pink dial","","Steel, diamonds",36,0,"iced-lady"],
+["Iced","Datejust 41, pearl dial","","Gold and steel, diamonds",41,0,"iced-two"],
+["Rolex","Submariner Date","126610LN","Steel",41,13182,"diver-black"],
+["Rolex","GMT-Master II Pepsi","126710BLRO","Steel",40,22003,"gmt-redblue"],
+["Rolex","Daytona","126500LN","Steel",40,31085,"chrono-white"],
+["Rolex","Day-Date 40","228238","Yellow gold",40,50374,"gold-president"],
+["Rolex","Datejust 41","126334","Steel",41,13869,"fluted-blue"],
+["Rolex","Submariner Date Starbucks","126610LV","Steel",41,14041,"diver-green"],
+["Rolex","GMT-Master II Batgirl","126710BLNR","Steel",40,16777,"gmt-blackblue"],
+["Rolex","Day-Date 40","228235","Rose gold",40,51977,"rose-president"],
+["Rolex","Sky-Dweller","336934","Steel",42,22326,"annual-sky"],
+["Rolex","GMT-Master II Root Beer","126711CHNR","Gold and steel",40,18220,"gmt-brown-tt"],
+["Rolex","Submariner Date Bluesy","126613LB","Gold and steel",41,16455,"diver-blue-tt"],
+["Rolex","GMT-Master II Sprite","126720VTNR","Steel",40,15728,"gmt-greenblack"],
+["Rolex","Day-Date 40","228236","Platinum",40,77395,"platinum-ice"],
+["Rolex","Day-Date 40","228206","Platinum",40,57473,"platinum-ice"],
+["Rolex","Daytona","116500LN","Steel",40,27301,"chrono-white"],
+["Rolex","Daytona","116520","Steel",40,21182,"chrono-black"],
+["Rolex","Datejust 41","126300","Steel",41,9501,"steel-black"],
+["Rolex","Datejust 36","126234","Steel",36,12165,"fluted-silver"],
+["Rolex","Submariner","124060","Steel",41,11993,"diver-black"],
+["Rolex","Yacht-Master 40","126622","Steel",40,13519,"regatta-grey"],
+["Rolex","Explorer II","226570","Steel",42,10583,"steel-white-exp"],
+["Rolex","Oyster Perpetual 41","134300","Steel",41,9660,"steel-green"],
+["Rolex","Oyster Perpetual 41","124300","Steel",41,8546,"steel-green"],
+["Rolex","Submariner Date","116610LN","Steel",40,10905,"diver-black"],
+["Rolex","Submariner Date","16610","Steel",40,9169,"diver-black"],
+["Rolex","Sea-Dweller","126600","Steel",43,11501,"diver-black"],
+["Rolex","Sky-Dweller","326934","Steel",42,17705,"annual-sky"],
+["Rolex","Day-Date 36 President","18038","Yellow gold",36,17854,"gold-president"],
+["Rolex","Datejust 36","16233","Gold and steel",36,6496,"fluted-tt"],
+["Rolex","Datejust 36","16234","Steel",36,6476,"fluted-silver"],
+["Rolex","Lady-Datejust","69173","Gold and steel",26,5274,"lady-tt"],
+["Rolex","Explorer II","16570","Steel",40,8033,"steel-white-exp"],
+["Rolex","Explorer","214270","Steel",39,7446,"steel-black"],
+["Rolex","Air-King","116900","Steel",40,6797,"steel-black"],
+["Audemars Piguet","Royal Oak","15510ST","Steel",41,46724,"sport-blue"],
+["Audemars Piguet","Royal Oak Chronograph","26240ST","Steel",41,54615,"sport-chrono"],
+["Audemars Piguet","Royal Oak Jumbo","15202ST","Steel",39,70372,"sport-blue"],
+["Audemars Piguet","Royal Oak Offshore 43","26420SO","Steel and ceramic",43,31776,"offshore-rubber"],
+["Audemars Piguet","Royal Oak Offshore 42","26470ST","Steel",42,20135,"offshore-rubber"],
+["Audemars Piguet","Royal Oak Offshore Diver","15710ST","Steel",42,18069,"rubber-black"],
+["Patek Philippe","Nautilus","5711/1A","Steel",40,119704,"sport-blue"],
+["Patek Philippe","Aquanaut","5167A","Steel",40,71573,"rubber-black"],
+["Patek Philippe","Nautilus Moon Phase","5712/1A","Steel",40,116479,"sport-blue"],
+["Patek Philippe","Nautilus Chronograph","5980/1A","Steel",40,97015,"sport-chrono"],
+["Patek Philippe","Nautilus Moon Phase","5712/1R","Rose gold",40,259606,"sport-rose"],
+["Patek Philippe","Nautilus Annual Calendar","5726/1A","Steel",40.5,125236,"sport-blue"],
+["Patek Philippe","Aquanaut Travel Time","5164A","Steel",40.8,88845,"rubber-black"],
+["Patek Philippe","Aquanaut","5168G","White gold",42.2,94059,"rubber-black"],
+["Patek Philippe","Annual Calendar","5205R","Rose gold",40,47708,"rose-calendar"],
+["Patek Philippe","Calatrava","5226G","White gold",40,34933,"white-gold-dress"],
+["Patek Philippe","Calatrava Clous de Paris","6119G","White gold",39,27795,"white-gold-dress"],
+["Patek Philippe","Annual Calendar Chronograph","5905R","Rose gold",42,63052,"rose-calendar"],
+["Patek Philippe","World Time","5130R","Rose gold",39.5,34667,"rose-calendar"],
+["Patek Philippe","Annual Calendar","5396G","White gold",39,38219,"white-gold-dress"],
+["Patek Philippe","Annual Calendar Moon Phase","5146G","White gold",39,27644,"white-gold-dress"],
+["Patek Philippe","Calatrava","6007G","White gold",40,27251,"white-gold-dress"],
+["Cartier","Santos Large","WSSA0018","Steel",39.8,7084,"square-steel"],
+["Cartier","Tank Must","WSTA0040","Steel",31,4198,"rect-leather"],
+["Cartier","Panthère","WSPN0013","Steel",23,4933,"jewel-square"],
+["Cartier","Santos Medium","WSSA0029","Steel",35,6954,"square-steel"],
+["Cartier","Ballon Bleu","WSBB0068","Steel",33,5459,"round-roman"],
+["Cartier","Santos Large","WSSA0089","Titanium",39.8,9838,"square-steel"],
+["Cartier","Santos Large","WSSA0071","Steel",39.8,7739,"square-steel"],
+["Cartier","Santos Large","WSSA0039","Steel",39.8,7679,"square-steel"],
+["Cartier","Santos Medium","WSSA0061","Steel",35,7164,"square-steel"],
+["Cartier","Santos Large","WSSA0030","Steel",39.8,6870,"square-steel"],
+["Cartier","Santos Medium","WSSA0010","Steel",35,6220,"square-steel"],
+["Cartier","Panthère Small","WSPN0006","Steel",22,4257,"jewel-square"],
+["Cartier","Ballon Bleu","WSBB0046","Steel",33,4273,"round-roman"],
+["Cartier","Ballon Bleu 42","W69012Z4","Steel",42,3525,"round-roman"],
+["Cartier","Ronde Solo","W6701011","Steel",36,2846,"round-roman"],
+["Cartier","Tank Solo Automatic","W5200028","Steel",31,3566,"rect-leather"],
+["Cartier","Tank Solo Automatic","W5200027","Steel",31,3349,"rect-leather"],
+["Cartier","Tank Must Small","WSTA0042","Steel",29.5,2957,"rect-leather"],
+["Cartier","Tank Solo","WSTA0030","Steel",24,2804,"rect-leather"],
+["Cartier","Tank Française Small","W51008Q3","Steel",20,2717,"jewel-square"],
+["Richard Mille","RM 11-03 Flyback","RM11-03","Carbon",50,242793,"tonneau-carbon"],
+["Richard Mille","RM 11-04 Mancini","RM11-04","Carbon",50,0,"tonneau-carbon"],
+["Richard Mille","RM 65-01 Split Seconds","RM65-01","Carbon",50,0,"tonneau-carbon"],
+["Richard Mille","RM 35-03 Nadal","RM35-03","Carbon",50,0,"tonneau-carbon"],
+["Omega","Speedmaster Moonwatch","310.30.42.50.01.001","Steel",42,5490,"moon-chrono"],
+["Omega","Seamaster Diver 300M","210.30.42.20.03.001","Steel",42,4231,"diver-wave"],
+["Omega","Speedmaster Moonwatch White","310.30.42.50.04.001","Steel",42,7363,"chrono-white"],
+["Omega","Seamaster Diver 300M","210.30.42.20.01.001","Steel",42,4313,"diver-black"],
+["Vacheron","Overseas","4520V/210A-B128","Steel",41,34201,"sport-blue"],
+["Vacheron","Overseas Chronograph","5500V/110A-B148","Steel",42.5,29359,"sport-chrono"],
+["Vacheron","Overseas","4520V/210R-B967","Rose gold",41,61599,"sport-rose"],
+["Vacheron","Overseas Date","4500V/110A-B128","Steel",41,28871,"sport-blue"],
+["Seiko","5 Sports Suits","SRPD75","Steel",42.5,237,"st-green"],
+["Citizen","Promaster Diver","BN0150-28E","Steel",44,238,"st-diver"],
+["Citizen","Tsuyosa Blue","NJ0151-53L","Steel",40,220,"st-blue"],
+["Tissot","PRX Quartz","T137.410.11.051.00","Steel",40,205,"st-prx"],
+["Citizen","Tsuyosa Yellow","NJ0150-56Z","Steel",40,202,"st-yellow"],
+["Orient","Bambino","AC00009N","Steel",40.5,184,"st-dress"],
+["Seiko","5 Field","SNK809","Steel",37,130,"st-field"],
+["Casio","G-Shock","GA-2100-1A1","Resin",45.4,110,"st-resin"]],BX=[["First Watch","green",4000,[[83,10],[82,10],[78,10],[81,9],[80,8],[77,8],[79,8],[65,7],[89,6],[75,6],[76,6],[91,6],[66,6]]],["Santos","tan",8100,[[74,11],[73,9],[67,9],[64,8],[72,8],[71,7],[70,7],[69,5]]],["Cartier","burg",4900,[[83,7],[82,8],[78,7],[81,7],[80,6],[77,6],[79,6],[65,5],[75,5],[76,5],[66,4],[68,3],[74,3],[73,3],[67,3],[64,2],[72,2],[71,2],[70,2],[69,2]]],["Tank and Panth\u00e8re","maple",3800,[[83,10],[82,10],[81,9],[80,8],[79,7],[65,6],[75,6],[66,4]]],["Omega","navy",5500,[[89,25],[91,24],[88,15],[90,8]]],["Under $10K","ruby",5600,[[83,5],[82,5],[78,5],[81,6],[80,5],[77,4],[79,4],[65,4],[89,4],[75,4],[76,4],[91,3],[66,3],[38,3],[68,3],[88,3],[74,2],[37,2],[36,2],[41,2],[73,2],[67,2],[64,2],[72,2],[90,2],[40,2],[71,2],[70,2],[39,2],[30,1],[32,1],[24,1],[29,1],[69,1]]],["36 and Under","pink",4900,[[83,8],[82,9],[78,8],[81,8],[80,7],[79,6],[65,5],[75,5],[76,5],[66,4],[38,4],[68,4],[74,3],[37,3],[36,3],[67,3],[72,3],[25,1],[35,1]]],["Explorer","walnut",9200,[[41,16],[40,14],[39,12],[30,11],[29,9],[28,8]]],["Submariner","gmarble",13000,[[32,20],[31,13],[33,11],[26,10],[8,9],[13,7],[18,5]]],["Datejust","silver",8300,[[38,26],[37,20],[36,20],[24,11],[25,7],[12,6]]],["GMT-Master","titan",19500,[[19,20],[14,17],[17,14],[9,9]]],["Two-Tone","orange",8800,[[38,29],[36,22],[18,6],[17,5]]],["Sky and Sea","bmarble",16500,[[33,22],[27,17],[34,10],[16,6]]],["Daytona","carbon",28000,[[23,26],[22,14],[10,10]]],["All Rolex","emerald",14500,[[38,8],[37,6],[36,6],[41,6],[40,6],[39,5],[30,5],[32,4],[24,4],[29,4],[28,3],[31,3],[33,3],[26,3],[25,3],[8,3],[27,3],[12,2],[13,2],[19,2],[18,2],[14,2],[34,2],[35,2],[17,2],[23,1],[9,1],[16,1],[22,1],[10,1],[11,1],[15,1],[21,1],[20,1]]],["Chronograph","wmarble",13500,[[88,37],[90,26],[23,6],[22,5],[93,4],[10,4],[43,2]]],["Offshore","matte",23500,[[47,26],[46,20],[45,8]]],["Royal Oak","bcroc",59000,[[42,26],[43,16],[44,8]]],["All AP","black",30500,[[47,22],[46,18],[45,9],[42,5],[43,4],[44,2]]],["Vacheron","purple",36000,[[95,18],[93,17],[92,12],[94,3]]],["Dress Watches","burl",36500,[[63,12],[62,11],[58,11],[60,6],[57,6],[61,5],[56,3],[59,2]]],["Day-Date","goldm",41000,[[35,26],[11,7],[15,7],[21,6],[20,4]]],["Rose Gold","rosem",53000,[[60,20],[56,11],[15,9],[94,6],[59,6]]],["Solid Gold","ydia",38000,[[35,12],[63,6],[62,7],[58,6],[60,5],[57,5],[61,4],[56,3],[11,3],[15,2],[94,2],[59,2],[55,1]]],["Aquanaut","turq",91000,[[49,26],[54,13],[55,11]]],["Nautilus","cobalt",127000,[[51,19],[50,11],[48,10],[53,9],[52,1]]],["All Patek","sapph",49000,[[63,12],[62,11],[58,11],[60,7],[57,7],[61,6],[56,4],[59,3],[49,2],[54,1],[55,1],[51,1],[50,1],[48,1],[53,1],[52,1]]],["Long Shot","rainbow",8800,[[83,10],[82,10],[78,10],[81,10],[80,8],[77,8],[79,8],[65,6],[89,6],[75,6],[76,6],[91,6],[10,1],[11,1],[48,1],[84,1]]],["Grail","ice",72000,[[42,5],[56,6],[11,5],[15,5],[43,4],[21,4],[94,3],[59,3],[44,3],[49,3],[20,2],[54,2],[55,2],[51,2],[50,1],[48,1],[53,1]]],["High Roller","bdia",107000,[[44,8],[49,8],[20,7],[54,5],[55,5],[51,5],[50,4],[48,3],[53,3],[84,1],[52,1]]]];
+const $=i=>document.getElementById(i),usd=n=>'$'+Math.round(n).toLocaleString('en-US'),TAU=Math.PI*2,I=n=>`img/${n}.webp`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let tt;const toast=m=>{$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),3400)};
+const press=(box,items,cur,fn)=>{box.innerHTML=items.map(([k,h])=>`<button type="button" data-k="${k}" aria-pressed="${k===cur}">${h}</button>`).join('');box.onclick=e=>{const b=e.target.closest('button');if(!b)return;box.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b.dataset.k)}};
+
+/* ---------- diamond fire: star glints on the brightest facets of a photo ---------- */
+const live=new Set(),glints={};
+const HUE=['255,255,255','255,255,255','255,255,255','190,225,255','255,214,170','190,255,225','255,190,235','255,250,180'];
+function facets(img,k,done){if(glints[k])return done(glints[k]);const go=()=>{try{const w=160,h=200,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);const d=x.getImageData(0,0,w,h).data,p=[];
+ for(let y=3;y<h-3;y++)for(let i=3;i<w-3;i++){const q=(y*w+i)*4,L=d[q]+d[q+1]+d[q+2],s=Math.max(d[q],d[q+1],d[q+2])-Math.min(d[q],d[q+1],d[q+2]);if(d[q+3]<250||L<470||s>90)continue;let v=0;for(const o of[-2,2,-w*2,w*2])v+=Math.abs(L-(d[q+o*4]+d[q+o*4+1]+d[q+o*4+2]));if(v>170)p.push([(i+.5)/w,(y+.5)/h])}
+ if(p.length)glints[k]=p,done(p)}catch(e){}};img.complete&&img.naturalWidth?go():img.addEventListener('load',go,{once:true})}
+function star(x,X,Y,r,a,c,t){x.save();x.translate(X,Y);x.globalAlpha=a;let g=x.createRadialGradient(0,0,0,0,0,r*.55);g.addColorStop(0,`rgba(${c},.95)`);g.addColorStop(.25,`rgba(${c},.35)`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.beginPath();x.arc(0,0,r*.55,0,TAU);x.fill();x.rotate(t);
+ for(let i=0;i<4;i++){const l=i%2?r*.62:r,w=r*.045+.5;x.rotate(i===2?Math.PI/4:Math.PI/2*(i?1:0));for(const s of[1,-1]){const g=x.createLinearGradient(0,0,l*s,0);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,`rgba(${c},.8)`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.beginPath();x.moveTo(0,-w);x.lineTo((i>1?l*.45:l)*s,0);x.lineTo(0,w);x.fill()}}
+ x.fillStyle='#fff';x.beginPath();x.arc(0,0,r*.07+.6,0,TAU);x.fill();x.restore()}
+const io=new IntersectionObserver(es=>{for(const e of es)e.target.fire&&(e.isIntersecting?live.add(e.target.fire):live.delete(e.target.fire))});
+function fire(cv,img,key,n,size,amp){const f={cv,s:[],p:null,n,size,amp:amp||(()=>1)};cv.fire=f;facets(img,key,p=>{f.p=p;io.observe(cv)});return f}
+function spawn(f,t){const q=f.p[Math.random()*f.p.length|0];return{x:q[0],y:q[1],b:t+Math.random()*700,l:350+Math.random()*900,r:(.35+Math.random()**2.6*1.5),c:HUE[Math.random()*HUE.length|0],a:Math.random()*.5-.25}}
+function tick(t){for(const f of live){const cv=f.cv,W=cv.clientWidth,H=cv.clientHeight;if(!W||!f.p)continue;const k=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(W*k)){cv.width=Math.round(W*k);cv.height=Math.round(H*k)}const x=cv.getContext('2d');x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,W,H);const A=f.amp(),N=Math.round(f.n*A);
+ while(f.s.length<N)f.s.push(spawn(f,t));x.globalCompositeOperation='lighter';
+ for(let i=f.s.length-1;i>=0;i--){const s=f.s[i],u=(t-s.b)/s.l;if(u>1){if(f.s.length>N)f.s.splice(i,1);else f.s[i]=spawn(f,t);continue}if(u<0)continue;const e=Math.sin(u*Math.PI);star(x,s.x*W,s.y*H,f.size*W*s.r*(.5+.5*e),e,s.c,s.a+u*.5)}}}
+if(!still)(function loop(t){requestAnimationFrame(loop);tick(t)})(0);
+function deck(root){root.querySelectorAll('canvas[data-ice]').forEach(c=>{if(!c.fire)fire(c,c.previousElementSibling,c.dataset.ice,26,.085)})}
+
+/* ---------- shop ---------- */
+const [B,N,REF,MET,MM,PR,IM]=[0,1,2,3,4,5,6];let brand='All',shown=16;
+const pic=w=>`<i><img src="${I(w[IM])}" alt="" loading="lazy">${w[B]==='Iced'?`<canvas data-ice="${w[IM]}"></canvas>`:''}</i>`;
+/* featured order: deal the brands out in turn */
+const feat=(()=>{const g={};C.forEach((w,i)=>(g[w[B]]=g[w[B]]||[]).push(i));const o=[],q=Object.values(g),r=g.Rolex;while(q.some(a=>a.length))for(const a of q){if(a.length)o.push(a.shift());if(a!==r&&r.length)o.push(r.shift())}return o})();
+function list(){const s=$('q').value.trim().toLowerCase(),v=$('sort').value;let l=(brand==='All'?feat:C.map((_,i)=>i)).filter(i=>(brand==='All'||C[i][B]===brand)&&(!s||(C[i][B]+' '+C[i][N]+' '+C[i][REF]+' '+C[i][MET]).toLowerCase().includes(s)));if(v)l.sort((a,b)=>{const x=C[a][PR],y=C[b][PR];return !x-!y||(v==='lo'?x-y:y-x)});
+ $('grid').innerHTML=l.slice(0,shown).map(i=>{const w=C[i];return `<button class="wc${w[B]==='Iced'?' ice':''}" data-i="${i}"><span class="pic">${pic(w)}</span><small>${w[B]==='Iced'?'Custom iced':w[B]}</small><b>${w[N]}</b><small>${w[REF]||'Aftermarket diamonds'}</small><strong>${w[PR]?usd(w[PR]):'Ask for price'}</strong></button>`}).join('')||'<p>No watch matches that. Try a shorter search.</p>';$('more').hidden=l.length<=shown;$('more').style.display=l.length<=shown?'none':'';$('more').textContent=`Show more, ${l.length-Math.min(shown,l.length)} left`;deck($('grid'))}
+const cnt=b=>C.filter(w=>w[B]===b).length;
+press($('tabs'),[['All',`All ${C.length}`],...[...new Set(C.map(w=>w[B]))].map(b=>[b,`${b} ${cnt(b)}`])],brand,k=>{brand=k;shown=16;list()});
+$('q').oninput=$('sort').onchange=()=>{shown=16;list()};$('more').onclick=()=>{shown+=24;list()};list();
+let sel;$('grid').onclick=e=>{const b=e.target.closest('.wc');if(!b)return;const w=sel=C[b.dataset.i],ic=w[B]==='Iced';$('dp').className='p'+(ic?' ice':'');$('dp').innerHTML=pic(w);deck($('dp'));$('dn').textContent=(ic?'':w[B]+' ')+w[N];$('dnote').textContent='Style photo. You get real photos of the exact watch before you pay.';
+ $('dd').innerHTML=[[w[PR]?'Estimated price':'Price',w[PR]?usd(w[PR]):'On request'],['Reference',w[REF]||'Custom piece'],['Metal',w[MET]],['Size',w[MM]+' mm'],['Diamonds',ic?'Aftermarket':'None added'],['Token','1 token = 1 watch']].map(([a,c])=>`<dt>${a}</dt><dd>${c}</dd>`).join('');$('buy').textContent=w[PR]?'Buy with SOL':'Ask for a price';$('pairb').hidden=!w[PR];$('dlg').showModal()};
+$('x').onclick=()=>$('dlg').close();$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+$('buy').onclick=()=>$('dnote').textContent='Checkout opens at launch. Nothing was charged.';
+
+/* ---------- boxes ---------- */
+const RC=['#8fb3a4','#3f8cff','#ff4f8b','#ffc531'],CN=['Mosshorn','Emberpaw','Slatewing','Quartzback','Lanternmoth','Reefguard','Rimeclaw','Cometwing'];
+const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+/* every watch in a box is equally likely, so the count is the odds */
+const mk=()=>BX.map(([n,a,p,c])=>({n,a,p,k:'watch',id:'box-'+slug(n),c:c.map(([w,x])=>({w,x,v:C[w][PR]})).reverse()}));
+const SL=[['Leather slab box','green',50,1],['Lacquer slab box','black',250,5],['Iced slab box','ice',1000,20]].map(([n,a,p,m])=>({n,a,p,k:'slab',id:'box-'+slug(n),c:[[1,600,3,7],[3,130,2,6],[6,105,2,2],[25,50,1,5],[33,26,0,3],[32,22,0,0]].map(([x,v,g,c])=>({x,v:v*m,g,c}))}));
+const FB={n:'Starter',a:'mint',p:0,free:1,k:'watch',id:'box-starter',c:[[103,8],[102,8],[101,6],[100,6],[99,6],[98,5],[97,6],[96,5]].map(([w,x])=>({w,x,v:C[w][PR]})).reverse()};
+let ALL=[FB,...mk(),...SL],bk='all',bx=null,cur=null,busy=0,mine=[];
+const left=b=>b.c.reduce((s,q)=>s+q.x,0),avg=b=>b.c.reduce((s,q)=>s+q.x*q.v,0)/(left(b)||1),img=q=>I(q.w!=null?C[q.w][IM]:'card'+q.c);
+const nm=m=>m.w!=null?C[m.w][B]+' '+C[m.w][N]:CN[m.c]+', '+['grade 8','grade 9','grade 10','grail'][m.g];
+try{mine=JSON.parse(localStorage.getItem('pave-box')||'[]').filter(m=>m&&m.v>0&&(m.w!=null?C[m.w]:CN[m.c]&&m.g>=0)).slice(0,30)}catch(e){}
+const save=()=>{try{localStorage.setItem('pave-box',JSON.stringify(mine.slice(0,30)))}catch(e){}};
+function rnd(){const u=new Uint32Array(1);crypto.getRandomValues(u);return u[0]/4294967296}
+function wall(){let l=ALL.filter(b=>!b.free&&(bk==='slab'?b.k==='slab':b.k==='watch'));if(bk==='lo')l.sort((a,b)=>a.p-b.p);if(bk==='hi')l.sort((a,b)=>b.p-a.p);
+ $('bg').innerHTML=l.map(b=>`<button class="bx" data-id="${b.id}"><span class="im"><img class="sh" src="${I(`box-${b.a}-shut`)}" alt="" loading="lazy"><img class="op" src="${I(`box-${b.a}-open`)}" alt="" loading="lazy"></span><b>${b.n}</b><small>${left(b)} ${b.k==='slab'?'slabs':'watches'} inside</small><small>Top pull ${usd(Math.max(...b.c.map(q=>q.v)))}</small><strong>${usd(b.p)}</strong></button>`).join('')}
+press($('kind'),[['all','All 30 boxes'],['lo','Cheapest first'],['hi','Biggest first'],['slab','Slab boxes']],bk,k=>{bk=k;wall()});wall();
+$('bg').onclick=e=>{const b=e.target.closest('.bx');if(b)location.hash=b.dataset.id};$('back').onclick=()=>location.hash='boxes';
+function draw(){const b=bx,n=left(b),u=b.k==='slab'?'slabs':'watches';$('bn').textContent=b.k==='slab'?b.n:b.n+' box';$('bs').textContent=b.k==='slab'?'One graded slab per box.':'One real watch per box. It comes as a token: hold it, redeem it for the real watch, or sell it straight back for 85%.';$('box').children[0].src=I(`box-${b.a}-shut`);$('box').children[1].src=I(`box-${b.a}-open`);
+ $('fig').innerHTML=[[b.free?'Free':usd(b.p),b.free?'one per holder':'to open'],[n,u+' left'],[usd(avg(b)),'average pull']].map(([a,c])=>`<div><b>${a}</b><span>${c}</span></div>`).join('');
+ $('in').innerHTML=b.c.map(q=>`<div class="it${q.x?'':' no'}"><img src="${img(q)}" alt="" loading="lazy"><span>${nm(q)}<small>${q.w!=null?C[q.w][REF]+', ':''}${usd(q.v)}</small></span><span>${q.x} left<small>${(q.x/n*100||0).toFixed(q.x/n<.1?1:0)}%</small></span></div>`).join('');
+ $('ev').textContent=b.free?'50 watches for the first 50 holders. Every one left is equally likely. Example contents until launch.':'Every one left in the box is equally likely. The average pull is worth less than the box costs. Example contents until launch.'}
+function acts(){$('acts').innerHTML=cur&&!busy?`<button class="b" data-a="keep">Keep it</button><button class="b o" data-a="sell">Sell back for ${usd(cur.v*.85)}</button>`:`<button class="b" data-a="open" ${busy?'disabled':''}>Open a practice box</button>`}
+function vault(){const s=mine.reduce((a,c)=>a+c.v,0);$('mt').textContent=mine.length?`${mine.length} kept, ${usd(s)} in example value. Practice pulls aren't real and can't be cashed out.`:"What you keep lands here. Practice pulls aren't real and can't be cashed out.";$('mine').innerHTML=mine.map(m=>`<div class="ms"><img src="${I(m.w!=null?C[m.w][IM]:'card'+m.c)}" alt="">${nm(m)}<br><b style="font-weight:600">${usd(m.v)}</b></div>`).join('')}
+/* sound: made in the page, no audio files. A drawer clunk, two bell hits, then coins */
+let AC=null,hush=0;try{hush=localStorage.getItem('pave-hush')==='1'?1:0}catch(e){}
+function wake(){if(hush)return;try{AC=AC||new(self.AudioContext||self.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){}}
+function ping(a,o,t,f,g,d,w){const q=a.createOscillator(),v=a.createGain();q.type=w||'sine';q.frequency.value=f;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.002);v.gain.exponentialRampToValueAtTime(.0001,t+d);q.connect(v).connect(o);q.start(t);q.stop(t+d+.02)}
+function hit(a,o,t,f,g,d){const n=a.sampleRate*d|0,b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=a.createBufferSource(),k=a.createBiquadFilter(),v=a.createGain();s.buffer=b;k.type='bandpass';k.frequency.value=f;k.Q.value=1.1;v.gain.value=g;s.connect(k).connect(v).connect(o);s.start(t)}
+function register(a,o,t){hit(a,o,t,1500,.9,.05);hit(a,o,t+.055,900,1,.08);ping(a,o,t+.05,170,.3,.12,'triangle');
+ for(const[at,g]of[[.13,1],[.25,.75]])for(const[f,l,d]of[[2093,.2,1.5],[2637,.16,1.3],[4186,.1,.9],[5587,.06,.6],[7040,.035,.35]])ping(a,o,t+at,f,l*g,d);
+ for(let i=0;i<7;i++){const at=t+.36+i*.055+Math.random()*.02,f=4300+Math.random()*2600;ping(a,o,at,f,.05,.13);ping(a,o,at,f*1.48,.025,.08)}}
+let tk=0;const sale=()=>{if(AC&&!hush){const v=AC.createGain();v.gain.value=1.5;v.connect(AC.destination);register(AC,v,AC.currentTime+.01)}},click1=()=>{if(!AC||hush||AC.currentTime-tk<.045)return;tk=AC.currentTime;hit(AC,AC.destination,tk,3400,.22,.018)};
+function snd(){$('snd').setAttribute('aria-pressed',!hush);$('snd').textContent=hush?'Sound off':'Sound on'}
+$('snd').onclick=e=>{e.stopPropagation();hush=hush?0:1;try{localStorage.setItem('pave-hush',hush?'1':'0')}catch(e){}snd();if(hush){if(AC)AC.suspend()}else{wake();sale()}};snd();
+/* warning before the first box, then the account kept in this browser */
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let okd=get('pave-ok',0),acc=get('pave-acc',null),st={o:0,s:0,b:null,...get('pave-st',{})};const keepst=()=>put('pave-st',st);
+function warn(){$('wp').innerHTML=bx.free?`<div><b>Free</b>this box</div><div><b>${usd(avg(bx))}</b>average pull</div>`:`<div><b>${usd(bx.p)}</b>this box costs</div><div><b>${usd(avg(bx))}</b>average pull</div>`;$('warn').showModal()}
+$('wy').onclick=()=>{okd=1;put('pave-ok',1);$('warn').close();open()};$('wx').onclick=()=>$('warn').close();
+function me(){$('ano').hidden=!!acc;$('ayes').hidden=!acc;if(!acc)return;$('an').textContent=acc.n;$('ap').textContent=acc.w?'Wallet '+acc.w.slice(0,4)+'...'+acc.w.slice(-4):'No wallet connected yet.';$('awb').textContent=acc.w?'Disconnect wallet':'Connect Phantom';
+ $('as').innerHTML=[[usd(mine.reduce((a,c)=>a+c.v,0)),'in your vault'],[mine.length,mine.length===1?'watch kept':'watches kept'],[st.o,st.o===1?'box opened':'boxes opened'],[st.b?usd(st.b.v):'None yet','best pull']].map(([a,c])=>`<div><b>${a}</b>${c}</div>`).join('');
+ $('am').innerHTML=mine.map(m=>`<div class="ms"><img src="${img(m)}" alt="">${nm(m)}<br><b style="font-weight:600">${usd(m.v)}</b></div>`).join('')||'<p class="sub">Nothing in your vault yet. Open a box and keep what you pull.</p>'}
+const phantom=async()=>{const p=self.phantom?.solana;if(!p?.isPhantom){toast('Phantom is not in this browser. Install it, or open this page in the Phantom app.');return null}try{return String((await p.connect()).publicKey)}catch(e){toast('Phantom did not connect. Try again when you are ready.');return null}};
+$('af').onsubmit=e=>{e.preventDefault();const n=$('au').value.trim();if(n.length<3){$('ae').textContent='Pick a name with 3 or more letters.';$('au').focus();return}$('ae').textContent='';acc={n:n.slice(0,20),w:null};put('pave-acc',acc);me();toast('Account made')};
+$('aph').onclick=async()=>{const w=await phantom();if(!w)return;const n=$('au').value.trim();acc={n:(n.length>2?n:w.slice(0,6)).slice(0,20),w};put('pave-acc',acc);me()};
+$('awb').onclick=async()=>{if(acc.w){try{self.phantom?.solana?.disconnect()}catch(e){}acc.w=null}else{const w=await phantom();if(!w)return;acc.w=w}put('pave-acc',acc);me()};
+let del=0;$('ad').onclick=()=>{if(!del){del=1;$('ad').textContent='Delete it and my vault';setTimeout(()=>{del=0;$('ad').textContent='Delete account'},4000);return}del=0;$('ad').textContent='Delete account';acc=null;mine=[];st={o:0,s:0,b:null};put('pave-acc',null);keepst();save();vault();me();toast('Account deleted')};
+/* burst of glitter out of the box */
+function burst(c,big){if(still)return;const cv=$('fx'),W=cv.clientWidth,H=cv.clientHeight,k=Math.min(devicePixelRatio||1,2),x=cv.getContext('2d');cv.width=W*k;cv.height=H*k;x.scale(k,k);const n=big?150:80,h=c.match(/\w\w/g).map(v=>parseInt(v,16)).join();
+ const p=Array.from({length:n},()=>({x:W/2+(Math.random()-.5)*150,y:H*.66,u:(Math.random()-.5)*9,v:-5-Math.random()*11,r:5+Math.random()**3*(big?46:30),c:Math.random()<.5?h:HUE[Math.random()*8|0],d:Math.random()*300,a:Math.random()}));let t0;
+ (function go(t){t0=t0||t;const e=t-t0;x.clearRect(0,0,W,H);if(e>2600)return;x.globalCompositeOperation='lighter';for(const q of p){if(e<q.d)continue;q.x+=q.u;q.y+=q.v;q.v+=.2;q.u*=.985;const l=1-(e-q.d)/2300;if(l>0)star(x,q.x,q.y,q.r*(.6+.4*Math.sin(e/60+q.a*9)),l,q.c,q.a+e/900)}requestAnimationFrame(go)})(performance.now())}
+function open(){if(busy||cur||!bx)return;const n=left(bx);if(!n)return;if(!okd){warn();return}wake();busy=1;acts();let q=rnd()*n,i=0;while(i<bx.c.length-1&&q>=bx.c[i].x){q-=bx.c[i].x;i++}while(!bx.c[i].x)i--;const h=bx.c[i],m={...h},R0=h.v/(bx.p||200),r=h.g!=null?h.g:R0>2.2?3:R0>1.3?2:R0>.85?1:0;h.x--;
+ const T=$('table');T.style.setProperty('--rc',RC[r]);$('msg').textContent='';$('prize').innerHTML=m.w!=null?`<img src="${I(C[m.w][IM])}" alt=""><canvas></canvas>`:`<div class="slab"><div class="lb"><span><b>${CN[m.c]}</b>${r===3?'Grail pull':'Practice slab'}</span><strong>${[8,9,10,10][m.g]}</strong></div><img src="${I('card'+m.c)}" alt=""></div>`;
+ if(m.w!=null)fire($('prize').children[1],$('prize').children[0],C[m.w][IM],14,.09);
+ const big=()=>{const e=$('big'),t0=performance.now();e.className='on'+(h.v>=bx.p?' up':'');if(still){e.textContent=usd(m.v);return}(function go(t){const u=Math.min(1,Math.max(0,(t-t0)/850));if(!e.className)return;e.textContent=usd(m.v*(1-Math.pow(1-u,3)));if(u<1)requestAnimationFrame(go);else e.classList.add('hit')})(t0)};
+ const win=()=>{big();st.o++;if(!st.b||m.v>st.b.v)st.b={v:m.v,n:nm(m)};keepst();$('now').textContent='';T.classList.remove('spin');T.classList.add('won');sale();burst(RC[r],r>1);setTimeout(()=>{$('ring').innerHTML='';busy=0;cur=m;draw();$('msg').innerHTML=`<i>${nm(m)}</i><i>${bx.free?'from the free starter box':`from a ${usd(bx.p)} box`}</i>`;acts()},900)};
+ if(still){T.classList.add('open','up');win();return}
+ T.classList.add('shake');setTimeout(()=>{T.classList.add('open');burst('#ffffff',0)},600);setTimeout(()=>{T.classList.add('up','spin');spin(m,h,win)},850)}
+/* ring of watches: every one is a fair draw from this box, the winner was picked before it starts */
+function spin(m,h,done){const N=14,T=$('table'),G=$('ring'),W=T.clientWidth,H=T.clientHeight,sm=W<480,ih=sm?210:270,iw=ih*(bx.k==='slab'?.74:.8),R=W*(sm?.46:.44),cy=H*(sm?.36:.37),pool=[],n=left(bx)+1;
+ for(const q of bx.c)for(let i=0;i<q.x+(q===h?1:0);i++)pool.push(q);
+ const it=Array.from({length:N},(_,i)=>i?pool[rnd()*n|0]:m);G.className=bx.k==='slab'?'sl':'';G.innerHTML=it.map(q=>`<div style="width:${iw}px;height:${ih}px;margin-left:${-iw/2}px"><img src="${img(q)}" alt=""></div>`).join('');
+ const el=[...G.children],P=$('prize').clientHeight;$('prize').style.setProperty('--ps',(ih/P).toFixed(3));$('prize').style.setProperty('--py',(cy+R*.13-P/2-$('prize').offsetTop)+'px');
+ const D=5600,turn=TAU*5,ease=u=>1-Math.pow(1-u,3.6);let t0,sk=0,last=-1,fin=0;const skip=()=>{sk=1};T.addEventListener('click',skip,{once:true});
+ (function go(t){t0=t0||t;if(sk===1){sk=2;t0=Math.min(t0,t-D*.8)}const u=Math.min(1,(t-t0)/D),a0=turn*(ease(u)-1),g=Math.min(1,(t-t0)/800),o=1-Math.pow(1-g,3);let fz=-2,f=0;
+  el.forEach((e,i)=>{const a=a0+i*TAU/N,z=Math.cos(a),x=Math.sin(a)*R*o,k=(z+1)/2,s=(.3+.7*k*k)*(.25+.75*o),y=cy+z*R*.13*o+(1-o)*H*.34-ih/2;if(z>fz){fz=z;f=i}e.style.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${s.toFixed(3)}) rotate(${(Math.sin(a)*-9).toFixed(1)}deg)`;e.style.zIndex=Math.round(z*50+50);e.style.opacity=(.16+.84*Math.pow(k,1.6)).toFixed(2)});
+  if(f!==last&&g===1){last=f;$('now').textContent=nm(it[f]);click1()}
+  if(u<1)requestAnimationFrame(go);else if(!fin){fin=1;T.removeEventListener('click',skip);el.forEach((e,i)=>{if(i){e.style.transition='opacity .3s,transform .4s';e.style.opacity=0}});setTimeout(done,380)}})(performance.now())}
+function reset(){cur=null;$('big').className='';$('big').textContent='';$('table').classList.remove('shake','open','up','won','spin');$('msg').textContent='Tap the box to open it';acts()}
+$('box').onclick=open;$('acts').onclick=e=>{const a=e.target.dataset.a;if(a==='open')open();if(a==='keep'){mine.unshift(cur);save();vault();reset();toast('Kept in your practice vault')}if(a==='sell'){st.s+=cur.v*.85;keepst();wake();sale();toast('Sold back for '+usd(cur.v*.85)+' in practice money');reset()}};
+vault();
+
+/* ---------- sell ---------- */
+const brands=[...new Set(C.map(w=>w[B]))].filter(b=>b!=='Iced');let own='';
+$('wbrand').innerHTML=brands.map(b=>`<option>${b}</option>`).join('');
+const price=()=>+$('wprice').value.replace(/[^\d.]/g,'')||0,pick=()=>C[$('wmodel').value];
+function models(){$('wmodel').innerHTML=C.map((w,i)=>w[B]===$('wbrand').value?`<option value="${i}">${w[N]}, ${w[REF]}</option>`:'').join('');model()}
+function model(){$('wprice').value=pick()[PR]||'';pv()}
+function pv(){const w=pick();$('pi').src=own||I(w[IM]);$('pn').textContent=w[B]+' '+w[N];$('pp').textContent=price()?usd(price()):'';$('net').textContent=usd(price()*.97)}
+$('wbrand').onchange=models;$('wmodel').onchange=model;$('wprice').oninput=()=>{$('err').textContent='';pv()};
+$('wfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{own=r.result;pv()};r.readAsDataURL(f)};
+press($('sw-set'),['Box and papers','Papers only','Watch only'].map(x=>[x,x]),'Box and papers',()=>{});models();
+$('f').onsubmit=e=>{e.preventDefault();const m=price()<500?'Set a price of $500 or more.':'';$('err').textContent=m;if(!m)toast('Looks good. Selling opens at launch.')};
+
+/* ---------- launch a coin against a watch ---------- */
+const PA=C.map((w,i)=>i).filter(i=>C[i][PR]);let pw=PA[0],ci='';
+const tok=w=>w[REF].split('/')[0].replace(/[^A-Za-z0-9]/g,'').slice(0,10)+' token',num=n=>n>=1?n.toLocaleString('en-US',{maximumFractionDigits:2}):n.toLocaleString('en-US',{maximumSignificantDigits:3,maximumFractionDigits:20});
+function pickl(){const q=$('cq').value.trim().toLowerCase(),l=PA.filter(i=>!q||(C[i][B]+' '+C[i][N]+' '+C[i][REF]).toLowerCase().includes(q));$('pick').innerHTML=l.map(i=>`<button type="button" data-i="${i}" aria-pressed="${i===pw}"><img src="${I(C[i][IM])}" alt="" loading="lazy">${C[i][N]}<small>${C[i][REF]}</small></button>`).join('')||'<p class="note">No watch matches that.</p>'}
+$('pick').onclick=e=>{const b=e.target.closest('button');if(!b)return;pw=+b.dataset.i;$('pick').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));coin()};$('cq').oninput=pickl;
+function coin(){const w=C[pw],t=($('ctick').value.trim()||'WRIST').toUpperCase(),n=$('cname').value.trim()||'Wrist Check',cap=+$('ccap').value,m=cap/w[PR];$('cw').src=I(w[IM]);$('cw').alt=w[B]+' '+w[N];$('ci').innerHTML=ci?`<img src="${ci}" alt="">`:esc(t.slice(0,3));$('ct').textContent=n;$('cv').textContent=usd(cap);
+ $('cd').innerHTML=[['Pair',esc(t)+' / '+tok(w)],['Watch',w[B]+' '+w[N]],['One token',usd(w[PR])],['Whole supply is worth',num(m)+(m===1?' watch':' watches')],['1 '+esc(t),num(m/1e9)+' of a watch']].map(([a,c])=>`<dt>${a}</dt><dd>${c}</dd>`).join('')}
+$('cname').oninput=$('ctick').oninput=$('ccap').oninput=()=>{$('cerr').textContent='';coin()};
+$('cimg').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{ci=r.result;coin()};r.readAsDataURL(f)};
+$('cf').onsubmit=e=>{e.preventDefault();const m=!$('cname').value.trim()?'Add a name for your coin.':!$('ctick').value.trim()?'Add a ticker for your coin.':'';$('cerr').textContent=m;if(!m)toast('Looks good. Launching opens when the first watch tokens go live.')};
+$('pairb').onclick=()=>{pw=C.indexOf(sel);$('dlg').close();location.hash='launch';pickl();coin();const b=$('pick').querySelector('[aria-pressed=true]');if(b)$('pick').scrollTop=b.offsetTop-$('pick').offsetTop-60};pickl();coin();
+
+/* ---------- tabs ---------- */
+const secs=[...document.querySelectorAll('section,footer')];
+let first=1;function route(){const h=location.hash.slice(1),b=ALL.find(b=>b.id===h),v=b?'boxes':['boxes','launch','sell','account'].includes(h)?h:'home';document.querySelectorAll('[data-v]').forEach(e=>e.hidden=e.dataset.v!==v);document.querySelectorAll('nav a').forEach(a=>{const k=a.getAttribute('href').slice(1);a.toggleAttribute('aria-current',false);if(k===v||v==='home'&&k==='watches'&&h==='watches')a.setAttribute('aria-current','page')});
+ if(v==='account')me();
+ if(v==='boxes'){if(b!==bx&&!busy){bx=b||null;if(b){reset();draw()}else wall()}$('wall').hidden=!!b;$('one').hidden=!b}
+ const t=v==='home'&&document.getElementById(h);if(t)t.scrollIntoView({behavior:'instant'});else if(!first||v!=='home')scrollTo({top:0,behavior:'instant'});first=0;scroll()}
+
+/* ---------- hero lights ---------- */
+var dim=0,mx=0,my=0,cx=0,cy=0,d=0;
+function scroll(){const h=$('hero').getBoundingClientRect(),vh=innerHeight,p=Math.min(1,Math.max(0,-h.top/(h.height-vh)));dim=Math.min(1,Math.max(0,(p-.2)/.3));let dk=dim>.4;if(!h.height||h.bottom<vh*.5){dk=false;for(const s of secs)if(s.offsetParent&&s.getBoundingClientRect().top<vh*.5)dk='dark'in s.dataset}
+ document.body.classList.toggle('dark',dk);$('s1').classList.toggle('off',p>.24);$('s2').classList.toggle('off',p<.4)}
+addEventListener('scroll',scroll,{passive:true});addEventListener('resize',scroll);addEventListener('hashchange',route);route();
+if(!still)addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
+fire($('hs'),$('hl'),'hero',46,.06,()=>.75+d*1.25);
+(function light(t){d+=(dim-d)*(still?1:.1);cx+=(mx-cx)*.06;cy+=(my-cy)*.06;$('hl').style.opacity=1-d;$('hd').style.opacity=Math.min(1,d*1.2);const s=still?0:1;$('hv').style.transform=`perspective(1400px) rotateY(${cx*13+Math.sin(t/2600)*2.2*s}deg) rotateX(${-cy*9+Math.cos(t/3100)*1.4*s}deg) scale(${1+d*.05})`;requestAnimationFrame(light)})(0);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),ids=['wbrand','wmodel','wprice','cname','ctick','ccap'];for(const i of ids)$(i).addEventListener('input',()=>h?.snapshot?.(()=>ids.map(k=>$(k).value)));h?.ready?.(d=>{if(Array.isArray(d))ids.forEach((k,j)=>{if(typeof d[j]==='string'){$(k).value=d[j];$(k).dispatchEvent(new Event(k[0]==='w'&&k!=='wprice'?'change':'input'))}})})</script>
+</body>
+</html>

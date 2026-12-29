@@ -28,7 +28,7 @@ const nameOf = a => S.names[a] || S.by[a]?.n || nick(a);
 function av(a, s = "") {
   const h = hx(a, 1) * 360 / 256, d = hx(a, 5) % 3, f = hx(a, 7) % 2, h2 = (h + 150 + hx(a, 8) / 4) % 360;
   const crest = ["", '<path d="M30 17l2-9 5 8z"/>', '<path d="M27 18l-5-8 8 4 1-7 6 9z"/>'][d];
-  return `<span class="av ${s}" aria-hidden="true"><svg viewBox="0 0 64 64"><rect width="64" height="64" fill="hsl(${h} 58% 82%)"/><g ${f ? 'transform="translate(64) scale(-1 1)"' : ""}><g fill="hsl(${h2} 38% 24%)"><path d="M6 64c-2-14 6-24 14-29 0-14 8-20 17-19 9 0 14 7 13 15 0 7-3 12-5 17-1 6 0 11 2 16z"/>${crest}</g><path d="M10 64c2-10 8-18 18-20-2 8-1 14 2 20z" fill="hsl(${h2} 45% 42%)"/><path d="M49 25l11 5-11 4z" fill="#ffb300"/><circle cx="41" cy="26" r="3" fill="#fff"/><circle cx="41.6" cy="26" r="1.5" fill="#11151a"/></g></svg></span>`;
+  return `<span class="av ${s}" aria-hidden="true"><svg viewBox="0 0 64 64"><rect width="64" height="64" fill="hsl(${h} 58% 82%)"/><g ${f ? 'transform="translate(64) scale(-1 1)"' : ""}><g fill="hsl(${h2} 52% 30%)"><path d="M6 64c-2-14 6-24 14-29 0-14 8-20 17-19 9 0 14 7 13 15 0 7-3 12-5 17-1 6 0 11 2 16z"/>${crest}</g><path d="M10 64c2-10 8-18 18-20-2 8-1 14 2 20z" fill="hsl(${h2} 55% 48%)"/><path d="M49 25l11 5-11 4z" fill="#ffb300"/><circle cx="41" cy="26" r="3" fill="#fff"/><circle cx="41.6" cy="26" r="1.5" fill="#11151a"/></g></svg></span>`;
 }
 const ci = c => { let h = 0; for (const ch of c) h = (h * 31 + ch.charCodeAt(0)) % 360; return `<span class="ci" style="background:hsl(${h} 60% 88%);color:hsl(${h} 60% 26%)" aria-hidden="true">${esc(cn(c)[0])}</span>`; };
 
@@ -75,7 +75,7 @@ async function loadFills(a, since) {
   const had = S.fills[a] || []; const from = since ?? (had.length ? had[had.length - 1].time - 5000 : Date.now() - 36 * 36e5);
   const page = t => info({ type: "userFillsByTime", user: a, startTime: t, aggregateByTime: true });
   let r = await page(from), last = r;                              // oldest first, 2,000 a page
-  for (let i = 0; i < 2 && last.length >= 2000; i++) { last = await page(last[last.length - 1].time); r = r.concat(last); }
+  for (let i = 0; i < 1 && last.length >= 2000; i++) { last = await page(last[last.length - 1].time); r = r.concat(last); }
   if (last.length >= 2000) r = r.concat(await page(Date.now() - 12 * 36e5));
   const m = new Map(had.map(f => [f.oid + ":" + f.time + ":" + f.px, f]));
   for (const f of r) if (/^[A-Za-z0-9]+$/.test(f.coin) && /Long|Short/.test(f.dir)) m.set(f.oid + ":" + f.time + ":" + f.px, f);
@@ -117,8 +117,8 @@ function setWatch() { watch = [...new Set([...must(), ...[...S.follow].slice(0, 
 async function pull(a) { await Promise.all([loadState(a), loadFills(a)]); }
 async function bootFeed() {
   setWatch(); const q = [...watch]; let n = 0;
-  await Promise.all([0, 1, 2].map(async () => { while (q.length) { await pull(q.shift()).catch(() => {}); if (++n % 3 === 0 || !q.length) { paintFeed(); paintSide(); } } }));
-  S.ready = true; paintFeed(); paintSide(); poller();
+  await Promise.all([0, 1, 2].map(async () => { while (q.length) { await pull(q.shift()).catch(() => {}); if (++n % 3 === 0 || !q.length) { paintFeed(); paintSide(); if (view.name === "callouts") paintCallouts(); } } }));
+  S.ready = true; paintFeed(); paintSide(); if (view.name === "callouts") paintCallouts(); poller();
 }
 async function poller() {
   let i = 0;
@@ -136,7 +136,7 @@ async function poller() {
 }
 
 /* ---------- social ---------- */
-async function loadPosts() { try { const r = await fetch(CFG.api + "social"); if (!r.ok) return; const j = await r.json(), n = S.posts.length ? S.posts[0].id : 0; S.posts = j.posts; if ((j.posts[0]?.id || 0) !== n) { if (view.name === "feed") newItems(); if (view.name === "thread" && !$("#main textarea:focus")) route(true); } } catch {} }
+async function loadPosts() { try { const r = await fetch(CFG.api + "social"); if (!r.ok) return; const j = await r.json(), n = S.posts.length ? S.posts[0].id : 0; const old = new Set(S.posts.map(p => p.id)), had = S.loadedPosts; S.posts = j.posts; S.loadedPosts = true; if (had) for (const p of j.posts) if (!old.has(p.id) && p.c && !p.re && S.follow.has(p.a)) { toast(`${nameOf(p.a)} made a callout`, `${p.c.side === "long" ? "Long" : "Short"} ${cn(p.c.coin)} at ${px(p.c.px)}.`); flock.burst(p.c.side === "long" ? 1 : -1); } if ((j.posts[0]?.id || 0) !== n) { if (view.name === "feed") newItems(); if (view.name === "callouts") paintCallouts(); if (view.name === "thread" && !$("#main textarea:focus")) route(true); } } catch {} }
 const replies = k => S.posts.filter(p => p.re === k);
 const eth = () => window.phantom?.ethereum || window.ethereum;
 const signText = (a, exp) => `Sign in to Murmur\n\nThis only proves the wallet is yours. It can't move funds or place trades.\n\nWallet: ${a}\nExpires: ${new Date(exp).toISOString()}`;
@@ -245,15 +245,15 @@ const equity = () => S.cash + S.tails.filter(t => !t.closed && t.mode === "pract
 const liveDot = () => $$(".live").forEach(e => { e.classList.toggle("off", !S.ws); e.textContent = S.ws ? "Live from Hyperliquid" : "Reconnecting"; });
 
 /* ---------- ui bits ---------- */
-const I = { feed: '<path d="M4 6h16M4 12h16M4 18h9"/>', traders: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-4 3-6 6.200-6s5.600 2 6.200 6M16 5.200a3.400 3.400 0 010 6M18 14.600c1.900.8 3 2.600 3.300 5.400"/>', trade: '<path d="M7 4v3M7 15v5M17 4v5M17 16v4"/><rect x="4.500" y="7" width="5" height="8" rx="1"/><rect x="14.500" y="9" width="5" height="7" rx="1"/>', tails: '<path d="M3 17c5 0 5-10 10-10h8M17 3l4 4-4 4"/><path d="M3 21c7 0 7-8 12-8"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.700 3.800-7 8-7s7.200 2.300 8 7"/>',
+const I = { callouts: '<path d="M4 10v4h3l9 4.500V5.500L7 10zM19 9.500a4 4 0 010 5M8 14.500l1.500 5h2.500"/>', feed: '<path d="M4 6h16M4 12h16M4 18h9"/>', traders: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-4 3-6 6.200-6s5.600 2 6.200 6M16 5.200a3.400 3.400 0 010 6M18 14.600c1.900.8 3 2.600 3.300 5.400"/>', trade: '<path d="M7 4v3M7 15v5M17 4v5M17 16v4"/><rect x="4.500" y="7" width="5" height="8" rx="1"/><rect x="14.500" y="9" width="5" height="7" rx="1"/>', tails: '<path d="M3 17c5 0 5-10 10-10h8M17 3l4 4-4 4"/><path d="M3 21c7 0 7-8 12-8"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.700 3.800-7 8-7s7.200 2.300 8 7"/>',
   chat: '<path d="M20 11.500a7.800 7.800 0 01-11.400 6.900L4 20l1.600-4.300A7.800 7.800 0 1120 11.500z"/>', heart: '<path d="M12 20S4 15 4 9.300A4.300 4.300 0 0112 7a4.300 4.300 0 018 2.300C20 15 12 20 12 20z"/>', share: '<path d="M12 15V4M8 7.500L12 4l4 3.500M5 13v6h14v-6"/>', find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', bin: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>', back: '<path d="M15 5l-7 7 7 7"/>' };
 const ic = n => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 function toast(t, m) { const d = document.createElement("div"); d.className = "toast"; d.innerHTML = `<b>${esc(t)}</b>${m ? `<span>${esc(m)}</span>` : ""}`; $("#toasts").append(d); while ($("#toasts").children.length > 3) $("#toasts").firstChild.remove(); setTimeout(() => d.remove(), 5000); }
-const VIEWS = [["feed", "#/", "Feed"], ["traders", "#/traders", "Traders"], ["trade", "#/trade", "Trade"], ["tails", "#/tails", "Tails"]];
+const VIEWS = [["feed", "#/", "Feed"], ["callouts", "#/callouts", "Callouts"], ["traders", "#/traders", "Traders"], ["trade", "#/trade", "Trade"], ["tails", "#/tails", "Tails"]];
 function nav() {
   const n = S.tails.filter(t => !t.closed).length, on = v => view.name === v || (v === "traders" && view.name === "trader") || (v === "feed" && view.name === "thread");
-  $("#rail").innerHTML = `<a class="brand" href="#/"><img src="/murmur/favicon.svg" alt="">Murmur</a>${VIEWS.map(([v, h, l]) => `<a class="nv ${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${ic(v)}${l}${v === "tails" && n ? `<i>${n}</i>` : ""}</a>`).join("")}<button class="btn k post-b" data-do="compose">Post a call</button><div class="ft">${S.me ? `<a class="who" href="#/t/${S.me}">${av(S.me, "s")}<span class="nm"><b>${esc(nameOf(S.me))}</b><span>${short(S.me)}</span></span></a>` : `<button class="btn g s" data-do="connect">Connect wallet</button>`}</div>`;
-  $("#tabs").innerHTML = VIEWS.map(([v, h, l]) => `<a class="${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${ic(v)}${l}</a>`).join("") + `<a href="#" role="button" data-do="compose">${ic("chat")}Post</a>`;
+  $("#rail").innerHTML = `<a class="brand" href="#/"><img src="/murmur/favicon.svg" alt="">Murmur</a>${VIEWS.map(([v, h, l]) => `<a class="nv ${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${ic(v)}${l}${v === "tails" && n ? `<i>${n}</i>` : ""}</a>`).join("")}<button class="btn k post-b" data-do="compose">Make a callout</button><div class="ft">${S.me ? `<a class="who" href="#/t/${S.me}">${av(S.me, "s")}<span class="nm"><b>${esc(nameOf(S.me))}</b><span>${short(S.me)}</span></span></a>` : `<button class="btn g s" data-do="connect">Connect wallet</button>`}</div>`;
+  $("#tabs").innerHTML = VIEWS.map(([v, h, l]) => `<a class="${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${ic(v)}${l}</a>`).join("");
 }
 const seg = (id, opts, cur) => `<div class="seg" data-seg="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(v) === String(cur) ? "on" : ""}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("")}</div>`;
 const followB = a => `<button class="btn ${S.follow.has(a) ? "g" : "k"} s" data-do="follow" data-a="${a}">${S.follow.has(a) ? "Following" : "Follow"}</button>`;
@@ -272,7 +272,7 @@ function evCard(e) {
 function postCard(p, inThread) {
   const c = p.c, s = c && (c.side === "long" ? 1 : -1), mine = S.me === p.a, k = "p:" + p.id;
   const like = `<button class="ic ${S.liked.has(p.id) ? "on" : ""}" data-do="like" data-id="${esc(p.id)}" aria-label="Like" aria-pressed="${S.liked.has(p.id)}">${ic("heart")}${p.l || ""}</button>` + (mine ? `<button class="ic" data-do="del" data-id="${esc(p.id)}" aria-label="Delete">${ic("bin")}</button>` : `<button class="ic" data-do="report" data-id="${esc(p.id)}" aria-label="Report">${ic("flag")}</button>`);
-  return `<article class="post" data-id="${esc(k)}">${who(p.a, ago(p.t), c ? '<span class="tagx" style="background:var(--sf2)">Call</span>' : "")}${p.x ? `<p class="txt">${esc(p.x)}</p>` : ""}${c ? `<div class="act"><div class="t"><em class="${s > 0 ? "up" : "dn"}">${s > 0 ? "Long" : "Short"}</em> ${esc(cn(c.coin))}</div><div class="n"><b data-ch="${esc(c.coin)},${s},${+c.px}">–</b><span>since the call</span></div></div><div class="facts"><span>Called at <b>${px(c.px)}</b></span><span>Now <b data-px="${esc(c.coin)}">–</b></span></div>` : ""}${p.re && inThread ? `<div class="acts"><span class="sp"></span>${like}</div>` : actions(k, like, c ? tailBtns(p.a, esc(c.coin), s, +c.px, k) : "")}</article>`;
+  return `<article class="post" data-id="${esc(k)}">${who(p.a, ago(p.t), c ? '<span class="tagx" style="background:var(--sf2)">Callout</span>' : "")}${p.x ? `<p class="txt">${esc(p.x)}</p>` : ""}${c ? `<div class="act"><div class="t"><em class="${s > 0 ? "up" : "dn"}">${s > 0 ? "Long" : "Short"}</em> ${esc(cn(c.coin))}</div><div class="n"><b data-ch="${esc(c.coin)},${s},${+c.px}">–</b><span>since the callout</span></div></div><div class="facts"><span>Called at <b>${px(c.px)}</b></span><span>Now <b data-px="${esc(c.coin)}">–</b></span><span>Best so far <b data-best="${esc(p.id)}">–</b></span></div>` : ""}${p.re && inThread ? `<div class="acts"><span class="sp"></span>${like}</div>` : actions(k, like, c ? tailBtns(p.a, esc(c.coin), s, +c.px, k) : "")}</article>`;
 }
 
 /* ---------- views ---------- */
@@ -281,14 +281,14 @@ let chart = null; const killChart = () => { if (chart) { chart.remove(); chart =
 function route(keep) {
   let [, n = "", ...r] = location.hash.split("/"); try { r = r.map(decodeURIComponent); } catch { r = []; }
   const y = scrollY; killChart(); flock.stop();
-  view.name = { "": "feed", traders: "traders", t: "trader", trade: "trade", tails: "tails", p: "thread", e: "thread" }[n] || "feed"; view.arg = r.join("/"); view.k = n; const id = view.id = {};
-  nav(); ({ feed: vFeed, traders: vTraders, trader: vTrader, trade: vTrade, tails: vTails, thread: vThread })[view.name](id); live(); liveDot();
+  view.name = { "": "feed", callouts: "callouts", traders: "traders", t: "trader", trade: "trade", tails: "tails", p: "thread", e: "thread" }[n] || "feed"; view.arg = r.join("/"); view.k = n; const id = view.id = {};
+  nav(); ({ feed: vFeed, callouts: vCallouts, traders: vTraders, trader: vTrader, trade: vTrade, tails: vTails, thread: vThread })[view.name](id); live(); liveDot();
   if (keep) scrollTo(0, y); else { scrollTo(0, 0); }
 }
 function vFeed() {
   document.title = "Murmur | Social perps trading";
-  M.innerHTML = `<section class="hero"><canvas id="sky" aria-hidden="true"></canvas><div class="in"><h1>Trade with the flock</h1><p>See what top wallets open the second they open it. Tail it, fade it, or argue in the comments.</p><div class="row"><a class="btn k" href="#/traders">Find a trader</a><button class="btn g" data-do="compose">Post a call</button></div></div></section>
-  <div class="cols feedc"><div><div class="bar">${seg("tab", [["all", "For you"], ["follow", "Following"], ["calls", "Calls"], ["wins", "Big closes"]], S.tab)}<span class="live opt"></span></div><div id="new"></div><div class="feed" id="feed"></div></div><aside class="side" id="side"></aside></div>`;
+  M.innerHTML = `<section class="hero"><canvas id="sky" aria-hidden="true"></canvas><div class="in"><h1>Trade with the flock</h1><p>See what top wallets are opening, live. Tail it, fade it, or make your own callout.</p><div class="row"><a class="btn k" href="#/traders">Find a trader</a><button class="btn g" data-do="compose">Make a callout</button></div></div></section>
+  <div class="cols feedc"><div><div class="bar">${seg("tab", [["all", "For you"], ["follow", "Following"], ["calls", "Callouts"], ["wins", "Big closes"]], S.tab)}<span class="live opt"></span></div><div id="new"></div><div class="feed" id="feed"></div></div><aside class="side" id="side"></aside></div>`;
   flock.start($("#sky")); paintFeed(); paintSide();
 }
 function items() {
@@ -303,12 +303,12 @@ const idOf = x => x.e ? x.e.k : "p:" + x.p.id;
 function paintFeed() {
   const f = $("#feed"); if (!f) return; const l = items(), first = !S.seen.size;
   if (!l.length) {
-    const E = { follow: ["Nobody here yet", "Follow a few traders and their trades land here.", '<a class="btn k" href="#/traders">Find traders</a>'], calls: ["Make the first call", "Pick a coin and a side. The price is stamped when you post, so your record is real.", '<button class="btn k" data-do="compose">Post a call</button>'], all: ["No trades to show", "Hyperliquid isn't sending trades right now. This retries by itself.", ""], wins: ["No big closes yet", "Closed trades worth over $2K show up here.", ""] }[S.tab];
+    const E = { follow: ["Nobody here yet", "Follow a few traders and their trades land here.", '<a class="btn k" href="#/traders">Find traders</a>'], calls: ["Make the first callout", "Pick a coin and a side. The price is stamped when you post, so your record is real.", '<button class="btn k" data-do="compose">Make a callout</button>'], all: ["No trades to show", "Hyperliquid isn't sending trades right now. This retries by itself.", ""], wins: ["No big closes yet", "Closed trades worth over $2K show up here.", ""] }[S.tab];
     f.innerHTML = !S.ready && S.tab !== "calls" && !(S.tab === "follow" && !S.follow.size) ? '<div class="sk"></div>'.repeat(4) : `<div class="card empty"><h3>${E[0]}</h3><p>${E[1]}</p>${E[2]}</div>`; return;
   }
   f.innerHTML = l.map(x => x.e ? evCard(x.e) : postCard(x.p)).join("");
   if (S.ready) { for (const x of l) if (!S.seen.has(idOf(x))) { if (!first) $(`[data-id="${CSS.escape(idOf(x))}"]`, f)?.classList.add("new"); S.seen.add(idOf(x)); } }
-  $("#new").innerHTML = ""; live(f);
+  $("#new").innerHTML = ""; live(f); fillBest(f);
 }
 function newItems() { const top = $("#feed")?.getBoundingClientRect().top; if (top == null) return; if (top > 60) return paintFeed(); const n = items().filter(x => !S.seen.has(idOf(x))).length; if (n) $("#new").innerHTML = `<button class="btn y s pill" data-do="fresh">${n} new</button>`; }
 function crowd() {
@@ -351,9 +351,9 @@ async function vTrader(id) {
     const ps = Object.values(st?.pos || {}).sort((x, y) => y.val - x.val);
     $("#tp").innerHTML = ps.length ? `<table><thead><tr><th>Position</th><th>Size</th><th class="opt">Entry</th><th class="opt">Now</th><th>Move</th><th></th></tr></thead><tbody>${ps.map(p => `<tr><td><a href="#/trade/${p.coin}">${ci(p.coin)}<b style="font-weight:600">${esc(cn(p.coin))}</b> <span class="tagx ${p.side > 0 ? "up" : "dn"}">${p.side > 0 ? "Long" : "Short"} ${p.lev}x</span></a></td><td>${big(p.val)}</td><td class="opt">${px(p.e)}</td><td class="opt" data-px="${p.coin}">–</td><td data-ch="${p.coin},${p.side},${p.e}">–</td><td><button class="btn y s" data-do="tail" data-a="${a}" data-c="${p.coin}" data-s="${p.side}" data-e="${p.e}">Tail</button></td></tr>`).join("")}</tbody></table>` : '<p class="mu">Flat right now. Follow to catch the next one.</p>';
     const l = [...events(a).slice(-40).map(e => ({ t: e.t2, e })), ...S.posts.filter(p => p.a === a && !p.re).map(p => ({ t: p.t, p }))].sort((x, y) => y.t - x.t).slice(0, 40);
-    $("#tf").innerHTML = l.length ? l.map(x => x.e ? evCard(x.e) : postCard(x.p)).join("") : '<div class="card empty"><h3>No recent perp trades</h3><p>Nothing in the last 14 days.</p></div>'; live(M);
+    $("#tf").innerHTML = l.length ? l.map(x => x.e ? evCard(x.e) : postCard(x.p)).join("") : '<div class="card empty"><h3>No recent perp trades</h3><p>Nothing in the last 7 days.</p></div>'; live(M);
   };
-  const res = await Promise.allSettled([loadState(a), loadFills(a, Date.now() - 14 * 864e5), info({ type: "portfolio", user: a }).then(x => pf = Object.fromEntries(x))]);
+  const res = await Promise.allSettled([loadState(a), loadFills(a, Date.now() - 7 * 864e5), info({ type: "portfolio", user: a }).then(x => pf = Object.fromEntries(x))]);
   if (view.id !== id) return; if (res[0].status === "rejected") toast("Couldn't load this wallet", res[0].reason.message); drawPf(); paint();
 }
 function mkChart(el, o = {}) { const L = LightweightCharts; return L.createChart(el, { autoSize: true, layout: { background: { type: "solid", color: "transparent" }, textColor: "#56606c", fontFamily: "Figtree, sans-serif", fontSize: 12 }, grid: { vertLines: { visible: false }, horzLines: { color: "#eef1f5" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false, timeVisible: true }, handleScroll: { vertTouchDrag: false }, ...o }); }
@@ -361,11 +361,12 @@ function mkChart(el, o = {}) { const L = LightweightCharts; return L.createChart
 async function vTrade(id) {
   const coin = S.mk[view.arg] ? view.arg : "BTC", m = S.mk[coin]; if (view.arg && !Object.keys(S.mk).length) { M.innerHTML = '<div class="pg"><div class="sk"></div></div>'; return; }
   document.title = cn(coin) + " | Murmur"; const iv = S.iv || "1h", IV = { "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5 };
-  M.innerHTML = `<div class="pg"><div class="top" style="margin-bottom:16px"><label class="inp" style="max-width:220px;min-height:50px"><select id="cs" aria-label="Coin">${Object.values(S.mk).sort((a, b) => b.vol - a.vol).map(x => `<option value="${esc(x.c)}" ${x.c === coin ? "selected" : ""}>${esc(cn(x.c))}</option>`).join("")}</select></label><div class="nm"><h1 style="font-size:32px" data-px="${coin}">–</h1><span data-ch="${coin},1,${m?.prev}">–</span> <span class="mu">today</span></div><div class="row"><button class="btn k" data-do="tail" data-c="${coin}" data-s="1">Long</button><button class="btn g" data-do="tail" data-c="${coin}" data-s="-1">Short</button><button class="btn g" data-do="compose" data-c="${coin}">Post a call</button></div></div>
-  <div class="cols"><section class="card"><div class="bar"><h2 style="margin:0">${esc(cn(coin))} price</h2>${seg("iv", Object.keys(IV).map(k => [k, k.toUpperCase()]), iv)}</div><div class="ch big" id="cc"></div><p class="mu" style="font-size:14px;margin-top:14px">Lines mark where the biggest traders on the right got in.</p></section><aside class="side" id="wi"></aside></div></div>`;
+  M.innerHTML = `<div class="pg"><div class="top" style="margin-bottom:16px"><label class="inp" style="max-width:220px;min-height:50px"><select id="cs" aria-label="Coin">${Object.values(S.mk).sort((a, b) => b.vol - a.vol).map(x => `<option value="${esc(x.c)}" ${x.c === coin ? "selected" : ""}>${esc(cn(x.c))}</option>`).join("")}</select></label><div class="nm"><h1 style="font-size:32px" data-px="${coin}">–</h1><span data-ch="${coin},1,${m?.prev}">–</span> <span class="mu">today</span></div><div class="row"><button class="btn k" data-do="tail" data-c="${coin}" data-s="1">Long</button><button class="btn g" data-do="tail" data-c="${coin}" data-s="-1">Short</button><button class="btn g" data-do="compose" data-c="${coin}">Make a callout</button></div></div>
+  <div class="cols"><section class="card"><div class="bar"><h2 style="margin:0">${esc(cn(coin))} price</h2>${seg("iv", Object.keys(IV).map(k => [k, k.toUpperCase()]), iv)}</div><div class="ch big" id="cc"></div><p class="mu" style="font-size:14px;margin-top:14px">Lines mark where the biggest traders on the right got in.</p><h2 style="margin:22px 0 12px">Callouts on ${esc(cn(coin))}</h2><div class="feed" id="tc"></div></section><aside class="side" id="wi"></aside></div></div>`;
   $("#cs").onchange = e => location.hash = "#/trade/" + encodeURIComponent(e.target.value); view.onSeg = v => { S.iv = v; route(true); };
   const holders = watch.map(a => ({ a, p: S.st[a]?.pos[coin] })).filter(x => x.p).sort((x, y) => y.p.val - x.p.val), l = holders.filter(h => h.p.side > 0).reduce((s, h) => s + h.p.val, 0), tot = holders.reduce((s, h) => s + h.p.val, 0);
   $("#wi").innerHTML = `<section class="card"><h2>Who's in</h2>${holders.length ? `<div class="split" style="margin-bottom:6px"><i style="width:${l / tot * 100}%"></i></div><div class="lg" style="margin-bottom:10px"><span>${big(l)} long</span><span>${big(tot - l)} short</span></div>${holders.slice(0, 8).map(h => `<div class="mini"><a href="#/t/${h.a}" aria-label="${esc(nameOf(h.a))}">${av(h.a, "s")}</a><a class="nm" href="#/t/${h.a}"><b>${esc(nameOf(h.a))}</b><span class="${h.p.side > 0 ? "up" : "dn"}">${h.p.side > 0 ? "Long" : "Short"} ${big(h.p.val)}</span></a><button class="btn y s" data-do="tail" data-a="${h.a}" data-c="${coin}" data-s="${h.p.side}" data-e="${h.p.e}">Tail</button></div>`).join("")}` : `<p class="mu">${S.ready ? "None of the traders on your feed hold this right now." : "Checking traders…"}</p>`}</section><section class="card">${[["24h volume", big(m?.vol)], ["Open interest", big(m?.oi)], ["Hourly funding", ((m?.fund || 0) * 100).toFixed(4) + "%"], ["Max leverage", (m?.lev || "–") + "x"]].map(x => `<div class="kv">${x[0]}<b>${x[1]}</b></div>`).join("")}</section>`;
+  const tc = calls().filter(p => p.c.coin === coin).slice(0, 10); $("#tc").innerHTML = tc.length ? tc.map(p => postCard(p)).join("") : `<div class="row"><p class="mu" style="flex:1">No callouts on ${esc(cn(coin))} yet.</p><button class="btn g s" data-do="compose" data-c="${coin}">Make the first</button></div>`; fillBest(M);
   try {
     chart = mkChart($("#cc")); const c = chart, d = dp(S.mids[coin]), s = c.addSeries(LightweightCharts.CandlestickSeries, { upColor: "#0a7d51", downColor: "#c92f43", wickUpColor: "#0a7d51", wickDownColor: "#c92f43", borderVisible: false, priceFormat: { type: "price", precision: d, minMove: 10 ** -d } });
     const bar = k => ({ time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c });
@@ -388,7 +389,7 @@ async function vThread(id) {
   const key = (view.k === "p" ? "p:" : "t:") + view.arg; let card = "", miss = false;
   const find = () => { if (view.k === "p") { const p = S.posts.find(p => p.id === view.arg); return p && postCard(p, true); } const e = events(view.arg.split(":")[0]).find(e => e.k === key); return e && evCard(e); };
   card = find();
-  const paint = () => { const rs = replies(key).slice().reverse(), dr = $("#ct")?.value || ""; M.innerHTML = `<div class="pg" style="max-width:660px"><a class="btn g s" href="#/" style="margin-bottom:14px">${ic("back")}Feed</a>${card || (miss ? '<div class="card empty"><h3>This isn\'t here anymore</h3><p>The post was removed, or the trade is too old to load.</p></div>' : '<div class="sk"></div>')}<div class="card sec"><textarea id="ct" maxlength="280" placeholder="Add a comment" aria-label="Comment" style="min-height:76px"></textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn k s" data-do="reply" data-k="${esc(key)}">Comment</button></div></div><div class="feed sec">${rs.map(p => postCard(p, true)).join("") || '<p class="mu" style="text-align:center;padding:18px">No comments yet.</p>'}</div></div>`; $("#ct").value = dr; live(M); };
+  const paint = () => { const rs = replies(key).slice().reverse(), dr = $("#ct")?.value || ""; M.innerHTML = `<div class="pg" style="max-width:660px"><a class="btn g s" href="#/" style="margin-bottom:14px">${ic("back")}Feed</a>${card || (miss ? '<div class="card empty"><h3>This isn\'t here anymore</h3><p>The post was removed, or the trade is too old to load.</p></div>' : '<div class="sk"></div>')}<div class="card sec"><textarea id="ct" maxlength="280" placeholder="Add a comment" aria-label="Comment" style="min-height:76px"></textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn k s" data-do="reply" data-k="${esc(key)}">Comment</button></div></div><div class="feed sec">${rs.map(p => postCard(p, true)).join("") || '<p class="mu" style="text-align:center;padding:18px">No comments yet.</p>'}</div></div>`; $("#ct").value = dr; live(M); fillBest(M); };
   paint(); if (card) return;
   if (view.k === "e") { const [a, , t] = view.arg.split(":"); if (isAddr(a) && +t) { await Promise.allSettled([loadFills(a, +t - 1), loadState(a)]); } } else await loadPosts();
   if (view.id !== id) return; card = find(); miss = !card; paint();
@@ -402,7 +403,7 @@ const tog = (id, on, b, s) => `<button class="tog" role="switch" id="${id}" aria
 function tailSheet(ds) {
   const m = S.mk[ds.c]; if (!m) return toast("One second", "Markets are still loading.");
   const a = ds.a || null, src = +ds.s, e0 = +ds.e || 0, call = (ds.k || "").startsWith("p:"), their = a && !call ? S.st[a]?.pos[ds.c] : null;
-  const o = { fade: !!ds.fade, amt: db.get("amt", 100), lev: Math.min(m.lev, their ? Math.min(their.lev, 10) : 5), stop: .5, exit: !!their, mode: db.get("mode", "practice") }; const max = Math.min(m.lev, 40), side = () => o.fade ? -src : src;
+  const o = { fade: !!ds.fade, amt: db.get("amt", 100), lev: Math.min(m.lev, their ? Math.min(their.lev, 5) : 5), stop: .5, exit: !!their, mode: db.get("mode", "practice") }; const max = Math.min(m.lev, 40), side = () => o.fade ? -src : src;
   const draw = () => {
     const sd = side(), L = sd > 0;
     openD(`${shHead(a ? (o.fade ? "Fade " : "Tail ") + esc(nameOf(a)) : (L ? "Long " : "Short ") + esc(cn(ds.c)))}
@@ -426,7 +427,7 @@ function tailSheet(ds) {
   const upd = () => {
     if (!$("#gob")) return; const p = S.mids[ds.c], sd = side(), cut = Math.min(o.stop, fullLoss(o.lev, m.lev) * .9); $("#ll").textContent = o.lev + "x"; $$("#ac button").forEach(b => b.classList.toggle("on", +b.dataset.n === o.amt));
     $("#fr").textContent = o.mode === "practice" ? usd(S.cash) + " to practice with" : S.st[S.me] ? usd(S.st[S.me].free) + " free" : "";
-    if (e0) { const g = (p - e0) / e0 * 100, better = g * sd < 0, w = Math.min(46, Math.abs(g) * 12), x0 = 50 - Math.sign(g) * w / 2, x1 = 50 + Math.sign(g) * w / 2; $("#mT").style.left = x0 + "%"; $("#mY").style.left = x1 + "%"; const b = $(".trk .bt"); b.style.left = Math.min(x0, x1) + "%"; b.style.width = Math.abs(x1 - x0) + "%"; $("#gp").innerHTML = Math.abs(g) < .1 ? "You'd get nearly the same price." : `Your price is <b class="${better ? "up" : "dn"}">${Math.abs(g).toFixed(2)}% ${better ? "better" : "worse"}</b> than ${call ? "the call" : "theirs"}.${!better && Math.abs(g) > 2 ? " Most of this move may be done." : ""}`; }
+    if (e0) { const g = (p - e0) / e0 * 100, better = g * sd < 0, w = Math.min(46, Math.abs(g) * 12), x0 = 50 - Math.sign(g) * w / 2, x1 = 50 + Math.sign(g) * w / 2; $("#mT").style.left = x0 + "%"; $("#mY").style.left = x1 + "%"; const b = $(".trk .bt"); b.style.left = Math.min(x0, x1) + "%"; b.style.width = Math.abs(x1 - x0) + "%"; $("#gp").innerHTML = Math.abs(g) < .1 ? "You'd get nearly the same price." : `Your price is <b class="${better ? "up" : "dn"}">${Math.abs(g).toFixed(2)}% ${better ? "better" : "worse"}</b> than ${call ? "the callout" : "theirs"}.${!better && Math.abs(g) > 2 ? " Most of this move may be done." : ""}`; }
     $("#kv").innerHTML = `<div class="kv">Position size<b>${usd(o.amt * o.lev)}</b></div><div class="kv">Liquidation, roughly<b>${o.lev === 1 && sd > 0 ? "None" : px(liqPx(p, sd, o.lev, m.lev))}</b></div>${o.stop ? `<div class="kv">Stop loss at<b>${px(p * (1 - sd * cut / o.lev))}</b></div>` : ""}<div class="kv">Opening fee<b>${usd(o.amt * o.lev * FEE)}</b></div>`;
     const b = $("#gob"); if (!b.disabled) b.textContent = `${sd > 0 ? "Long" : "Short"} ${cn(ds.c)} with ${usd(o.amt, o.amt % 1 ? 2 : 0)}`;
   };
@@ -447,9 +448,9 @@ function autoSheet(a) {
 function compose(coin) {
   const o = { side: "long", c: S.mk[coin] ? coin : "", x: "" };
   const draw = () => {
-    openD(`${shHead("Post a call")}<div class="fl"><label class="l" for="cx">What are you seeing? <span id="cl">280 left</span></label><textarea id="cx" maxlength="280" placeholder="Say why, or just make the call">${esc(o.x)}</textarea></div><div class="fl"><label class="l" for="cc2">Coin</label><div class="inp"><select id="cc2"><option value="">No coin, just a post</option>${Object.values(S.mk).sort((a, b) => b.vol - a.vol).map(m => `<option value="${esc(m.c)}" ${m.c === o.c ? "selected" : ""}>${esc(cn(m.c))}</option>`).join("")}</select></div></div>${o.c ? `<div class="full seg" data-seg="side"><button data-v="long" class="${o.side === "long" ? "on" : ""}">Long</button><button data-v="short" class="${o.side === "short" ? "on" : ""}">Short</button></div><div class="kv">Price stamped when you post<b data-px="${esc(o.c)}">–</b></div>` : ""}<div class="end"><button class="btn k w" id="cp">Post</button><small>You sign once with your wallet to post. It can't move funds.</small></div>`);
+    openD(`${shHead("Make a callout")}<div class="fl"><label class="l" for="cx">What are you seeing? <span id="cl">280 left</span></label><textarea id="cx" maxlength="280" placeholder="Say why, or just make the callout">${esc(o.x)}</textarea></div><div class="fl"><label class="l" for="cc2">Coin</label><div class="inp"><select id="cc2"><option value="">No coin, just a post</option>${Object.values(S.mk).sort((a, b) => b.vol - a.vol).map(m => `<option value="${esc(m.c)}" ${m.c === o.c ? "selected" : ""}>${esc(cn(m.c))}</option>`).join("")}</select></div></div>${o.c ? `<div class="full seg" data-seg="side"><button data-v="long" class="${o.side === "long" ? "on" : ""}">Long</button><button data-v="short" class="${o.side === "short" ? "on" : ""}">Short</button></div><div class="kv">Price stamped when you post<b data-px="${esc(o.c)}">–</b></div>` : ""}<div class="end"><button class="btn k w" id="cp">Post</button><small>You sign once with your wallet to post. It can't move funds.</small></div>`);
     const t = $("#cx"), left = () => $("#cl").textContent = 280 - t.value.length + " left"; t.oninput = () => { o.x = t.value; left(); }; left(); $("#cc2").onchange = e => { o.c = e.target.value; draw(); }; D.onSeg = (n, v) => { o.side = v; draw(); };
-    $("#cp").onclick = async x => { const b = x.currentTarget; if (!o.x.trim() && !o.c) return toast("Write something first", "Or pick a coin to make a call."); b.disabled = true; b.textContent = "Posting…"; try { const r = await api("post", { text: o.x, call: o.c ? { coin: o.c, side: o.side } : null }); S.posts.unshift(r.post); D.close(); toast("Posted"); view.name === "feed" ? paintFeed() : location.hash = "#/p/" + r.post.id; } catch (e) { toast("Not posted", e.message); b.disabled = false; b.textContent = "Post"; } }; live(D);
+    $("#cp").onclick = async x => { const b = x.currentTarget; if (!o.x.trim() && !o.c) return toast("Write something first", "Or pick a coin to make a callout."); b.disabled = true; b.textContent = "Posting…"; try { const r = await api("post", { text: o.x, call: o.c ? { coin: o.c, side: o.side } : null }); S.posts.unshift(r.post); D.close(); toast(o.c ? "Callout posted" : "Posted"); view.name === "feed" ? paintFeed() : view.name === "callouts" ? (S.ct = "new", paintCallouts()) : location.hash = "#/p/" + r.post.id; } catch (e) { toast("Not posted", e.message); b.disabled = false; b.textContent = "Post"; } }; live(D);
   }; draw();
 }
 
@@ -474,6 +475,31 @@ document.addEventListener("click", async e => {
     case "del": openD(`${shHead("Delete this post?")}<p class="mu">Its comments go too. This can't be undone.</p><div class="end"><button class="btn k w" id="dy">Delete post</button><button class="btn g w" data-do="x">Keep it</button></div>`); $("#dy").onclick = async x => { x.currentTarget.disabled = true; try { await api("delete", { id: d.id }); S.posts = S.posts.filter(p => p.id !== d.id && p.re !== "p:" + d.id); D.close(); view.name === "feed" ? paintFeed() : route(true); } catch (err) { D.close(); toast("Not deleted", err.message); } }; break;
   } } catch (x) { toast("That didn't work", x.message); }
 });
+/* ---------- callouts ---------- */
+const best = new Map();
+async function loadBest(p) {          // furthest the price ran in the callout's favor, from real candles
+  const h = best.get(p.id); if (h && Date.now() - h.at < 12e4) return; best.set(p.id, { v: h?.v, at: Date.now() });
+  const age = Date.now() - p.t, [iv, ms] = age < 6 * 36e5 ? ["1m", 6e4] : age < 4 * 864e5 ? ["15m", 9e5] : ["4h", 144e5], s = p.c.side === "long" ? 1 : -1;
+  try { const k = (await info({ type: "candleSnapshot", req: { coin: p.c.coin, interval: iv, startTime: p.t, endTime: Date.now() } })).filter(x => x.t >= p.t); best.set(p.id, { at: Date.now(), v: k.length ? Math.max(0, ...k.map(x => s * ((s > 0 ? +x.h : +x.l) - p.c.px) / p.c.px * 100)) : 0 }); } catch {}
+}
+const moveOf = p => (p.c.side === "long" ? 1 : -1) * (S.mids[p.c.coin] - p.c.px) / p.c.px * 100;
+const calls = () => S.posts.filter(p => p.c && !p.re);
+function callers() { const m = {}; for (const p of calls()) { const v = moveOf(p); if (!isFinite(v)) continue; const x = m[p.a] ||= { a: p.a, n: 0, w: 0, s: 0 }; x.n++; x.s += v; if (v > 0) x.w++; } return Object.values(m).sort((a, b) => b.s / b.n - a.s / a.n); }
+function vCallouts() {
+  document.title = "Callouts | Murmur";
+  M.innerHTML = `<div class="pg"><div class="top"><div class="nm"><h1>Callouts</h1></div><button class="btn y" data-do="compose">Make a callout</button></div><p class="sub">Call a coin long or short. The price is stamped the moment you post, so nobody can fake an entry or edit a miss.</p><div class="cols"><div><div class="bar" id="cb"></div><div class="feed" id="cf"></div></div><aside class="side" id="cs2"></aside></div></div>`;
+  view.onSeg = v => { S.ct = v; paintCallouts(); }; paintCallouts();
+}
+function paintCallouts() {
+  const f = $("#cf"); if (!f) return; const cs = calls(), t = S.ct || (cs.length ? "new" : "wallets");
+  $("#cb").innerHTML = seg("ct", [["new", "Newest"], ["top", "Best now"], ["wallets", "Wallet entries"]], t);
+  if (t === "wallets") { const l = watch.flatMap(a => events(a).filter(e => (e.kind === "open" || e.kind === "flip") && worth(e))).sort((a, b) => b.t - a.t).slice(0, 30); f.innerHTML = `<p class="mu" style="padding:0 4px">New positions from the top wallets on your feed. These are trades, and nobody wrote them as a callout.</p>` + (l.length ? l.map(evCard).join("") : S.ready ? '<div class="card empty"><h3>No new entries</h3><p>Nobody on your feed opened a fresh position in the last day and a half.</p></div>' : '<div class="sk"></div>'.repeat(3)); }
+  else { const l = t === "top" ? [...cs].sort((a, b) => moveOf(b) - moveOf(a)) : cs; f.innerHTML = l.length ? l.slice(0, 60).map(p => postCard(p)).join("") : '<div class="card empty"><h3>No callouts yet</h3><p>Be the first. Pick a coin and a side, and your record starts from that price.</p><button class="btn k" data-do="compose">Make a callout</button></div>'; }
+  const c = callers().slice(0, 8);
+  $("#cs2").innerHTML = `<section class="card"><h2>Best callers</h2>${c.length ? c.map((x, i) => `<a class="mini" href="#/t/${x.a}">${av(x.a, "s")}<span class="nm"><b>${esc(nameOf(x.a))}</b><span class="mu">${x.w} of ${x.n} winning</span></span><b class="${cls(x.s / x.n)}" style="font-weight:600">${pct(x.s / x.n, 1)}</b></a>`).join("") + '<p class="mu" style="font-size:13px;margin-top:8px">Average move since each callout, before leverage.</p>' : '<p class="mu">Callers get ranked here by how their callouts are doing right now.</p>'}</section>`;
+  live(M); fillBest(M);
+}
+async function fillBest(root) { const ids = $$("[data-best]", root).slice(0, 14); for (const el of ids) { const p = S.posts.find(p => p.id === el.dataset.best); if (!p) continue; await loadBest(p); const v = best.get(p.id)?.v; if (v != null && el.isConnected) el.textContent = pct(v); } }
 const mark = b => $$("button", b.parentNode).forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
 
 /* ---------- the flock ---------- */
@@ -485,7 +511,7 @@ const flock = (() => {
     if (calm) { for (let i = 0; i < 160; i++) step(i * 16); draw(); } else loop(performance.now()); };
   const stop = () => { cancelAnimationFrame(raf); raf = 0; io?.disconnect(); removeEventListener("resize", size); };
   function step(t) {
-    const m = w < 600, tx = ptr ? ptr.x : w * (m ? .5 : .68) + Math.cos(t / 2300) * w * (m ? .3 : .2) + Math.sin(t / 5100) * w * .06, ty = ptr ? ptr.y : h * (m ? .22 : .36) + Math.sin(t / 1700) * h * (m ? .1 : .2);
+    const m = w < 600, tx = ptr ? ptr.x : w * (m ? .5 : .74) + Math.cos(t / 2300) * w * (m ? .3 : .2) + Math.sin(t / 5100) * w * .06, ty = ptr ? ptr.y : h * (m ? .2 : .34) + Math.sin(t / 1700) * h * (m ? .1 : .2);
     const cell = 34, G = new Map(); B.forEach(b => { const k = (b.x / cell | 0) + ":" + (b.y / cell | 0); (G.get(k) || G.set(k, []).get(k)).push(b); });
     for (const b of B) {
       let ax = 0, ay = 0, sx = 0, sy = 0, n = 0; const gx = b.x / cell | 0, gy = b.y / cell | 0;
@@ -509,7 +535,7 @@ S.me = S.sess?.a || null; route(); socket();
 setInterval(() => loadMk().catch(() => {}), 60000); setInterval(() => { if (!document.hidden) loadPosts(); }, 20000);
 (async () => {
   await Promise.allSettled([loadMk(), loadLeaders(), loadPosts()]); S.booted = true; setWatch();
-  if (view.name === "trade" || view.name === "traders") route(true); else { paintFeed(); live(); }
+  if (["trade", "traders", "callouts"].includes(view.name)) route(true); else { paintFeed(); live(); }
   await bootFeed(); if (view.name === "trade") route(true);
 })();
 })();

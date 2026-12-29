@@ -36,6 +36,7 @@ canvas#stage{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cur
 .nav:hover{color:var(--tx)}
 .nav[aria-expanded=true]{background:var(--sf2);color:var(--tx)}
 .rail .sp{flex:1}
+a.nav,a.set{text-decoration:none}a.set{color:inherit;padding-inline:6px}.nav[hidden]{display:none}
 
 /* top */
 .top{position:fixed;left:calc(var(--rail) + var(--panel) + 14px);right:14px;top:14px;display:flex;gap:10px;align-items:flex-start;pointer-events:none;z-index:3;transition:left .25s cubic-bezier(.2,.8,.2,1)}
@@ -192,6 +193,7 @@ body.in :is(.top,.dock,.rail,.coach){opacity:0;visibility:hidden}body.in .top{tr
   <button class="nav" data-p="log"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Receipts</button>
   <button class="nav" data-p="coin"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 14l2-2 1.5 1L15 9.500"/></svg>$BOP</button>
   <div class="sp"></div>
+  <a class="nav" id="xl" hidden target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>Follow</a>
   <button class="nav" data-p="set"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</button>
 </nav>
 
@@ -216,7 +218,7 @@ body.in :is(.top,.dock,.rail,.coach){opacity:0;visibility:hidden}body.in .top{tr
 
 <script>
 /* Fill these in at launch. Empty values stay hidden. */
-const CONFIG={ca:"",x:"",ticker:"$BOP"};
+const CONFIG={ca:"",x:"playbop_sol",ticker:"$BOP"};
 
 const $=s=>document.querySelector(s),cv=$('#stage'),g=cv.getContext('2d');
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
@@ -570,7 +572,7 @@ $('#menu').onclick=()=>show('menu');
 let pane=null,opener;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const P={
-menu:['Bop',()=>[['how','Rules'],['best','Bests'],['log','Receipts'],['coin','$BOP'],['set','Settings']].map(([k,n])=>`<button class="set" data-p="${k}">${n}<span aria-hidden="true">›</span></button>`).join('')],
+menu:['Bop',()=>[['how','Rules'],['best','Bests'],['log','Receipts'],['coin','$BOP'],['set','Settings']].map(([k,n])=>`<button class="set" data-p="${k}">${n}<span aria-hidden="true">›</span></button>`).join('')+(CONFIG.x?`<a class="set" target="_blank" rel="noopener" href="https://x.com/${esc(CONFIG.x)}">Follow @${esc(CONFIG.x)} on X<span aria-hidden="true">↗</span></a>`:'')],
 how:['Rules',()=>`<svg class="demo" viewBox="0 0 324 150" aria-hidden="true"><g fill="#4b2a1c"><rect x="196" y="20" width="54" height="34" rx="6"/><rect x="254" y="20" width="54" height="34" rx="6"/><rect x="196" y="96" width="54" height="34" rx="6"/><rect x="254" y="58" width="54" height="34" rx="6"/><rect x="254" y="96" width="54" height="34" rx="6"/></g><rect x="196" y="58" width="54" height="34" rx="6" fill="#fff0d8"/><path d="M14 112l34-20 26 14 34-34 30 12 32-22 26 14 28-12" fill="none" stroke="#ff7a3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="224" cy="64" r="7" fill="#ff7a3d"/></svg>
 <p>The line is the live price. Every box ahead of it covers a small price range for five seconds.</p><p>Tap a box to put your stake on it. If the line touches that box while it passes, you get your stake times the number on it. If not, the stake is gone.</p>
 <h3>The number on the box</h3><p>It is worked out from how much the price has been moving and how far away the box is. Hot boxes are likely and pay less. Dark boxes are long shots and pay up to ${MAXM}x. A dot means the full ${MAXM}x. The number locks when you tap.</p><p>Payouts are set at 96% of the estimated fair odds.</p>
@@ -588,6 +590,7 @@ function show(k,keep){
   el.innerHTML=`<div class="ph"><h2>${P[k][0]}</h2><button class="x" data-close aria-label="Close">×</button></div>${P[k][1]()}`;el.hidden=false;el.setAttribute('aria-label',P[k][0]);el.scrollTop=top;if(!keep)el.focus({preventScroll:true});
   document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-expanded',b.dataset.p==k));
 }
+if(CONFIG.x){const a=$('#xl');a.href='https://x.com/'+CONFIG.x;a.setAttribute('aria-label','Follow @'+CONFIG.x+' on X');a.hidden=false}
 function close(){pane=null;$('#panel').hidden=true;document.body.classList.remove('open');document.querySelectorAll('.nav').forEach(b=>b.setAttribute('aria-expanded',false));opener&&opener.focus&&opener.focus()}
 let toT;function toast(s,act){const e=$('#toast');e.textContent=s;if(act){const b=document.createElement('button');b.textContent=act[0];b.onclick=()=>{act[1]();if(act[0]=='Share')e.hidden=true};e.append(b)}e.hidden=false;clearTimeout(toT);toT=setTimeout(()=>e.hidden=true,act?5000:2600)}
 

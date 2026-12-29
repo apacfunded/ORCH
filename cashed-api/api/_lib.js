@@ -7,7 +7,7 @@ export const hl = (b) => getJ(HL, { method: 'POST', headers: { 'content-type': '
 const matcher = new RegExpMatcher({ ...englishDataset.build(), ...englishRecommendedTransformers });
 export const rude = (s) => matcher.hasMatch(String(s));
 // no bets on people dying, wars or crimes
-export const GR = /\b(war|strikes?|invad\w*|invasion|ceasefire|kill\w*|dies?|dead|death|assassin\w*|nuclear|nuke|pregnan\w*|divorce|regime|custody|attack\w*|military|troops|measles|plague|affairs?|christ|terror\w*|shoot\w*|hostages?|missiles?|arrest\w*|jail|prison|convict\w*|suicide|rape|epstein|overdose|virus|pandemic|cancer|cases|blockade|purged|iran\w*|putin|coup|bomb\w*|genocide)\b/i;
+export const GR = /\b(war|strikes?|invad\w*|invasion|ceasefire|kill\w*|dies?|dead|death|assassin\w*|nuclear|nuke|pregnan\w*|divorce|regime|custody|attack\w*|military|troops|measles|plague|affairs?|christ|terror\w*|shoot\w*|hostages?|missiles?|arrest\w*|jail|prison|convict\w*|suicide|rape|epstein|overdose|virus|pandemic|cancer|cases|blockade|purged|iran\w*|putin|coup|bomb\w*|genocide|captures?|annex\w*|ukrain\w*|gaza|hamas|hostilities)\b/i;
 const cln = (s) => String(s || '').replace(/^↑\s*/, 'Up to ').replace(/^↓\s*/, 'Down to ').replace(/^<\s*/, 'Under ').trim();
 const nm = (n) => String(n).replace(/ (FC|CF)$/, '');
 const ts = (s) => { const t = s && new Date(String(s).replace(' ', 'T').replace(/\+00$/, 'Z')).getTime(); return t || 0; };

@@ -64,28 +64,24 @@ if(still){for(let i=0;i<300;i++)step(i*16,.016);draw(4800);addEventListener('res
 seen(sec,v=>{vis=v;go()});document.addEventListener('visibilitychange',go);go();return{drop(){if(vis)queue=Math.min(queue+1,2)}}})();
 
 /* ---------- live slots ---------- */
-const cells=[],tray=$('#tray'),COUNT=innerWidth<=560?35:innerWidth<=900?36:48;let clientOf={},streak=0,prev=null,checked=0,times=[];
-for(let i=0;i<COUNT;i++){const c=document.createElement('button');c.className='c';c.disabled=true;c.setAttribute('aria-label','Empty mould');c.innerHTML='<span class="l"><i></i></span><em class="m"></em>';c.onclick=()=>{const s=+c.dataset.s;$('#check').scrollIntoView({behavior:still?'auto':'smooth'});check({slot:s},c)};tray.append(c);cells.push(c)}
+const cells=[],tray=$('#tray'),COUNT=innerWidth<=560?35:innerWidth<=900?36:48;let clientOf={},poured=0,checked=0,times=[],hold=false;
+for(let i=0;i<COUNT;i++){const c=document.createElement('button');c.className='c';c.disabled=true;c.setAttribute('aria-label','Empty mould');c.innerHTML='<span class="l"><i></i></span><em class="m"></em>';c.onclick=()=>{const s=+c.dataset.s;if(busy)return;const old=tray.querySelectorAll('.keep');if(old.length>5)old[0].classList.remove('keep','ok');c.classList.add('keep');$('#check').scrollIntoView({behavior:still?'auto':'smooth'});check({slot:s},c)};tray.append(c);cells.push(c)}
 let at=0,trayOn=false,known=new Set,tip=0;seen(tray,v=>trayOn=v,'200px');
-function mould(slot,skip){const c=cells[at++%COUNT],gap=cells[(at+1)%COUNT];gap.className='c';gap.disabled=true;c.className='c'+(skip?' skip':'');c.disabled=true;c.dataset.s=slot;const z=Math.sin(slot*12.9898)*43758.5453,f=z-Math.floor(z);c.style.setProperty('--a',(150+f*60).toFixed(0)+'deg');c.style.setProperty('--b',(f*100|0)+'%');c.lastElementChild.textContent=String(slot).slice(-3);c.setAttribute('aria-label',skip?`Slot ${slot} was skipped`:`Slot ${slot}, pouring`);if(!skip){void c.offsetWidth;c.classList.add('in')}return c}
-async function settle(slot,c,t0){for(let i=0;i<7;i++){await wait(i?700:900);if(c.dataset.s!=slot)return;try{const b=await call('getBlock',[slot,{transactionDetails:'none',rewards:false,maxSupportedTransactionVersion:1,commitment:'confirmed'}]);if(!b)continue;return{slot,hash:b.blockhash,parent:b.previousBlockhash,ps:b.parentSlot,c,t0}}catch(e){if(e.code===-32007||e.code===-32009)return}}}
-const done=new Map;let want=null;
-function link(r){done.set(r.slot,r);if(want===null)want=r.slot;
- while(done.size){let k=done.get(want);if(!k){const next=Math.min(...done.keys());if(next-want>6||done.size>10){want=next;streak=0;prev=null;continue}return}
- done.delete(want);if(k.skip){want++;continue}
- if(!prev||prev===k.parent)streak++;else streak=1;prev=k.hash;want++;
- if(k.c.dataset.s==k.slot){k.c.classList.add('set');k.c.disabled=false;k.c.setAttribute('aria-label',`Check slot ${k.slot}`);if(trayOn)drop(k.slot%8,.035)}
- times.push((performance.now()-k.t0)/1000);if(times.length>20)times.shift();$('#s1').textContent=fmt(streak);$('#s3').textContent=(times.reduce((a,b)=>a+b)/times.length).toFixed(1)}}
+const free=i=>{for(let k=0;k<COUNT;k++){const c=cells[(i+k)%COUNT];if(!c.classList.contains('keep'))return i+k}return i};
+function mould(slot,skip){at=free(at);const c=cells[at%COUNT];at=free(at+1);const gap=cells[free(at+1)%COUNT];gap.className='c';gap.disabled=true;gap.dataset.s='';c.className='c'+(skip?' skip':'');c.disabled=true;c.dataset.s=slot;const z=Math.sin(slot*12.9898)*43758.5453,f=z-Math.floor(z);c.style.setProperty('--a',(150+f*60).toFixed(0)+'deg');c.style.setProperty('--b',(f*100|0)+'%');c.lastElementChild.textContent=String(slot).slice(-3);c.setAttribute('aria-label',skip?`Slot ${slot} was skipped`:`Slot ${slot}, pouring`);if(!skip){void c.offsetWidth;c.classList.add('in')}return c}
+tray.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')hold=true});tray.addEventListener('pointerleave',()=>hold=false);
+const waiting=[];
+function finalise(root){while(waiting.length&&waiting[0].slot<=root){const k=waiting.shift();if(k.c.dataset.s!=k.slot)continue;k.c.classList.add('set');k.c.disabled=false;k.c.setAttribute('aria-label',`Check slot ${k.slot}`);poured++;if(k.slot%2===0)drop(k.slot/2%8,.03);times.push((performance.now()-k.t0)/1000);if(times.length>30)times.shift()}
+ $('#s1').textContent=fmt(poured);if(times.length)$('#s3').textContent=(times.reduce((a,b)=>a+b)/times.length).toFixed(1)}
 let leaders=[],lfrom=0,lbusy=false;
-async function getLeaders(s){if(lbusy)return;lbusy=true;try{leaders=await call('getSlotLeaders',[s,120]);lfrom=s;who(tip)}catch(e){}setTimeout(()=>lbusy=false,3000)}
-function who(s){const k=leaders[s-lfrom];if(!leaders.length||s-lfrom>90)getLeaders(s);if(!k){$('#who').textContent='latest slot';return}$('#who').textContent=`made by ${short(k)}${clientOf[k]?' on '+clientOf[k]:''}`;
+async function getLeaders(s){if(lbusy)return;lbusy=true;try{leaders=await call('getSlotLeaders',[s,400]);lfrom=s;who(tip)}catch(e){}setTimeout(()=>lbusy=false,3000)}
+function who(s){const k=leaders[s-lfrom];if(!leaders.length||s-lfrom>370)getLeaders(s);if(!k){$('#who').textContent='latest slot';return}$('#who').textContent=`made by ${short(k)}${clientOf[k]?' on '+clientOf[k]:''}`;
  if(!trayOn)return;const up=[];for(let i=s-lfrom+1;i<leaders.length&&up.length<4;i++)if(leaders[i]!==(up.at(-1)||k))up.push(leaders[i]);$('#next').replaceChildren('Next to pour',...up.map(x=>{const b=document.createElement('b');b.textContent=short(x)+(clientOf[x]?' on '+clientOf[x]:'');return b}))}
 let ws,beat=0,tries=0;
-function onSlot({slot,parent}){beat=Date.now();tries=0;if(known.has(slot)||slot<tip-20)return;known.add(slot);if(known.size>400)known=new Set([...known].slice(-100));if(slot<=tip)return;
- $('#slot').textContent=fmt(slot);who(slot);hero.drop();
- if(tip&&slot-tip<8)for(let s=tip+1;s<slot;s++){if(s>parent){if(trayOn)mould(s,true);link({slot:s,skip:true})}else pour(s)}
- tip=slot;pour(slot)}
-function pour(slot){if(!trayOn||document.hidden){if(want!==null){want=null;prev=null;streak=0;done.clear()}return}const c=mould(slot),t0=performance.now();settle(slot,c,t0).then(r=>link(r||{slot,skip:true}))}
+function onSlot({slot,parent,root}){beat=Date.now();tries=0;finalise(root);if(known.has(slot)||slot<=tip)return;known.add(slot);if(known.size>400)known=new Set([...known].slice(-100));
+ $('#slot').textContent=fmt(slot);who(slot);if(slot%2===0)hero.drop();
+ if(trayOn&&!hold&&!document.hidden){if(tip&&slot-tip<8)for(let s=tip+1;s<slot;s++)s>parent?mould(s,true):pour(s);pour(slot)}tip=slot}
+function pour(slot){waiting.push({slot,c:mould(slot),t0:performance.now()});waiting.sort((a,b)=>a.slot-b.slot);if(waiting.length>60)waiting.shift()}
 function connect(){ws=new WebSocket(RPC.replace('https','wss'));ws.onopen=()=>ws.send('{"jsonrpc":"2.0","id":1,"method":"slotSubscribe"}');ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='slotNotification')onSlot(m.params.result)};
  ws.onclose=()=>{$('#slot').textContent='Feed offline';$('#who').textContent='Trying again';setTimeout(connect,Math.min(15000,1000*2**tries++))}}
 connect();setInterval(()=>{if(beat&&!document.hidden&&Date.now()-beat>9000){beat=Date.now();ws.close()}},3000);
@@ -123,7 +119,7 @@ size();lay(420);draw(0);addEventListener('resize',()=>{const o=pts.map(p=>p.ok);
 return{load(){phase='load';core=cv0=played=0;lay(420);go()},idle(){phase='idle';lay(420);draw(performance.now())},pop(res){phase='pop';core=cv0=played=0;lay(res.length);res.forEach((o,i)=>pts[i].ok=o);t0=performance.now();if(still){t0-=9999;for(let i=0;i<60;i++)draw(performance.now())}go();return still?0:2300}}})();
 let worker,job=0,busy=false,latest;
 function check(what,cell){if(busy)return;busy=true;const btn=$('#run'),rn=$('#rn'),rt=$('#rt'),id=++job;btn.disabled=true;btn.textContent='Checking';rt.className='';rn.textContent='Pouring';rt.textContent=what.slot?`Downloading block ${fmt(what.slot)}`:'Finding that transaction';lab.load();
- worker=worker||new Worker('verify.js?v=1');const end=()=>{busy=false;btn.disabled=false;btn.textContent='Check the latest block'};
+ worker=worker||new Worker('verify.js?v=2');const end=()=>{busy=false;btn.disabled=false;btn.textContent='Check the latest block'};
  const fail=(a,b)=>{end();rn.textContent=a;rt.textContent=b;rt.className='bad';lab.idle()};
  worker.onerror=()=>fail('Not run','The checker couldn’t load. Refresh the page and try again.');
  worker.onmessage=async({data:d})=>{if(d.id!==id)return;
@@ -133,13 +129,13 @@ function check(what,cell){if(busy)return;busy=true;const btn=$('#run'),rn=$('#rn
   const bad=d.results.filter(o=>!o).length,ms=lab.pop(d.results);await wait(ms);if(id!==job)return;const good=d.results.length-bad;
   rn.textContent=bad?`${fmt(bad)} failed`:`${fmt(good)} of ${fmt(d.results.length)}`;rt.className=bad?'bad':'';
   const tm=d.checkMs<1000?Math.max(1,Math.round(d.checkMs))+' ms':(d.checkMs/1000).toFixed(1)+' s';
-  rt.textContent=`${bad?'Some signatures didn’t match.':good===1?'The signature is valid.':'Every signature is valid.'} Slot ${fmt(d.slot)}, checked in ${tm} on this device.${d.failed?' The transaction itself failed on chain.':''}`;
+  rt.textContent=`${bad?'Some signatures didn’t match.':good===1?'The signature is valid.':'Every signature is valid.'} Slot ${fmt(d.slot)}, checked in ${tm} on this device.${d.linked?' Its hash links to the block before it.':d.linked===false?' Its hash doesn’t match the block before it.':''}${d.failed?' The transaction itself failed on chain.':''}`;
   checked+=good;$('#s4').textContent=fmt(checked);if(cell&&!bad&&cell.dataset.s==d.slot)cell.classList.add('ok');end()};
  worker.postMessage({id,...what})}
 async function newest(){try{check({slot:tip?tip-4:await call('getSlot',[{commitment:'confirmed'}])})}catch(e){$('#rn').textContent='Not run';$('#rt').textContent='The block feed didn’t answer. Try again in a moment.'}}
 $('#run').onclick=newest;
 $('#tx').onsubmit=e=>{e.preventDefault();const v=$('#sig').value.trim().split('/').pop().split('?')[0];if(!/^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(v)){$('#rn').textContent='Not run';$('#rt').textContent='Paste the full signature. It’s about 88 characters.';return}check({signature:v})};
-$('details.code').addEventListener('toggle',async()=>{try{$('#src').textContent=await(await fetch('verify.js?v=1')).text()}catch(e){$('#src').textContent='Couldn’t load the code. Close this and open it again.'}},{once:true});
+$('details.code').addEventListener('toggle',async()=>{try{$('#src').textContent=await(await fetch('verify.js?v=2')).text()}catch(e){$('#src').textContent='Couldn’t load the code. Close this and open it again.'}},{once:true});
 
 /* ---------- scroll film (Higgsfield clip, every frame a keyframe) ---------- */
 (()=>{const cv=$('#fr'),sec=$('#melt'),SRC='https://d2ol7oe51mr4n9.cloudfront.net/user_3K5xdyyILiZysqAFASaQNChCHCw/fabe04e3-e3cd-4026-bc41-ffa59ea78df2.mp4';let x=cv.getContext('2d'),cur=0,on=false,started=false,run=false,ready=false,v=null;const caps=[...document.querySelectorAll('.cap')];

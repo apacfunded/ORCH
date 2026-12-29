@@ -48,7 +48,7 @@ onmessage = async ({ data }) => {
   try {
     // Make sure this browser can check Ed25519 before downloading anything.
     await crypto.subtle.importKey('raw', new Uint8Array(32).fill(1), 'Ed25519', false, ['verify']).catch(e => { if (e.name === 'NotSupportedError') throw e; });
-    let raws, info = {};
+    let raws, info = {}, link = null;
     const t0 = performance.now();
     if (signature) {
       const tx = await call('getTransaction', [signature, opt]);
@@ -58,12 +58,17 @@ onmessage = async ({ data }) => {
       const b = await call('getBlock', [slot, { ...opt, transactionDetails: 'full', rewards: false }]);
       if (!b) throw Object.assign(new Error('not found'), { code: 'missing' });
       raws = b.transactions.map(t => bytes(t.transaction[0])); info = { slot, hash: b.blockhash };
+      // The block has to point to the hash of the block before it.
+      link = call('getBlock', [b.parentSlot, { ...opt, transactionDetails: 'none', rewards: false }])
+        .then(p => p.blockhash === b.previousBlockhash, () => null);
     }
     const t1 = performance.now();
     const total = raws.reduce((a, r) => a + (r[0] === 0x81 ? r[1] : r[0]), 0);
     postMessage({ id, type: 'loaded', total, txs: raws.length, bytes: raws.reduce((a, r) => a + r.length, 0), ...info });
     const results = (await Promise.all(raws.map(check))).flat();
-    postMessage({ id, type: 'done', results, txs: raws.length, fetchMs: t1 - t0, checkMs: performance.now() - t1, ...info });
+    const checkMs = performance.now() - t1;
+    info.linked = await link;
+    postMessage({ id, type: 'done', results, txs: raws.length, fetchMs: t1 - t0, checkMs, ...info });
   } catch (e) {
     postMessage({ id, type: 'error', code: e.code || e.name, message: e.message });
   }

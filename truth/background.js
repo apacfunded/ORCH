@@ -1268,7 +1268,7 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws, order }
     job.rows.push(row);
   }
   const big = order === 'big' && pct === 100;
-  if (big) { job.order = 'big'; job.rows.sort((x, y) => { const a = BigInt(x.tokenRaw), c = BigInt(y.tokenRaw); return a > c ? -1 : a < c ? 1 : 0; }); }
+  if (big) { job.rows = job.rows.filter(r => r.tokenRaw !== '0'); if (!job.rows.length) throw new Error('None of those wallets hold this coin'); job.order = 'big'; job.rows.sort((x, y) => { const a = BigInt(x.tokenRaw), c = BigInt(y.tokenRaw); return a > c ? -1 : a < c ? 1 : 0; }); }
   const save = () => session.set('job_buy', job);
   await save();
   keepAlive((async () => {

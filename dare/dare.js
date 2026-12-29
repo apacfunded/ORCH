@@ -59,7 +59,7 @@ let busy = false;                      // a trade, the buy-all queue or a fundin
 let queue = null;                      // buy-all: { status: { mint: 'run' | 'ok 3/5' | 'bad …' } }
 let feed = store.get('feed', 'trades');  // narrower screens show one list at a time: trades | holders
 let shownJob = 0;                      // startedAt of the job whose rows are on screen
-let armedAll = 0, armedFund = 0;
+let armedAll = 0, armedFund = 0, armedNuke = { until: 0, key: '' };
 let unit = store.get('unit', 'sol');    // show money as sol | usd
 let pnl = (() => { const x = store.get('pnl', {}); return x && typeof x === 'object' ? x : {}; })();   // mint -> PnL across the wallet group (engine coinPnl); last figures kept so they show at once
 
@@ -641,6 +641,7 @@ function renderSide() {
   p.className = 'card ticket ' + side;
   p.innerHTML = `
     <div class="sides">${[['buy', 'Buy'], ['sell', 'Sell']].map(([k, l]) => `<button data-sd="${k}" class="${side === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    ${has ? '<button class="nuke" id="nuke"></button><p class="nukeh" id="nukeH"></p>' : ''}
     ${!has ? '<div class="empty" style="margin-top:14px"><b>Pick a coin</b>Paste a coin on the left. You decide if and when to trade it.</div>' : side === 'buy' ? `
       <div class="lrow"><span class="tlabel">Amount</span><div class="seg small" id="segMode">${[['total', 'Total SOL'], ['pct', '% of each wallet']].map(([k, l]) => `<button data-m2="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="with"><input id="amt" class="big" type="text" inputmode="decimal" autocomplete="off" value="${esc(mode === 'total' ? total : pctOf)}" aria-label="${mode === 'total' ? 'Total SOL to spend' : 'Percent of each wallet'}"><span class="unit">${mode === 'total' ? 'SOL' : '%'}</span></div>
@@ -672,6 +673,7 @@ function renderSide() {
   $$('[data-u]', p).forEach(b => b.onclick = () => { $('#useR').value = b.dataset.u; pickShare(Number(b.dataset.u)); });
   $('#useMix').onclick = () => pickShare(usePct);
   $('#go').onclick = () => trade();
+  $('#nuke').onclick = () => nuke();
   paintTicket();
   const job = st.jobs?.buy;
   if (job && job.mint === sel && (job.side === 'buy' || job.side === 'sell')) paintJob(job);
@@ -684,7 +686,38 @@ function gatherTarget() {
   return [...pool].sort((a, b) => solOf(b) - solOf(a))[0] || '';
 }
 const gatherFrom = () => { const to = gatherTarget(); return readyList().filter(a => a !== to && bagOf(a) > 0n && !lockWhy(a)); };
+// NUKE: sells 100% from every wallet in the open group that holds the coin, biggest bags first. Ticks don't
+// matter. Locked wallets and the coin's dev wallet keep their bags, like on every other sell.
+const nukeKey = () => sel + '|' + (st?.activeGroup || '');
+const nukeArmed = () => armedNuke.until > Date.now() && armedNuke.key === nukeKey();
+function nukeSet() {
+  const held = st.wallets.map(w => w.address).filter(a => bagOf(a) > 0n), who = held.filter(a => !lockWhy(a));
+  return { who, kept: held.length - who.length, poor: who.filter(a => bal[a] != null && solOf(a) < SELL_FEE).length };
+}
+function paintNuke() {
+  const b = $('#nuke'); if (!b) return;
+  const { who, kept, poor } = nukeSet(), w = worthTxt(who.reduce((t, a) => t + Number(bagOf(a)), 0)), on = nukeArmed();
+  b.disabled = busy || !who.length; b.classList.toggle('armed', on && !b.disabled);
+  b.textContent = on && !b.disabled ? `Click again to nuke ${plural(who.length, 'wallet')}` : 'NUKE';
+  $('#nukeH').textContent = [who.length ? `Sells 100% from ${plural(who.length, 'wallet')}${w ? ` (${w})` : ''}, biggest first.` : bags?.mint === sel ? 'No wallet here has a bag it can sell.' : 'Checking bags…',
+    kept ? kept === 1 ? '1 locked wallet keeps its bag.' : `${kept} locked wallets keep their bags.` : '', poor ? `${plural(poor, 'wallet')} can't pay the fee (${SELL_FEE} SOL).` : ''].filter(Boolean).join(' ');
+}
+async function nuke() {
+  if (busy || !nukeSet().who.length) return;
+  if (!nukeArmed()) { armedNuke = { until: Date.now() + 4000, key: nukeKey() }; paintNuke(); setTimeout(paintNuke, 4100); return; }
+  armedNuke.until = 0; const m = sel;
+  busy = true; $('#perr').textContent = ''; paintAll(); renderCoins();
+  try {
+    // Every unlocked wallet goes to the engine, which reads the bags fresh, so a bag bought a second ago sells too.
+    await send({ type: 'sellRun', mint: m, addresses: st.wallets.map(w => w.address).filter(a => !lockWhy(a)), pct: 100, order: 'big', slippagePct: Math.max(30, Number(st.settings.slippagePct) || 0), ...routeFor(m) });
+    const job = await watchJob(), ok = job?.rows.filter(r => r.state === 'sold').length || 0;
+    toast(`Nuked ${label(m)}: sold from ${ok} of ${job?.rows.length || 0}`);
+  } catch (e) { fail(e); }
+  busy = false; paintAll(); renderCoins(); loadBal(); loadBags();
+  loadPnl(m, true); setTimeout(() => loadPnl(m, true), 4000);
+}
 function paintTicket() {
+  paintNuke();
   const btn = $('#go'); if (!btn) return;
   const n = readyList().length, all = st.wallets.length;
   { const cur = side === 'sell' ? sellPct : mode === 'total' ? total : pctOf; $$('#side [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === cur)); }

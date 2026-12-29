@@ -1,7 +1,12 @@
 /* Murmur: social perps. Live data from Hyperliquid's public API; posts from murmur-social-api. */
 (() => {
 "use strict";
-const CFG = { ticker: "MURMUR", ca: "", x: "", site: "https://httpss.lol/murmur/", api: "https://murmur-social-api.vercel.app/api/" };
+const CFG = { ticker: "MURMUR", ca: "", x: "", site: "https://httpss.lol/murmur/", api: "https://murmur-social-api.vercel.app/api/",
+  builder: "",          // YOUR Hyperliquid wallet (0x…). Empty = no app fee is charged. Needs 100 USDC in its perps account.
+  fee: 50,              // tenths of a basis point per side: 50 = 0.05%. Hyperliquid's cap for perps is 100.
+  burn: 50,             // % of app fees that buys and burns the coin
+  tiers: [[1e6, 25], [5e6, 10]],   // hold this many coins -> pay this fee instead
+  burns: [] };          // { t: "2026-12-30", usd: 120, coins: 1500000, tx: "solana signature" }, newest first
 const HL = "https://api.hyperliquid.xyz/info", WSS = "wss://api.hyperliquid.xyz/ws", FEE = .00045;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -19,6 +24,9 @@ const cls = v => v >= 0 ? "up" : "dn", cn = c => c.replace(/^k(?=[A-Z])/, ""), s
 const ago = t => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 45 ? "just now" : s < 3600 ? Math.round(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; };
 const isAddr = a => /^0x[0-9a-fA-F]{40}$/.test(a);
 
+const tierFee = bal => CFG.tiers.reduce((f, [n, x]) => bal >= n ? x : f, CFG.fee), appFee = () => CFG.builder ? tierFee(S.bal || 0) : 0, feeRate = () => FEE + appFee() / 1e5, feePct = f => +(f / 1e3).toFixed(3) + "%";
+const coins = n => n >= 1e9 ? +(n / 1e9).toFixed(2) + "B" : n >= 1e6 ? +(n / 1e6).toFixed(2) + "M" : n >= 1e3 ? +(n / 1e3).toFixed(1) + "K" : String(Math.round(n || 0));
+
 /* ---------- identity: every wallet gets a bird ---------- */
 const ADJ = ["Amber","Ashen","Bold","Brisk","Cinder","Copper","Dusky","Early","Flint","Gilded","Hollow","Inky","Keen","Late","Lucky","Marsh","Misty","North","Pale","Quiet","Restless","Sable","Salt","Silver","Slate","Steady","Stray","Swift","Tawny","Umber","Wild","Winter"];
 const BIRD = ["Avocet","Bittern","Bunting","Condor","Curlew","Dunlin","Egret","Falcon","Finch","Gannet","Grebe","Harrier","Heron","Hobby","Ibis","Jackdaw","Kestrel","Kite","Lapwing","Linnet","Magpie","Merlin","Osprey","Petrel","Plover","Raven","Redstart","Shrike","Skua","Swallow","Tern","Wren"];
@@ -34,7 +42,7 @@ const ci = c => { let h = 0; for (const ch of c) h = (h * 31 + ch.charCodeAt(0))
 
 /* ---------- state ---------- */
 const S = { list: [], by: {}, names: db.get("names", {}), follow: new Set(db.get("follow", [])), fills: {}, st: {}, stAt: {}, mids: {}, mk: {}, posts: [], liked: new Set(db.get("liked", [])),
-  tails: db.get("tails", []), auto: db.get("auto", {}), done: new Set(db.get("done", [])), cash: db.get("cash", 10000), tab: "all", win: 2, sort: 0, ws: false, me: null, X: null, real: null, sess: db.get("sess", null), seen: new Set(), boot: Date.now() };
+  tails: db.get("tails", []), auto: db.get("auto", {}), done: new Set(db.get("done", [])), cash: db.get("cash", 10000), tab: "all", win: 2, sort: 0, ws: false, me: null, X: null, real: null, sess: db.get("sess", null), pend: db.get("pend", []), ord: [], bal: 0, sol: null, seen: new Set(), boot: Date.now() };
 if (S.sess && S.sess.exp < Date.now()) S.sess = null;
 
 /* ---------- Hyperliquid ---------- */
@@ -52,13 +60,15 @@ async function info(body, tries = 3) {
 let ws, back = 1000;
 function socket() {
   ws = new WebSocket(WSS);
-  ws.onopen = () => { back = 1000; S.ws = true; liveDot(); ws.send('{"method":"subscribe","subscription":{"type":"allMids"}}'); if (candle.sub) ws.send(JSON.stringify({ method: "subscribe", subscription: candle.sub })); };
-  ws.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch { return; } if (d.channel === "allMids") { const m = d.data.mids; for (const k in m) S.mids[k] = +m[k]; tick(); } else if (d.channel === "candle") candle.on && candle.on(d.data); };
+  ws.onopen = () => { back = 1000; S.ws = true; liveDot(); ws.send('{"method":"subscribe","subscription":{"type":"allMids"}}'); subs.forEach(x => wsSend("subscribe", x.sub)); };
+  ws.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch { return; } if (d.channel === "allMids") { const m = d.data.mids; for (const k in m) S.mids[k] = +m[k]; tick(); } else subs.forEach(x => x.sub.type === d.channel && (d.data.coin || d.data.s) === x.sub.coin && x.on(d.data)); };
   ws.onclose = () => { S.ws = false; liveDot(); setTimeout(socket, back); back = Math.min(back * 2, 15000); };
 }
 setInterval(() => ws?.readyState === 1 && ws.send('{"method":"ping"}'), 30000);
-const candle = { sub: null, on: null };
-function subCandle(sub, on) { if (candle.sub && ws?.readyState === 1) ws.send(JSON.stringify({ method: "unsubscribe", subscription: candle.sub })); candle.sub = sub; candle.on = on; if (sub && ws?.readyState === 1) ws.send(JSON.stringify({ method: "subscribe", subscription: sub })); }
+let subs = [];
+const wsSend = (method, subscription) => ws?.readyState === 1 && ws.send(JSON.stringify({ method, subscription }));
+const addSub = (sub, on) => { subs.push({ sub, on }); wsSend("subscribe", sub); };
+const clearSubs = () => { subs.forEach(x => wsSend("unsubscribe", x.sub)); subs = []; };
 async function loadMk() {
   const [m, c] = await info({ type: "metaAndAssetCtxs" });
   m.universe.forEach((u, i) => { if (u.isDelisted) return; const x = c[i], p = +(x.midPx || x.markPx); S.mk[u.name] = { c: u.name, lev: u.maxLeverage, szd: u.szDecimals, prev: +x.prevDayPx, vol: +x.dayNtlVlm, oi: x.openInterest * x.markPx, fund: +x.funding }; S.mids[u.name] ??= p; });
@@ -162,6 +172,22 @@ async function connect() {
   if (S.X?.address) return S.X;
   await loadX(); const X = S.X || MurmurX.create({}); const r = await X.connect(); S.X = X; S.me = r.address.toLowerCase(); await loadState(S.me).catch(() => {}); nav(); return X;
 }
+/* App fee: the wallet signs a cap once (approveBuilderFee), then every order carries the fee. Closing never depends on it. */
+let feeOk = "";
+async function armFee(X) {
+  const f = appFee(); if (!f) return X.setBuilder(null);
+  if (feeOk !== S.me) {
+    const cap = await info({ type: "maxBuilderFee", user: S.me, builder: CFG.builder });
+    if (+cap < CFG.fee) { toast("One more signature", `Approve Murmur's ${feePct(CFG.fee)} fee cap in your wallet. You only do this once.`); await X.approveBuilder(CFG.builder, feePct(CFG.fee)); }
+    feeOk = S.me;
+  }
+  X.setBuilder(CFG.builder, f);
+}
+async function xOrder(o) { const X = await connect(); await armFee(X); return X.order(o); }
+async function xClose(coin, szi, mid) {
+  const X = await connect(); X.setBuilder(appFee() ? CFG.builder : null, appFee());
+  try { await X.close(coin, szi, mid); } catch (e) { if (!/builder/i.test(e.message)) throw e; X.setBuilder(null); await X.close(coin, szi, mid); }
+}
 const saveT = () => { S.tails = [...S.tails.filter(t => !t.closed), ...S.tails.filter(t => t.closed).sort((a, b) => b.closed.t - a.closed.t).slice(0, 100)]; db.set("tails", S.tails); db.set("cash", S.cash); nav(); };
 const pnlOf = (t, p = S.mids[t.coin]) => t.side * (p - t.e) * t.sz;
 const liqPx = (e, side, lev, mx) => Math.max(0, e * (1 - side * (1 / lev - 1 / (2 * mx))));
@@ -172,18 +198,18 @@ async function placeTail(o) {      // {mode,a,coin,side,srcSide,lev,amt,stop,exi
   let lev = Math.max(1, Math.min(o.lev, m.lev)); const cut = o.stop ? Math.min(o.stop, fullLoss(lev, m.lev) * .9) : 0;
   if (!(o.amt > 0)) throw new Error("Add an amount first.");
   if (o.amt * lev < 10) throw new Error("Hyperliquid's smallest order is $10. Raise the amount or leverage.");
-  const t = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), mode: o.mode, a: o.a || null, coin: o.coin, side: o.side, src: o.srcSide || o.side, lev, amt: o.amt, exit: !!(o.exit && o.a), auto: !!o.auto, t: Date.now() };
+  const t = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), mode: o.mode, a: o.a || null, coin: o.coin, side: o.side, src: o.srcSide || o.side, lev, amt: o.amt, exit: !!(o.exit && o.a), auto: !!o.auto, t: Date.now() }, slOf = p => o.slPx || (cut ? p * (1 - o.side * cut / lev) : 0);
   if (o.mode === "practice") {
     if (o.amt > S.cash) throw new Error(`You have ${usd(S.cash)} of practice money left.`);
-    t.e = mid; t.sz = o.amt * lev / mid; t.sl = cut ? mid * (1 - o.side * cut / lev) : 0; S.cash -= o.amt + t.sz * mid * FEE;
+    t.e = o.px || mid; t.sz = o.amt * lev / t.e; t.sl = slOf(t.e); t.tp = o.tpPx || 0; t.fr = feeRate(); S.cash -= o.amt + t.sz * t.e * t.fr;
   } else {
-    const X = await connect(), st = await loadState(S.me), ex = st.pos[o.coin];
+    await connect(); const st = await loadState(S.me), ex = st.pos[o.coin];
     if (ex && ex.side !== o.side) throw new Error(`You already hold a ${cn(o.coin)} ${ex.side > 0 ? "long" : "short"}. Close it first, or the two would cancel out.`);
     if (o.amt > st.free + .01) throw new Error(`You have ${usd(st.free)} free on Hyperliquid. Lower the amount or deposit USDC there.`);
     if (ex) lev = t.lev = ex.lev;
-    const r = await X.order({ coin: o.coin, isBuy: o.side > 0, usd: o.amt * lev, leverage: lev, cross: ex ? ex.cross : false, type: "market", mid, sl: cut ? mid * (1 - o.side * cut / lev) : 0 });
+    const r = await xOrder({ coin: o.coin, isBuy: o.side > 0, usd: o.amt * lev, leverage: lev, cross: ex ? ex.cross : false, type: "market", mid, sl: slOf(mid) });
     if (!r.filled) throw new Error("The order was sent but didn't fill. Check your orders on Hyperliquid.");
-    t.e = r.price; t.sz = r.size; t.sl = cut ? mid * (1 - o.side * cut / lev) : 0; t.w = S.me;
+    t.e = r.price; t.sz = r.size; t.sl = slOf(mid); t.fr = feeRate(); t.w = S.me;
   }
   S.tails.unshift(t); saveT(); setWatch(); return t;
 }
@@ -192,14 +218,14 @@ async function closeTail(t, why = "You closed it") {
   if (t.closed || closing.has(t.id)) return; closing.add(t.id);
   try {
     const mid = S.mids[t.coin];
-    if (t.mode === "practice") { const p = Math.max(-t.amt, pnlOf(t, mid)), fee = t.sz * mid * FEE; S.cash += Math.max(0, t.amt + p - fee); t.closed = { px: mid, pnl: p - fee - t.sz * t.e * FEE, t: Date.now(), why }; }
+    if (t.mode === "practice") { const p = Math.max(-t.amt, pnlOf(t, mid)), fr = t.fr || FEE, fee = t.sz * mid * fr; S.cash += Math.max(0, t.amt + p - fee); t.closed = { px: mid, pnl: p - fee - t.sz * t.e * fr, t: Date.now(), why }; }
     else {
-      const X = await connect(); if (t.w && t.w !== S.me) throw new Error(`Switch to wallet ${short(t.w)} to close this one.`);
+      await connect(); if (t.w && t.w !== S.me) throw new Error(`Switch to wallet ${short(t.w)} to close this one.`);
       const ex = (await loadState(S.me)).pos[t.coin];
-      if (ex && ex.side === t.side) { await X.close(t.coin, t.side * Math.min(t.sz, Math.abs(ex.szi)), mid); t.closed = { px: mid, pnl: pnlOf(t, mid) - (t.e + mid) * t.sz * FEE, t: Date.now(), why }; }
+      if (ex && ex.side === t.side) { await xClose(t.coin, t.side * Math.min(t.sz, Math.abs(ex.szi)), mid); t.closed = { px: mid, pnl: pnlOf(t, mid) - (t.e + mid) * t.sz * (t.fr || FEE), t: Date.now(), why }; }
       else t.closed = { px: mid, pnl: null, t: Date.now(), why: "Already closed on Hyperliquid" };
     }
-    saveT(); toast(`${cn(t.coin)} ${t.side > 0 ? "long" : "short"} closed`, (t.closed.pnl == null ? "" : sgn(t.closed.pnl) + ". ") + why + "."); if (view.name === "tails") route(true);
+    saveT(); toast(`${cn(t.coin)} ${t.side > 0 ? "long" : "short"} closed`, (t.closed.pnl == null ? "" : sgn(t.closed.pnl) + ". ") + why + "."); if (view.name === "tails") route(true); paintAcct();
   } finally { closing.delete(t.id); }
 }
 let lead = false; navigator.locks ? navigator.locks.request("murmur-watch", () => { lead = true; return new Promise(() => {}); }) : lead = true;   // one tab does the automatic work
@@ -225,12 +251,18 @@ async function autos(a, evs) {
 function guard() {                 // practice stops and liquidations
   if (!lead) return;
   for (const t of S.tails) { if (t.closed || t.mode !== "practice") continue; const p = S.mids[t.coin], m = S.mk[t.coin]; if (!p || !m) continue;
-    if (t.sl && t.side * (p - t.sl) <= 0) closeTail(t, "Stop loss hit"); else if (t.side * (p - liqPx(t.e, t.side, t.lev, m.lev)) <= 0) closeTail(t, "Liquidated"); }
+    if (t.sl && t.side * (p - t.sl) <= 0) closeTail(t, "Stop loss hit"); else if (t.tp && t.side * (p - t.tp) >= 0) closeTail(t, "Take profit hit"); else if (t.side * (p - liqPx(t.e, t.side, t.lev, m.lev)) <= 0) closeTail(t, "Liquidated"); }
+}
+
+function fillPending() {          // practice limit orders
+  if (!lead) return;
+  for (const q of [...S.pend]) { const p = S.mids[q.coin]; if (!p || q.side * (p - q.px) > 0) continue; S.pend = S.pend.filter(x => x !== q); db.set("pend", S.pend);
+    placeTail({ ...q, mode: "practice" }).then(t => toast(`${t.side > 0 ? "Long" : "Short"} ${cn(t.coin)} filled`, `Practice limit order at ${px(t.e)}.`), e => toast("Limit order dropped", e.message)).then(() => paintAcct()); }
 }
 
 /* ---------- live numbers ---------- */
 let lastTick = 0;
-function tick() { const n = Date.now(); if (n - lastTick < 900) return; lastTick = n; live(); guard(); }
+function tick() { const n = Date.now(); if (n - lastTick < 900) return; lastTick = n; live(); guard(); fillPending(); }
 function live(r = document) {
   for (const el of $$("[data-px]", r)) { const v = px(S.mids[el.dataset.px]); if (el.textContent !== v) el.textContent = v; }
   for (const el of $$("[data-ch]", r)) { const [c, s, e] = el.dataset.ch.split(","), v = s * (S.mids[c] - e) / e * 100; el.textContent = pct(v); setC(el, v); }
@@ -243,15 +275,15 @@ const equity = () => S.cash + S.tails.filter(t => !t.closed && t.mode === "pract
 const liveDot = () => $$(".live").forEach(e => { e.classList.toggle("off", !S.ws); e.textContent = S.ws ? "Live from Hyperliquid" : "Reconnecting"; });
 
 /* ---------- ui bits ---------- */
-const I = { callouts: '<path d="M4 10v4h3l9 4.500V5.500L7 10zM19 9.500a4 4 0 010 5M8 14.500l1.500 5h2.500"/>', feed: '<path d="M4 6h16M4 12h16M4 18h9"/>', traders: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-4 3-6 6.200-6s5.600 2 6.200 6M16 5.200a3.400 3.400 0 010 6M18 14.600c1.900.8 3 2.600 3.300 5.400"/>', trade: '<path d="M7 4v3M7 15v5M17 4v5M17 16v4"/><rect x="4.500" y="7" width="5" height="8" rx="1"/><rect x="14.500" y="9" width="5" height="7" rx="1"/>', tails: '<path d="M3 17c5 0 5-10 10-10h8M17 3l4 4-4 4"/><path d="M3 21c7 0 7-8 12-8"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.700 3.800-7 8-7s7.200 2.300 8 7"/>',
+const I = { coin: '<circle cx="12" cy="12" r="3"/><path d="M20 8a9 9 0 00-15.500-1.500M4 3.500v3.500h3.500M4 16a9 9 0 0015.500 1.500M20 20.500V17h-3.500"/>', callouts: '<path d="M4 10v4h3l9 4.500V5.500L7 10zM19 9.500a4 4 0 010 5M8 14.500l1.500 5h2.500"/>', feed: '<path d="M4 6h16M4 12h16M4 18h9"/>', traders: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-4 3-6 6.200-6s5.600 2 6.200 6M16 5.200a3.400 3.400 0 010 6M18 14.600c1.900.8 3 2.600 3.300 5.400"/>', trade: '<path d="M7 4v3M7 15v5M17 4v5M17 16v4"/><rect x="4.500" y="7" width="5" height="8" rx="1"/><rect x="14.500" y="9" width="5" height="7" rx="1"/>', tails: '<path d="M3 17c5 0 5-10 10-10h8M17 3l4 4-4 4"/><path d="M3 21c7 0 7-8 12-8"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.700 3.800-7 8-7s7.200 2.300 8 7"/>',
   chat: '<path d="M20 11.500a7.800 7.800 0 01-11.400 6.900L4 20l1.600-4.300A7.800 7.800 0 1120 11.500z"/>', heart: '<path d="M12 20S4 15 4 9.300A4.300 4.300 0 0112 7a4.300 4.300 0 018 2.300C20 15 12 20 12 20z"/>', share: '<path d="M12 15V4M8 7.500L12 4l4 3.500M5 13v6h14v-6"/>', find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', bin: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>', back: '<path d="M15 5l-7 7 7 7"/>' };
 const ic = n => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 function toast(t, m) { const d = document.createElement("div"); d.className = "toast"; d.innerHTML = `<b>${esc(t)}</b>${m ? `<span>${esc(m)}</span>` : ""}`; $("#toasts").append(d); while ($("#toasts").children.length > 3) $("#toasts").firstChild.remove(); setTimeout(() => d.remove(), 5000); }
-const VIEWS = [["feed", "#/", "Feed"], ["callouts", "#/callouts", "Callouts"], ["traders", "#/traders", "Traders"], ["trade", "#/trade", "Trade"], ["tails", "#/tails", "Tails"]];
+const VIEWS = [["feed", "#/", "Feed"], ["callouts", "#/callouts", "Callouts"], ["traders", "#/traders", "Traders"], ["trade", "#/trade", "Trade"], ["tails", "#/tails", "Tails"], ["coin", "#/coin", "Coin"]];
 function nav() {
   const n = S.tails.filter(t => !t.closed).length, on = v => view.name === v || (v === "traders" && view.name === "trader") || (v === "feed" && view.name === "thread");
-  $("#rail").innerHTML = `<a class="brand" href="#/"><img src="/murmur/favicon.svg" alt="">Murmur</a>${VIEWS.map(([v, h, l]) => `<a class="nv ${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${ic(v)}${l}${v === "tails" && n ? `<i>${n}</i>` : ""}</a>`).join("")}<button class="btn k post-b" data-do="compose">Make a callout</button><div class="ft">${S.me ? `<a class="who" href="#/t/${S.me}">${av(S.me, "s")}<span class="nm"><b>${esc(nameOf(S.me))}</b><span>${short(S.me)}</span></span></a>` : `<button class="btn g s" data-do="connect">Connect wallet</button>`}</div>`;
-  $("#tabs").innerHTML = VIEWS.map(([v, h, l]) => `<a class="${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${ic(v)}${l}</a>`).join("");
+  $("#rail").innerHTML = `<a class="brand" href="#/"><img src="/murmur/favicon.svg" alt="">Murmur</a>${VIEWS.map(([v, h, l]) => `<a class="nv ${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${ic(v)}${l}${v === "tails" && n ? `<i>${n}</i>` : ""}</a>`).join("")}<button class="btn k post-b" data-do="compose">Make a callout</button><div class="ft"><a class="btn y s cb" href="#/coin">$${CFG.ticker}</a>${S.me ? `<a class="who" href="#/t/${S.me}">${av(S.me, "s")}<span class="nm"><b>${esc(nameOf(S.me))}</b><span>${short(S.me)}</span></span></a>` : `<button class="btn g s" data-do="connect">Connect wallet</button>`}</div>`;
+  $("#tabs").innerHTML = VIEWS.slice(0, 5).map(([v, h, l]) => `<a class="${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${ic(v)}${l}</a>`).join("");
 }
 const seg = (id, opts, cur) => `<div class="seg" data-seg="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(v) === String(cur) ? "on" : ""}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("")}</div>`;
 const followB = a => `<button class="btn ${S.follow.has(a) ? "g" : "k"} s" data-do="follow" data-a="${a}">${S.follow.has(a) ? "Following" : "Follow"}</button>`;
@@ -275,17 +307,17 @@ function postCard(p, inThread) {
 
 /* ---------- views ---------- */
 const view = { name: "", arg: "" }, M = $("#main");
-let chart = null; const killChart = () => { if (chart) { chart.remove(); chart = null; } subCandle(null, null); };
+let chart = null, acctT = 0; const killChart = () => { if (chart) { chart.remove(); chart = null; } clearSubs(); clearTimeout(acctT); };
 function route(keep) {
   let [, n = "", ...r] = location.hash.split("/"); try { r = r.map(decodeURIComponent); } catch { r = []; }
   const y = scrollY; killChart(); flock.stop();
-  view.name = { "": "feed", callouts: "callouts", traders: "traders", t: "trader", trade: "trade", tails: "tails", p: "thread", e: "thread" }[n] || "feed"; view.arg = r.join("/"); view.k = n; const id = view.id = {};
-  nav(); ({ feed: vFeed, callouts: vCallouts, traders: vTraders, trader: vTrader, trade: vTrade, tails: vTails, thread: vThread })[view.name](id); live(); liveDot();
+  view.name = { "": "feed", callouts: "callouts", traders: "traders", t: "trader", trade: "trade", tails: "tails", coin: "coin", p: "thread", e: "thread" }[n] || "feed"; view.arg = r.join("/"); view.k = n; const id = view.id = {};
+  nav(); ({ feed: vFeed, callouts: vCallouts, traders: vTraders, trader: vTrader, trade: vTrade, tails: vTails, coin: vCoin, thread: vThread })[view.name](id); live(); liveDot();
   if (keep) scrollTo(0, y); else { scrollTo(0, 0); }
 }
 function vFeed() {
   document.title = "Murmur | Social perps trading";
-  M.innerHTML = `<section class="hero"><canvas id="sky" aria-hidden="true"></canvas><div class="in"><h1>Trade with the flock</h1><p>See what top wallets are opening, live. Tail it, fade it, or make your own callout.</p><div class="row"><a class="btn k" href="#/traders">Find a trader</a><button class="btn g" data-do="compose">Make a callout</button></div></div></section>
+  M.innerHTML = `<section class="hero"><canvas id="sky" aria-hidden="true"></canvas><div class="in"><h1>Trade with the flock</h1><p>See what top wallets are opening, live. Tail it, fade it, or trade your own perps.</p><div class="row"><a class="btn k" href="#/trade">Trade perps</a><button class="btn g" data-do="compose">Make a callout</button></div></div></section>
   <div class="cols feedc"><div><div class="bar">${seg("tab", [["all", "For you"], ["follow", "Following"], ["calls", "Callouts"], ["wins", "Big closes"]], S.tab)}<span class="live opt"></span></div><div id="new"></div><div class="feed" id="feed"></div></div><aside class="side" id="side"></aside></div>`;
   flock.start($("#sky")); paintFeed(); paintSide();
 }
@@ -318,7 +350,7 @@ function paintSide() {
   s.innerHTML = `<section class="card crowd"><h2>What the flock holds</h2>${c.length ? c.map(x => { const r = x.l / (x.l + x.s) * 100; return `<a href="#/trade/${x.c}"><div class="r"><b>${esc(cn(x.c))}</b><span class="mu">${x.n} trader${x.n > 1 ? "s" : ""}, ${r >= 50 ? r.toFixed(0) + "% long" : (100 - r).toFixed(0) + "% short"}</span></div><div class="split"><i style="width:${r}%"></i></div></a>`; }).join("") : '<div class="sk"></div>'}</section>
   <section class="card"><h2>Best this week</h2>${[...S.list].sort((a, b) => b.d[1][0] - a.d[1][0]).slice(0, 5).map(t => `<a class="mini" href="#/t/${t.a}">${av(t.a, "s")}<span class="nm"><b>${esc(nameOf(t.a))}</b><span class="up">${sgn(t.d[1][0])}</span></span></a>`).join("")}</section>${coinCard()}`;
 }
-const coinCard = () => `<section class="card coin"><h2>$${CFG.ticker}</h2><p>${CFG.ca ? "The official coin. Check the address before you buy." : "The contract address gets posted here first. Anything else is fake."}</p>${CFG.ca ? `<button class="ca" data-do="copy" data-v="${CFG.ca}"><span>${short(CFG.ca)}</span>Copy</button>` : '<div class="ca">Not live yet</div>'}${CFG.x ? `<a class="btn y s w" style="margin-top:10px" href="${CFG.x}" target="_blank" rel="noopener">Follow on X</a>` : ""}</section>`;
+const coinCard = () => `<section class="card coin"><h2>$${CFG.ticker}</h2><p>${CFG.ca ? "The official coin. Check the address before you buy." : "The contract address gets posted here first. Anything else is fake."}</p>${CFG.ca ? `<button class="ca" data-do="copy" data-v="${CFG.ca}"><span>${short(CFG.ca)}</span>Copy</button>` : '<div class="ca">Not live yet</div>'}<a class="btn y s w" style="margin-top:10px" href="#/coin">How the flywheel works</a>${CFG.x ? `<a class="btn y s w" style="margin-top:10px" href="${CFG.x}" target="_blank" rel="noopener">Follow on X</a>` : ""}</section>`;
 
 const WIN = ["24 hours", "7 days", "30 days", "All time"];
 function vTraders() {
@@ -356,22 +388,122 @@ async function vTrader(id) {
 }
 function mkChart(el, o = {}) { const L = LightweightCharts; return L.createChart(el, { autoSize: true, layout: { background: { type: "solid", color: "transparent" }, textColor: "#56606c", fontFamily: "Figtree, sans-serif", fontSize: 12 }, grid: { vertLines: { visible: false }, horzLines: { color: "#eef1f5" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false, timeVisible: true }, handleScroll: { vertTouchDrag: false }, ...o }); }
 
+/* ---------- perps terminal ---------- */
+const T = { side: 1, type: "market", lev: 5, amt: 100, lim: "", tp: "", sl: "", cross: false, tab: "pos" };
 async function vTrade(id) {
-  const coin = S.mk[view.arg] ? view.arg : "BTC", m = S.mk[coin]; if (view.arg && !Object.keys(S.mk).length) { M.innerHTML = '<div class="pg"><div class="sk"></div></div>'; return; }
-  document.title = cn(coin) + " | Murmur"; const iv = S.iv || "1h", IV = { "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5 };
-  M.innerHTML = `<div class="pg"><div class="top" style="margin-bottom:16px"><label class="inp" style="max-width:220px;min-height:50px"><select id="cs" aria-label="Coin">${Object.values(S.mk).sort((a, b) => b.vol - a.vol).map(x => `<option value="${esc(x.c)}" ${x.c === coin ? "selected" : ""}>${esc(cn(x.c))}</option>`).join("")}</select></label><div class="nm"><h1 style="font-size:32px" data-px="${coin}">–</h1><span data-ch="${coin},1,${m?.prev}">–</span> <span class="mu">today</span></div><div class="row"><button class="btn k" data-do="tail" data-c="${coin}" data-s="1">Long</button><button class="btn g" data-do="tail" data-c="${coin}" data-s="-1">Short</button><button class="btn g" data-do="compose" data-c="${coin}">Make a callout</button></div></div>
-  <div class="cols"><section class="card"><div class="bar"><h2 style="margin:0">${esc(cn(coin))} price</h2>${seg("iv", Object.keys(IV).map(k => [k, k.toUpperCase()]), iv)}</div><div class="ch big" id="cc"></div><p class="mu" style="font-size:14px;margin-top:14px">Lines mark where the biggest traders in this coin got in.</p><h2 style="margin:22px 0 12px">Callouts on ${esc(cn(coin))}</h2><div class="feed" id="tc"></div></section><aside class="side" id="wi"></aside></div></div>`;
-  $("#cs").onchange = e => location.hash = "#/trade/" + encodeURIComponent(e.target.value); view.onSeg = v => { S.iv = v; route(true); };
+  if (!Object.keys(S.mk).length) { M.innerHTML = '<div class="pg"><div class="sk"></div></div>'; return; }
+  const coin = S.mk[view.arg] ? view.arg : db.get("coin", "BTC") in S.mk ? db.get("coin", "BTC") : "BTC", m = S.mk[coin]; db.set("coin", coin); if (T.coin !== coin) { T.coin = coin; T.lim = T.tp = T.sl = ""; T.lev = Math.min(T.lev, m.lev); }
+  document.title = cn(coin) + " perps | Murmur"; const iv = S.iv || "1h", IV = { "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5 };
   const holders = watch.map(a => ({ a, p: S.st[a]?.pos[coin] })).filter(x => x.p).sort((x, y) => y.p.val - x.p.val), l = holders.filter(h => h.p.side > 0).reduce((s, h) => s + h.p.val, 0), tot = holders.reduce((s, h) => s + h.p.val, 0);
-  $("#wi").innerHTML = `<section class="card"><h2>Who's in</h2>${holders.length ? `<div class="split" style="margin-bottom:6px"><i style="width:${l / tot * 100}%"></i></div><div class="lg" style="margin-bottom:10px"><span>${big(l)} long</span><span>${big(tot - l)} short</span></div>${holders.slice(0, 8).map(h => `<div class="mini"><a href="#/t/${h.a}" aria-label="${esc(nameOf(h.a))}">${av(h.a, "s")}</a><a class="nm" href="#/t/${h.a}"><b>${esc(nameOf(h.a))}</b><span class="${h.p.side > 0 ? "up" : "dn"}">${h.p.side > 0 ? "Long" : "Short"} ${big(h.p.val)}</span></a><button class="btn y s" data-do="tail" data-a="${h.a}" data-c="${coin}" data-s="${h.p.side}" data-e="${h.p.e}">Tail</button></div>`).join("")}` : `<p class="mu">${S.ready ? "None of the traders on your feed hold this right now." : "Checking traders…"}</p>`}</section><section class="card">${[["24h volume", big(m?.vol)], ["Open interest", big(m?.oi)], ["Hourly funding", ((m?.fund || 0) * 100).toFixed(4) + "%"], ["Max leverage", (m?.lev || "–") + "x"]].map(x => `<div class="kv">${x[0]}<b>${x[1]}</b></div>`).join("")}</section>`;
-  const tc = calls().filter(p => p.c.coin === coin).slice(0, 10); $("#tc").innerHTML = tc.length ? tc.map(p => postCard(p)).join("") : `<div class="row"><p class="mu" style="flex:1">No callouts on ${esc(cn(coin))} yet.</p><button class="btn g s" data-do="compose" data-c="${coin}">Make the first</button></div>`; fillBest(M);
+  const tc = calls().filter(p => p.c.coin === coin).slice(0, 10);
+  M.innerHTML = `<div class="pg"><div class="top" style="margin-bottom:14px;gap:16px 22px"><label class="inp" style="width:150px;min-height:50px"><select id="cs" aria-label="Coin">${Object.values(S.mk).sort((a, b) => b.vol - a.vol).map(x => `<option value="${esc(x.c)}" ${x.c === coin ? "selected" : ""}>${esc(cn(x.c))}</option>`).join("")}</select></label><div><h1 style="font-size:30px" data-px="${coin}">–</h1><span data-ch="${coin},1,${m.prev}">–</span> <span class="mu">24h</span></div><div class="mstats">${[["24h volume", big(m.vol)], ["Open interest", big(m.oi)], ["Hourly funding", (m.fund * 100).toFixed(4) + "%"], ["Max leverage", m.lev + "x"]].map(x => `<span>${x[0]}<b>${x[1]}</b></span>`).join("")}</div></div>
+  <div class="tgrid"><div class="tcol"><section class="card"><div class="bar"><h2 style="margin:0">${esc(cn(coin))} perp</h2>${seg("iv", Object.keys(IV).map(k => [k, k.toUpperCase()]), iv)}</div><div class="cbk"><div class="ch big" id="cc"></div><div class="bk" id="bk"></div></div></section>
+  <section class="card" id="ac"></section><section><div class="bar"><h2 style="font-size:22px">Callouts on ${esc(cn(coin))}</h2><button class="btn g s" data-do="compose" data-c="${coin}">Make a callout</button></div><div class="feed">${tc.map(p => postCard(p)).join("") || '<p class="mu">None yet.</p>'}</div></section></div>
+  <div class="tcol t2"><section class="card tk" id="tk"></section><section class="card"><h2>Who's in</h2>${holders.length ? `<div class="split" style="margin-bottom:6px"><i style="width:${l / tot * 100}%"></i></div><div class="lg" style="margin-bottom:10px"><span>${big(l)} long</span><span>${big(tot - l)} short</span></div>${holders.slice(0, 6).map(h => `<div class="mini"><a href="#/t/${h.a}" aria-label="${esc(nameOf(h.a))}">${av(h.a, "s")}</a><a class="nm" href="#/t/${h.a}"><b>${esc(nameOf(h.a))}</b><span class="${h.p.side > 0 ? "up" : "dn"}">${h.p.side > 0 ? "Long" : "Short"} ${big(h.p.val)}</span></a><button class="btn y s" data-do="tail" data-a="${h.a}" data-c="${coin}" data-s="${h.p.side}" data-e="${h.p.e}">Tail</button></div>`).join("")}` : `<p class="mu">${S.ready ? "None of the traders on your feed hold this right now." : "Checking traders…"}</p>`}</section></div></div></div>`;
+  $("#cs").onchange = e => location.hash = "#/trade/" + encodeURIComponent(e.target.value);
+  view.onSeg = v => { if (["pos", "ord", "his"].includes(v)) { T.tab = v; paintAcct(); } else if (v === "practice" || v === "real") { db.set("mode", v); ticket(); pollAcct(); } else if (v === "market" || v === "limit") { T.type = v; if (v === "limit" && !T.lim) T.lim = plain(S.mids[coin]); ticket(); } else if (v === "iso" || v === "cross") { T.cross = v === "cross"; ticket(); } else { S.iv = v; route(true); } };
+  ticket(); paintAcct(); pollAcct(); fillBest(M);
+  addSub({ type: "l2Book", coin }, d => { const n = Date.now(); if (view.id === id && n - (T.bt || 0) > 220) { T.bt = n; book(d); } });
   try {
     chart = mkChart($("#cc")); const c = chart, d = dp(S.mids[coin]), s = c.addSeries(LightweightCharts.CandlestickSeries, { upColor: "#0a7d51", downColor: "#c92f43", wickUpColor: "#0a7d51", wickDownColor: "#c92f43", borderVisible: false, priceFormat: { type: "price", precision: d, minMove: 10 ** -d } });
     const bar = k => ({ time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c });
     const r = await info({ type: "candleSnapshot", req: { coin, interval: iv, startTime: Date.now() - IV[iv] * 300, endTime: Date.now() } }); if (view.id !== id) return;
-    s.setData(r.map(bar)); c.timeScale().setVisibleLogicalRange({ from: r.length - (innerWidth < 700 ? 60 : 130), to: r.length + 4 }); subCandle({ type: "candle", coin, interval: iv }, k => k.s === coin && k.i === iv && s.update(bar(k)));
-    holders.slice(0, 3).forEach(h => s.createPriceLine({ price: h.p.e, color: h.p.side > 0 ? "#0a7d51" : "#c92f43", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: nameOf(h.a) }));
+    s.setData(r.map(bar)); c.timeScale().setVisibleLogicalRange({ from: r.length - (innerWidth < 1100 ? 60 : 90), to: r.length + 4 }); addSub({ type: "candle", coin, interval: iv }, k => k.s === coin && k.i === iv && s.update(bar(k)));
+    T.ser = s; T.lines = []; lines();
   } catch { if (view.id === id) toast("The chart didn't load", "Switch the interval to try again."); }
+}
+const plain = p => p ? String(+p.toFixed(dp(p))) : "", N = v => +String(v).replace(/[^\d.]/g, "") || 0, mode = () => db.get("mode", "practice"), trim = n => n >= 1000 ? coins(n) : n >= 10 ? n.toFixed(1) : n >= .1 ? n.toFixed(2) : n.toFixed(4);
+function lines() {                 // your entries on the chart
+  if (!chart || !T.ser || view.name !== "trade") return; T.lines.forEach(x => T.ser.removePriceLine(x));
+  const mine = mode() === "real" ? [S.st[S.me]?.pos[T.coin]].filter(Boolean).map(p => [p.e, p.side]) : S.tails.filter(t => !t.closed && t.mode === "practice" && t.coin === T.coin).map(t => [t.e, t.side]);
+  T.lines = mine.slice(0, 5).map(([price, sd]) => T.ser.createPriceLine({ price, color: sd > 0 ? "#0a7d51" : "#c92f43", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: sd > 0 ? "Your long" : "Your short" }));
+}
+function book(d) {
+  const el = $("#bk"); if (!el || d.coin !== T.coin) return; const n = 8, B = d.levels[0].slice(0, n), A = d.levels[1].slice(0, n); if (!A[0] || !B[0]) return; let a = 0, b = 0; const ca = A.map(x => a += +x.sz), cb = B.map(x => b += +x.sz), mx = Math.max(a, b);
+  const row = (x, c, i) => `<button data-lim="${x.px}" class="${i > 4 ? "hm" : ""}" aria-label="Use ${x.px} as limit price"><i style="width:${c / mx * 100}%"></i><span>${px(+x.px)}</span><span>${trim(+x.sz)}</span></button>`;
+  el.innerHTML = `<h3>Order book<span class="mu" style="font:400 12px var(--f)">Size</span></h3><div class="a">${A.map((x, i) => row(x, ca[i], i)).reverse().join("")}</div><div class="md">${px((+A[0].px + +B[0].px) / 2)}<span>${((A[0].px - B[0].px) / B[0].px * 100).toFixed(3)}% spread</span></div><div>${B.map((x, i) => row(x, cb[i], i)).join("")}</div>`;
+  el.onclick = e => { const b = e.target.closest("[data-lim]"); if (b) { T.type = "limit"; T.lim = b.dataset.lim; ticket(); } };
+}
+function ticket() {
+  const el = $("#tk"); if (!el) return; const m = S.mk[T.coin], md = mode(), real = md === "real", con = !!S.X?.address, st = S.st[S.me], L = T.side > 0;
+  el.innerHTML = `<div class="seg full" data-seg="mode" style="display:flex">${[["practice", "Practice"], ["real", "Real USDC"]].map(x => `<button style="flex:1" data-v="${x[0]}" class="${md === x[0] ? "on" : ""}">${x[1]}</button>`).join("")}</div>
+  <div class="sd"><button class="l ${L ? "on" : ""}" data-sd="1" aria-pressed="${L}">Long</button><button class="s ${L ? "" : "on"}" data-sd="-1" aria-pressed="${!L}">Short</button></div>
+  <div class="row" style="justify-content:space-between">${seg("type", [["market", "Market"], ["limit", "Limit"]], T.type)}${real ? seg("mar", [["iso", "Isolated"], ["cross", "Cross"]], T.cross ? "cross" : "iso") : ""}</div>
+  ${T.type === "limit" ? `<div class="fl"><label class="l" for="tl">Limit price</label><div class="inp"><input id="tl" inputmode="decimal" value="${esc(T.lim)}"></div></div>` : ""}
+  <div class="fl"><label class="l" for="ta">Margin <span id="tf"></span></label><div class="inp"><span style="font:600 19px var(--d)">$</span><input id="ta" inputmode="decimal" value="${T.amt || ""}"></div><div class="chips" id="tp">${[10, 25, 50, 100].map(p => `<button data-p="${p}">${p}%</button>`).join("")}</div></div>
+  <div class="fl"><label class="l" for="tv">Leverage <span id="tx">${T.lev}x</span></label><input type="range" id="tv" min="1" max="${m.lev}" value="${T.lev}"></div>
+  <div class="two"><div class="fl"><label class="l" for="t1">Take profit</label><div class="inp"><input id="t1" inputmode="decimal" placeholder="Price" value="${esc(T.tp)}"></div></div><div class="fl"><label class="l" for="t2">Stop loss</label><div class="inp"><input id="t2" inputmode="decimal" placeholder="Price" value="${esc(T.sl)}"></div></div></div>
+  <div id="ts"></div><button class="btn w ${real && !con ? "k" : L ? "up" : "dn"}" id="tg"></button>
+  <p class="mu" style="font-size:13px;text-align:center">${!real ? "Live prices, fake money." : con && st && st.v < 1 ? `This wallet has no USDC on Hyperliquid yet. <a href="https://app.hyperliquid.xyz/trade" target="_blank" rel="noopener" style="text-decoration:underline">Deposit there first</a>.` : "Real orders on Hyperliquid. You can lose all of your margin."}</p>`;
+  $(".sd", el).onclick = e => { if (e.target.dataset.sd) { T.side = +e.target.dataset.sd; T.tp = T.sl = ""; ticket(); } };
+  const bind = (i, f) => { const x = $(i); if (x) x.oninput = () => { f(x.value); upT(); }; };
+  bind("#tl", v => T.lim = v); bind("#ta", v => T.amt = N(v)); bind("#tv", v => T.lev = +v); bind("#t1", v => T.tp = v); bind("#t2", v => T.sl = v);
+  $("#tp").onclick = e => { const p = +e.target.dataset.p; if (!p) return; const free = real ? st?.free : S.cash; if (free == null) return toast("Connect your wallet first", "Then these use your Hyperliquid balance."); T.amt = Math.floor(free * p / 100 / (1 + T.lev * feeRate()) * 100) / 100; $("#ta").value = T.amt; upT(); };
+  $("#tg").onclick = submit; upT();
+}
+function upT() {
+  const b = $("#tg"); if (!b) return; const m = S.mk[T.coin], real = mode() === "real", con = !!S.X?.address, mid = S.mids[T.coin], p = T.type === "limit" ? N(T.lim) || mid : mid, n = T.amt * T.lev, L = T.side > 0, ex = real && S.st[S.me]?.pos[T.coin], roe = x => T.side * (x - p) / p * n;
+  $("#tx").textContent = T.lev + "x"; $("#tf").textContent = real ? (con && S.st[S.me] ? usd(S.st[S.me].free) + " free" : "") : usd(S.cash) + " free";
+  $("#ts").innerHTML = `<div class="kv">Size<b>${usd(n)}, ${trim(n / p)} ${esc(cn(T.coin))}</b></div>${real && T.cross ? "" : `<div class="kv">Liquidation, roughly<b>${T.lev === 1 && L ? "None" : px(liqPx(p, T.side, T.lev, m.lev))}</b></div>`}${N(T.tp) ? `<div class="kv">If take profit hits<b class="${cls(roe(N(T.tp)))}">${usd(roe(N(T.tp)))}</b></div>` : ""}${N(T.sl) ? `<div class="kv">If stop loss hits<b class="${cls(roe(N(T.sl)))}">${usd(roe(N(T.sl)))}</b></div>` : ""}${feeRows(n)}${ex && ex.side !== T.side ? `<p class="warn" style="margin-top:8px">You're ${ex.side > 0 ? "long" : "short"} ${esc(cn(T.coin))} already. This reduces or flips that position.</p>` : ""}`;
+  if (!b.disabled) b.textContent = real && !con ? "Connect wallet" : `${T.type === "limit" ? "Place limit " + (L ? "long" : "short") : L ? "Long" : "Short"} ${cn(T.coin)}`;
+}
+async function submit() {
+  const b = $("#tg"), real = mode() === "real", lim = T.type === "limit", mid = S.mids[T.coin], p = lim ? N(T.lim) : mid, tp = N(T.tp), sl = N(T.sl), o = { ...T }; if (b.disabled) return;
+  if (real && !S.X?.address) { b.disabled = true; b.textContent = "Check your wallet…"; try { await connect(); toast("Wallet connected", "You're ready to trade."); } catch (e) { toast("Not connected", e.message); } ticket(); pollAcct(); return; }
+  try {
+    if (!(T.amt > 0)) throw new Error("Add your margin first."); if (T.amt * T.lev < 10) throw new Error("Hyperliquid's smallest order is $10. Raise the margin or leverage."); if (lim && !p) throw new Error("Add a limit price.");
+    if (tp && T.side * (tp - p) <= 0) throw new Error(`Take profit needs to be ${T.side > 0 ? "above" : "below"} your entry.`); if (sl && T.side * (sl - p) >= 0) throw new Error(`Stop loss needs to be ${T.side > 0 ? "below" : "above"} your entry.`);
+    const liq = liqPx(p, T.side, T.lev, S.mk[T.coin].lev); if (sl && !(real && T.cross) && T.side * (sl - liq) <= 0) throw new Error("That stop is past your liquidation price. Move it closer or lower the leverage.");
+    b.disabled = true; b.textContent = real ? "Placing order…" : "Opening…"; const name = `${o.side > 0 ? "Long" : "Short"} ${cn(o.coin)}`;
+    if (!real) {
+      if (lim && o.side * (mid - p) > 0) { if (o.amt > S.cash) throw new Error(`You have ${usd(S.cash)} of practice money left.`); S.pend.unshift({ id: Date.now().toString(36), coin: o.coin, side: o.side, lev: o.lev, amt: o.amt, px: p, tpPx: tp, slPx: sl, t: Date.now() }); db.set("pend", S.pend); T.tab = "ord"; toast("Limit order placed", `${name} at ${px(p)}.`); }
+      else { const t = await placeTail({ mode: "practice", coin: o.coin, side: o.side, lev: o.lev, amt: o.amt, tpPx: tp, slPx: sl }); T.tab = "pos"; toast(name + " is open", `Entry ${px(t.e)}.`); flock.burst(o.side); }
+    } else {
+      const r = await xOrder({ coin: o.coin, isBuy: o.side > 0, usd: o.amt * o.lev, leverage: o.lev, cross: o.cross, type: o.type, limitPx: p, mid, tp, sl });
+      if (r.resting) { T.tab = "ord"; toast("Limit order placed", `${name} at ${px(p)}.`); } else if (r.filled) { T.tab = "pos"; toast(name + " is open", `Entry ${px(r.price)}.`); } else throw new Error("The order was sent but didn't fill."); await sleep(500);
+    }
+    T.tp = T.sl = "";
+  } catch (e) { toast("Order not placed", e.message); }
+  if (view.name === "trade") { ticket(); pollAcct(); }
+}
+async function pollAcct() {
+  clearTimeout(acctT); if (view.name !== "trade") return; const id = view.id;
+  if (mode() === "real" && S.X?.address) { try { const [, o] = await Promise.all([loadState(S.me), info({ type: "frontendOpenOrders", user: S.me }), T.tab === "his" ? loadFills(S.me, Date.now() - 7 * 864e5) : 0]); S.ord = o; } catch {} if (view.id !== id) return; upT(); acctT = setTimeout(pollAcct, 6000); }
+  paintAcct();
+}
+function paintAcct() {
+  const el = $("#ac"); if (!el) return; const real = mode() === "real", open = S.tails.filter(t => !t.closed && t.mode === "practice"), pos = Object.values(S.st[S.me]?.pos || {}), nP = real ? pos.length : open.length, nO = real ? S.ord.length : S.pend.length;
+  const tb = (h, rows) => `<div class="ov"><table><thead><tr>${h.map((x, i) => `<th class="${x[1] ? "opt" : ""}">${x[0]}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`, nm = (c, s, l) => `<a href="#/trade/${esc(c)}"><b style="font-weight:600">${esc(cn(c))}</b> <span class="tagx ${s > 0 ? "up" : "dn"}">${s > 0 ? "Long" : "Short"}${l ? " " + l + "x" : ""}</span></a>`;
+  let h; if (real && !S.X?.address) h = '<p class="mu">Connect your wallet to see your Hyperliquid positions and orders.</p>';
+  else if (T.tab === "pos") h = !nP ? `<p class="mu">No open positions.</p>` : tb([["Position"], ["Size", 1], ["Entry", 1], ["Now", 1], ["Profit"], [""]], real ? pos.map(p => `<tr><td>${nm(p.coin, p.side, p.lev)}</td><td class="opt">${big(p.val)}</td><td class="opt">${px(p.e)}</td><td class="opt" data-px="${p.coin}">–</td><td class="${cls(p.pnl)}">${usd(p.pnl)}</td><td><button class="btn g s" data-do="xclose" data-c="${p.coin}" data-z="${p.szi}">Close</button></td></tr>`).join("") : open.map(t => `<tr><td>${nm(t.coin, t.side, t.lev)}</td><td class="opt">${big(t.sz * t.e)}</td><td class="opt">${px(t.e)}</td><td class="opt" data-px="${t.coin}">–</td><td data-tp="${t.id}">–</td><td><button class="btn g s" data-do="close" data-id="${t.id}">Close</button></td></tr>`).join(""));
+  else if (T.tab === "ord") h = !nO ? '<p class="mu">No open orders.</p>' : tb([["Order"], ["Price"], ["Size", 1], [""]], real ? S.ord.map(o => `<tr><td>${nm(o.coin, o.side === "B" ? 1 : -1)} <span class="mu">${esc(o.isTrigger ? o.orderType : "Limit")}</span></td><td>${px(+o.triggerPx || +o.limitPx)}</td><td class="opt">${esc(o.sz)}</td><td><button class="btn g s" data-do="xcancel" data-c="${esc(o.coin)}" data-o="${o.oid}">Cancel</button></td></tr>`).join("") : S.pend.map(q => `<tr><td>${nm(q.coin, q.side, q.lev)}</td><td>${px(q.px)}</td><td class="opt">${usd(q.amt * q.lev)}</td><td><button class="btn g s" data-do="pcancel" data-o="${q.id}">Cancel</button></td></tr>`).join(""));
+  else { const rows = real ? events(S.me || "").slice(-30).reverse().map(e => `<tr><td>${nm(e.coin, e.side)} <span class="mu">${{ open: "Opened", add: "Added", trim: "Trimmed", close: "Closed", flip: "Flipped" }[e.kind]}</span></td><td class="opt">${px(e.px)}</td><td class="${cls(e.pnl)}">${e.pnl ? usd(e.pnl) : "–"}</td><td class="mu">${ago(e.t2)}</td></tr>`) : S.tails.filter(t => t.closed && t.mode === "practice").slice(0, 30).map(t => `<tr><td>${nm(t.coin, t.side, t.lev)} <span class="mu">${esc(t.closed.why)}</span></td><td class="opt">${px(t.closed.px)}</td><td class="${cls(t.closed.pnl)}">${usd(t.closed.pnl)}</td><td class="mu">${ago(t.closed.t)}</td></tr>`); h = rows.length ? tb([["Trade"], ["Price", 1], ["Profit"], [""]], rows.join("")) : '<p class="mu">No trades yet.</p>'; }
+  el.innerHTML = `<div class="bar">${seg("tab2", [["pos", `Positions${nP ? " " + nP : ""}`], ["ord", `Orders${nO ? " " + nO : ""}`], ["his", "History"]], T.tab)}<span class="mu opt" style="font-size:14px">${real ? (S.st[S.me] ? usd(S.st[S.me].v) + " account" : "") : `<span id="eq">${usd(equity())}</span> practice`}</span></div>${h}`; live(el); lines();
+}
+
+/* ---------- the coin ---------- */
+let FW = { vol: 1e6, d: null };
+async function linkSol() {
+  if (!CFG.ca) throw new Error("The coin isn't live yet. Fee tiers open with it."); const w = window.phantom?.solana || window.solana; if (!w) throw new Error("No Solana wallet found. Install Phantom, or open this page in Phantom's browser.");
+  const k = (await w.connect()).publicKey.toString(), j = await fetch(`${CFG.api}coin?mint=${CFG.ca}&owner=${k}`).then(r => r.json()); if (j.balance == null) throw new Error("Solana didn't answer. Try again in a moment.");
+  S.sol = k; S.bal = j.balance; toast("Coins counted", appFee() < CFG.fee && CFG.builder ? `Your fee is now ${feePct(appFee())}.` : `You hold ${coins(S.bal)} $${CFG.ticker}.`); if (view.name === "coin") route(true);
+}
+function vCoin(id) {
+  document.title = "$" + CFG.ticker + " | Murmur"; const on = !!CFG.builder, live2 = !!CFG.ca, f0 = feePct(CFG.fee), B = CFG.burns;
+  M.innerHTML = `<div class="pg"><h1>$${CFG.ticker}</h1><p class="sub">Every real trade on Murmur pays a ${f0} fee. ${CFG.burn}% of it buys $${CFG.ticker} and burns it, and the rest runs the app.${on && live2 ? "" : " This starts when the coin launches."}</p>
+  <div class="fw"><div class="whl" id="wh"><canvas aria-hidden="true"></canvas><div class="c"><span>Burned per day</span><b id="fb"></b></div>${[[50, 11, "Trade", "long, short or tail"], [83, 50, "Fee", f0 + " a side"], [50, 89, "Buy", CFG.burn + "% of fees"], [17, 50, "Burn", "gone for good"]].map(x => `<div class="stn" style="left:${x[0]}%;top:${x[1]}%">${x[2]}<span>${x[3]}</span></div>`).join("")}</div>
+  <div class="tcol"><section class="card"><h2>Spin it yourself</h2><div class="fl"><label class="l" for="fv">If Murmur trades this much a day <span id="fl"></span></label><input type="range" id="fv" min="0" max="100" value="${(Math.log10(FW.vol) - 4) / 4 * 100}"></div><div class="kv">Fees a day<b id="ff"></b></div><div class="kv">Buys and burns<b id="fbb"></b></div><div class="kv">Runs the app<b id="fr2"></b></div><p class="mu" style="font-size:13px;margin-top:8px">Math at the full ${f0} fee. It's an example, not a forecast.</p></section>
+  <section class="card"><h2>Hold it, pay less</h2>${[[0, CFG.fee], ...CFG.tiers].map(([n, f]) => `<div class="tier ${S.sol && tierFee(S.bal) === f ? "on" : ""}"><b>${n ? coins(n) + " $" + CFG.ticker : "No coins"}</b><span>${feePct(f)} a side</span></div>`).join("")}<button class="btn ${live2 ? "y" : "g"} w" data-do="sol" style="margin-top:8px" ${live2 ? "" : "disabled"}>${S.sol ? `You hold ${coins(S.bal)}` : live2 ? "Check my coins" : "Opens at launch"}</button></section></div></div>
+  <div class="stats"><div class="stat"><span>Fees earned</span><b id="f1">${on ? "…" : "Not on yet"}</b></div><div class="stat"><span>Coins burned</span><b id="f2">${live2 ? "…" : "–"}</b></div><div class="stat"><span>Supply left</span><b id="f3">${live2 ? "…" : "–"}</b></div><div class="stat"><span>Burns so far</span><b>${B.length}</b></div></div>
+  <div class="cols"><section class="card"><h2>Burn log</h2>${B.length ? `<div class="ov"><table><thead><tr><th>Date</th><th>Spent</th><th>Burned</th><th></th></tr></thead><tbody>${B.map(x => `<tr><td>${esc(x.t)}</td><td>${usd(x.usd)}</td><td>${coins(x.coins)}</td><td><a style="text-decoration:underline" href="https://solscan.io/tx/${encodeURIComponent(x.tx)}" target="_blank" rel="noopener">Transaction</a></td></tr>`).join("")}</tbody></table></div>` : '<p class="mu">No burns yet. Each one gets listed here with its Solana transaction, so anyone can check it.</p>'}<p class="mu" style="font-size:14px;margin-top:14px">Fees are collected in USDC on Hyperliquid. The team swaps them and burns by hand for now. Burning lowers supply; it doesn't promise a price.</p></section>${coinCard().replace(/<a class="btn y s w"[^>]*#\/coin.*?<\/a>/, "")}</div></div>`;
+  const sl = $("#fv"), up = () => { FW.vol = 10 ** (4 + sl.value / 25); const f = FW.vol * CFG.fee / 1e5, b = f * CFG.burn / 100; $("#fl").textContent = big(FW.vol); $("#ff").textContent = usd(f, 0); $("#fb").textContent = $("#fbb").textContent = usd(b, 0); $("#fr2").textContent = usd(f - b, 0); }; sl.oninput = up; up(); wheel($("#wh canvas"), id);
+  if (on || live2) fetch(`${CFG.api}coin?mint=${CFG.ca}&builder=${CFG.builder}`).then(r => r.json()).then(j => { if (view.id !== id) return; if (on) $("#f1").textContent = j.fees == null ? "–" : usd(j.fees); if (live2) { $("#f2").textContent = j.burned == null ? "–" : coins(j.burned); $("#f3").textContent = j.supply == null ? "–" : coins(j.supply); } }).catch(() => {});
+}
+function wheel(c, id) {            // the flock flies the loop; more volume, faster loop
+  const g = c.getContext("2d"), k = Math.min(2, devicePixelRatio || 1), P = Array.from({ length: 120 }, (_, i) => ({ a: i / 120 * 6.283 + Math.random() * .3, r: .39 + (Math.random() + Math.random() - 1) * .075, s: .7 + Math.random() * .7, f: Math.random() * 6 })); let w = 0;
+  const draw = () => { const n = c.clientWidth; if (n !== w) { w = n; c.width = c.height = n * k; g.setTransform(k, 0, 0, k, 0, 0); } g.clearRect(0, 0, w, w); g.fillStyle = "#161b22"; const v = .0016 + (Math.log10(FW.vol) - 4) * .0034;
+    for (const b of P) { b.a += v * (.85 + b.s * .2); b.f += .3; const wob = Math.sin(b.a * 3 + b.f * .04) * .012, x = w * (.5 + Math.cos(b.a) * (b.r + wob)), y = w * (.5 + Math.sin(b.a) * (b.r + wob)), z = w / 72 * b.s, q = Math.sin(b.f) * .5 + .5; g.save(); g.translate(x, y); g.rotate(b.a + 1.571); g.beginPath(); g.moveTo(z, 0); g.quadraticCurveTo(0, -z * .22, -z * .45, -z * q); g.lineTo(-z * .12, 0); g.lineTo(-z * .45, z * q); g.quadraticCurveTo(0, z * .22, z, 0); g.fill(); g.restore(); } };
+  let last = 0; (function loop(t) { if (view.id !== id || !c.isConnected) return; if (!calm) requestAnimationFrame(loop); if (t && t - last < 14) return; last = t || 0; draw(); })();
 }
 
 function vTails() {
@@ -398,6 +530,7 @@ const D = $("#sheet"); D.addEventListener("close", () => { S.sheet = null; }); D
 const shHead = t => `<div class="hd"><h2 id="shT">${t}</h2><button class="ic" data-do="x" aria-label="Close">${ic("x")}</button></div>`;
 const openD = h => { D.innerHTML = `<div class="sh">${h}</div>`; if (!D.open) D.showModal(); };
 const tog = (id, on, b, s) => `<button class="tog" role="switch" id="${id}" aria-checked="${on}"><span><b>${b}</b><span>${s}</span></span><i></i></button>`;
+const feeRows = n => `<div class="kv">Hyperliquid fee<b>${usd(n * FEE)}</b></div>${appFee() ? `<div class="kv">Murmur fee, ${feePct(appFee())}<b>${usd(n * appFee() / 1e5)}</b></div>` : ""}`;
 function tailSheet(ds) {
   const m = S.mk[ds.c]; if (!m) return toast("One second", "Markets are still loading.");
   const a = ds.a || null, src = +ds.s, e0 = +ds.e || 0, call = (ds.k || "").startsWith("p:"), their = a && !call ? S.st[a]?.pos[ds.c] : null;
@@ -426,7 +559,7 @@ function tailSheet(ds) {
     if (!$("#gob")) return; const p = S.mids[ds.c], sd = side(), cut = Math.min(o.stop, fullLoss(o.lev, m.lev) * .9); $("#ll").textContent = o.lev + "x"; $$("#ac button").forEach(b => b.classList.toggle("on", +b.dataset.n === o.amt));
     $("#fr").textContent = o.mode === "practice" ? usd(S.cash) + " to practice with" : S.st[S.me] ? usd(S.st[S.me].free) + " free" : "";
     if (e0) { const g = (p - e0) / e0 * 100, better = g * sd < 0, w = Math.min(46, Math.abs(g) * 12), x0 = 50 - Math.sign(g) * w / 2, x1 = 50 + Math.sign(g) * w / 2; $("#mT").style.left = x0 + "%"; $("#mY").style.left = x1 + "%"; const b = $(".trk .bt"); b.style.left = Math.min(x0, x1) + "%"; b.style.width = Math.abs(x1 - x0) + "%"; $("#gp").innerHTML = Math.abs(g) < .1 ? "You'd get nearly the same price." : `Your price is <b class="${better ? "up" : "dn"}">${Math.abs(g).toFixed(2)}% ${better ? "better" : "worse"}</b> than ${call ? "the callout" : "theirs"}.${!better && Math.abs(g) > 2 ? " Most of this move may be done." : ""}`; }
-    $("#kv").innerHTML = `<div class="kv">Position size<b>${usd(o.amt * o.lev)}</b></div><div class="kv">Liquidation, roughly<b>${o.lev === 1 && sd > 0 ? "None" : px(liqPx(p, sd, o.lev, m.lev))}</b></div>${o.stop ? `<div class="kv">Stop loss at<b>${px(p * (1 - sd * cut / o.lev))}</b></div>` : ""}<div class="kv">Opening fee<b>${usd(o.amt * o.lev * FEE)}</b></div>`;
+    $("#kv").innerHTML = `<div class="kv">Position size<b>${usd(o.amt * o.lev)}</b></div><div class="kv">Liquidation, roughly<b>${o.lev === 1 && sd > 0 ? "None" : px(liqPx(p, sd, o.lev, m.lev))}</b></div>${o.stop ? `<div class="kv">Stop loss at<b>${px(p * (1 - sd * cut / o.lev))}</b></div>` : ""}${feeRows(o.amt * o.lev)}`;
     const b = $("#gob"); if (!b.disabled) b.textContent = `${sd > 0 ? "Long" : "Short"} ${cn(ds.c)} with ${usd(o.amt, o.amt % 1 ? 2 : 0)}`;
   };
   draw();
@@ -462,6 +595,10 @@ document.addEventListener("click", async e => {
     case "sort": S.sort = +d.i; paintTraders(); break;
     case "follow": { const on = !S.follow.has(a); on ? S.follow.add(a) : S.follow.delete(a); db.set("follow", [...S.follow]); $$(`[data-do=follow][data-a="${a}"]`).forEach(x => x.outerHTML = followB(a)); setWatch(); if (on) { if (!S.st[a]) pull(a).catch(() => {}); toast("Following " + nameOf(a), "Their trades show up in your feed."); } break; }
     case "connect": b.disabled = true; try { await connect(); toast("Wallet connected", "You can place real trades now."); if (view.name !== "feed") route(true); } finally { b.disabled = false; } break;
+    case "xclose": { b.disabled = true; b.textContent = "Closing…"; try { await xClose(d.c, +d.z, S.mids[d.c]); toast(cn(d.c) + " closed", "Closed at market on Hyperliquid."); await pollAcct(); } catch (x) { b.disabled = false; b.textContent = "Close"; throw x; } break; }
+    case "xcancel": { b.disabled = true; const X = await connect(); await X.cancel(d.c, +d.o); toast("Order canceled"); await pollAcct(); break; }
+    case "pcancel": S.pend = S.pend.filter(q => q.id !== d.o); db.set("pend", S.pend); paintAcct(); break;
+    case "sol": await linkSol(); break;
     case "close": { const t = S.tails.find(t => t.id === d.id); b.disabled = true; b.textContent = "Closing…"; try { await closeTail(t); } catch (x) { b.disabled = false; b.textContent = "Close trade"; throw x; } break; }
     case "copy": await navigator.clipboard.writeText(d.v); toast("Copied"); break;
     case "rename": openD(`${shHead("Rename this trader")}<p class="mu">Only you see this name.</p><div class="inp"><input id="rn" maxlength="24" value="${esc(S.names[a] || "")}" placeholder="${esc(nameOf(a))}" aria-label="Name"></div><div class="end"><button class="btn k w" id="rs">Save name</button></div>`); $("#rs").onclick = () => { const v = $("#rn").value.trim(); v ? S.names[a] = v : delete S.names[a]; db.set("names", S.names); D.close(); route(true); }; break;

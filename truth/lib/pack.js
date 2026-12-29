@@ -92,3 +92,45 @@ export function checkLaunchTx(tx, { mint, wallets, dev = null, tip = 0n }) {
   for (const s of t.signers) if (s !== mint && !bought.has(s) && !(s === dev && wallets.get(s).cap === 0n)) bad('a wallet signs without buying');
   return bought.size;
 }
+
+// ---------- several wallets' sells in one transaction ----------
+// PumpPortal builds sells one wallet at a time. This joins them, in the order given, so they run one after another
+// inside a single transaction. `payer` (one of the signers) pays the network fee.
+const SELL_TAG = [0x33, 0x32, 0x85, 0xa4, 0x01, 0x7f, 0x83, 0xad], WSOL = 'So11111111111111111111111111111111111111112';
+function open(tx) {
+  let i = 0; const rd = () => { let n = 0, s = 0; for (;;) { const b = tx[i++]; if (b === undefined) throw new Error('Cut-off transaction'); n |= (b & 127) << s; if (!(b & 128)) return n; s += 7; } };
+  i += rd() * 64; const v0 = !!(tx[i] & 128); if (v0) i++;
+  const [ns, rs, ru] = tx.slice(i, i + 3); i += 3; const nk = rd(), metas = [];
+  for (let k = 0; k < nk; k++, i += 32) metas.push({ id: b58.encode(tx.slice(i, i + 32)), s: k < ns, w: k < ns ? k < ns - rs : k < nk - ru });
+  const hash = tx.slice(i, i + 32); i += 32; const n = rd(), ixs = [];
+  for (let k = 0; k < n; k++) { const p = tx[i++], na = rd(), a = [...tx.slice(i, i + na)]; i += na; const nd = rd(), data = tx.slice(i, i + nd); i += nd; ixs.push({ p, a, data }); }
+  if (v0) { const W = [], R = []; const nt = rd(); for (let t = 0; t < nt; t++) { const table = b58.encode(tx.slice(i, i + 32)); i += 32; for (const [list, w] of [[W, true], [R, false]]) { const c = rd(); for (let k = 0; k < c; k++) list.push({ id: table + '#' + tx[i++], table, idx: tx[i - 1], w }); } } metas.push(...W, ...R); }
+  if (i !== tx.length) throw new Error('Unreadable transaction');
+  return { hash, ixs: ixs.map(x => ({ p: metas[x.p], a: x.a.map(k => metas[k]), data: x.data })) };
+}
+export function mergeTxs(list, payer) {
+  const parts = list.map(open), ixs = parts.flatMap(p => p.ixs).filter(x => x.p.id !== CB), all = new Map();
+  const put = (m, s, w) => { const c = all.get(m.id) || { ...m, s: false, w: false, prog: false }; c.s ||= s; c.w ||= w; all.set(m.id, c); return c; };
+  put({ id: payer }, true, true);
+  for (const x of ixs) { put(x.p, false, false).prog = true; for (const a of x.a) put(a, !!a.s, a.w); }
+  const st = [...all.values()].filter(m => !m.table), g = (s, w) => st.filter(m => m.id !== payer && m.s === s && m.w === w);
+  const keys = [all.get(payer), ...g(true, true), ...g(true, false), ...g(false, true), ...g(false, false)];
+  const tables = [...new Set([...all.values()].filter(m => m.table).map(m => m.table))], look = tables.map(t => { const l = [...all.values()].filter(m => m.table === t); return { t, w: l.filter(m => m.w), r: l.filter(m => !m.w) }; });
+  const order = [...keys, ...look.flatMap(l => l.w), ...look.flatMap(l => l.r)], at = new Map(order.map((m, k) => [m.id, k])), ns = keys.filter(m => m.s).length;
+  const msg = [128, ns, keys.filter(m => m.s && !m.w).length, keys.filter(m => !m.s && !m.w).length, ...cu16(keys.length), ...keys.flatMap(m => [...b58.decode(m.id)]), ...parts[0].hash, ...cu16(ixs.length),
+    ...ixs.flatMap(x => [at.get(x.p.id), ...cu16(x.a.length), ...x.a.map(a => at.get(a.id)), ...cu16(x.data.length), ...x.data]),
+    ...cu16(look.length), ...look.flatMap(l => [...b58.decode(l.t), ...cu16(l.w.length), ...l.w.map(m => m.idx), ...cu16(l.r.length), ...l.r.map(m => m.idx)])];
+  return Uint8Array.from([...cu16(ns), ...new Array(ns * 64).fill(0), ...msg]);
+}
+// Reads a joined sell before it is signed: one sell of this coin per wallet, in the order asked for, and nothing else.
+export function checkSellTx(tx, { mint, wallets }) {
+  const bad = (why) => { throw new Error(`Safety check: ${why}. Nothing was signed or sent.`); }, t = readTx(tx), sold = [];
+  for (const s of t.signers) if (!wallets.includes(s)) bad('a sell asks for a wallet that isn\'t in the list');
+  for (const x of t.ixs) {
+    if (x.program === CB) continue;
+    if (x.program === ATA) { if (x.data.length > 1 || (x.data[0] ?? 0) > 1 || !wallets.includes(x.accounts[2])) bad('a sell opens an account for someone else'); continue; }
+    if (x.program === PORTAL && SELL_TAG.every((b, j) => x.data[j] === b)) { const who = [...new Set(x.accounts.filter(a => a && t.signers.includes(a)))]; if (who.length !== 1 || !x.accounts.includes(mint)) bad('a sell isn\'t tied to one of your wallets and this coin'); sold.push(who[0]); continue; }
+    bad('a sell has a step Truth doesn\'t recognize');
+  }
+  if (sold.length !== wallets.length || sold.some((w, i) => w !== wallets[i])) bad('the sells aren\'t in the right order');
+}

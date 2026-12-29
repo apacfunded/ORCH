@@ -46,15 +46,18 @@ const S = { list: [], by: {}, names: db.get("names", {}), follow: new Set(db.get
 if (S.sess && S.sess.exp < Date.now()) S.sess = null;
 
 /* ---------- Hyperliquid ---------- */
-let cool = 0;
-async function info(body, tries = 3) {
+let cool = 0, used = [];
+const COST = { userFills: 110, userFillsByTime: 45, clearinghouseState: 2, allMids: 2, frontendOpenOrders: 20 };
+const spent = () => { const t = Date.now() - 6e4; used = used.filter(x => x[0] > t); return used.reduce((a, x) => a + x[1], 0); };
+async function info(body, bg) {      // bg = background: only uses spare budget, so charts and orders never wait on the feed
   for (let i = 0; ; i++) {
-    if (cool > Date.now()) await sleep(cool - Date.now());
+    if (bg) while (cool > Date.now() || spent() > 700) await sleep(500);
+    used.push([Date.now(), COST[body.type] || 20]);
     const r = await fetch(HL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     if (r && r.ok) return r.json();
-    if (r && r.status === 429) cool = Date.now() + 5000;
-    if (i >= tries - 1) throw new Error("Hyperliquid isn't answering. Try again in a moment.");
-    await sleep(700 * (i + 1));
+    if (r && r.status === 429) cool = Date.now() + 9000;
+    if (i >= (bg ? 2 : 7)) throw new Error("Hyperliquid isn't answering. Try again in a moment.");
+    await sleep(Math.min(4000, 700 * (i + 1)));
   }
 }
 let ws, back = 1000;
@@ -80,15 +83,16 @@ async function loadLeaders() {
   S.by = Object.fromEntries(S.list.map(t => [t.a, t]));
 }
 const parsePos = r => Object.fromEntries((r.assetPositions || []).map(x => x.position).filter(p => +p.szi).map(p => [p.coin, { coin: p.coin, szi: +p.szi, side: +p.szi > 0 ? 1 : -1, e: +p.entryPx, lev: p.leverage.value, cross: p.leverage.type === "cross", liq: +p.liquidationPx || 0, val: +p.positionValue, roe: +p.returnOnEquity * 100, pnl: +p.unrealizedPnl }]));
-async function loadState(a) { const r = await info({ type: "clearinghouseState", user: a }); S.st[a] = { v: +r.marginSummary.accountValue, free: +r.withdrawable, pos: parsePos(r) }; S.stAt[a] = Date.now(); return S.st[a]; }
-async function loadFills(a, since) {
-  const had = S.fills[a] || []; const from = since ?? (had.length ? had[had.length - 1].time - 5000 : Date.now() - 36 * 36e5);
-  let r = await info({ type: "userFillsByTime", user: a, startTime: from, aggregateByTime: true });   // oldest first, capped at 2,000
-  if (r.length >= 1990) r = await info({ type: "userFills", user: a, aggregateByTime: true });        // very busy wallet: take the newest 2,000 instead
+async function loadState(a, bg) { const r = await info({ type: "clearinghouseState", user: a }, bg); S.st[a] = { v: +r.marginSummary.accountValue, free: +r.withdrawable, pos: parsePos(r) }; S.stAt[a] = Date.now(); return S.st[a]; }
+const RAW = new Set();             // wallets whose fills came straight from Hyperliquid, not the shared tape
+async function loadFills(a, since, bg) {
+  const had = RAW.has(a) && !since ? S.fills[a] || [] : []; const from = since ?? (had.length ? had[had.length - 1].time - 5000 : Date.now() - 36 * 36e5);
+  let r = await info({ type: "userFillsByTime", user: a, startTime: from, aggregateByTime: true }, bg);   // oldest first, capped at 2,000
+  if (r.length >= 1990) r = await info({ type: "userFills", user: a, aggregateByTime: true }, bg);        // very busy wallet: take the newest 2,000 instead
   const m = new Map(had.map(f => [f.oid + ":" + f.time + ":" + f.px, f]));
   for (const f of r) if (/^[A-Za-z0-9]+$/.test(f.coin) && /Long|Short/.test(f.dir)) m.set(f.oid + ":" + f.time + ":" + f.px, f);
   S.fills[a] = [...m.values()].sort((x, y) => x.time - y.time).slice(-2500);
-  evCache.delete(a);
+  RAW.add(a); evCache.delete(a);
 }
 
 /* fills -> trade events */
@@ -104,7 +108,7 @@ function events(a) {
       g = open[f.coin] = { k: `t:${a}:${f.coin}:${f.time}`, a, coin: f.coin, dir: f.dir, side, t: f.time, sz: 0, ntl: 0, pnl: 0, start: sp, kind: "" }; out.push(g);
       g.first = flip ? "flip" : opn ? (Math.abs(sp) < 1e-9 ? "open" : "add") : "cut";
     }
-    g.t2 = f.time; g.sz += sz; g.ntl += sz * p; g.pnl += +f.closedPnl; g.end = sp + (f.side === "B" ? sz : -sz);
+    g.t2 = f.t2 || f.time; g.sz += sz; g.ntl += sz * p; g.pnl += +f.closedPnl; g.end = sp + (f.side === "B" ? sz : -sz);
     g.kind = g.first === "cut" ? (Math.abs(g.end) < Math.max(1e-9, sz * 1e-6) ? "close" : "trim") : g.first;
   }
   for (const g of out) g.px = g.ntl / g.sz;
@@ -121,25 +125,32 @@ function pool() {
 }
 let watch = [];
 const must = () => [...new Set([...S.tails.filter(t => !t.closed && t.exit && t.a).map(t => t.a), ...Object.keys(S.auto).filter(a => S.auto[a].on)])];
-function setWatch() { watch = [...new Set([...must(), ...[...S.follow].slice(0, 20), ...pool()])].slice(0, 36); }
-async function pull(a) { await Promise.all([loadState(a), loadFills(a)]); }
-async function bootFeed() {
-  setWatch(); const q = [...watch]; let n = 0;
-  await Promise.all([0, 1, 2].map(async () => { while (q.length) { await pull(q.shift()).catch(() => {}); if (++n % 3 === 0 || !q.length) { paintFeed(); paintSide(); if (view.name === "callouts") paintCallouts(); } } }));
-  S.ready = true; paintFeed(); paintSide(); if (view.name === "callouts") paintCallouts(); poller();
+function setWatch() { watch = [...new Set([...must(), ...[...S.follow].slice(0, 20), ...(taped.size ? taped : pool())])].slice(0, 46); }
+async function pull(a) { await Promise.all([loadState(a, true), loadFills(a, 0, true)]); }
+let taped = new Set(), tapeAt = 0;
+async function tape() {            // one shared snapshot of the watched wallets, refreshed for everyone at once
+  const r = await fetch(CFG.api + "tape"); if (!r.ok) throw 0; const j = await r.json(), own = new Set(must()); if (j.at <= tapeAt) return []; tapeAt = j.at; const fresh = [];
+  for (const w of j.w) { taped.add(w.a); if (own.has(w.a) || (view.name === "trader" && view.arg.toLowerCase() === w.a)) continue; const old = new Set(events(w.a).map(e => e.k)), had = !!S.st[w.a];
+    S.st[w.a] = { v: w.v, free: w.free, pos: Object.fromEntries(w.pos.map(p => [p[0], { coin: p[0], szi: p[1], side: p[1] > 0 ? 1 : -1, e: p[2], lev: p[3], cross: !!p[4], liq: p[5], val: p[6], roe: p[7], pnl: p[8] }])) }; S.stAt[w.a] = j.at; S.fills[w.a] = w.f; RAW.delete(w.a); evCache.delete(w.a);
+    if (had) fresh.push(...events(w.a).filter(e => !old.has(e.k) && Date.now() - e.t2 < 6e5)); }
+  return fresh;
 }
-async function poller() {
-  let i = 0;
-  for (;;) {
-    const m = must(); await sleep(document.hidden && !m.length ? 15000 : 2500);
-    if (!watch.length) setWatch();
-    const a = m.length && i % 2 ? m[(i >> 1) % m.length] : watch[(m.length ? i >> 1 : i) % watch.length]; i++;
-    if (!a) continue;
-    const before = new Set(events(a).map(e => e.k));
-    try { await pull(a); } catch { continue; }
+const repaint = () => { paintFeed(); paintSide(); if (view.name === "callouts") paintCallouts(); };
+async function bootFeed() {
+  try { await tape(); repaint(); } catch {}
+  setWatch(); const q = watch.filter(a => !S.st[a]); let n = 0;
+  await Promise.all([0, 1].map(async () => { while (q.length) { await pull(q.shift()).catch(() => {}); if (++n % 3 === 0 || !q.length) repaint(); } }));
+  S.ready = true; repaint(); poller();
+  for (;;) { await sleep(document.hidden ? 9e4 : 32000); try { const f = await tape(); setWatch(); if (f.length) { f.forEach(e => flock.burst(e.side)); if (view.name === "feed") newItems(); } paintSide(); } catch {} }
+}
+async function poller() {          // wallets the tape doesn't cover, and anyone you're auto-tailing, are polled directly
+  for (let i = 0; ; i++) {
+    const m = must(), o = watch.filter(a => !taped.has(a) && !m.includes(a)), l = m.length && (i % 2 || !o.length) ? m : o; await sleep(document.hidden && !m.length ? 15000 : 3000);
+    const a = l[(i >> 1) % (l.length || 1)]; if (!a) continue;
+    const before = new Set(events(a).map(e => e.k)); try { await pull(a); } catch { continue; }
     const fresh = events(a).filter(e => !before.has(e.k) && Date.now() - e.t2 < 6e5);
     if (fresh.length) { fresh.forEach(e => flock.burst(e.side)); if (view.name === "feed") newItems(); }
-    exits(a); autos(a, events(a).filter(e => Date.now() - e.t2 < 9e4)); paintSide(true);
+    exits(a); autos(a, events(a).filter(e => Date.now() - e.t2 < 9e4));
   }
 }
 
@@ -293,7 +304,7 @@ const actions = (k, like, tail) => { const n = replies(k).length, h = k.startsWi
 const tailBtns = (a, coin, side, e, key) => `<button class="btn y s" data-do="tail" data-a="${a}" data-c="${coin}" data-s="${side}" data-e="${e}" data-k="${esc(key)}">Tail</button><button class="btn g s" data-do="tail" data-fade="1" data-a="${a}" data-c="${coin}" data-s="${side}" data-e="${e}" data-k="${esc(key)}">Fade</button>`;
 /* sparklines: the last 24h of a coin, with a dot where the trade happened */
 const spark = new Map(); let spQ = [], spOn = false;
-async function pumpSpark() { if (spOn) return; spOn = true; while (spQ.length) { const c = spQ.shift(), h = spark.get(c); if (h && Date.now() - h.at < 3e5) continue; try { const r = await info({ type: "candleSnapshot", req: { coin: c, interval: "15m", startTime: Date.now() - 30 * 36e5, endTime: Date.now() } }); spark.set(c, { at: Date.now(), d: r.map(k => [k.t, +k.c]) }); $$(`[data-spk^="${c},"]`).forEach(drawSpark); await sleep(120); } catch {} } spOn = false; }
+async function pumpSpark() { if (spOn) return; spOn = true; while (spQ.length) { const c = spQ.shift(), h = spark.get(c); if (h && Date.now() - h.at < 3e5) continue; try { const r = await info({ type: "candleSnapshot", req: { coin: c, interval: "15m", startTime: Date.now() - 30 * 36e5, endTime: Date.now() } }, true); spark.set(c, { at: Date.now(), d: r.map(k => [k.t, +k.c]) }); $$(`[data-spk^="${c},"]`).forEach(drawSpark); await sleep(120); } catch {} } spOn = false; }
 const spObs = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; spObs.unobserve(e.target); drawSpark(e.target); }), { rootMargin: "200px" }) : null;
 const watchSparks = r => $$("[data-spk]:empty", r).forEach(e => spObs ? spObs.observe(e) : drawSpark(e));
 function drawSpark(el) {
@@ -382,7 +393,7 @@ function vTraders() {
 async function podium(l) {
   const el = $("#pod"); if (!el) return; const w = S.win, key = l.map(x => x.a).join() + w; if (el._k === key) return; el._k = key;
   el.innerHTML = l.map((x, i) => `<a href="#/t/${x.a}"><div class="who">${av(x.a)}<span class="nm"><b>${esc(nameOf(x.a))}</b><span>${["First", "Second", "Third"][i]} by profit</span></span></div><b class="p ${cls(x.d[w][0])}">${sgn(x.d[w][0])}</b><span class="mu">${pct(x.d[w][1] * 100, 0)} on ${big(x.v)}</span><svg class="e" data-eq="${x.a}" viewBox="0 0 300 64" preserveAspectRatio="none"></svg></a>`).join("");
-  for (const x of l) try { const h = Object.fromEntries(await info({ type: "portfolio", user: x.a }))[["day", "week", "month", "allTime"][w]].pnlHistory.map(q => +q[1]), lo = Math.min(...h), hi = Math.max(...h), p = h.map((v, i) => (i / (h.length - 1) * 300).toFixed(1) + " " + (58 - (v - lo) / (hi - lo || 1) * 52).toFixed(1)).join("L"), g = $(`[data-eq="${x.a}"]`, el); if (g) g.innerHTML = `<path d="M${p}L300 64L0 64Z" fill="var(--up)" opacity=".16"/><path d="M${p}" fill="none" stroke="var(--up)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; } catch {}
+  for (const x of l) try { const h = Object.fromEntries(await info({ type: "portfolio", user: x.a }, true))[["day", "week", "month", "allTime"][w]].pnlHistory.map(q => +q[1]), lo = Math.min(...h), hi = Math.max(...h), p = h.map((v, i) => (i / (h.length - 1) * 300).toFixed(1) + " " + (58 - (v - lo) / (hi - lo || 1) * 52).toFixed(1)).join("L"), g = $(`[data-eq="${x.a}"]`, el); if (g) g.innerHTML = `<path d="M${p}L300 64L0 64Z" fill="var(--up)" opacity=".16"/><path d="M${p}" fill="none" stroke="var(--up)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; } catch {}
 }
 function paintTraders() {
   const t = $("#tl"); if (!t) return; const q = ($("#q").value || "").trim().toLowerCase(), w = S.win;
@@ -548,7 +559,7 @@ const fromTail = t => ({ id: t.id, coin: t.coin, side: t.side, lev: t.lev, e: t.
 const fromReal = p => { const g = S.ord.filter(o => o.coin === p.coin && o.isTrigger && o.reduceOnly), k = w => +g.find(o => new RegExp(w, "i").test(o.orderType))?.triggerPx || 0; return { id: "x:" + p.coin, coin: p.coin, side: p.side, lev: p.lev, e: p.e, sz: Math.abs(p.szi), amt: p.val / p.lev, tp: k("take"), sl: k("stop"), liq: p.liq, mode: "real", szi: p.szi }; };
 function posRow(r, sub = "") {
   ROWS[r.id] = r; const m = S.mk[r.coin]; r.bad = r.sl || r.liq || (m ? liqPx(r.e, r.side, r.lev, m.lev) : r.e * (1 - r.side * .2)); r.good = r.tp || r.e + (r.e - r.bad);
-  return `<div class="prow" data-row="${esc(r.id)}"><a class="a" href="#/trade/${esc(r.coin)}">${ci(r.coin).replace('class="ci"', 'class="ci b"')}<span><b>${esc(cn(r.coin))} <em style="font-style:normal" class="${r.side > 0 ? "up" : "dn"}">${r.side > 0 ? "long" : "short"}</em></b><span>${sub || `${usd(r.amt, 0)} at ${r.lev}x`}</span></span></a><div class="rg"><i></i><span>${r.sl ? "Stop" : "Wiped out"} ${px(r.bad)}</span><span>${r.tp ? "Profit " + px(r.good) : ""}</span></div><div class="g"><b>–</b><span></span></div><div class="z"><button class="btn g s" data-do="share2" data-id="${esc(r.id)}" aria-label="Share">${ic("share")}</button><button class="btn g s" data-do="pcl" data-f=".5" data-id="${esc(r.id)}">Sell half</button><button class="btn k s" data-do="pcl" data-f="1" data-id="${esc(r.id)}">Close</button></div></div>`;
+  return `<div class="prow" data-row="${esc(r.id)}"><a class="a" href="#/trade/${esc(r.coin)}">${ci(r.coin).replace('class="ci"', 'class="ci b"')}<span><b>${esc(cn(r.coin))} <em style="font-style:normal" class="${r.side > 0 ? "up" : "dn"}">${r.side > 0 ? "long" : "short"}</em></b><span>${sub || `${usd(r.amt, 0)} at ${r.lev}x`}</span></span></a><div class="rg"><i></i><span>${r.sl ? "Stop" : "Wiped out"} ${px(r.bad)}</span><span>${r.tp ? "Profit " + px(r.good) : ""}</span></div><div class="g"><b>–</b><span></span></div><div class="z"><button class="btn g s" data-do="share2" data-id="${esc(r.id)}" aria-label="Share">${ic("share")}</button><button class="btn g s" data-do="pcl" data-f=".5" data-id="${esc(r.id)}">Close half</button><button class="btn k s" data-do="pcl" data-f="1" data-id="${esc(r.id)}">Close</button></div></div>`;
 }
 function liveRows() { for (const el of $$("[data-row]")) { const r = ROWS[el.dataset.row], p = S.mids[r?.coin]; if (!p) continue; const v = r.side * (p - r.e) * r.sz, q = v / r.amt * 100, b = $(".g b", el), s = $(".g span", el); b.textContent = (v > 0 ? "+" : "") + usd(v); s.textContent = pct(q, 1); setC(b, v); setC(s, v); $(".rg i", el).style.left = Math.max(0, Math.min(100, (p - r.bad) / (r.good - r.bad) * 100)) + "%"; } }
 async function closeSome(r, f) {
@@ -609,7 +620,7 @@ function wheel(c, id) {            // the flock flies the loop; more volume, fas
 
 function vTails() {
   document.title = "Tails | Murmur"; const o = S.tails.filter(t => !t.closed), c = S.tails.filter(t => t.closed), au = Object.entries(S.auto).filter(x => x[1].on), won = c.filter(t => t.closed.pnl > 0).length, done = c.reduce((s, t) => s + (t.closed.pnl || 0), 0);
-  const tag = t => `<span class="tagx" style="background:var(--sf2)">${t.mode === "real" ? "Real" : "Practice"}</span>`, src = t => t.a ? `<a href="#/t/${t.a}">${t.side === t.src ? "Tailing" : "Fading"} ${esc(nameOf(t.a))}</a>` : "Your own trade";
+  const tag = t => `<span class="tagx" style="background:var(--sf2)">${t.mode === "real" ? "Real" : "Practice"}</span>`, src = t => t.a ? `${t.side === t.src ? "Tailing" : "Fading"} ${esc(nameOf(t.a))}` : "Your own trade";
   M.innerHTML = `<div class="pg"><h1>Your tails</h1><p class="sub">Practice and real trades you've opened here. This list lives in this browser.</p><div class="stats"><div class="stat"><span>Practice balance</span><b id="eq">${usd(equity())}</b></div><div class="stat"><span>Open</span><b>${o.length}</b></div><div class="stat"><span>Closed profit</span><b class="${cls(done)}">${usd(done)}</b></div><div class="stat"><span>Won</span><b>${c.length ? Math.round(won / c.length * 100) + "%" : "–"}</b></div></div>
   ${au.length ? `<section class="card" style="margin-bottom:14px"><h2>Auto-tailing</h2><p class="mu" style="margin:-6px 0 8px">Runs while Murmur is open in a tab.</p>${au.map(([a, x]) => `<div class="mini"><a href="#/t/${a}">${av(a, "s")}</a><a class="nm" href="#/t/${a}"><b>${esc(nameOf(a))}</b><span class="mu">${usd(x.amt, 0)} per trade at ${x.lev}x, ${x.mode}</span></a><button class="btn g s" data-do="auto" data-a="${a}">Edit</button></div>`).join("")}</section>` : ""}
   <section>${o.length ? o.map(t => posRow(fromTail(t), `${usd(t.amt, 0)} at ${t.lev}x, ${t.mode}<br>${src(t)}${t.exit ? ", exits with them" : ""}`)).join("") : `<div class="empty"><h3>No open tails</h3><p>Pick a trade off the feed and tail it with practice money. You have ${usd(S.cash)} to try it with.</p><a class="btn y" href="#/">Open the feed</a></div>`}</section>
@@ -728,7 +739,7 @@ const best = new Map();
 async function loadBest(p) {          // furthest the price ran in the callout's favor, from real candles
   const h = best.get(p.id); if (h && Date.now() - h.at < 12e4) return; best.set(p.id, { v: h?.v, at: Date.now() });
   const age = Date.now() - p.t, [iv, ms] = age < 6 * 36e5 ? ["1m", 6e4] : age < 4 * 864e5 ? ["15m", 9e5] : ["4h", 144e5], s = p.c.side === "long" ? 1 : -1;
-  try { const k = (await info({ type: "candleSnapshot", req: { coin: p.c.coin, interval: iv, startTime: p.t, endTime: Date.now() } })).filter(x => x.t >= p.t); best.set(p.id, { at: Date.now(), v: k.length ? Math.max(0, ...k.map(x => s * ((s > 0 ? +x.h : +x.l) - p.c.px) / p.c.px * 100)) : 0 }); } catch {}
+  try { const k = (await info({ type: "candleSnapshot", req: { coin: p.c.coin, interval: iv, startTime: p.t, endTime: Date.now() } }, true)).filter(x => x.t >= p.t); best.set(p.id, { at: Date.now(), v: k.length ? Math.max(0, ...k.map(x => s * ((s > 0 ? +x.h : +x.l) - p.c.px) / p.c.px * 100)) : 0 }); } catch {}
 }
 const moveOf = p => (p.c.side === "long" ? 1 : -1) * (S.mids[p.c.coin] - p.c.px) / p.c.px * 100;
 const calls = () => S.posts.filter(p => p.c && !p.re);
@@ -755,14 +766,14 @@ const flock = (() => {          // two flocks around the horizon: longs above it
   let c, g, w, h, B = [], raf = 0, ptr = null, shock = 0, dir = 0, vis = true, io, last = 0, ratio = .5;
   const hz = () => h * (w < 820 ? .67 : .6);
   const size = () => { const r = c.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); w = r.width; h = r.height; c.width = w * k; c.height = h * k; g.setTransform(k, 0, 0, k, 0, 0); };
-  const split = r => { ratio = r; const n = Math.round(Math.max(.04, Math.min(.96, r)) * B.length); B.forEach((b, i) => { const u = i < n ? 1 : -1; if (b.u !== u || !b.set) { b.u = u; if (!b.set) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()), m = w < 820; b.set = 1; b.x = w * (m ? .5 : .68) + Math.cos(a) * d * w * (m ? .34 : .17); b.y = (u > 0 ? (m ? hz() - h * .1 : hz() * .52) : hz() + h * .12) + Math.sin(a) * d * h * (u > 0 ? (m ? .06 : .16) : .05); } } }); };
+  const split = r => { ratio = r; const n = Math.round(Math.max(.04, Math.min(.96, r)) * B.length); B.forEach((b, i) => { const u = i < n ? 1 : -1; if (b.u !== u || !b.set) { b.u = u; if (!b.set) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()), m = w < 820; b.set = 1; b.x = w * (m ? .32 : .68) + Math.cos(a) * d * w * (m ? .26 : .17); b.y = (u > 0 ? (m ? hz() - h * .1 : hz() * .52) : hz() + h * .12) + Math.sin(a) * d * h * (u > 0 ? (m ? .06 : .16) : .05); } } }); };
   const start = cv => { stop(); c = cv; g = c.getContext("2d"); size(); const n = w < 820 ? 120 : 280; B = Array.from({ length: n }, () => ({ x: w * .68, y: hz(), vx: 1 + Math.random(), vy: Math.random() - .5, f: Math.random() * 6.28, s: .6 + Math.random() * .8, u: 1 })); split(ratio);
     const p = c.parentNode; p.onpointermove = e => { const r = c.getBoundingClientRect(); ptr = { x: e.clientX - r.left, y: e.clientY - r.top }; }; p.onpointerleave = () => ptr = null; addEventListener("resize", size); vis = true; io = new IntersectionObserver(e => { vis = e[0].isIntersecting; if (vis && !raf && !calm) loop(performance.now()); }); io.observe(c);
     if (calm) { for (let i = 0; i < 200; i++) step(i * 16); draw(); } else loop(performance.now()); };
   const stop = () => { cancelAnimationFrame(raf); raf = 0; io?.disconnect(); removeEventListener("resize", size); };
   function step(t) {
     const m = w < 820, H = hz(), pu = ptr && (ptr.y < H ? 1 : -1), cell = 32, G = new Map(); B.forEach(b => { const k = (b.x / cell | 0) + ":" + (b.y / cell | 0); (G.get(k) || G.set(k, []).get(k)).push(b); });
-    const at = u => pu === u ? [ptr.x, ptr.y] : [w * (m ? .5 : .68) + Math.cos(t / 2600 + (u < 0 ? 2 : 0)) * w * (m ? .3 : .19), u > 0 ? (m ? H - h * .1 : H * .5) + Math.sin(t / 1900) * h * (m ? .035 : .13) : H + h * (m ? .09 : .13) + Math.sin(t / 2100) * h * .035], A = at(1), Z = at(-1);
+    const at = u => pu === u ? [ptr.x, ptr.y] : [w * (m ? .32 : .68) + Math.cos(t / 2600 + (u < 0 ? 2 : 0)) * w * (m ? .16 : .19), u > 0 ? (m ? H - h * .1 : H * .5) + Math.sin(t / 1900) * h * (m ? .035 : .13) : H + h * (m ? .09 : .13) + Math.sin(t / 2100) * h * .035], A = at(1), Z = at(-1);
     for (const b of B) {
       let ax = 0, ay = 0, sx = 0, sy = 0, n = 0; const gx = b.x / cell | 0, gy = b.y / cell | 0;
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const o of G.get(gx + i + ":" + (gy + j)) || []) { if (o === b || o.u !== b.u || n > 12) continue; const dx = b.x - o.x, dy = b.y - o.y, d = dx * dx + dy * dy; if (d > 1024) continue; n++; ax += o.vx; ay += o.vy; if (d < 200) { const q = 1 / (d + 6); sx += dx * q; sy += dy * q; } }

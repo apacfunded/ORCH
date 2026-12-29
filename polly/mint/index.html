@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mint Polly Genesis · 3D NFTs on Zcash</title>
 <meta name="description" content="3,500 3D NFTs on Zcash. Pay in SOL. Every one can be redeemed for $POLLY.">
-<link rel="icon" href="../assets/favicon.png?v=14">
+<link rel="icon" href="../assets/favicon.png?v=15">
 <meta property="og:title" content="Polly Genesis · 3D NFTs on Zcash">
 <meta property="og:description" content="3,500 3D NFTs on Zcash. Pay in SOL. Every one can be redeemed for $POLLY.">
-<meta property="og:image" content="https://httpss.lol/polly/assets/art/og.jpg?v=14">
+<meta property="og:image" content="https://httpss.lol/polly/assets/art/og.jpg?v=15">
 
-<link rel="stylesheet" href="../assets/site.css?v=14">
+<link rel="stylesheet" href="../assets/site.css?v=15">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body data-page="mint" data-base="../">
@@ -19,12 +19,12 @@
 <section class="phead mint-head"><div class="wrap mint-grid">
   <div>
     <h1 data-split>Mint a body.<br><span class="mint">Redeem it for $POLLY.</span></h1>
-    <p class="lead rv d1">3,500 3D NFTs on Zcash. Pay in SOL. Burn one for its $POLLY once the coin is live.</p>
+    <p class="lead rv d1">3,500 3D NFTs on Zcash. Pay in SOL. Burn one for its $POLLY.</p>
     <div class="mintbox rv d2">
       <div class="mb-row"><span>Price</span><b>0.3 SOL</b></div>
       <div class="mb-row"><span>Lives on</span><b>Zcash</b></div>
-      <div class="mb-row"><span>Minted</span><b><span id="minted">412</span> / 3,500</b></div>
-      <div class="prog" style="height:8px"><i id="mintProg" style="--w:37%"></i></div>
+      <div class="mb-row"><span>Minted</span><b><span id="minted">0</span> / 3,500</b></div>
+      <div class="prog" style="height:8px"><i id="mintProg" style="--w:0%"></i></div>
       <div class="mb-qty"><span>Amount</span><div class="stepper-q"><button type="button" id="qMinus" aria-label="Fewer">−</button><output id="qty">1</output><button type="button" id="qPlus" aria-label="More">+</button></div></div>
       <label class="zaddr"><span>Your Zcash address</span><input id="zAddr" type="text" placeholder="t1…" maxlength="35" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="zHint"><small id="zHint">Your NFT is sent here. Use a t1 address from a wallet that supports Zcash NFTs.</small></label>
       <button class="btn btn-p" id="mintBtn" type="button" style="width:100%">Mint 1 · 0.3 SOL</button>
@@ -40,7 +40,7 @@
 </div></section>
 
 <section class="sec" style="padding-top:40px"><div class="wrap">
-  <div class="sec-h"><div><h2 class="rv d1">Mint. Reserve. Redeem.</h2></div><div class="reserve rv d2"><small>$POLLY in the reserve</small><b id="reserve">—</b><span class="note">Example until launch</span></div></div>
+  <div class="sec-h"><div><h2 class="rv d1">Mint. Reserve. Redeem.</h2></div></div>
   <div class="loop">
     <article class="lcard rv"><span class="n">01</span><h3>Mint an NFT</h3><p>Pay 0.3 SOL from your Solana wallet. The NFT is inscribed on Zcash and sent to your t1 address.</p></article>
     <article class="lcard rv d1"><span class="n">02</span><h3>SOL buys $POLLY</h3><p>Mint money buys $POLLY on pump.fun and locks it in the reserve.</p></article>
@@ -54,23 +54,23 @@
 </div></section>
 
 <section class="sec" style="padding-top:20px" id="redeem"><div class="wrap">
-  <div class="sec-h"><div><h2 class="rv d1">Your NFTs</h2></div><p class="lead rv d2">Pick one and burn it for $POLLY. Opens when $POLLY is live on pump.fun.</p></div>
+  <div class="sec-h"><div><h2 class="rv d1">Your NFTs</h2></div><p class="lead rv d2">Pick one and burn it for $POLLY. Opens with the sale.</p></div>
   <div class="redeem rv">
     <div class="rd-list" id="mine"></div>
-    <div class="rd-stage"><div class="v"></div><p class="rd-empty" id="rdEmpty">Mint an NFT above and it shows up here.</p>
+    <div class="rd-stage"><div class="v"></div><p class="rd-empty" id="rdEmpty">Your NFTs show up here once the sale opens.</p>
       <div class="rd-bar"><div><small>You get</small><b id="rdAmt">—</b></div><button class="btn btn-p" id="rdBtn" type="button" disabled>Burn &amp; redeem</button></div></div>
   </div>
-  <p class="note" style="margin-top:12px">Redeemed so far (demo): <b id="rdTotal" style="color:var(--mint);font-weight:500">0 $POLLY</b></p>
+  <p hidden><b id="rdTotal"></b></p>
 </div></section>
 
 <section class="sec" style="padding-top:20px" id="holders"><div class="wrap">
   <div class="sec-h"><div><h2 class="rv d1">Who holds Genesis</h2></div>
     <div class="hstats rv d2"><div><small>Holders</small><b id="hCount">—</b></div><div><small>Minted</small><b id="hMinted">—</b></div><div><small>Redeemable</small><b id="hValue">—</b></div></div></div>
   <div class="holders rv">
-    <div class="htable-w"><table class="tbl htable"><thead><tr><th>#</th><th>Zcash address</th><th>NFTs</th><th>Best</th><th>Redeemable</th><th class="hide-s">Share</th></tr></thead><tbody id="hBody"></tbody></table></div>
-    <div class="hfeed"><h3 style="font-size:18px">Live mints</h3><ul class="feed" id="mFeed"></ul></div>
+    <div class="htable-w"><table class="tbl htable"><thead><tr><th>#</th><th>Owner</th><th>NFTs</th><th>Best</th><th>Redeemable</th><th class="hide-s">Share</th></tr></thead><tbody id="hBody"></tbody></table></div>
+    <div class="hfeed"><h3 style="font-size:18px">Latest buyers</h3><ul class="feed" id="mFeed"></ul></div>
   </div>
-  <p class="note" style="margin-top:12px">Example data until the mint is live.</p>
+  
 </div></section>
 
 <section class="sec" style="padding-top:20px"><div class="wrap">
@@ -93,6 +93,6 @@
   </div>
 </div></section>
 </main>
-<script type="module" src="../assets/app.js?v=14"></script>
+<script type="module" src="../assets/app.js?v=15"></script>
 </body>
 </html>

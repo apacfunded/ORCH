@@ -2,7 +2,7 @@
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* $TAILED contract address: paste it between the quotes and every spot on the site switches to live */
-const CA='';
+const CA='HXSXbokeamnPbNCVHVy9aURnPP3ERud5upaBLwbe9bdi';
 const caH=()=>CA?`<div class="ca"><button class="cab" data-ca aria-label="Copy the $TAILED contract address"><b>$TAILED</b><code>${CA.slice(0,6)}…${CA.slice(-6)}</code><span>Copy CA</span></button><a class="btn k" href="https://pump.fun/coin/${CA}" target="_blank" rel="noopener">Buy on pump.fun</a><a class="cab" href="https://x.com/Tailed_SOL" target="_blank" rel="noopener">@Tailed_SOL on X</a></div>`:`<div class="ca"><span class="cab"><b>$TAILED</b><span class="cs">CA coming soon</span></span><a class="cab" href="https://x.com/Tailed_SOL" target="_blank" rel="noopener">@Tailed_SOL on X</a></div>`;
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const LG={nfl:['NFL','football/nfl','var(--org)','#ff7a3a',[]],nba:['NBA','basketball/nba','var(--pnk)','#ff9fd0',[-1,0,1,2,3]],nhl:['NHL','hockey/nhl','var(--sky)','#8ad0ff',[-1,1,2]],cfb:['College football','football/college-football','var(--vio)','#b7a4ff',[]],epl:['Premier League','soccer/eng.1','var(--grn)','#3bd68b',[]],liga:['La Liga','soccer/esp.1','var(--grn)','#3bd68b',[]]};

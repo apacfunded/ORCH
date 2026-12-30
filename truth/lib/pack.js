@@ -108,8 +108,14 @@ function open(tx) {
   if (i !== tx.length) throw new Error('Unreadable transaction');
   return { hash, ixs: ixs.map(x => ({ p: metas[x.p], a: x.a.map(k => metas[k]), data: x.data })) };
 }
-export function mergeTxs(list, payer) {
+// prio (lamports, optional): a network priority fee for the joined transaction, so it also lands through a normal RPC.
+export function mergeTxs(list, payer, prio = 0) {
   const parts = list.map(open), ixs = parts.flatMap(p => p.ixs).filter(x => x.p.id !== CB), all = new Map();
+  if (prio > 0) {
+    const cu = Math.min(1_400_000, 200_000 * list.length), lim = new Uint8Array(5), pr = new Uint8Array(9), p = { id: CB, s: false, w: false };
+    lim[0] = 2; new DataView(lim.buffer).setUint32(1, cu, true); pr[0] = 3; new DataView(pr.buffer).setBigUint64(1, BigInt(Math.floor(prio * 1e6 / cu)), true);
+    ixs.unshift({ p, a: [], data: lim }, { p, a: [], data: pr });
+  }
   const put = (m, s, w) => { const c = all.get(m.id) || { ...m, s: false, w: false, prog: false }; c.s ||= s; c.w ||= w; all.set(m.id, c); return c; };
   put({ id: payer }, true, true);
   for (const x of ixs) { put(x.p, false, false).prog = true; for (const a of x.a) put(a, !!a.s, a.w); }
@@ -133,4 +139,20 @@ export function checkSellTx(tx, { mint, wallets }) {
     bad('a sell has a step Truth doesn\'t recognize');
   }
   if (sold.length !== wallets.length || sold.some((w, i) => w !== wallets[i])) bad('the sells aren\'t in the right order');
+}
+
+// The same sell for another wallet: swaps addresses in the transaction's own account list (Map old -> new), nothing else.
+export function swapKeys(tx, swaps) {
+  const out = Uint8Array.from(tx); let i = 0; const rd = () => { let n = 0, s = 0; for (;;) { const b = out[i++]; n |= (b & 127) << s; if (!(b & 128)) return n; s += 7; } };
+  const nSig = rd(); i += nSig * 64; if (out[i] & 128) i++; i += 3; const nk = rd();
+  for (let k = 0; k < nk; k++, i += 32) { const to = swaps.get(b58.encode(out.slice(i, i + 32))); if (to) out.set(b58.decode(to), i); }
+  return out;
+}
+// True when two unsigned transactions are identical apart from their blockhash.
+export function sameTx(a, b) {
+  if (a.length !== b.length) return false;
+  const at = (t) => { let i = 0; const rd = () => { let n = 0, s = 0; for (;;) { const b = t[i++]; n |= (b & 127) << s; if (!(b & 128)) return n; s += 7; } }; const nSig = rd(); i += nSig * 64; if (t[i] & 128) i++; i += 3; const nk = rd(); return i + nk * 32; };
+  const h = at(a); if (h !== at(b)) return false;
+  for (let k = 0; k < a.length; k++) if (a[k] !== b[k] && !(k >= h && k < h + 32)) return false;
+  return true;
 }

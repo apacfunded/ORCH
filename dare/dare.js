@@ -704,7 +704,9 @@ function paintNuke() {
 }
 async function nuke() {
   if (busy || !nukeSet().who.length) return;
-  if (!nukeArmed()) { armedNuke = { until: Date.now() + 4000, key: nukeKey() }; paintNuke(); setTimeout(paintNuke, 4100); return; }
+  if (!nukeArmed()) { armedNuke = { until: Date.now() + 4000, key: nukeKey() }; paintNuke();
+    send({ type: 'sellWarm', mint: sel, addresses: nukeSet().who.sort((x, y) => bagOf(y) > bagOf(x) ? 1 : -1) }).catch(() => {});   // gets the slow lookups done before the second click
+    setTimeout(paintNuke, 4100); return; }
   armedNuke.until = 0; const m = sel;
   busy = true; $('#perr').textContent = ''; paintAll(); renderCoins();
   try {

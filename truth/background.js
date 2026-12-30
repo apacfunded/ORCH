@@ -3,7 +3,7 @@ import * as b58 from './lib/base58.js';
 import * as K from './lib/keys.js?v=2';
 import * as S from './lib/solana.js';
 import { buildBuyTx } from './lib/buy.js';
-import { fitTx, capBuys, checkLaunchTx, mergeTxs, checkSellTx, TX_MAX } from './lib/pack.js?v=4';
+import { fitTx, capBuys, checkLaunchTx, mergeTxs, checkSellTx, swapKeys, sameTx, TX_MAX } from './lib/pack.js?v=5';
 import { pingKol, askKolToSign, tellKol, verifySigned, withBlockhash } from '../kol/room.js?v=3';
 
 const DEFAULT_SETTINGS = {
@@ -1170,63 +1170,127 @@ async function lockedFor(s, mint) {
 // bundle, so they land in one block in exactly this order with nobody in between; more wallets follow in the next
 // bundle the moment the last one is seen. Graduated coins, or a bundle that doesn't get in, are sold one by one in
 // the same order, each sent just after the one before. Every sell is "100% of what's there", so nothing can sell twice.
-async function sellBigFirst(s, job, save, mint, bal) {
+async function sellBigFirst(s, job, save, mint, bal, ready) {
   const waiting = () => job.rows.filter(r => r.state === 'waiting');
-  const price = await cdPrice(s, mint).catch(() => null);
-  if (price && price.migrated === false && waiting().length > 1) {
-    try { await sellBundles(s, job, save, mint, bal, waiting()); }
+  const onCurve = await ready.curve;
+  if (onCurve && waiting().length > 1) {
+    try { await sellBundles(s, job, save, mint, bal, waiting(), ready); }
     catch (e) { console.warn('bundled sell not used', e); job.note = e.message; for (const r of job.rows) if (r.state === 'preparing') r.state = 'waiting'; }
   }
   const rest = waiting(); if (!rest.length) return;
   await save();
-  const s2 = price?.migrated === false ? { ...s, buyRoute: 'pumpportal' } : s;
+  // PumpPortal first: free Jupiter only answers about one wallet a second. It is the backup when the coin has graduated.
+  const quick = { ...s, buyRoute: 'pumpportal' };
+  const prep = async (row) => {
+    const go = (x) => prepareSell(x, row.address, mint, 100, BigInt(row.tokenRaw), undefined, bal[row.address]);
+    try { return await go(quick); } catch (e) { if (onCurve !== false || priceMoved(e.message)) throw e; return go({ ...s, buyRoute: 'jupiter' }); }
+  };
   const gates = new Map(rest.map(r => { let open; const p = new Promise(x => { open = x; }); return [r.address, { p, open }]; }));
   gates.get(rest[0].address).open();
-  await fireEach(s2, job, save, async (row) => {
-    const i = rest.indexOf(row), next = () => { const n = rest[i + 1]; if (n) setTimeout(gates.get(n.address).open, 250); };
-    try { const out = await prepareSell(s2, row.address, mint, 100, BigInt(row.tokenRaw), undefined, bal[row.address]); await Promise.race([gates.get(row.address).p, sleep(15000)]); return out; }
+  await fireEach(s, job, save, async (row) => {
+    const i = rest.indexOf(row), next = () => { const n = rest[i + 1]; if (n) setTimeout(gates.get(n.address).open, 80); };
+    try { const out = await prep(row); await Promise.race([gates.get(row.address).p, sleep(2500)]); return out; }
     finally { next(); }
   }, 'sold');
+  // A wallet whose joined sell landed late, after it was handed over to be sold alone, did sell.
+  const late = rest.filter(r => r.state === 'failed' && r.joinSig);
+  if (late.length) {
+    const st = await S.rpc(s.rpc, 'getSignatureStatuses', [late.map(r => r.joinSig)]).then(x => x.value).catch(() => []);
+    late.forEach((r, k) => { if (st[k] && !st[k].err) { r.state = 'sold'; r.signature = r.joinSig; delete r.error; } });
+    await save();
+  }
 }
-async function sellBundles(s, job, save, mint, bal, rows) {
-  for (const r of rows) r.state = 'preparing'; await save();
-  const built = await Promise.all(rows.map(r => buildBuyTx({ side: 'sell', route: 'pumpportal', wallet: r.address, mint, pct: 100, slippagePct: Number(s.slippagePct), priorityFeeSol: 0.00001 }).then(x => x.tx)));
+// Is the coin still on pump.fun's bonding curve? One small read. (cdPrice also waits for a SOL price from Jupiter,
+// which could hold a sell up for seconds.) true, false, or null when the read failed. Notes the creator too.
+async function curveOpen(s, mint) {
+  try {
+    const [curve] = await S.findProgramAddress([new TextEncoder().encode('bonding-curve'), b58.decode(mint)], PUMP_PROGRAM);
+    const v = (await S.rpc(s.rpc, 'getMultipleAccounts', [[curve], { encoding: 'base64', commitment: 'confirmed' }], 3, true))?.value?.[0];
+    const d = v?.data?.[0] ? Uint8Array.from(atob(v.data[0]), c => c.charCodeAt(0)) : null;
+    if (!d || d.length < 49 || d[48] !== 0) return false;
+    if (d.length >= 81) cdCreator.set(mint, b58.encode(d.slice(49, 81)));
+    return true;
+  } catch { return null; }
+}
+// PumpPortal answers one wallet at a time (about 0.07s each), so 20 wallets used to wait well over a second before
+// anything was sent. Two wallets' sells of a coin only differ in the wallet and its token account, so two are asked
+// for and the rest are filled in from them. That is proven each time: the first sell, filled in for the second
+// wallet, must match PumpPortal's own second sell byte for byte. If it doesn't, every wallet is asked for as before.
+const SELL_TPL_MS = 15000, sellTpl = new Map();
+const oneSell = (s, mint, wallet) => buildBuyTx({ side: 'sell', route: 'pumpportal', wallet, mint, pct: 100, slippagePct: Number(s.slippagePct), priorityFeeSol: 0.00001 }).then(x => x.tx);
+async function sellAtas(s, mint, wallets) { if (!cdMintInfo.get(mint)) await cdHoldings(s, mint, wallets.slice(0, 1), true); const prog = cdMintInfo.get(mint).prog; return Promise.all(wallets.map(w => S.getAta(w, mint, prog))); }
+function sellTemplate(s, mint, wallets) {
+  const c = sellTpl.get(mint); if (c && Date.now() - c.at < SELL_TPL_MS) return c.p;
+  const p = (async () => {
+    const [a, b] = wallets, [ta, tb, [aa, ab]] = await Promise.all([oneSell(s, mint, a), oneSell(s, mint, b), sellAtas(s, mint, [a, b])]);
+    return { got: { [a]: ta, [b]: tb }, tx: ta, wallet: a, ata: aa, same: sameTx(swapKeys(ta, new Map([[a, b], [aa, ab]])), tb) };
+  })();
+  sellTpl.set(mint, { at: Date.now(), p }); p.catch(() => sellTpl.delete(mint));
+  return p;
+}
+async function allSells(s, mint, wallets) {
+  const t = wallets.length > 2 ? await sellTemplate(s, mint, wallets).catch(() => null) : null;
+  if (!t?.same) return Promise.all(wallets.map(w => t?.got[w] || oneSell(s, mint, w)));
+  const atas = await sellAtas(s, mint, wallets);
+  return wallets.map((w, i) => t.got[w] || swapKeys(t.tx, new Map([[t.wallet, w], [t.ata, atas[i]]])));
+}
+let tipSeen = { at: 0, p: null };
+const quickTip = () => { if (!tipSeen.p || Date.now() - tipSeen.at > 15000) tipSeen = { at: Date.now(), p: autoTip() }; return Promise.race([tipSeen.p, sleep(700).then(() => TIP_FALLBACK)]); };
+// Called on the first NUKE click, so the slow lookups are already done by the second. Signs and sends nothing.
+async function sellWarm({ mint, addresses }) {
+  if (!b58.isAddress(mint)) return false;
+  const s = await settings(), list = (addresses || []).filter(a => b58.isAddress(a));
+  quickTip().catch(() => {}); if (list.length > 2) sellTemplate(s, mint, list.slice(0, 2)).catch(() => {});
+  S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }]).catch(() => {});
+  return true;
+}
+async function sellBundles(s, job, save, mint, bal, rows, ready) {
+  for (const r of rows) r.state = 'preparing'; save();
+  const [built, { value }, tip] = await Promise.all([allSells(s, mint, rows.map(r => r.address)), ready.hash.then(h => h || S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }])), quickTip()]);
   const richest = (list) => list.reduce((x, y) => BigInt(bal[y.address] || 0) > BigInt(bal[x.address] || 0) ? y : x).address;
-  const { value } = await S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }]), tip = await autoTip(), groups = [];
+  const groups = [], prio = Math.min(1_000_000, Math.max(0, Math.round(Number(s.buyPriorityFeeSol) * 1e9)) || 0);
   for (let i = 0; i < rows.length;) {
     const g = { rows: [], sent: [], signed: [] };
     while (i < rows.length && g.signed.length < 4) {
       let k = Math.min(4, rows.length - i), part, tx;
-      for (;; k--) { part = rows.slice(i, i + k); tx = mergeTxs(built.slice(i, i + k), richest(part)); if (tx.length <= TX_MAX) break; if (k === 1) throw new Error('A sell is too big to bundle'); }
+      for (;; k--) { part = rows.slice(i, i + k); tx = mergeTxs(built.slice(i, i + k), richest(part), prio); if (tx.length <= TX_MAX) break; if (k === 1) throw new Error('A sell is too big to bundle'); }
       checkSellTx(tx, { mint, wallets: part.map(r => r.address) });
       let out = withBlockhash(tx, value.blockhash); const { signerKeys, message } = S.splitTx(out);
       for (const a of signerKeys) out = S.applySignature(out, a, await K.sign(await seedFor(a), message));
-      g.signed.push(out); g.sent.push({ signature: firstSig(out), rows: part }); g.rows.push(...part); i += k;
+      g.signed.push(out); g.sent.push({ signature: firstSig(out), signed: out, rows: part }); g.rows.push(...part); i += k;
     }
     const payer = richest(g.rows), { message } = S.compileMessage(payer, [S.ix.solTransfer(payer, JITO_TIP_ACCOUNT, tip)], value.blockhash);
-    g.signed.push(S.serializeTx(message, [await K.sign(await seedFor(payer), message)])); groups.push(g);
+    g.bundle = [...g.signed, S.serializeTx(message, [await K.sign(await seedFor(payer), message)])]; groups.push(g);
   }
   // Test run of the first bundle (the biggest bags); the later ones sell at whatever price is left after it.
-  const v = await simBundle(s, groups[0].signed);
+  const v = await simBundle(s, groups[0].bundle, true);
   if (!v) throw new Error('Couldn\'t test the bundle');
   const bad = v.transactionResults.find(x => x.err); if (bad || v.summary !== 'succeeded') throw new Error('Test run failed: ' + JSON.stringify(bad?.err || v.summary).slice(0, 120));
-  for (let n = 0; n < groups.length; n++) {
-    const g = groups[n], sigs = g.sent.map(e => e.signature), t0 = Date.now(); let last = 0, seen = false;
-    for (const e of g.sent) for (const r of e.rows) { r.state = 'selling'; r.signature = e.signature; r.route = 'biggest first · Jito'; } save();
-    while (Date.now() - t0 < 4000 && !seen) {
-      if (Date.now() - last > 1200) { last = Date.now(); sendJitoBundle(g.signed).catch(() => {}); }
-      await sleep(180);
-      const st = await S.rpc(s.rpc, 'getSignatureStatuses', [sigs]).then(x => x.value).catch(() => null);
-      if (st?.every(x => x && !x.err)) seen = true;
+  // Jito alone gets the first 0.9s (nobody can get in between). If it hasn't landed by then, the very same signed
+  // transactions also go out through the RPC. Same signature, so each can only land once however it gets there.
+  const land = async (g) => {
+    const t0 = Date.now(); let jito = 0, direct = 0; g.open = [...g.sent];
+    for (const e of g.sent) for (const r of e.rows) { r.state = 'selling'; r.signature = r.joinSig = e.signature; r.route = 'biggest first'; } save();
+    while (g.open.length && Date.now() - t0 < 6000) {
+      const now = Date.now();
+      if (now - jito > 1000 && g.open.length === g.sent.length) { jito = now; sendJitoBundle(g.bundle).catch(() => {}); }
+      if (now - t0 > 900 && now - direct > 700) { direct = now; for (const e of g.open) S.sendRawTx(s.rpc, e.signed, { skipPreflight: true, maxRetries: 0 }).catch(() => {}); }
+      await sleep(120);
+      const open = g.open, st = await S.rpc(s.rpc, 'getSignatureStatuses', [open.map(e => e.signature)]).then(x => x.value).catch(() => null);
+      if (st) { g.bad = [...(g.bad || []), ...open.filter((e, k) => st[k]?.err)]; g.open = open.filter((e, k) => !st[k]); if (!g.open.length || g.bad.length) g.seen?.(); }
     }
-    if (!seen) { for (const x of groups.slice(n)) for (const r of x.rows) { r.state = 'waiting'; r.signature = null; } job.note = 'The bundle didn\'t get in, so these were sold one by one, biggest first.'; return; }
-    g.done = settleSells(s, g, save);
-  }
-  await Promise.all(groups.map(g => g.done));
+    const lost = new Set([...g.open, ...(g.bad || [])]);
+    for (const e of lost) for (const r of e.rows) { r.state = 'waiting'; r.signature = null; }
+    if (lost.size) job.note = 'Some joined sells didn\'t get in, so those wallets were sold one by one, biggest first.';
+    g.sent = g.sent.filter(e => !lost.has(e)); if (g.sent.length) await settleSells(s, g, save);
+  };
+  const runs = [];
+  for (const g of groups) { const seen = new Promise(r => { g.seen = r; }); runs.push(land(g)); if (g !== groups.at(-1)) await Promise.race([seen, sleep(1600)]); }
+  await Promise.all(runs);
 }
 // Waits for a sell bundle to be confirmed and reads what each wallet really got.
 async function settleSells(s, g, save) {
-  await S.confirmMany(s.rpc, g.sent.map(e => ({ signature: e.signature, e })), { timeoutMs: 60000, onDone: (x, err) => { for (const r of x.e.rows) { if (err) { r.state = 'failed'; r.error = err.message; } else r.state = 'sold'; } } });
+  await S.confirmMany(s.rpc, g.sent.map(e => ({ signature: e.signature, e })), { timeoutMs: 60000, onDone: (x, err) => { for (const r of x.e.rows) { if (err) { r.state = 'failed'; r.error = err.message; } else r.state = 'sold'; } save(); } });
   await Promise.all(g.sent.map(async (e) => {
     for (let i = 0; i < 4; i++) {
       const tx = await S.rpc(s.rpc, 'getTransaction', [e.signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }]).catch(() => null);
@@ -1236,11 +1300,19 @@ async function settleSells(s, g, save) {
   }));
   await save();
 }
-async function simBundle(s, signed) {
+// race: ask both RPCs at once and take the first clean pass, instead of trying the second only after the first gives up.
+async function simBundle(s, signed, race = false) {
   const params = [{ encodedTransactions: signed.map(t => { let x = ''; for (const c of t) x += String.fromCharCode(c); return btoa(x); }) }, { skipSigVerify: true, replaceRecentBlockhash: true, preExecutionAccountsConfigs: signed.map(() => null), postExecutionAccountsConfigs: signed.map(() => null) }];
-  for (const url of [...new Set([s.rpc, DRY_RPC])]) {
-    try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'simulateBundle', params }), signal: AbortSignal.timeout(4000) }); const v = (await r.json())?.result?.value; if (v?.transactionResults) return v; } catch {}
+  const ask = async (url) => {
+    try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'simulateBundle', params }), signal: AbortSignal.timeout(race ? 2500 : 4000) }); const v = (await r.json())?.result?.value; if (v?.transactionResults) return v; } catch {}
+    return null;
+  };
+  const urls = [...new Set([s.rpc, DRY_RPC])];
+  if (race) {
+    const all = urls.map(ask), clean = (v) => v && v.summary === 'succeeded' && !v.transactionResults.some(x => x.err);
+    try { return await Promise.any(all.map(async (p) => { const v = await p; if (!clean(v)) throw 0; return v; })); } catch { return (await Promise.all(all)).find(Boolean) || null; }
   }
+  for (const url of urls) { const v = await ask(url); if (v) return v; }
   return null;
 }
 async function runSell({ mint, addresses, pct, slippagePct, route, raws, order }) {
@@ -1252,8 +1324,12 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws, order }
   const s = { ...(await settings()), ...(slippagePct ? { slippagePct } : {}), ...(route ? { buyRoute: route } : {}) };
   // Every wallet's bag in one or two batched requests (was one request per wallet).
   const fastToks = async () => { const h = await cdHoldings(s, mint, addresses, true); return Object.fromEntries(addresses.map(a => [a, { raw: h.holdings[a] || '0', decimals: h.decimals }])); };
+  // Biggest first: everything the bundle needs is read at the same time as the bags.
+  const ready = order === 'big' ? { curve: curveOpen(s, mint), hash: S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }]).catch(() => null) } : null;
+  if (ready) quickTip().catch(() => {});
   const [bal, toks] = await Promise.all([balances(s.rpc, addresses), fastToks().catch(() => tokenBalances(s.rpc, mint, addresses))]);
   const job = { side: 'sell', pct, mint, run: RUN_ID, startedAt: Date.now(), done: false, rows: [] };
+  if (ready) await ready.curve;   // also tells us the coin's creator, so the dev wallet lock needs no extra read
   const locked = await lockedFor(s, mint);
   if (addresses.every(a => locked.has(a))) throw new Error(addresses.length === 1 ? locked.get(addresses[0]) : 'Every wallet picked is locked and never sells');
   for (const a of addresses) {
@@ -1272,7 +1348,7 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws, order }
   const save = () => session.set('job_buy', job);
   await save();
   keepAlive((async () => {
-    try { if (big) await sellBigFirst(s, job, save, mint, bal); else await fireEach(s, job, save, (row) => prepareSell(s, row.address, mint, row.exact ? 100 : pct, BigInt(row.tokenRaw), row.exact ? Number(row.tokenRaw) / 10 ** row.decimals : undefined, bal[row.address]), 'sold'); }
+    try { if (big) await sellBigFirst(s, job, save, mint, bal, ready); else await fireEach(s, job, save, (row) => prepareSell(s, row.address, mint, row.exact ? 100 : pct, BigInt(row.tokenRaw), row.exact ? Number(row.tokenRaw) / 10 ** row.decimals : undefined, bal[row.address]), 'sold'); }
     catch (e) { for (const r of job.rows) if (!['sold', 'failed', 'skipped'].includes(r.state)) { r.state = 'failed'; r.error = e.message; } }
     job.done = true; await save(); cdKick(); await logTrade(job);
   })());
@@ -3695,6 +3771,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'consolidateSell': { if (!b58.isAddress(msg.mint)) throw new Error('That isn\'t a valid coin address'); return keepAlive(cdConsolidate({ mint: msg.mint, wallets: msg.addresses || [], symbol: String(msg.symbol || '').slice(0, 12) || msg.mint.slice(0, 4), migrated: msg.migrated }, msg)); }
       case 'coinBags': { const h = await cdHoldings(await settings(), msg.mint, (msg.addresses || []).filter(a => b58.isAddress(a)), true); return h; }
       case 'sellRun': return runSell(msg);
+      case 'sellWarm': return sellWarm(msg);
       case 'sellLocks': return sellLocks();
       case 'setSellLocks': { const cur = await sellLocks(); const list = Array.isArray(msg.list) ? [...new Set(msg.list.filter(a => b58.isAddress(a)))] : cur.list; await local.set('sellLocks', { list, auto: msg.auto ?? cur.auto }); return sellLocks(); }
       case 'launchRun': return runLaunch(msg);

@@ -1,4 +1,4 @@
-// Accounts, picks, comments, likes, follows and records for Cashed.
+// Accounts, picks, comments, likes, follows and records for Tailed.
 // Odds are stamped here when a pick is shared and results are checked here, so a record can't be edited.
 // State is one private Blob file, written with an ETag check so two writes can't clobber each other.
 import { get, put } from '@vercel/blob';

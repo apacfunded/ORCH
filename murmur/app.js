@@ -20,7 +20,7 @@ const px = p => isFinite(p) && p ? (+p).toLocaleString("en-US", { minimumFractio
 const usd = (v, d = 2) => isFinite(v) ? (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "–";
 const big = v => { if (!isFinite(v)) return "–"; const a = Math.abs(v), s = v < 0 ? "-$" : "$"; return a >= 1e9 ? s + (a / 1e9).toFixed(2) + "B" : a >= 1e6 ? s + (a / 1e6).toFixed(2) + "M" : a >= 1e4 ? s + (a / 1e3).toFixed(0) + "K" : a >= 1e3 ? s + (a / 1e3).toFixed(1) + "K" : s + a.toFixed(a < 100 ? 2 : 0); };
 const sgn = v => (v > 0 ? "+" : "") + big(v), pct = (v, d = 2) => isFinite(v) ? (v > 0 ? "+" : "") + v.toFixed(d) + "%" : "–";
-const cls = v => v >= 0 ? "up" : "dn", cn = c => c.replace(/^k(?=[A-Z])/, ""), short = a => a.slice(0, 6) + "…" + a.slice(-4);
+const cls = v => v >= 0 ? "up" : "dn", cn = c => c.replace(/^xyz:/, "").replace(/^k(?=[A-Z])/, ""), short = a => a.slice(0, 6) + "…" + a.slice(-4);
 const ago = t => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 45 ? "just now" : s < 3600 ? Math.round(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; };
 const isAddr = a => /^0x[0-9a-fA-F]{40}$/.test(a);
 
@@ -32,16 +32,16 @@ const ADJ = ["Amber","Ashen","Bold","Brisk","Cinder","Copper","Dusky","Early","F
 const BIRD = ["Avocet","Bittern","Bunting","Condor","Curlew","Dunlin","Egret","Falcon","Finch","Gannet","Grebe","Harrier","Heron","Hobby","Ibis","Jackdaw","Kestrel","Kite","Lapwing","Linnet","Magpie","Merlin","Osprey","Petrel","Plover","Raven","Redstart","Shrike","Skua","Swallow","Tern","Wren"];
 const hx = (a, i) => parseInt(a.slice(2 + i * 2, 4 + i * 2), 16);
 const nick = a => ADJ[hx(a, 3) % 32] + " " + BIRD[hx(a, 9) % 32];
-const nameOf = a => S.names[a] || S.by[a]?.n || nick(a);
+const nameOf = a => S.names[a] || S.prof[a]?.n || S.kol[a]?.n || S.by[a]?.n || nick(a);
 function av(a, s = "") {
   const h = hx(a, 1) * 360 / 256, d = hx(a, 5) % 3, f = hx(a, 7) % 2, h2 = (h + 150 + hx(a, 8) / 4) % 360;
   const crest = ["", '<path d="M30 17l2-9 5 8z"/>', '<path d="M27 18l-5-8 8 4 1-7 6 9z"/>'][d];
-  return `<span class="av ${s}" aria-hidden="true"><svg viewBox="0 0 64 64"><rect width="64" height="64" fill="hsl(${h} 58% 82%)"/><g ${f ? 'transform="translate(64) scale(-1 1)"' : ""}><g fill="hsl(${h2} 52% 30%)"><path d="M6 64c-2-14 6-24 14-29 0-14 8-20 17-19 9 0 14 7 13 15 0 7-3 12-5 17-1 6 0 11 2 16z"/>${crest}</g><path d="M10 64c2-10 8-18 18-20-2 8-1 14 2 20z" fill="hsl(${h2} 55% 48%)"/><path d="M49 25l11 5-11 4z" fill="#ffb300"/><circle cx="41" cy="26" r="3" fill="#fff"/><circle cx="41.6" cy="26" r="1.5" fill="#11151a"/></g></svg></span>`;
+  return `<span class="av ${s}${S.kol[a] ? " kr" : ""}" aria-hidden="true"><svg viewBox="0 0 64 64"><rect width="64" height="64" fill="hsl(${h} 58% 82%)"/><g ${f ? 'transform="translate(64) scale(-1 1)"' : ""}><g fill="hsl(${h2} 52% 30%)"><path d="M6 64c-2-14 6-24 14-29 0-14 8-20 17-19 9 0 14 7 13 15 0 7-3 12-5 17-1 6 0 11 2 16z"/>${crest}</g><path d="M10 64c2-10 8-18 18-20-2 8-1 14 2 20z" fill="hsl(${h2} 55% 48%)"/><path d="M49 25l11 5-11 4z" fill="#ffb300"/><circle cx="41" cy="26" r="3" fill="#fff"/><circle cx="41.6" cy="26" r="1.5" fill="#11151a"/></g></svg></span>`;
 }
 const ci = c => { let h = 0; for (const ch of c) h = (h * 31 + ch.charCodeAt(0)) % 360; return `<span class="ci" style="background:hsl(${h} 45% 30%);color:hsl(${h} 80% 86%)" aria-hidden="true">${esc(cn(c)[0])}<img src="https://app.hyperliquid.xyz/coins/${encodeURIComponent(c)}.svg" alt="" loading="lazy" onload="this.parentNode.classList.add('k')" onerror="this.remove()"></span>`; };
 
 /* ---------- state ---------- */
-const S = { list: [], by: {}, names: db.get("names", {}), follow: new Set(db.get("follow", [])), fills: {}, st: {}, stAt: {}, mids: {}, mk: {}, posts: [], liked: new Set(db.get("liked", [])),
+const S = { list: [], by: {}, kols: [], kol: {}, prof: {}, fol: {}, names: db.get("names", {}), follow: new Set(db.get("follow", [])), fills: {}, st: {}, stAt: {}, mids: {}, mk: {}, posts: [], liked: new Set(db.get("liked", [])),
   tails: db.get("tails", []), auto: db.get("auto", {}), done: new Set(db.get("done", [])), cash: db.get("cash", 10000), tab: "all", win: 2, sort: 0, ws: false, me: null, X: null, real: null, sess: db.get("sess", null), pend: db.get("pend", []), ord: [], bal: 0, sol: null, seen: new Set(), boot: Date.now() };
 if (S.sess && S.sess.exp < Date.now()) S.sess = null;
 
@@ -63,7 +63,7 @@ async function info(body, bg) {      // bg = background: only uses spare budget,
 let ws, back = 1000;
 function socket() {
   ws = new WebSocket(WSS);
-  ws.onopen = () => { back = 1000; S.ws = true; liveDot(); ws.send('{"method":"subscribe","subscription":{"type":"allMids"}}'); subs.forEach(x => wsSend("subscribe", x.sub)); };
+  ws.onopen = () => { back = 1000; S.ws = true; liveDot(); ws.send('{"method":"subscribe","subscription":{"type":"allMids"}}'); ws.send('{"method":"subscribe","subscription":{"type":"allMids","dex":"xyz"}}'); subs.forEach(x => wsSend("subscribe", x.sub)); };
   ws.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch { return; } if (d.channel === "allMids") { const m = d.data.mids; for (const k in m) S.mids[k] = +m[k]; tick(); } else subs.forEach(x => x.sub.type === d.channel && (d.data.coin || d.data.s) === x.sub.coin && x.on(d.data)); };
   ws.onclose = () => { S.ws = false; liveDot(); setTimeout(socket, back); back = Math.min(back * 2, 15000); };
 }
@@ -72,25 +72,25 @@ let subs = [];
 const wsSend = (method, subscription) => ws?.readyState === 1 && ws.send(JSON.stringify({ method, subscription }));
 const addSub = (sub, on) => { subs.push({ sub, on }); wsSend("subscribe", sub); };
 const clearSubs = () => { subs.forEach(x => wsSend("unsubscribe", x.sub)); subs = []; };
-async function loadMk() {
-  const [m, c] = await info({ type: "metaAndAssetCtxs" });
-  m.universe.forEach((u, i) => { if (u.isDelisted) return; const x = c[i], p = +(x.midPx || x.markPx); S.mk[u.name] = { c: u.name, lev: u.maxLeverage, szd: u.szDecimals, prev: +x.prevDayPx, vol: +x.dayNtlVlm, oi: x.openInterest * x.markPx, fund: +x.funding }; S.mids[u.name] ??= p; });
+async function loadMk() {          // Hyperliquid's own perps, then its stock and commodity perps (the "xyz" market)
+  const put = ([m, c], st) => m.universe.forEach((u, i) => { if (u.isDelisted) return; const x = c[i], p = +(x.midPx || x.markPx); if (!p) return; S.mk[u.name] = { c: u.name, st, lev: u.maxLeverage, szd: u.szDecimals, prev: +x.prevDayPx, vol: +x.dayNtlVlm, oi: x.openInterest * x.markPx, fund: +x.funding }; S.mids[u.name] ??= p; });
+  put(await info({ type: "metaAndAssetCtxs" }), false); info({ type: "metaAndAssetCtxs", dex: "xyz" }).then(r => { put(r, true); if (view.name === "trade" && view.arg.startsWith("xyz:") && T.coin !== view.arg) route(true); }).catch(() => {});
 }
 async function loadLeaders() {
-  const c = db.get("lead", null);
-  if (c && Date.now() - c.at < 15 * 6e4) S.list = c.list;
-  else try { const r = await fetch(CFG.api + "leaders"); if (!r.ok) throw 0; const j = await r.json(); S.list = j.list; db.set("lead", { at: Date.now(), list: j.list }); } catch { if (c) S.list = c.list; }
-  S.by = Object.fromEntries(S.list.map(t => [t.a, t]));
+  const c = db.get("lead3", null);
+  if (c && Date.now() - c.at < 15 * 6e4) S.list = c.list, S.kols = c.kols;
+  else try { const r = await fetch(CFG.api + "leaders"); if (!r.ok) throw 0; const j = await r.json(); S.list = j.list; S.kols = j.kols || []; db.set("lead3", { at: Date.now(), list: j.list, kols: S.kols }); } catch { if (c) { S.list = c.list; S.kols = c.kols; } }
+  S.by = Object.fromEntries([...S.list, ...S.kols.filter(k => k.d)].map(t => [t.a, t])); S.kol = Object.fromEntries(S.kols.map(k => [k.a, k]));
 }
 const parsePos = r => Object.fromEntries((r.assetPositions || []).map(x => x.position).filter(p => +p.szi).map(p => [p.coin, { coin: p.coin, szi: +p.szi, side: +p.szi > 0 ? 1 : -1, e: +p.entryPx, lev: p.leverage.value, cross: p.leverage.type === "cross", liq: +p.liquidationPx || 0, val: +p.positionValue, roe: +p.returnOnEquity * 100, pnl: +p.unrealizedPnl }]));
-async function loadState(a, bg) { const r = await info({ type: "clearinghouseState", user: a }, bg); S.st[a] = { v: +r.marginSummary.accountValue, free: +r.withdrawable, pos: parsePos(r) }; S.stAt[a] = Date.now(); return S.st[a]; }
+async function loadState(a, bg) { const [r, x] = await Promise.all([info({ type: "clearinghouseState", user: a }, bg), info({ type: "clearinghouseState", user: a, dex: "xyz" }, bg).catch(() => null)]); S.st[a] = { v: +r.marginSummary.accountValue + (x ? +x.marginSummary.accountValue : 0), free: +r.withdrawable, pos: { ...parsePos(r), ...(x ? parsePos(x) : {}) } }; S.stAt[a] = Date.now(); return S.st[a]; }
 const RAW = new Set();             // wallets whose fills came straight from Hyperliquid, not the shared tape
 async function loadFills(a, since, bg) {
   const had = RAW.has(a) && !since ? S.fills[a] || [] : []; const from = since ?? (had.length ? had[had.length - 1].time - 5000 : Date.now() - 36 * 36e5);
   let r = await info({ type: "userFillsByTime", user: a, startTime: from, aggregateByTime: true }, bg);   // oldest first, capped at 2,000
   if (r.length >= 1990) r = await info({ type: "userFills", user: a, aggregateByTime: true }, bg);        // very busy wallet: take the newest 2,000 instead
   const m = new Map(had.map(f => [f.oid + ":" + f.time + ":" + f.px, f]));
-  for (const f of r) if (/^[A-Za-z0-9]+$/.test(f.coin) && /Long|Short/.test(f.dir)) m.set(f.oid + ":" + f.time + ":" + f.px, f);
+  for (const f of r) if (/^(xyz:)?[A-Za-z0-9]+$/.test(f.coin) && /Long|Short/.test(f.dir)) m.set(f.oid + ":" + f.time + ":" + f.px, f);
   S.fills[a] = [...m.values()].sort((x, y) => x.time - y.time).slice(-2500);
   RAW.add(a); evCache.delete(a);
 }
@@ -121,7 +121,7 @@ const holding = e => { const s = S.st[e.a]; return !!s && s.pos[e.coin]?.side ==
 function pool() {
   const h = t => t.d[2][2] / t.v, act = S.list.filter(t => t.d[0][2] > 0);
   const named = act.filter(t => t.n && h(t) < 90).slice(0, 12), rest = act.filter(t => !named.includes(t) && h(t) < 45).slice(0, 26 - named.length);
-  return [...named, ...rest].map(t => t.a);
+  return [...S.kols.map(k => k.a), ...[...named, ...rest].map(t => t.a)].slice(0, 30);
 }
 let watch = [];
 const must = () => [...new Set([...S.tails.filter(t => !t.closed && t.exit && t.a).map(t => t.a), ...Object.keys(S.auto).filter(a => S.auto[a].on)])];
@@ -135,7 +135,7 @@ async function tape() {            // one shared snapshot of the watched wallets
     if (had) fresh.push(...events(w.a).filter(e => !old.has(e.k) && Date.now() - e.t2 < 6e5)); }
   return fresh;
 }
-const repaint = () => { paintFeed(); paintSide(); if (view.name === "callouts") paintCallouts(); if (view.name === "trade" && !document.body.classList.contains("tko") && !T.drag && !T.hold?.length && watch.some(x => S.st[x]?.pos[T.coin])) route(true); };
+const repaint = () => { paintFeed(); paintSide(); if (view.name === "callouts") paintCallouts(); if (view.name === "community") paintKols(); if (view.name === "trade" && !document.body.classList.contains("tko") && !T.drag && !T.hold?.length && watch.some(x => S.st[x]?.pos[T.coin])) route(true); };
 async function bootFeed() {
   try { await tape(); setWatch(); repaint(); } catch {}
   setWatch(); const q = watch.filter(a => !S.st[a]); let n = 0;
@@ -155,7 +155,7 @@ async function poller() {          // wallets the tape doesn't cover, and anyone
 }
 
 /* ---------- social ---------- */
-async function loadPosts() { try { const r = await fetch(CFG.api + "social"); if (!r.ok) return; const j = await r.json(), n = S.posts.length ? S.posts[0].id : 0; const old = new Set(S.posts.map(p => p.id)), had = S.loadedPosts; S.posts = j.posts; S.loadedPosts = true; if (had) for (const p of j.posts) if (!old.has(p.id) && p.c && !p.re && S.follow.has(p.a)) { toast(`${nameOf(p.a)} made a callout`, `${p.c.side === "long" ? "Long" : "Short"} ${cn(p.c.coin)} at ${px(p.c.px)}.`); flock.burst(p.c.side === "long" ? 1 : -1); } if ((j.posts[0]?.id || 0) !== n) { if (view.name === "feed") newItems(); if (view.name === "callouts") paintCallouts(); if (view.name === "thread" && !$("#main textarea:focus")) route(true); } } catch {} }
+async function loadPosts() { try { const r = await fetch(CFG.api + "social"); if (!r.ok) return; const j = await r.json(), n = S.posts.length ? S.posts[0].id : 0; const old = new Set(S.posts.map(p => p.id)), had = S.loadedPosts; S.prof = j.prof || {}; S.fol = j.fol || {}; S.posts = j.posts; S.loadedPosts = true; if (had) for (const p of j.posts) if (!old.has(p.id) && p.c && !p.re && S.follow.has(p.a)) { toast(`${nameOf(p.a)} made a callout`, `${p.c.side === "long" ? "Long" : "Short"} ${cn(p.c.coin)} at ${px(p.c.px)}.`); flock.burst(p.c.side === "long" ? 1 : -1); } if ((j.posts[0]?.id || 0) !== n) { if (view.name === "feed") newItems(); if (view.name === "callouts") paintCallouts(); if (view.name === "community") paintTalk(); if (view.name === "trader") paintWall(view.arg.toLowerCase()); if (view.name === "thread" && !$("#main textarea:focus")) route(true); } } catch {} }
 const replies = k => S.posts.filter(p => p.re === k);
 const eth = () => window.phantom?.ethereum || window.ethereum;
 const signText = (a, exp) => `Sign in to Murmur\n\nThis only proves the wallet is yours. It can't move funds or place trades.\n\nWallet: ${a}\nExpires: ${new Date(exp).toISOString()}`;
@@ -194,7 +194,8 @@ async function armFee(X) {
   }
   X.setBuilder(CFG.builder, f);
 }
-async function xOrder(o) { const X = await connect(); await armFee(X); return X.order(o); }
+const NOSTOCK = "Stock perps are practice only on Murmur for now. Switch to practice money.";
+async function xOrder(o) { if (o.coin.includes(":")) throw new Error(NOSTOCK); const X = await connect(); await armFee(X); return X.order(o); }
 async function xClose(coin, szi, mid) {
   const X = await connect(); X.setBuilder(appFee() ? CFG.builder : null, appFee());
   try { await X.close(coin, szi, mid); } catch (e) { if (!/builder/i.test(e.message)) throw e; X.setBuilder(null); await X.close(coin, szi, mid); }
@@ -214,6 +215,7 @@ async function placeTail(o) {      // {mode,a,coin,side,srcSide,lev,amt,stop,exi
     if (o.amt > S.cash) throw new Error(`You have ${usd(S.cash)} of practice money left.`);
     t.e = o.px || mid; t.sz = o.amt * lev / t.e; t.sl = slOf(t.e); t.tp = o.tpPx || 0; t.fr = feeRate(); S.cash -= o.amt + t.sz * t.e * t.fr;
   } else {
+    if (o.coin.includes(":")) throw new Error(NOSTOCK);
     await connect(); const st = await loadState(S.me), ex = st.pos[o.coin];
     if (ex && ex.side !== o.side) throw new Error(`You already hold a ${cn(o.coin)} ${ex.side > 0 ? "long" : "short"}. Close it first, or the two would cancel out.`);
     if (o.amt > st.free + .01) throw new Error(`You have ${usd(st.free)} free on Hyperliquid. Lower the amount or deposit USDC there.`);
@@ -286,16 +288,16 @@ const equity = () => S.cash + S.tails.filter(t => !t.closed && t.mode === "pract
 const liveDot = () => $$(".live").forEach(e => { e.classList.toggle("off", !S.ws); e.textContent = S.ws ? "Live from Hyperliquid" : "Reconnecting"; });
 
 /* ---------- ui bits ---------- */
-const I = { coin: '<circle cx="12" cy="12" r="3"/><path d="M20 8a9 9 0 00-15.500-1.500M4 3.500v3.500h3.500M4 16a9 9 0 0015.500 1.500M20 20.500V17h-3.500"/>', callouts: '<path d="M4 10v4h3l9 4.500V5.500L7 10zM19 9.500a4 4 0 010 5M8 14.500l1.500 5h2.500"/>', feed: '<path d="M4 6h16M4 12h16M4 18h9"/>', traders: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-4 3-6 6.200-6s5.600 2 6.200 6M16 5.200a3.400 3.400 0 010 6M18 14.600c1.900.8 3 2.600 3.300 5.400"/>', trade: '<path d="M7 4v3M7 15v5M17 4v5M17 16v4"/><rect x="4.500" y="7" width="5" height="8" rx="1"/><rect x="14.500" y="9" width="5" height="7" rx="1"/>', tails: '<path d="M3 17c5 0 5-10 10-10h8M17 3l4 4-4 4"/><path d="M3 21c7 0 7-8 12-8"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.700 3.800-7 8-7s7.200 2.300 8 7"/>',
+const I = { community: '<circle cx="9" cy="8" r="3.4"/><path d="M2.800 20c.6-4 3-6 6.200-6s5.600 2 6.200 6M16 5.200a3.400 3.400 0 010 6M18 14.600c1.900.8 3 2.600 3.300 5.400"/>', coin: '<circle cx="12" cy="12" r="3"/><path d="M20 8a9 9 0 00-15.500-1.500M4 3.500v3.500h3.500M4 16a9 9 0 0015.500 1.500M20 20.500V17h-3.500"/>', callouts: '<path d="M4 10v4h3l9 4.500V5.500L7 10zM19 9.500a4 4 0 010 5M8 14.500l1.500 5h2.500"/>', feed: '<path d="M4 6h16M4 12h16M4 18h9"/>', traders: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-4 3-6 6.200-6s5.600 2 6.200 6M16 5.200a3.400 3.400 0 010 6M18 14.600c1.900.8 3 2.600 3.300 5.400"/>', trade: '<path d="M7 4v3M7 15v5M17 4v5M17 16v4"/><rect x="4.500" y="7" width="5" height="8" rx="1"/><rect x="14.500" y="9" width="5" height="7" rx="1"/>', tails: '<path d="M3 17c5 0 5-10 10-10h8M17 3l4 4-4 4"/><path d="M3 21c7 0 7-8 12-8"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.700 3.800-7 8-7s7.200 2.300 8 7"/>',
   chat: '<path d="M20 11.500a7.800 7.800 0 01-11.400 6.900L4 20l1.600-4.300A7.800 7.800 0 1120 11.500z"/>', heart: '<path d="M12 20S4 15 4 9.300A4.300 4.300 0 0112 7a4.300 4.300 0 018 2.300C20 15 12 20 12 20z"/>', share: '<path d="M12 15V4M8 7.500L12 4l4 3.500M5 13v6h14v-6"/>', find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', bin: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>', back: '<path d="M15 5l-7 7 7 7"/>' };
 const ic = n => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 function toast(t, m) { const d = document.createElement("div"); d.className = "toast"; d.innerHTML = `<b>${esc(t)}</b>${m ? `<span>${esc(m)}</span>` : ""}`; $("#toasts").append(d); while ($("#toasts").children.length > 3) $("#toasts").firstChild.remove(); setTimeout(() => d.remove(), 5000); }
-const VIEWS = [["feed", "#/", "Feed"], ["callouts", "#/callouts", "Callouts"], ["traders", "#/traders", "Traders"], ["trade", "#/trade", "Trade"], ["tails", "#/tails", "Tails"], ["coin", "#/coin", "Coin"]];
+const VIEWS = [["feed", "#/", "Feed"], ["community", "#/community", "Community"], ["callouts", "#/callouts", "Callouts"], ["traders", "#/traders", "Traders"], ["trade", "#/trade", "Trade"], ["tails", "#/tails", "Tails"], ["coin", "#/coin", "Coin"]];
 const setHash = h => location.hash = h;
 function nav() {
   const n = S.tails.filter(t => !t.closed).length, on = v => view.name === v || (v === "traders" && view.name === "trader") || (v === "feed" && view.name === "thread"); document.body.dataset.v = view.name;
   $("#rail").innerHTML = `<a class="brand" href="#/"><img src="/murmur/favicon.svg" alt="">Murmur</a>${VIEWS.map(([v, h, l]) => `<a class="nv ${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${l}${v === "tails" && n ? `<i>${n}</i>` : ""}</a>`).join("")}<span class="sp"></span><button class="srch" data-do="pal" aria-label="Find a coin">${ic("find")}<span>Find a coin</span><kbd>/</kbd></button><a class="btn y s cb" href="#/coin">$${CFG.ticker}</a><button class="btn g s post-b" data-do="compose">Make a callout</button>${S.me ? `<a class="who" href="#/t/${S.me}">${av(S.me, "s")}<span class="nm"><b>${esc(nameOf(S.me))}</b></span></a>` : `<button class="btn y s" style="margin-left:6px" data-do="connect">Connect</button>`}`;
-  $("#tabs").innerHTML = VIEWS.slice(0, 5).map(([v, h, l]) => `<a class="${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${ic(v)}${l}</a>`).join("");
+  $("#tabs").innerHTML = ["feed", "community", "trade", "callouts", "tails"].map(k => VIEWS.find(x => x[0] === k)).map(([v, h, l]) => `<a class="${on(v) ? "on" : ""}" href="${h}" ${on(v) ? 'aria-current="page"' : ""}>${ic(v)}${l}</a>`).join("");
 }
 const seg = (id, opts, cur) => `<div class="seg" data-seg="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(v) === String(cur) ? "on" : ""}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("")}</div>`;
 const followB = a => `<button class="btn ${S.follow.has(a) ? "g" : "k"} s" data-do="follow" data-a="${a}">${S.follow.has(a) ? "Following" : "Follow"}</button>`;
@@ -316,7 +318,7 @@ function drawSpark(el) {
 function evCard(e) {
   const L = e.side > 0, t = S.by[e.a], inn = e.kind === "open" || e.kind === "add" || e.kind === "flip", h = inn && holding(e), pos = h && S.st[e.a].pos[e.coin], sd = `<em class="${L ? "up" : "dn"}" style="font-style:normal">${L ? "long" : "short"}</em>`, c = esc(cn(e.coin));
   const say = { open: `Went ${sd} on ${c}`, flip: `Flipped ${sd} on ${c}`, add: `Added to a ${c} ${sd}`, trim: `Took some off a ${c} ${sd}`, close: `Closed a ${c} ${sd}` }[e.kind];
-  return `<article class="post" data-id="${esc(e.k)}"><a href="#/t/${e.a}" aria-label="${esc(nameOf(e.a))}">${av(e.a)}</a><div style="min-width:0"><div class="ln"><a href="#/t/${e.a}" style="min-width:0"><b>${esc(nameOf(e.a))}</b></a><span>${ago(e.t2)}</span>${t ? `<span class="opt">${sgn(t.d[2][0])} this month</span>` : ""}</div>
+  return `<article class="post" data-id="${esc(e.k)}"><a href="#/t/${e.a}" aria-label="${esc(nameOf(e.a))}">${av(e.a)}</a><div style="min-width:0"><div class="ln"><a href="#/t/${e.a}" style="min-width:0">${nmB(e.a)}</a><span>${ago(e.t2)}</span>${t ? `<span class="opt">${sgn(t.d[2][0])} this month</span>` : ""}</div>
   <div class="say"><h3>${say}</h3><div class="n">${inn ? `<b data-ch="${e.coin},${e.side},${e.px}">–</b>` : `<b class="${cls(e.pnl)}">${sgn(e.pnl)}</b>`}</div></div>
   <div class="facts"><span><b>${big(e.ntl)}</b> at <b>${px(e.px)}</b></span><span>now <b data-px="${e.coin}">–</b></span>${pos ? `<span><b>${pos.lev}x</b> leverage</span>` : ""}${inn && !h ? "<span>They're out now</span>" : ""}</div>
   ${inn ? `<div class="spk" data-spk="${e.coin},${e.t},${e.px},${e.side}"></div>` : ""}
@@ -325,7 +327,7 @@ function evCard(e) {
 function postCard(p, inThread) {
   const c = p.c, s = c && (c.side === "long" ? 1 : -1), mine = S.me === p.a, k = "p:" + p.id, co = c && esc(c.coin);
   const like = `<button class="ic ${S.liked.has(p.id) ? "on" : ""}" data-do="like" data-id="${esc(p.id)}" aria-label="Like" aria-pressed="${S.liked.has(p.id)}">${ic("heart")}${p.l || ""}</button>` + (mine ? `<button class="ic" data-do="del" data-id="${esc(p.id)}" aria-label="Delete">${ic("bin")}</button>` : `<button class="ic" data-do="report" data-id="${esc(p.id)}" aria-label="Report">${ic("flag")}</button>`);
-  return `<article class="post" data-id="${esc(k)}"><a href="#/t/${p.a}" aria-label="${esc(nameOf(p.a))}">${av(p.a)}</a><div style="min-width:0"><div class="ln"><a href="#/t/${p.a}" style="min-width:0"><b>${esc(nameOf(p.a))}</b></a><span>${ago(p.t)}</span>${c ? '<span class="tagx" style="background:var(--ac);color:var(--ink)">Callout</span>' : ""}</div>${p.x ? `<p class="txt">${esc(p.x)}</p>` : ""}${c ? `<div class="say"><h3>Calling <em class="${s > 0 ? "up" : "dn"}" style="font-style:normal">${s > 0 ? "long" : "short"}</em> on ${esc(cn(c.coin))}</h3><div class="n"><b data-ch="${co},${s},${+c.px}">–</b></div></div><div class="facts"><span>called at <b>${px(c.px)}</b></span><span>now <b data-px="${co}">–</b></span><span>best so far <b data-best="${esc(p.id)}">–</b></span></div><div class="spk" data-spk="${co},${+p.t},${+c.px},${s}"></div>` : ""}${p.re && inThread ? `<div class="acts"><span class="sp"></span>${like}</div>` : actions(k, like, c ? tailBtns(p.a, co, s, +c.px, k) : "")}</div></article>`;
+  return `<article class="post" data-id="${esc(k)}"><a href="#/t/${p.a}" aria-label="${esc(nameOf(p.a))}">${av(p.a)}</a><div style="min-width:0"><div class="ln"><a href="#/t/${p.a}" style="min-width:0">${nmB(p.a)}</a><span>${ago(p.t)}</span>${c ? '<span class="tagx" style="background:var(--ac);color:var(--ink)">Callout</span>' : ""}</div>${p.x ? `<p class="txt">${esc(p.x)}</p>` : ""}${c ? `<div class="say"><h3>Calling <em class="${s > 0 ? "up" : "dn"}" style="font-style:normal">${s > 0 ? "long" : "short"}</em> on ${esc(cn(c.coin))}</h3><div class="n"><b data-ch="${co},${s},${+c.px}">–</b></div></div><div class="facts"><span>called at <b>${px(c.px)}</b></span><span>now <b data-px="${co}">–</b></span><span>best so far <b data-best="${esc(p.id)}">–</b></span></div><div class="spk" data-spk="${co},${+p.t},${+c.px},${s}"></div>` : ""}${p.re && inThread ? `<div class="acts"><span class="sp"></span>${like}</div>` : actions(k, like, c ? tailBtns(p.a, co, s, +c.px, k) : "")}</div></article>`;
 }
 
 /* ---------- views ---------- */
@@ -334,19 +336,19 @@ let chart = null, acctT = 0; const killChart = () => { if (chart) { chart.remove
 function route(keep) {
   let [, n = "", ...r] = location.hash.split("/"); try { r = r.map(decodeURIComponent); } catch { r = []; }
   const y = scrollY; killChart(); flock.stop();
-  view.name = { "": "feed", callouts: "callouts", traders: "traders", t: "trader", trade: "trade", tails: "tails", coin: "coin", p: "thread", e: "thread" }[n] || "feed"; view.arg = r.join("/"); view.k = n; const id = view.id = {};
-  nav(); ({ feed: vFeed, callouts: vCallouts, traders: vTraders, trader: vTrader, trade: vTrade, tails: vTails, coin: vCoin, thread: vThread })[view.name](id); live(); liveDot();
+  view.name = { "": "feed", community: "community", callouts: "callouts", traders: "traders", t: "trader", trade: "trade", tails: "tails", coin: "coin", p: "thread", e: "thread" }[n] || "feed"; view.arg = r.join("/"); view.k = n; const id = view.id = {};
+  nav(); ({ feed: vFeed, community: vCommunity, callouts: vCallouts, traders: vTraders, trader: vTrader, trade: vTrade, tails: vTails, coin: vCoin, thread: vThread })[view.name](id); live(); liveDot();
   if (keep) scrollTo(0, y); else { scrollTo(0, 0); }
 }
 function vFeed() {
   document.title = "Murmur | Social perps trading";
   M.innerHTML = `<section class="hero" id="hero"><canvas id="sky" aria-hidden="true"></canvas><div class="in"><h1>Trade with the flock</h1><p>Every bird up there is top-trader money. Longs fly high, shorts skim the water.</p><div class="row"><a class="btn y" id="hgo" href="#/trade">Trade perps</a><button class="btn g" data-do="compose">Make a callout</button></div></div><div class="hside l" id="hl"></div><div class="hside s" id="hs"></div><div id="hp"></div><div class="hchips"><div id="hc"></div></div></section>
-  <div class="cols feedc"><div><div class="bar">${seg("tab", [["all", "For you"], ["follow", "Following"], ["calls", "Callouts"], ["wins", "Big closes"]], S.tab)}<span class="live opt"></span></div><div id="new"></div><div class="feed" id="feed"></div></div><aside class="side" id="side"></aside></div>`;
+  <div class="cols feedc"><div><div class="bar">${seg("tab", [["all", "For you"], ["big", "Big names"], ["follow", "Following"], ["calls", "Callouts"], ["wins", "Big closes"]], S.tab)}<span class="live opt"></span></div><div id="new"></div><div class="feed" id="feed"></div></div><aside class="side" id="side"></aside></div>`;
   flock.start($("#sky")); paintFeed(); paintSide(); paintHero();
 }
 function paintHero() {
   if (!$("#hero")) return; const cr = crowd().slice(0, 9); if (!cr.length) { $("#hc").innerHTML = ""; return; }
-  const c = cr.find(x => x.c === S.hc) || cr[0]; S.hc = c.c; const hold = watch.map(a => ({ a, p: S.st[a]?.pos[c.c] })).filter(x => x.p).sort((x, y) => y.p.val - x.p.val), ls = hold.filter(x => x.p.side > 0), ss = hold.filter(x => x.p.side < 0), w = n => n + (n === 1 ? " trader" : " traders");
+  const c = cr.find(x => x.c === S.hc) || cr[0]; S.hc = c.c; const hold = watch.map(a => ({ a, p: S.st[a]?.pos[c.c] })).filter(x => x.p).sort((x, y) => isKol(y.a) - isKol(x.a) || y.p.val - x.p.val), ls = hold.filter(x => x.p.side > 0), ss = hold.filter(x => x.p.side < 0), w = n => n + (n === 1 ? " trader" : " traders");
   $("#hl").innerHTML = `<b class="up">${big(c.l)} long</b><span>${w(ls.length)} on ${esc(cn(c.c))}</span>`; $("#hs").innerHTML = `<b class="dn">${big(c.s)} short</b><span>${w(ss.length)} on ${esc(cn(c.c))}</span>`;
   $("#hgo").href = "#/trade/" + c.c; $("#hgo").textContent = "Trade " + cn(c.c);
   $("#hc").innerHTML = cr.map(x => `<button data-do="hc" data-c="${x.c}" class="${x.c === c.c ? "on" : ""}" aria-pressed="${x.c === c.c}">${ci(x.c)}${esc(cn(x.c))}</button>`).join("");
@@ -356,16 +358,16 @@ function paintHero() {
 function items() {
   let ev = [];
   for (const a of watch) { let run = 0; const es = events(a).filter(worth).reverse(); for (const e of es) { if (S.tab === "wins" ? e.pnl > 2000 && /close|trim/.test(e.kind) : S.tab === "follow" || run++ < 7) ev.push({ t: e.t2, e }); } }
-  if (S.tab === "follow") ev = ev.filter(x => S.follow.has(x.e.a)); if (S.tab === "calls") ev = [];
+  if (S.tab === "big") ev = ev.filter(x => isKol(x.e.a)); if (S.tab === "follow") ev = ev.filter(x => S.follow.has(x.e.a)); if (S.tab === "calls") ev = [];
   let ps = S.posts.filter(p => !p.re).map(p => ({ t: p.t, p }));
-  if (S.tab === "follow") ps = ps.filter(x => S.follow.has(x.p.a) || x.p.a === S.me); if (S.tab === "wins") ps = [];
-  const all = [...ev, ...ps]; const seen1 = {}; const thin = l => S.tab !== "all" ? l : l.filter(x => { if (!x.e) return true; const k = x.e.a + x.e.coin; if (seen1[k] && seen1[k] - x.t < 72e5) return false; seen1[k] = x.t; return true; }); return thin(S.tab === "wins" ? all.filter(x => Date.now() - x.t < 36 * 36e5).sort((a, b) => b.e.pnl - a.e.pnl) : all.sort((a, b) => b.t - a.t)).slice(0, 60);
+  if (S.tab === "follow") ps = ps.filter(x => S.follow.has(x.p.a) || x.p.a === S.me); if (S.tab === "wins") ps = []; if (S.tab === "big") ps = ps.filter(x => isKol(x.p.a) || S.prof[x.p.a] && (S.fol[x.p.a] || 0) > 50);
+  const all = [...ev, ...ps]; const seen1 = {}; const thin = l => S.tab !== "all" && S.tab !== "big" ? l : l.filter(x => { if (!x.e) return true; const k = x.e.a + x.e.coin; if (seen1[k] && seen1[k] - x.t < 72e5) return false; seen1[k] = x.t; return true; }); return thin(S.tab === "wins" ? all.filter(x => Date.now() - x.t < 36 * 36e5).sort((a, b) => b.e.pnl - a.e.pnl) : all.sort((a, b) => b.t - a.t)).slice(0, 60);
 }
 const idOf = x => x.e ? x.e.k : "p:" + x.p.id;
 function paintFeed() {
   const f = $("#feed"); if (!f) return; const l = items(), first = !S.seen.size;
   if (!l.length) {
-    const E = { follow: ["Nobody here yet", "Follow a few traders and their trades land here.", '<a class="btn k" href="#/traders">Find traders</a>'], calls: ["Make the first callout", "Pick a coin and a side. The price is stamped when you post, so your record is real.", '<button class="btn k" data-do="compose">Make a callout</button>'], all: ["No trades to show", "Hyperliquid isn't sending trades right now. This retries by itself.", ""], wins: ["No big closes yet", "Closed trades worth over $2K show up here.", ""] }[S.tab];
+    const E = { big: ["Nothing from the big names yet", "Their trades land here as soon as they make one.", '<a class="btn k" href="#/community">See who\'s on here</a>'], follow: ["Nobody here yet", "Follow a few traders and their trades land here.", '<a class="btn k" href="#/traders">Find traders</a>'], calls: ["Make the first callout", "Pick a coin and a side. The price is stamped when you post, so your record is real.", '<button class="btn k" data-do="compose">Make a callout</button>'], all: ["No trades to show", "Hyperliquid isn't sending trades right now. This retries by itself.", ""], wins: ["No big closes yet", "Closed trades worth over $2K show up here.", ""] }[S.tab];
     f.innerHTML = !S.ready && S.tab !== "calls" && !(S.tab === "follow" && !S.follow.size) ? '<div class="sk"></div>'.repeat(4) : `<div class="empty"><h3>${E[0]}</h3><p>${E[1]}</p>${E[2]}</div>`; return;
   }
   f.innerHTML = l.map(x => x.e ? evCard(x.e) : postCard(x.p)).join("");
@@ -380,7 +382,7 @@ function crowd() {
 function paintSide() {
   const s = $("#side"); if (!s) return; paintHero(); const c = crowd().slice(0, 6);
   s.innerHTML = `<section class="crowd"><h2>What the flock holds</h2>${c.length ? c.map(x => { const r = x.l / (x.l + x.s) * 100; return `<a href="#/trade/${x.c}"><div class="r">${ci(x.c)}<b>${esc(cn(x.c))}</b><span class="${r >= 50 ? "up" : "dn"}">${r >= 50 ? r.toFixed(0) + "% long" : (100 - r).toFixed(0) + "% short"}</span></div><div class="split"><i style="width:${r}%"></i></div></a>`; }).join("") : '<div class="sk"></div>'}</section>
-  <section><h2>Best this week</h2>${[...S.list].sort((a, b) => b.d[1][0] - a.d[1][0]).slice(0, 5).map(t => `<a class="mini" href="#/t/${t.a}">${av(t.a, "s")}<span class="nm"><b>${esc(nameOf(t.a))}</b></span><b class="up" style="font-weight:600">${sgn(t.d[1][0])}</b></a>`).join("")}</section>${coinCard()}`;
+  <section><h2>Best this week</h2>${[...S.list].sort((a, b) => b.d[1][0] - a.d[1][0]).slice(0, 5).map(t => `<a class="mini" href="#/t/${t.a}">${av(t.a, "s")}<span class="nm">${nmB(t.a)}</span><b class="up" style="font-weight:600">${sgn(t.d[1][0])}</b></a>`).join("")}</section>${coinCard()}`;
 }
 const coinCard = () => `<section class="card coin"><h2>$${CFG.ticker}</h2><p>${CFG.ca ? "The official coin. Check the address before you buy." : "The contract address gets posted here first. Anything else is fake."}</p>${CFG.ca ? `<button class="ca" data-do="copy" data-v="${CFG.ca}"><span>${short(CFG.ca)}</span>Copy</button>` : '<div class="ca">Not live yet</div>'}<a class="btn y s w" style="margin-top:10px" href="#/coin">How the flywheel works</a>${CFG.x ? `<a class="btn y s w" style="margin-top:10px" href="${CFG.x}" target="_blank" rel="noopener">Follow on X</a>` : ""}</section>`;
 
@@ -392,7 +394,7 @@ function vTraders() {
 }
 async function podium(l) {
   const el = $("#pod"); if (!el) return; const w = S.win, key = l.map(x => x.a).join() + w; if (el._k === key) return; el._k = key;
-  el.innerHTML = l.map((x, i) => `<a href="#/t/${x.a}"><div class="who">${av(x.a)}<span class="nm"><b>${esc(nameOf(x.a))}</b><span>${["First", "Second", "Third"][i]} by profit</span></span></div><b class="p ${cls(x.d[w][0])}">${sgn(x.d[w][0])}</b><span class="mu">${pct(x.d[w][1] * 100, 0)} on ${big(x.v)}</span><svg class="e" data-eq="${x.a}" viewBox="0 0 300 64" preserveAspectRatio="none"></svg></a>`).join("");
+  el.innerHTML = l.map((x, i) => `<a href="#/t/${x.a}"><div class="who">${av(x.a)}<span class="nm">${nmB(x.a)}<span>${["First", "Second", "Third"][i]} by profit</span></span></div><b class="p ${cls(x.d[w][0])}">${sgn(x.d[w][0])}</b><span class="mu">${pct(x.d[w][1] * 100, 0)} on ${big(x.v)}</span><svg class="e" data-eq="${x.a}" viewBox="0 0 300 64" preserveAspectRatio="none"></svg></a>`).join("");
   for (const x of l) try { const h = Object.fromEntries(await info({ type: "portfolio", user: x.a }, true))[["day", "week", "month", "allTime"][w]].pnlHistory.map(q => +q[1]), lo = Math.min(...h), hi = Math.max(...h), p = h.map((v, i) => (i / (h.length - 1) * 300).toFixed(1) + " " + (58 - (v - lo) / (hi - lo || 1) * 52).toFixed(1)).join("L"), g = $(`[data-eq="${x.a}"]`, el); if (g) g.innerHTML = `<path d="M${p}L300 64L0 64Z" fill="var(--up)" opacity=".16"/><path d="M${p}" fill="none" stroke="var(--up)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; } catch {}
 }
 function paintTraders() {
@@ -401,14 +403,14 @@ function paintTraders() {
   if (!S.list.length) { t.innerHTML = S.booted ? '<div class="empty"><h3>The list didn\'t load</h3><p>Refresh to try again, or paste a wallet above.</p></div>' : '<div class="sk"></div>'; return; }
   const l = S.list.filter(x => !q || nameOf(x.a).toLowerCase().includes(q) || x.a.includes(q)).sort((a, b) => b.d[w][S.sort] - a.d[w][S.sort]).slice(0, 80);
   $("#pod").classList.toggle("hide", !!q || S.sort !== 0); if (!q && S.sort === 0) podium(l.slice(0, 3));
-  t.innerHTML = l.length ? `<table><thead><tr><th>Trader</th><th><button data-do="sort" data-i="0">Profit${S.sort === 0 ? " ↓" : ""}</button></th><th><button data-do="sort" data-i="1">Return${S.sort === 1 ? " ↓" : ""}</button></th><th class="opt">Account</th><th class="opt"><button data-do="sort" data-i="2">Volume${S.sort === 2 ? " ↓" : ""}</button></th><th class="opt"></th></tr></thead><tbody>${l.map(x => `<tr class="go" data-go="#/t/${x.a}"><td><div class="who"><a href="#/t/${x.a}" aria-label="${esc(nameOf(x.a))}">${av(x.a, "s")}</a><a class="nm" style="max-width:190px" href="#/t/${x.a}"><b>${esc(nameOf(x.a))}</b><span>${short(x.a)}</span></a></div></td><td class="${cls(x.d[w][0])}"><b style="font-weight:600">${sgn(x.d[w][0])}</b></td><td class="${cls(x.d[w][1])}">${pct(x.d[w][1] * 100, 1)}</td><td class="opt">${big(x.v)}</td><td class="opt mu">${big(x.d[w][2])}</td><td class="opt">${followB(x.a)}</td></tr>`).join("")}</tbody></table>` : '<div class="empty"><h3>No match</h3><p>Try another name, or paste a full wallet address.</p></div>';
+  t.innerHTML = l.length ? `<table><thead><tr><th>Trader</th><th><button data-do="sort" data-i="0">Profit${S.sort === 0 ? " ↓" : ""}</button></th><th><button data-do="sort" data-i="1">Return${S.sort === 1 ? " ↓" : ""}</button></th><th class="opt">Account</th><th class="opt"><button data-do="sort" data-i="2">Volume${S.sort === 2 ? " ↓" : ""}</button></th><th class="opt"></th></tr></thead><tbody>${l.map(x => `<tr class="go" data-go="#/t/${x.a}"><td><div class="who"><a href="#/t/${x.a}" aria-label="${esc(nameOf(x.a))}">${av(x.a, "s")}</a><a class="nm" style="max-width:190px" href="#/t/${x.a}">${nmB(x.a)}<span>${short(x.a)}</span></a></div></td><td class="${cls(x.d[w][0])}"><b style="font-weight:600">${sgn(x.d[w][0])}</b></td><td class="${cls(x.d[w][1])}">${pct(x.d[w][1] * 100, 1)}</td><td class="opt">${big(x.v)}</td><td class="opt mu">${big(x.d[w][2])}</td><td class="opt">${followB(x.a)}</td></tr>`).join("")}</tbody></table>` : '<div class="empty"><h3>No match</h3><p>Try another name, or paste a full wallet address.</p></div>';
 }
 
 async function vTrader(id) {
   const a = view.arg.toLowerCase(); if (!isAddr(a)) { location.hash = "#/traders"; return; }
   document.title = nameOf(a) + " | Murmur"; const A = S.auto[a]?.on;
-  M.innerHTML = `<div class="pg"><div class="top">${av(a, "l")}<div class="nm"><h1>${esc(nameOf(a))}</h1><span class="mu">${short(a)} <button data-do="copy" data-v="${a}" style="text-decoration:underline">Copy</button> <button data-do="rename" data-a="${a}" style="text-decoration:underline;margin-left:6px">Rename</button></span></div><div class="row"><button class="btn ${A ? "g" : "y"}" data-do="auto" data-a="${a}">${A ? "Auto-tail is on" : "Auto-tail"}</button>${followB(a)}</div></div><div class="stats" id="tst">${["Account", "30-day profit", "Trades won", "Open positions"].map(x => `<div class="stat"><span>${x}</span><b>…</b></div>`).join("")}</div>
-  <section class="card"><div class="bar"><h2 style="margin:0">Profit over time</h2><div id="rg"></div></div><div class="ch" id="pc"></div></section><section class="card sec"><h2>Open now</h2><div class="ov" id="tp"><div class="sk"></div></div></section><section class="sec"><h2 style="font-size:22px;margin:22px 0 12px">Trades and posts</h2><div class="feed" id="tf"><div class="sk"></div></div></section></div>`;
+  M.innerHTML = `<div class="pg"><div class="top">${av(a, "l")}<div class="nm"><h1>${esc(nameOf(a))}${badge(a)}</h1><span class="mu">${short(a)} <button data-do="copy" data-v="${a}" style="text-decoration:underline">Copy</button> <button data-do="rename" data-a="${a}" style="text-decoration:underline;margin-left:6px">Rename</button></span>${idLine(a)}</div><div class="row"><button class="btn ${A ? "g" : "y"}" data-do="auto" data-a="${a}">${A ? "Auto-tail is on" : "Auto-tail"}</button>${followB(a)}</div></div><div class="stats" id="tst">${["Account", "30-day profit", "Trades won", "Open positions"].map(x => `<div class="stat"><span>${x}</span><b>…</b></div>`).join("")}</div>
+  <section class="card"><div class="bar"><h2 style="margin:0">Profit over time</h2><div id="rg"></div></div><div class="ch" id="pc"></div></section><section class="card sec"><h2>Open now</h2><div class="ov" id="tp"><div class="sk"></div></div></section><div class="cols" style="margin-top:34px"><section><h2 style="font-size:24px">Trades and posts</h2><div class="feed" id="tf"><div class="sk"></div></div></section><aside style="min-width:0"><h2 style="font-size:24px;margin-bottom:12px">Wall</h2><textarea id="ct" maxlength="280" placeholder="Say something to ${esc(nameOf(a))}" aria-label="Write on the wall" style="min-height:76px"></textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn k s" data-do="reply" data-k="w:${a}">Post</button></div><div class="feed" id="wl"></div></aside></div></div>`; paintWall(a);
   let pf = {}, r = "month";
   const drawPf = () => { $("#rg").innerHTML = seg("rg", [["day", "24H"], ["week", "7D"], ["month", "30D"], ["allTime", "All"]], r); const h = pf[r]?.pnlHistory || []; const m = new Map(h.map(x => [Math.floor(x[0] / 1000), +x[1]])); if (chart) { const v = [...m.values()].at(-1) || 0, c = v >= 0 ? "#4fdca0" : "#ff7d70"; ser.applyOptions({ lineColor: c, topColor: c + "33", bottomColor: c + "00" }); ser.setData([...m].sort((x, y) => x[0] - y[0]).map(([time, value]) => ({ time, value }))); chart.timeScale().fitContent(); } };
   let ser; try { chart = mkChart($("#pc")); ser = chart.addSeries(LightweightCharts.AreaSeries, { lineWidth: 2, priceFormat: { type: "custom", formatter: big, minMove: 1 } }); } catch {}
@@ -431,8 +433,8 @@ const P = $("#pal"); let pq = "", pi = 0, pt = "all"; P.addEventListener("click"
 function palette() { pq = ""; pi = 0; P.innerHTML = `<label class="find">${ic("find")}<input id="pq" placeholder="Find a coin" autocomplete="off" spellcheck="false" aria-label="Find a coin"></label><div id="pg"></div><div class="pl" id="plst"></div>`; P.showModal(); $("#pq").oninput = e => { pq = e.target.value.trim().toLowerCase(); pi = 0; palList(); }; $("#pq").onkeydown = e => { const b = $$("#plst button"); if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pi = Math.max(0, Math.min(b.length - 1, pi + (e.key === "ArrowDown" ? 1 : -1))); b.forEach((x, i) => x.classList.toggle("on", i === pi)); b[pi]?.scrollIntoView({ block: "nearest" }); } else if (e.key === "Enter") b[pi]?.click(); }; palList(); }
 const day = m => (S.mids[m.c] - m.prev) / m.prev * 100;
 function palList() {
-  $("#pg").innerHTML = seg("pal", [["all", "Busiest"], ["flock", "Flock holds"], ["up", "Gainers"], ["dn", "Losers"]], pt); const cr = Object.fromEntries(crowd().map(x => [x.c, x])); let l = Object.values(S.mk).filter(m => !pq || cn(m.c).toLowerCase().includes(pq));
-  l.sort(pq ? (a, b) => cn(b.c).toLowerCase().startsWith(pq) - cn(a.c).toLowerCase().startsWith(pq) || b.vol - a.vol : pt === "up" ? (a, b) => day(b) - day(a) : pt === "dn" ? (a, b) => day(a) - day(b) : (a, b) => b.vol - a.vol); if (pt === "flock" && !pq) l = l.filter(m => cr[m.c]).sort((a, b) => cr[b.c].n - cr[a.c].n);
+  $("#pg").innerHTML = seg("pal", [["all", "Busiest"], ["flock", "Flock holds"], ["up", "Gainers"], ["dn", "Losers"], ["st", "Stocks"]], pt); const cr = Object.fromEntries(crowd().map(x => [x.c, x])); let l = Object.values(S.mk).filter(m => !pq || cn(m.c).toLowerCase().includes(pq));
+  l.sort(pq ? (a, b) => cn(b.c).toLowerCase().startsWith(pq) - cn(a.c).toLowerCase().startsWith(pq) || b.vol - a.vol : pt === "up" ? (a, b) => day(b) - day(a) : pt === "dn" ? (a, b) => day(a) - day(b) : (a, b) => b.vol - a.vol); if (pt === "st" && !pq) l = l.filter(m => m.st); if (pt === "flock" && !pq) l = l.filter(m => cr[m.c]).sort((a, b) => cr[b.c].n - cr[a.c].n);
   $("#plst").innerHTML = l.slice(0, 60).map((m, i) => { const x = cr[m.c], r = x && x.l / (x.l + x.s) * 100; return `<button data-do="go" data-c="${esc(m.c)}" class="${i === pi ? "on" : ""}"><span>${ci(m.c)}${esc(cn(m.c))}<span class="mu" style="font-weight:400;margin-left:8px;font-size:13px">${m.lev}x</span></span><span>${px(S.mids[m.c])}</span><span class="${cls(day(m))}">${pct(day(m), 1)}</span><span class="opt">${x ? `<span class="split" style="display:block" title="${r.toFixed(0)}% long"><i style="width:${r}%"></i></span>` : ""}</span></button>`; }).join("") || '<p class="mu" style="padding:24px;text-align:center">No coin by that name on Hyperliquid.</p>';
 }
 
@@ -449,7 +451,7 @@ async function vTrade(id) {
   M.innerHTML = `<div class="tr ${T.pro ? "pro" : ""}"><div class="th"><button class="cpick" data-do="pal" aria-label="Change coin, now ${esc(cn(coin))}">${ci(coin).replace('class="ci"', 'class="ci b"')}<span><b>${esc(cn(coin))}</b><span>up to ${m.lev}x</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button><div class="p" id="hpx" data-px="${coin}">–</div><div><span data-ch="${coin},1,${m.prev}" style="font-weight:600">–</span> <span class="mu">today</span></div>${T.pro ? `<div class="mstats">${[["24h volume", big(m.vol)], ["Open interest", big(m.oi)], ["Funding each hour", (m.fund * 100).toFixed(4) + "%"]].map(x => `<span>${x[0]}<b>${x[1]}</b></span>`).join("")}</div>` : ""}${seg("pro", [["0", "Simple"], ["1", "Pro"]], T.pro ? 1 : 0)}</div>
   <div class="tc"><div class="ct">${hold.length ? `<div class="flk"><span class="split"><i style="width:${r}%"></i></span>${hold.length} top trader${hold.length > 1 ? "s" : ""} in, ${r >= 50 ? r.toFixed(0) + "% long" : (100 - r).toFixed(0) + "% short"}</div>` : `<span class="flk">${S.ready ? "No top traders in this one right now" : "Checking top traders"}</span>`}${seg("iv", Object.keys(IV).map(k => [k, k.toUpperCase()]), iv)}</div><div class="cw"><div id="cc"></div><div class="ovl" id="ov"></div></div></div>
   ${T.pro ? '<div class="bk" id="bk"><h3>Order book</h3></div>' : ""}
-  <aside class="tkc"><div class="tk" id="tk"></div>${hold.length ? `<section class="wi" style="padding:20px;border-top:1px solid var(--line)"><h2 style="font-size:18px;margin-bottom:6px">Tail someone in ${esc(cn(coin))}</h2>${hold.slice(0, 5).map(h => `<div class="mini"><a href="#/t/${h.a}" aria-label="${esc(nameOf(h.a))}">${av(h.a, "s")}</a><a class="nm" href="#/t/${h.a}"><b>${esc(nameOf(h.a))}</b><span class="${h.p.side > 0 ? "up" : "dn"}">${h.p.side > 0 ? "Long" : "Short"} ${big(h.p.val)}</span></a><button class="btn g s" data-do="tail" data-a="${h.a}" data-c="${coin}" data-s="${h.p.side}" data-e="${h.p.e}">Tail</button></div>`).join("")}</section>` : ""}</aside>
+  <aside class="tkc"><div class="tk" id="tk"></div>${hold.length ? `<section class="wi" style="padding:20px;border-top:1px solid var(--line)"><h2 style="font-size:18px;margin-bottom:6px">Tail someone in ${esc(cn(coin))}</h2>${[...hold].sort((x, y) => isKol(y.a) - isKol(x.a)).slice(0, 6).map(h => `<div class="mini"><a href="#/t/${h.a}" aria-label="${esc(nameOf(h.a))}">${av(h.a, "s")}</a><a class="nm" href="#/t/${h.a}">${nmB(h.a)}<span class="${h.p.side > 0 ? "up" : "dn"}">${h.p.side > 0 ? "Long" : "Short"} ${big(h.p.val)}</span></a><button class="btn g s" data-do="tail" data-a="${h.a}" data-c="${coin}" data-s="${h.p.side}" data-e="${h.p.e}">Tail</button></div>`).join("")}</section>` : ""}</aside>
   <div class="tc lo"><section class="tb" id="ac"></section><section class="tb"><div class="bar"><h2 style="font-size:20px">Callouts on ${esc(cn(coin))}</h2><button class="btn g s" data-do="compose" data-c="${coin}">Make a callout</button></div><div class="feed">${tc.map(p => postCard(p)).join("") || '<p class="mu">None yet. Make the first one and your price gets stamped.</p>'}</div></section></div></div>
   <div class="mls"><button class="btn up" data-do="tko" data-s="1">Long</button><button class="btn dn" data-do="tko" data-s="-1">Short</button></div>`;
   view.onSeg = v => { if (v === "0" || v === "1") { T.pro = v === "1"; db.set("pro", T.pro); route(true); } else if (["pos", "ord", "his"].includes(v)) { T.tab = v; paintAcct(); if (v === "his") pollAcct(); } else if (v === "practice" || v === "real") { db.set("mode", v); ticket(); pollAcct(); } else if (v === "market" || v === "limit") { T.type = v; if (v === "limit" && !T.lim) T.lim = plain(S.mids[coin]); ticket(); } else if (v === "iso" || v === "cross") { T.cross = v === "cross"; ticket(); } else { S.iv = v; route(true); } };
@@ -468,7 +470,7 @@ const entryPx = () => T.type === "limit" ? N(T.lim) || S.mids[T.coin] : S.mids[T
 const exitPx = (r, up) => entryPx() * (1 + (up ? 1 : -1) * T.side * r / T.lev), maxCut = () => fullLoss(T.lev, S.mk[T.coin].lev) * .92;
 /* the plan, drawn on the chart. Handles are real DOM, so they can be dragged and tabbed to. */
 function overlay() {
-  const o = $("#ov"); if (!o || !T.ser) return; const h = (T.hold || []).slice(0, 5);
+  const o = $("#ov"); if (!o || !T.ser) return; const h = [...(T.hold || [])].sort((x, y) => isKol(y.a) - isKol(x.a)).slice(0, 6);
   o.innerHTML = `<div class="zn w" id="zw"></div><div class="zn x" id="zx"></div>${h.map((x, i) => `<i class="pw" data-y="${x.p.e}" style="--c:${x.p.side > 0 ? "var(--up)" : "var(--dn)"};right:auto;width:${14 + i * 46 + 34}px"></i><button class="pb" data-y="${x.p.e}" data-do="tail" data-a="${x.a}" data-c="${T.coin}" data-s="${x.p.side}" data-e="${x.p.e}" style="left:${14 + i * 46}px;--c:${x.p.side > 0 ? "var(--up)" : "var(--dn)"}" aria-label="Tail ${esc(nameOf(x.a))}">${av(x.a)}<span class="t">${esc(nameOf(x.a))}, ${x.p.side > 0 ? "long" : "short"} ${big(x.p.val)} from ${px(x.p.e)}</span></button>`).join("")}
   <i class="lnx en" id="le" style="--c:var(--tx)"></i><i class="lnx" id="lt" style="--c:var(--up)"></i><i class="lnx" id="ls" style="--c:var(--dn)"></i><i class="lnx" id="lq" style="--c:var(--ac)"></i>
   <div class="hd2 dr" id="ht" style="--c:var(--up)" tabindex="0" role="slider" aria-label="Take profit price"></div><div class="hd2 dr" id="hx" style="--c:var(--dn)" tabindex="0" role="slider" aria-label="Stop loss price"></div><div class="hd2" id="hq" style="--c:var(--ac)">Wiped out here</div>`;
@@ -524,13 +526,14 @@ function upT() {
   $("#rk").innerHTML = T.cross ? "Cross margin: your whole balance backs this trade." : T.lev === 1 && L ? `<b>No liquidation.</b> You only lose what ${esc(c)} loses.` : `${esc(c)} ${L ? "drops" : "climbs"} <b class="${away < 6 ? "dn" : ""}">${away.toFixed(away < 10 ? 1 : 0)}%</b> and you lose it all.`;
   $("#oc").innerHTML = `<div><span>${T.tp ? "You make at " + px(T.tp) : `Each 1% ${L ? "up" : "down"}`}</span><b class="up">+${usd(T.tp ? gain : n * .01)}</b></div><div><span>${T.sl ? "You lose at " + px(T.sl) : "Most you can lose"}</span><b class="dn">${T.cross && !T.sl ? "Your balance" : usd(loss)}</b></div>`;
   $("#ts").innerHTML = `<div class="kv">Position<b>${usd(n, 0)}, ${trim(n / p)} ${esc(c)}</b></div>${feeRows(n)}${ex && ex.side !== T.side ? `<p class="warn" style="margin-top:8px">You already have a ${esc(c)} ${ex.side > 0 ? "long" : "short"}. This shrinks or flips it.</p>` : ""}`;
-  $("#tn").innerHTML = !real ? "Live prices, fake money. Nothing to connect." : con && st && st.v < 1 ? `No USDC on Hyperliquid yet. <a href="https://app.hyperliquid.xyz/trade" target="_blank" rel="noopener" style="text-decoration:underline">Deposit there first</a>.` : "Real orders on Hyperliquid. You can lose everything you put in.";
+  $("#tn").innerHTML = real && T.coin.includes(":") ? NOSTOCK : !real ? "Live prices, fake money. Nothing to connect." : con && st && st.v < 1 ? `No USDC on Hyperliquid yet. <a href="https://app.hyperliquid.xyz/trade" target="_blank" rel="noopener" style="text-decoration:underline">Deposit there first</a>.` : "Real orders on Hyperliquid. You can lose everything you put in.";
   if ($("#t1") && document.activeElement !== $("#t1")) $("#t1").value = plain(T.tp); if ($("#t2") && document.activeElement !== $("#t2")) $("#t2").value = plain(T.sl);
   $$("#tp button").forEach(x => x.classList.toggle("on", +x.dataset.n === T.amt)); if (T.tp && $("#ht")) { $("#ht").innerHTML = `+${usd(gain)}<button aria-label="Remove take profit">${ic("x")}</button>`; $("#ht").setAttribute("aria-valuetext", px(T.tp)); } if (T.sl && $("#hx")) { $("#hx").innerHTML = `${usd(loss)}<button aria-label="Remove stop loss">${ic("x")}</button>`; $("#hx").setAttribute("aria-valuetext", px(T.sl)); }
   if (!b.disabled) b.textContent = real && !con ? "Connect wallet" : `${T.type === "limit" ? "Place limit " + (L ? "long" : "short") + " on" : L ? "Long" : "Short"} ${c}`;
 }
 async function submit() {
   const b = $("#tg"), real = mode() === "real", lim = T.type === "limit", mid = S.mids[T.coin], p = entryPx(), tp = T.tp, sl = T.sl, o = { ...T }; if (b.disabled) return;
+  if (real && T.coin.includes(":")) return toast("Practice only", NOSTOCK);
   if (real && !S.X?.address) { b.disabled = true; b.textContent = "Check your wallet"; try { await connect(); toast("Wallet connected", "You're ready to trade."); } catch (e) { toast("Not connected", e.message); } ticket(); pollAcct(); return; }
   try {
     if (!(T.amt > 0)) throw new Error("Add an amount first."); if (T.amt * T.lev < 10) throw new Error("Hyperliquid's smallest order is $10. Raise the amount or leverage.");
@@ -567,7 +570,7 @@ async function closeSome(r, f) {
   const t = r.t; if (f === 1) return closeTail(t); const h = { ...t, id: t.id + "h" + Date.now().toString(36), sz: t.sz * f, amt: t.amt * f }; t.sz *= 1 - f; t.amt *= 1 - f; S.tails.push(h); return closeTail(h, "Half closed");
 }
 function paintAcct() {
-  const el = $("#ac"); if (!el) return; const real = mode() === "real", open = S.tails.filter(t => !t.closed && t.mode === "practice"), pos = Object.values(S.st[S.me]?.pos || {}).sort((a, b) => b.val - a.val), nP = real ? (S.X?.address ? pos.length : 0) : open.length, nO = real ? S.ord.length : S.pend.length;
+  const el = $("#ac"); if (!el) return; const real = mode() === "real", open = S.tails.filter(t => !t.closed && t.mode === "practice"), pos = Object.values(S.st[S.me]?.pos || {}).filter(p => !p.coin.includes(":")).sort((a, b) => b.val - a.val), nP = real ? (S.X?.address ? pos.length : 0) : open.length, nO = real ? S.ord.length : S.pend.length;
   const tb = (h, rows) => `<div class="ov"><table><thead><tr>${h.map(x => `<th class="${x[1] ? "opt" : ""}">${x[0]}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`, nm = (c, s, l) => `<a href="#/trade/${esc(c)}">${ci(c)}<b style="font-weight:600">${esc(cn(c))}</b> <span class="tagx ${s > 0 ? "up" : "dn"}">${s > 0 ? "Long" : "Short"}${l ? " " + l + "x" : ""}</span></a>`;
   let h; if (real && !S.X?.address) h = '<p class="mu">Connect your wallet to see your Hyperliquid positions.</p>';
   else if (T.tab === "pos") h = !nP ? `<p class="mu">Nothing open. Pick long or short and your trade lands here.</p>` : (real ? pos.map(fromReal) : open.map(fromTail)).map(r => posRow(r)).join("");
@@ -633,7 +636,7 @@ async function vThread(id) {
   card = find();
   const paint = () => { const rs = replies(key).slice().reverse(), dr = $("#ct")?.value || ""; M.innerHTML = `<div class="pg" style="max-width:660px"><a class="btn g s" href="#/" style="margin-bottom:14px">${ic("back")}Feed</a>${card || (miss ? '<div class="empty"><h3>This isn\'t here anymore</h3><p>The post was removed, or the trade is too old to load.</p></div>' : '<div class="sk"></div>')}<div class="card sec"><textarea id="ct" maxlength="280" placeholder="Add a comment" aria-label="Comment" style="min-height:76px"></textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn k s" data-do="reply" data-k="${esc(key)}">Comment</button></div></div><div class="feed sec">${rs.map(p => postCard(p, true)).join("") || '<p class="mu" style="text-align:center;padding:18px">No comments yet.</p>'}</div></div>`; $("#ct").value = dr; live(M); fillBest(M); watchSparks(M); };
   paint(); if (card) return;
-  if (view.k === "e") { const [a, , t] = view.arg.split(":"); if (isAddr(a) && +t) { await Promise.allSettled([loadFills(a, +t - 1), loadState(a)]); } } else await loadPosts();
+  if (view.k === "e") { const q = view.arg.split(":"), a = q[0], t = q.at(-1); if (isAddr(a) && +t) { await Promise.allSettled([loadFills(a, +t - 1), loadState(a)]); } } else await loadPosts();
   if (view.id !== id) return; card = find(); miss = !card; paint();
 }
 
@@ -710,9 +713,11 @@ document.addEventListener("click", async e => {
   try { switch (d.do) {
     case "x": D.close(); break; case "tail": tailSheet(d); break; case "auto": autoSheet(a); break; case "compose": compose(d.c); break; case "fresh": paintFeed(); $("#feed").scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" }); break;
     case "sort": S.sort = +d.i; paintTraders(); break;
-    case "follow": { const on = !S.follow.has(a); on ? S.follow.add(a) : S.follow.delete(a); db.set("follow", [...S.follow]); $$(`[data-do=follow][data-a="${a}"]`).forEach(x => x.outerHTML = followB(a)); setWatch(); if (on) { if (!S.st[a]) pull(a).catch(() => {}); toast("Following " + nameOf(a), "Their trades show up in your feed."); } break; }
+    case "follow": { const on = !S.follow.has(a); on ? S.follow.add(a) : S.follow.delete(a); db.set("follow", [...S.follow]); $$(`[data-do=follow][data-a="${a}"]`).forEach(x => x.outerHTML = followB(a)); setWatch(); if (on) { if (!S.st[a]) pull(a).catch(() => {}); toast("Following " + nameOf(a), "Their trades show up in your feed."); } if (S.sess && S.sess.a !== a) api("follow", { who: a, on }).then(x => S.fol[a] = x.n).catch(() => {}); break; }
     case "connect": b.disabled = true; try { await connect(); toast("Wallet connected", "You can place real trades now."); if (view.name !== "feed") route(true); } finally { b.disabled = false; } break;
     case "pal": palette(); break;
+    case "prof": await signIn(); profSheet(); break;
+    case "talk": { const t = $("#tkx"), x = t.value.trim(); if (!x) { t.focus(); break; } b.disabled = true; try { const r = await api("post", { text: x }); t.value = ""; S.posts.unshift(r.post); paintTalk(); toast("Posted"); } finally { b.disabled = false; } break; }
     case "go": P.close(); setHash("#/trade/" + d.c); break;
     case "hc": S.hc = d.c; paintHero(); break;
     case "tko": T.side = +d.s; if (!T.tpR) T.tp = 0; if (!T.slR) T.sl = 0; ticket(); document.body.classList.add("tko"); break;
@@ -728,12 +733,57 @@ document.addEventListener("click", async e => {
     case "rename": openD(`${shHead("Rename this trader")}<p class="mu">Only you see this name.</p><div class="inp"><input id="rn" maxlength="24" value="${esc(S.names[a] || "")}" placeholder="${esc(nameOf(a))}" aria-label="Name"></div><div class="end"><button class="btn k w" id="rs">Save name</button></div>`); $("#rs").onclick = () => { const v = $("#rn").value.trim(); v ? S.names[a] = v : delete S.names[a]; db.set("names", S.names); D.close(); route(true); }; break;
     case "reset": openD(`${shHead("Reset practice?")}<p class="mu">This clears your practice trades and history and puts the balance back to $10,000. Real trades stay.</p><div class="end"><button class="btn k w" id="rz">Reset practice</button><button class="btn g w" data-do="x">Keep it</button></div>`); $("#rz").onclick = () => { S.tails = S.tails.filter(t => t.mode === "real"); S.cash = 10000; saveT(); D.close(); route(); }; break;
     case "share": { const k = d.k, u = CFG.site + (k.startsWith("p:") ? "#/p/" : "#/e/") + k.slice(2); if (navigator.share && innerWidth < 820) await navigator.share({ url: u }).catch(() => {}); else { await navigator.clipboard.writeText(u); toast("Link copied", "Anyone who opens it can tail the trade."); } break; }
-    case "reply": { const t = $("#ct"), x = t.value.trim(); if (!x) { t.focus(); break; } b.disabled = true; try { const r = await api("post", { text: x, re: d.k }); t.value = ""; S.posts.unshift(r.post); route(true); } finally { b.disabled = false; } break; }
-    case "like": { const r = await api("like", { id: d.id }); const was = S.liked.has(d.id); was ? S.liked.delete(d.id) : S.liked.add(d.id); db.set("liked", [...S.liked].slice(-500)); const i = S.posts.findIndex(p => p.id === d.id); if (i > -1) S.posts[i] = r.post; view.name === "feed" ? paintFeed() : route(true); break; }
+    case "reply": { const t = $("#ct"), x = t.value.trim(); if (!x) { t.focus(); break; } b.disabled = true; try { const r = await api("post", { text: x, re: d.k }); t.value = ""; S.posts.unshift(r.post); view.name === "trader" ? paintWall(view.arg.toLowerCase()) : route(true); } finally { b.disabled = false; } break; }
+    case "like": { const r = await api("like", { id: d.id }); const was = S.liked.has(d.id); was ? S.liked.delete(d.id) : S.liked.add(d.id); db.set("liked", [...S.liked].slice(-500)); const i = S.posts.findIndex(p => p.id === d.id); if (i > -1) S.posts[i] = r.post; view.name === "feed" ? paintFeed() : view.name === "community" ? paintTalk() : view.name === "trader" ? paintWall(view.arg.toLowerCase()) : route(true); break; }
     case "report": await api("report", { id: d.id }); toast("Reported", "Posts with three reports are hidden."); break;
     case "del": openD(`${shHead("Delete this post?")}<p class="mu">Its comments go too. This can't be undone.</p><div class="end"><button class="btn k w" id="dy">Delete post</button><button class="btn g w" data-do="x">Keep it</button></div>`); $("#dy").onclick = async x => { x.currentTarget.disabled = true; try { await api("delete", { id: d.id }); S.posts = S.posts.filter(p => p.id !== d.id && p.re !== "p:" + d.id); D.close(); view.name === "feed" ? paintFeed() : route(true); } catch (err) { D.close(); toast("Not deleted", err.message); } }; break;
   } } catch (x) { toast("That didn't work", x.message); }
 });
+/* ---------- community ---------- */
+const isKol = a => !!S.kol[a];
+const badge = a => S.prof[a] ? `<svg class="bdg v" viewBox="0 0 20 20" role="img" aria-label="Verified owner"><title>Signed with this wallet</title><path d="M10 1l2.500 2 3.200-.2.800 3.100L19 8l-1.200 3 .7 3.100-2.900 1.300L13.800 18 10.700 17 7.500 18l-1.800-2.600-2.900-1.300.700-3.100L2 8l2.500-2.100.800-3.100L8.500 3z"/><path d="M6.500 10l2.500 2.500 4.500-5" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>` : isKol(a) ? `<svg class="bdg" viewBox="0 0 20 20" role="img" aria-label="Big name"><title>Big name</title><path d="M10 1.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L10 14.900l-5.200 2.800 1-5.900L1.500 7.700l5.900-.8z"/></svg>` : "";
+const nmB = a => `<b>${esc(nameOf(a))}${badge(a)}</b>`;
+const HOW = { self: "This wallet uses the name on Hyperliquid itself.", wide: "Several public sources link this wallet to them. They haven't confirmed it here.", one: "One public source links this wallet to them. They haven't confirmed it." };
+const topPos = a => Object.values(S.st[a]?.pos || {}).filter(p => S.mk[p.coin]).sort((x, y) => y.val - x.val)[0];
+const lastT = a => events(a).at(-1)?.t2 || 0;
+function kolCard(k) {
+  const p = topPos(k.a), n = Object.keys(S.st[k.a]?.pos || {}).length, t = lastT(k.a), d = k.d?.[2]?.[0], f = S.fol[k.a] || 0;
+  return `<article class="kc"><div class="who"><a href="#/t/${k.a}" aria-label="${esc(k.n)}">${av(k.a)}</a><a class="nm" href="#/t/${k.a}">${nmB(k.a)}<span>${k.x ? "@" + esc(k.x) : short(k.a)}${f ? `, ${f} follower${f > 1 ? "s" : ""}` : ""}</span></a></div>
+  <a class="kp" href="#/t/${k.a}">${p ? `<span>${n > 1 ? `Biggest of ${n} trades` : "In one trade"}</span><b>${ci(p.coin)}<em class="${p.side > 0 ? "up" : "dn"}">${p.side > 0 ? "Long" : "Short"}</em> ${esc(cn(p.coin))} ${big(p.val)}</b><i data-ch="${p.coin},${p.side},${p.e}">–</i>` : `<span>${t ? "Last trade " + ago(t) : "Quiet lately"}</span><b>Flat right now</b>`}</a>
+  <div class="kv" style="padding:0">Last 30 days<b class="${d == null ? "" : cls(d)}" style="font-weight:600">${d == null ? "–" : sgn(d)}</b></div>
+  <div class="row" style="gap:8px;flex-wrap:nowrap">${p ? `<button class="btn y s" style="flex:1" data-do="tail" data-a="${k.a}" data-c="${p.coin}" data-s="${p.side}" data-e="${p.e}">Tail ${esc(cn(p.coin))}</button>` : `<button class="btn y s" style="flex:1" data-do="auto" data-a="${k.a}">Tail the next one</button>`}${followB(k.a).replace("btn k", "btn g")}</div></article>`;
+}
+function vCommunity() {
+  document.title = "Community | Murmur";
+  M.innerHTML = `<div class="pg"><div class="top"><div class="nm"><h1>Community</h1></div><button class="btn g" data-do="prof">${S.me && S.prof[S.me] ? "Edit my profile" : "Set up my profile"}</button></div><p class="sub">Big names, live. See what they're holding, tail it in a tap, or say something on their wall.</p>
+  <div class="bar"><h2 style="font-size:26px">Big names</h2>${seg("ks", [["hot", "Trading now"], ["win", "Best 30 days"], ["size", "Biggest trades"]], S.ks || "hot")}</div><div class="kg" id="kg"></div>
+  <p class="mu" style="font-size:14px;margin:14px 0 44px">Names come from public reports, with the source on each profile. None of them are partnered with Murmur. Is one of these you? Sign in with that wallet and set up your profile to get verified.</p>
+  <div class="cols"><section><h2 style="font-size:26px;margin-bottom:12px">Talk</h2><textarea id="tkx" maxlength="280" placeholder="What's the market doing?" aria-label="Write a post" style="min-height:84px"></textarea><div class="row" style="justify-content:flex-end;margin:10px 0 8px"><button class="btn g s" data-do="compose">Make a callout</button><button class="btn y s" data-do="talk">Post</button></div><div class="feed" id="tf2"></div></section><aside class="side" id="cs3"></aside></div></div>`;
+  view.onSeg = v => { S.ks = v; $$('[data-seg="ks"] button').forEach(b => b.classList.toggle("on", b.dataset.v === v)); paintKols(); }; paintKols(); paintTalk();
+}
+function paintKols() {
+  const g = $("#kg"); if (!g) return; if (!S.kols.length) { g.innerHTML = '<div class="sk" style="height:220px"></div>'.repeat(3); return; } const m = S.ks || "hot", val = a => topPos(a)?.val || 0;
+  g.innerHTML = [...S.kols].sort(m === "win" ? (a, b) => (b.d?.[2][0] ?? -1e12) - (a.d?.[2][0] ?? -1e12) : m === "size" ? (a, b) => val(b.a) - val(a.a) : (a, b) => !!val(b.a) - !!val(a.a) || lastT(b.a) - lastT(a.a)).map(kolCard).join(""); live(g);
+}
+const wallTag = p => p.re?.startsWith("w:") ? `<p class="mu" style="font-size:14px;margin:0 0 -10px;padding-top:14px">On <a href="#/t/${esc(p.re.slice(2))}" style="color:var(--tx);font-weight:500">${esc(nameOf(p.re.slice(2)))}</a>'s wall</p>` : "";
+function paintTalk() {
+  const f = $("#tf2"); if (!f) return; const l = S.posts.filter(p => !p.re || p.re.startsWith("w:")).slice(0, 50);
+  f.innerHTML = l.length ? l.map(p => wallTag(p) + postCard(p)).join("") : '<div class="empty"><h3>Nobody has posted yet</h3><p>Say something first. You sign once with your wallet, and it has to be one that trades.</p></div>';
+  const c = callers().slice(0, 5), fo = Object.entries(S.fol).sort((a, b) => b[1] - a[1]).slice(0, 5), row = (a, r) => `<a class="mini" href="#/t/${a}">${av(a, "s")}<span class="nm">${nmB(a)}</span>${r}</a>`;
+  $("#cs3").innerHTML = `<section><div class="bar" style="margin:0 0 4px"><h2 style="margin:0">Top traders this week</h2><a class="mu" style="font-size:14px;text-decoration:underline" href="#/traders">See all</a></div>${[...S.list].sort((a, b) => b.d[1][0] - a.d[1][0]).slice(0, 6).map(t => row(t.a, `<b class="up" style="font-weight:600">${sgn(t.d[1][0])}</b>`)).join("")}</section>
+  <section><h2>Best callers</h2>${c.length ? c.map(x => row(x.a, `<b class="${cls(x.s / x.n)}" style="font-weight:600">${pct(x.s / x.n, 1)}</b>`)).join("") : '<p class="mu">Nobody has made a callout yet. Make one and you\'re first.</p>'}</section>
+  <section><h2>Most followed</h2>${fo.length ? fo.map(([a, n]) => row(a, `<span class="mu">${n}</span>`)).join("") : '<p class="mu">Follows start counting once people sign in.</p>'}</section>`; live(f); fillBest(f); watchSparks(f);
+}
+function profSheet() {
+  const p = S.prof[S.me] || {}; openD(`${shHead("Your profile")}<p class="mu">Your name shows on your posts, callouts and trades. You sign with your wallet, so people know it's really you.</p><div class="fl"><label class="l" for="pn">Name</label><div class="inp"><input id="pn" maxlength="20" autocomplete="off" value="${esc(p.n || "")}"></div></div><div class="fl"><label class="l" for="pb">About you <span>Optional</span></label><textarea id="pb" maxlength="140" style="min-height:84px">${esc(p.b || "")}</textarea></div><div class="end"><button class="btn y w" id="ps">Save profile</button><small>Free. It can't move funds.</small></div>`);
+  $("#ps").onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = "Check your wallet"; try { const r = await api("profile", { name: $("#pn").value.trim(), bio: $("#pb").value }); S.prof[S.me] = r.prof; D.close(); toast("Profile saved", "You're verified as " + r.prof.n + "."); nav(); route(true); } catch (x) { toast("Not saved", x.message); b.disabled = false; b.textContent = "Save profile"; } };
+}
+function idLine(a) {              // why we think this wallet is who it says
+  const k = S.kol[a], p = S.prof[a], lk = (h, t) => `<a href="${esc(h)}" target="_blank" rel="noopener" style="text-decoration:underline;color:var(--tx)">${t}</a>`;
+  return p ? `<p class="idl">${badge(a)}<span>Verified. The owner signed with this wallet.${p.b ? " " + esc(p.b) : ""}</span></p>` : k ? `<p class="idl">${badge(a)}<span>${HOW[k.how]} ${lk(k.src, "Source")}${k.x ? ` ${lk("https://x.com/" + encodeURIComponent(k.x), "@" + esc(k.x) + " on X")}` : ""}</span></p>` : "";
+}
+function paintWall(a) { const w = $("#wl"); if (!w) return; const r = replies("w:" + a); w.innerHTML = r.map(p => postCard(p)).join("") || '<p class="mu" style="padding:12px 0">Nothing here yet.</p>'; live(w); }
+
 /* ---------- callouts ---------- */
 const best = new Map();
 async function loadBest(p) {          // furthest the price ran in the callout's favor, from real candles
@@ -755,7 +805,7 @@ function paintCallouts() {
   if (t === "wallets") { const l = watch.flatMap(a => events(a).filter(e => (e.kind === "open" || e.kind === "flip") && worth(e))).sort((a, b) => b.t - a.t).slice(0, 30); f.innerHTML = `<p class="mu" style="padding:0 4px">New positions from the top wallets on your feed. These are trades, and nobody wrote them as a callout.</p>` + (l.length ? l.map(evCard).join("") : S.ready ? '<div class="empty"><h3>No new entries</h3><p>Nobody on your feed opened a fresh position in the last day and a half.</p></div>' : '<div class="sk"></div>'.repeat(3)); }
   else { const l = t === "top" ? [...cs].sort((a, b) => moveOf(b) - moveOf(a)) : cs; f.innerHTML = l.length ? l.slice(0, 60).map(p => postCard(p)).join("") : '<div class="empty"><h3>No callouts yet</h3><p>Be the first. Pick a coin and a side, and your record starts from that price.</p><button class="btn k" data-do="compose">Make a callout</button></div>'; }
   const c = callers().slice(0, 8);
-  $("#cs2").innerHTML = `<section class="card"><h2>Best callers</h2>${c.length ? c.map((x, i) => `<a class="mini" href="#/t/${x.a}">${av(x.a, "s")}<span class="nm"><b>${esc(nameOf(x.a))}</b><span class="mu">${x.w} of ${x.n} winning</span></span><b class="${cls(x.s / x.n)}" style="font-weight:600">${pct(x.s / x.n, 1)}</b></a>`).join("") + '<p class="mu" style="font-size:13px;margin-top:8px">Average move since each callout, before leverage.</p>' : '<p class="mu">Callers get ranked here by how their callouts are doing right now.</p>'}</section>`;
+  $("#cs2").innerHTML = `<section class="card"><h2>Best callers</h2>${c.length ? c.map((x, i) => `<a class="mini" href="#/t/${x.a}">${av(x.a, "s")}<span class="nm">${nmB(x.a)}<span class="mu">${x.w} of ${x.n} winning</span></span><b class="${cls(x.s / x.n)}" style="font-weight:600">${pct(x.s / x.n, 1)}</b></a>`).join("") + '<p class="mu" style="font-size:13px;margin-top:8px">Average move since each callout, before leverage.</p>' : '<p class="mu">Callers get ranked here by how their callouts are doing right now.</p>'}</section>`;
   live(M); fillBest(M); watchSparks(M);
 }
 async function fillBest(root) { const ids = $$("[data-best]", root).slice(0, 14); for (const el of ids) { const p = S.posts.find(p => p.id === el.dataset.best); if (!p) continue; await loadBest(p); const v = best.get(p.id)?.v; if (v != null && el.isConnected) el.textContent = pct(v); } }
@@ -796,7 +846,7 @@ S.me = S.sess?.a || null; route(); socket();
 setInterval(() => loadMk().catch(() => {}), 60000); setInterval(() => { if (!document.hidden) loadPosts(); }, 20000);
 (async () => {
   await Promise.allSettled([loadMk(), loadLeaders(), loadPosts()]); S.booted = true; setWatch();
-  if (["trade", "traders", "callouts"].includes(view.name)) route(true); else { paintFeed(); live(); }
+  if (["trade", "traders", "callouts"].includes(view.name)) route(true); else if (view.name === "community") route(true); else { paintFeed(); live(); }
   bootFeed();
 })();
 })();

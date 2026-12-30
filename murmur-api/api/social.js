@@ -3,6 +3,7 @@
 import { get, put } from '@vercel/blob';
 import { verifyMessage } from 'viem';
 import { randomBytes } from 'node:crypto';
+import { KOLS, COIN } from '../kols.js';
 
 const KEY = 'social/v1.json', KEEP = 1500, SHOW = 400;
 const ADMINS = (process.env.ADMIN_WALLETS || '').toLowerCase().split(',').filter(Boolean);
@@ -14,8 +15,8 @@ class Bad extends Error { constructor(code, m) { super(m); this.code = code; } }
 
 async function load() {
   const r = await get(KEY, { access: 'private', useCache: false });
-  if (!r || !r.stream) return { s: { posts: [] }, etag: null };
-  return { s: JSON.parse(await new Response(r.stream).text()), etag: r.blob.etag };
+  if (!r || !r.stream) return { s: { posts: [], prof: {}, fol: {} }, etag: null };
+  const s = JSON.parse(await new Response(r.stream).text()); s.prof ||= {}; s.fol ||= {}; return { s, etag: r.blob.etag };
 }
 async function mutate(fn) {
   for (let i = 0; i < 5; i++) {
@@ -47,7 +48,7 @@ async function mustTrade(a) {            // posting needs a real Hyperliquid acc
   funded.set(a, 1);
 }
 export const cleanText = (x) => String(x || '').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim();
-const okRe = (r) => typeof r === 'string' && /^(p:[a-z0-9]{6,24}|t:0x[0-9a-f]{40}:[A-Za-z0-9:]{1,24}:\d{10,15})$/.test(r);
+const okRe = (r) => typeof r === 'string' && /^(p:[a-z0-9]{6,24}|w:0x[0-9a-f]{40}|t:0x[0-9a-f]{40}:[A-Za-z0-9:]{1,24}:\d{10,15})$/.test(r);
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -58,7 +59,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const { s } = await load();
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=4, stale-while-revalidate=20');
-      return res.status(200).json({ now: Date.now(), posts: s.posts.filter((p) => p.r.length < 3).slice(0, SHOW).map(view) });
+      return res.status(200).json({ now: Date.now(), posts: s.posts.filter((p) => p.r.length < 3).slice(0, SHOW).map(view), prof: s.prof, fol: Object.fromEntries(Object.entries(s.fol).map(([k, v]) => [k, v.length])) });
     }
     if (req.method !== 'POST') throw new Bad(405, 'Not supported.');
     res.setHeader('Cache-Control', 'no-store');
@@ -72,8 +73,8 @@ export default async function handler(req, res) {
       if (b.re != null && !okRe(b.re)) throw new Bad(400, "That thread doesn't exist.");
       let c = null;
       if (b.call && !b.re) {
-        const coin = String(b.call.coin || ''), mids = await info({ type: 'allMids' });
-        if (!/^[A-Za-z0-9]{1,16}$/.test(coin) || !Object.hasOwn(mids, coin)) throw new Bad(400, "That coin isn't listed on Hyperliquid.");
+        const coin = String(b.call.coin || ''), mids = await info({ type: 'allMids', ...(coin.startsWith('xyz:') ? { dex: 'xyz' } : {}) });
+        if (!COIN.test(coin) || !Object.hasOwn(mids, coin)) throw new Bad(400, "That coin isn't listed on Hyperliquid.");
         c = { coin, side: b.call.side === 'short' ? 'short' : 'long', px: +mids[coin] };   // price comes from the server, so entries can't be faked
       }
       if (!x && !c) throw new Bad(400, 'Write something first.');
@@ -100,6 +101,20 @@ export default async function handler(req, res) {
         return q;
       });
       return res.status(200).json({ post: p && view(p) });
+    }
+    if (b.op === 'follow') {
+      const w = String(b.who || '').toLowerCase(); if (!/^0x[0-9a-f]{40}$/.test(w) || w === a) throw new Bad(400, "You can't follow that wallet.");
+      await mustTrade(a);
+      const n = await mutate((s) => { const L = (s.fol[w] ||= []), k = L.indexOf(a); if (b.on && k < 0 && L.length < 5000) L.push(a); if (!b.on && k >= 0) L.splice(k, 1); const n = L.length; if (!n) delete s.fol[w]; return n; });
+      return res.status(200).json({ who: w, n });
+    }
+    if (b.op === 'profile') {                    // signed by the wallet itself, so this doubles as proof of ownership
+      const n = cleanText(b.name).replace(/\s+/g, ' '), bio = cleanText(b.bio).slice(0, 140), flat = (x) => x.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+      if (!/^[A-Za-z0-9][A-Za-z0-9 _.\-]{1,19}$/.test(n)) throw new Bad(400, 'Names are 2 to 20 letters, numbers or spaces.');
+      const big = KOLS.find((k) => k.a !== a && flat(k.n) === flat(n) || k.a !== a && k.x && flat(k.x) === flat(n)); if (big || /murmur|admin|official|support/.test(flat(n))) throw new Bad(409, 'That name is reserved. Pick another one.');
+      await mustTrade(a);
+      const p = await mutate((s) => { if (Object.entries(s.prof).some(([k, v]) => k !== a && flat(v.n) === flat(n))) throw new Bad(409, 'Someone already has that name.'); return s.prof[a] = { n, b: bio, t: Date.now() }; });
+      return res.status(200).json({ prof: p });
     }
     throw new Bad(400, 'Unknown action.');
   } catch (e) {

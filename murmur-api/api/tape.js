@@ -1,22 +1,24 @@
 // The live tape: positions and recent trades of the watched wallets, fetched once and shared by every visitor.
 import { pick } from './leaders.js';
+import { KOLS, COIN } from '../kols.js';
 const HL = 'https://api.hyperliquid.xyz/info', WIN = 36 * 36e5, W = new Map();   // addr -> { v, free, pos, fills, last }
 let pool = [], poolAt = 0, busy = null, snap = null;
 const info = async (b) => { for (let i = 0; i < 4; i++) { const r = await fetch(HL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).catch(() => null); if (r?.ok) return r.json(); await new Promise((k) => setTimeout(k, 900 * (i + 1))); } throw new Error('hl'); };
 async function loadPool() {
   if (pool.length && Date.now() - poolAt < 9e5) return;
-  const l = pick((await (await fetch('https://stats-data.hyperliquid.xyz/Mainnet/leaderboard')).json()).leaderboardRows).filter((t) => t.d[0][2] > 0), h = (t) => t.d[2][2] / t.v;
-  const named = l.filter((t) => t.n && h(t) < 90).slice(0, 12), rest = l.filter((t) => !named.includes(t) && h(t) < 45).slice(0, 26 - named.length);
-  pool = [...named, ...rest].map((t) => t.a); poolAt = Date.now();
+  const kol = KOLS.map((k) => k.a), l = pick((await (await fetch('https://stats-data.hyperliquid.xyz/Mainnet/leaderboard')).json()).leaderboardRows).filter((t) => t.d[0][2] > 0 && !kol.includes(t.a)), h = (t) => t.d[2][2] / t.v;
+  const named = l.filter((t) => t.n && h(t) < 90).slice(0, 7), rest = l.filter((t) => !named.includes(t) && h(t) < 45).slice(0, 18 - named.length);
+  pool = [...kol, ...[...named, ...rest].map((t) => t.a)]; poolAt = Date.now();
 }
+const rows = (s) => s.assetPositions.map((x) => x.position).filter((p) => +p.szi).map((p) => [p.coin, +p.szi, +p.entryPx, p.leverage.value, p.leverage.type === 'cross' ? 1 : 0, +p.liquidationPx || 0, +p.positionValue, +(+p.returnOnEquity * 100).toFixed(2), +p.unrealizedPnl]);
 async function pull(a) {
-  const o = W.get(a), from = o?.last ? o.last + 1 : Date.now() - WIN;
-  const [s, f0] = await Promise.all([info({ type: 'clearinghouseState', user: a }), info({ type: 'userFillsByTime', user: a, startTime: from, aggregateByTime: true })]);
-  const f = f0.length >= 1990 ? await info({ type: 'userFills', user: a, aggregateByTime: true }) : f0;
-  const all = f0.length >= 1990 ? f : [...(o?.fills || []), ...f];
-  const fills = all.filter((x) => x.time > Date.now() - WIN && /^[A-Za-z0-9]+$/.test(x.coin) && /Long|Short/.test(x.dir)).sort((x, y) => x.time - y.time);
-  W.set(a, { v: +s.marginSummary.accountValue, free: +s.withdrawable, fills, last: Math.max(o?.last || 0, ...f.map((x) => x.time)),
-    pos: s.assetPositions.map((x) => x.position).filter((p) => +p.szi).map((p) => [p.coin, +p.szi, +p.entryPx, p.leverage.value, p.leverage.type === 'cross' ? 1 : 0, +p.liquidationPx || 0, +p.positionValue, +(+p.returnOnEquity * 100).toFixed(2), +p.unrealizedPnl]) });
+  const o = W.get(a), [s, x] = await Promise.all([info({ type: 'clearinghouseState', user: a }), info({ type: 'clearinghouseState', user: a, dex: 'xyz' })]);
+  const pos = [...rows(s), ...rows(x)], sig = pos.map((p) => p[0] + p[1]).join(), base = { v: +s.marginSummary.accountValue + +x.marginSummary.accountValue, free: +s.withdrawable, pos, sig };
+  if (o && o.sig === sig && Date.now() - o.at < 24e4) { W.set(a, { ...o, ...base }); return; }        // nothing moved, so there are no new trades to fetch
+  const f0 = await info({ type: 'userFillsByTime', user: a, startTime: o?.last ? o.last + 1 : Date.now() - WIN, aggregateByTime: true }), full = f0.length >= 1990;
+  const f = full ? await info({ type: 'userFills', user: a, aggregateByTime: true }) : f0, all = full ? f : [...(o?.fills || []), ...f];
+  const fills = all.filter((q) => q.time > Date.now() - WIN && COIN.test(q.coin) && /Long|Short/.test(q.dir)).sort((p, q) => p.time - q.time);
+  W.set(a, { ...base, fills, at: Date.now(), last: Math.max(o?.last || 0, ...f.map((q) => q.time)) });
 }
 // neighbouring fills of the same move become one row, which keeps the payload tiny
 export function squash(fills) {

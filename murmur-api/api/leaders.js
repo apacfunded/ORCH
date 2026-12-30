@@ -1,3 +1,4 @@
+import { KOLS } from '../kols.js';
 // Trims Hyperliquid's public leaderboard (~48k wallets) to active, human-sized, profitable traders.
 export function pick(rows) {
   const out = [];
@@ -22,9 +23,11 @@ export default async function handler(req, res) {
   try {
     const r = await fetch('https://stats-data.hyperliquid.xyz/Mainnet/leaderboard');
     if (!r.ok) throw new Error('upstream');
-    const list = pick((await r.json()).leaderboardRows);
+    const rows = (await r.json()).leaderboardRows, list = pick(rows), want = new Map(KOLS.map((k) => [k.a, k])), got = new Map();
+    for (const x of rows) { const a = x.ethAddress.toLowerCase(); if (want.has(a)) { const w = Object.fromEntries(x.windowPerformances); got.set(a, { v: Math.round(+x.accountValue), d: ['day', 'week', 'month', 'allTime'].map((k) => w[k] ? [Math.round(+w[k].pnl), +(+w[k].roi).toFixed(4), Math.round(+w[k].vlm)] : [0, 0, 0]) }); } }
+    const kols = KOLS.map((k) => ({ ...k, v: 0, d: null, ...got.get(k.a) }));
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=600, stale-while-revalidate=7200');
-    return res.status(200).json({ at: Date.now(), list });
+    return res.status(200).json({ at: Date.now(), list, kols });
   } catch (e) {
     res.setHeader('Cache-Control', 'no-store');
     return res.status(502).json({ error: 'The trader list is unavailable right now.' });

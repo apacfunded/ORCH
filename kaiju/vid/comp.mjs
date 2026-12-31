@@ -1,0 +1,9 @@
+import fs from 'fs';import http from 'http';import path from 'path';import{spawn}from'child_process';import{createRequire}from'module';
+import{createRequire as cr}from'module';
+const{chromium}=cr('/usr/local/lib/node_modules/x.js')('playwright');
+const D=path.dirname(new URL(import.meta.url).pathname),srv=http.createServer((q,r)=>{const f=path.join(D,q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('html')?'text/html':f.endsWith('jpg')?'image/jpeg':'application/octet-stream'});fs.createReadStream(f).pipe(r)}).listen(0);
+const[a,z]=(process.argv[2]||'0-510').split('-').map(Number),keys=process.env.KEYS&&process.env.KEYS.split(',').map(Number);
+const b=await chromium.launch({args:['--no-sandbox']}),p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.goto(`http://127.0.0.1:${srv.address().port}/comp.html`);await p.evaluate(()=>ready);
+if(keys){fs.mkdirSync('k',{recursive:true});for(const k of keys){const u=await p.evaluate(k=>shot(k),k);fs.writeFileSync(`k/${String(k).padStart(3,'0')}.jpg`,Buffer.from(u.split(',')[1],'base64'))}}
+else{const out=`v_${a}.tmp.mp4`,ff=spawn('ffmpeg',['-loglevel','error','-y','-f','image2pipe','-framerate','30','-c:v','mjpeg','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','medium','-crf','17','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-r','30',out],{stdio:['pipe','inherit','inherit']});for(let f=a;f<z;f++){const u=await p.evaluate(k=>shot(k),f);if(!ff.stdin.write(Buffer.from(u.split(',')[1],'base64')))await new Promise(r=>ff.stdin.once('drain',r))}ff.stdin.end();const c=await new Promise(r=>ff.on('close',r));if(!c)fs.renameSync(out,`v_${a}.mp4`);console.log('done',a,z,c)}
+await b.close();process.exit(0);

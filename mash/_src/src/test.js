@@ -1,0 +1,6 @@
+import { Stage } from './core.js';
+const M = { overboard: () => import('./games/overboard.js'), afterglow: () => import('./games/afterglow.js'), pocketgp: () => import('./games/pocketgp.js'), headcount: () => import('./games/headcount.js'), ashpit: () => import('./games/ashpit.js'), nightdrop: () => import('./games/nightdrop.js'), stomp: () => import('./games/stomp.js'), goose: () => import('./games/goose.js'), holdstill: () => import('./games/holdstill.js') };
+window.boot = async (id, pr = 1, samples = 0) => { window.st?.destroy(); const g = (await M[id]()).default; const s = window.st = new Stage(document.getElementById('r'), g, { capture: true, pr, samples }); await s.load(); s.hud.classList.add('live'); return true; };
+window.sim = (sec, dt = 1 / 60) => { const s = window.st; for (let t = 0; t < sec; t += dt) s.step(dt); s.render(dt); };
+window.ready = 1;
+window.bench = async (id, max = 150) => { await window.boot(id); const s = window.st; s.opts.bot = true; let r = null; s.opts.onEnd = q => { r = q; }; s.play(); let t = 0; const log = []; while (t < max && !r) { s.step(1 / 40); if (Math.random() < 0.1) document.querySelector('.up.on button')?.click(); t += 1 / 40; if (Math.abs(t % 20) < 0.0251) log.push(Math.round(s.score)); } return { id, t: Math.round(t), score: Math.round(s.score), log, r }; };

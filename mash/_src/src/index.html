@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MASH · nine games, one tab</title>
+<meta name="description" content="Nine original browser games in one place. Nothing to install, no account. Press one and play.">
+<meta name="theme-color" content="#dfe2e7">
+<meta property="og:title" content="MASH"><meta property="og:description" content="Nine original browser games in one place. Press one and play."><meta property="og:type" content="website"><meta property="og:image" content="https://orch.lol/mash/og.jpg"><meta property="og:url" content="https://httpss.lol/mash"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://orch.lol/mash/og.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='14' fill='%2317191e'/%3E%3Ccircle cx='16' cy='14' r='10.5' fill='%23ff3b2f'/%3E%3Cellipse cx='13' cy='9.5' rx='4' ry='2' fill='%23fff' opacity='.6'/%3E%3C/svg%3E">
+<base href="__BASE__">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="__CSS__">
+</head>
+<body>
+<header>
+  <a class="logo" href="#top" aria-label="MASH, back to top"><i></i>MASH</a>
+  <nav aria-label="Main"><a href="#games">Games</a><a href="#scores">My medals</a><a href="#how">How it works</a></nav>
+  <div class="tools"><button id="ca" hidden><em>CA</em><span></span></button><a class="ic xl" hidden target="_blank" rel="noopener" aria-label="MASH on X"><svg viewBox="0 0 24 24"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.2-8.3L2 3h6.400l4.400 5.800zm-1.100 16.200h1.700L7.400 4.700H5.600z"/></svg></a><button class="ic" data-snd aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="w" d="M15.500 8.500a5 5 0 0 1 0 7M18 6a8.500 8.500 0 0 1 0 12"/><path class="x" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button></div>
+</header>
+<main id="top">
+  <section id="hero">
+    <canvas aria-label="Four big arcade buttons spelling MASH. Press them."></canvas>
+    <div id="pick" aria-live="polite"></div>
+    <div class="under">
+      <div id="meter" aria-hidden="true"><s></s></div>
+      <p id="hint">Mash the buttons until the bar is full and get a random game.</p>
+      <h1>Nine games, one tab. Press one and play.</h1>
+      <div class="row"><a class="btn red" href="#games">See the games</a><button class="btn plain" id="random">Surprise me</button></div>
+    </div>
+  </section>
+  <section id="games">
+    <div class="hd"><h2>Games</h2><div id="sort" role="group" aria-label="Order"><button data-s="all" aria-pressed="true">All nine</button><button data-s="new" aria-pressed="false">Not played yet</button><button data-s="best" aria-pressed="false">My best</button></div></div>
+    <div id="grid"></div>
+  </section>
+  <section id="daily">
+    <div class="shot"><img alt="" hidden></div>
+    <div class="txt"><p>Today’s challenge</p><h2></h2><button class="btn red"></button></div>
+    <div class="streak"><b>0</b><span>days in a row</span><div class="dots" aria-hidden="true"></div></div>
+  </section>
+  <section id="scores">
+    <div class="hd"><h2>My medals</h2><div class="lvl"><span>Level <b id="lv">1</b></span><u><s id="lvbar"></s></u><span><b id="mc">0</b> of 9 games</span></div></div>
+    <div id="case"></div>
+    <p class="note">Scores and medals are saved in this browser only.</p>
+  </section>
+  <section id="how">
+    <h2>How it works</h2>
+    <div class="cols">
+      <div><h3>Playing</h3><p>Every game runs right here. Nothing to install and no account. Keyboard, touch and gamepad all work.</p></div>
+      <div><h3>The coin</h3><p>Once the coin is live, its creator fees get shared between the games by how much each one is played. Payouts are not running yet.</p></div>
+      <div><h3>Made a game?</h3><p>If it runs in a browser, post it on X and we will take a look.</p><button class="btn plain" id="submit">Post it on X</button></div>
+    </div>
+  </section>
+</main>
+<footer><div class="foot"><p>Every game on MASH is an original, built for this site. Coins can lose all of their value, and nothing here is financial advice.</p><button data-mus>Music is on</button></div></footer>
+<div id="play" hidden>
+  <div id="stage" class="stage"></div>
+  <img class="bg" alt="" hidden>
+  <div class="top"><button class="ic" data-exit aria-label="Leave the game"><svg viewBox="0 0 24 24"><path class="ln" d="M15 5l-7 7 7 7"/></svg></button><span class="sp"></span><button class="ic" data-snd aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="w" d="M15.500 8.500a5 5 0 0 1 0 7M18 6a8.500 8.500 0 0 1 0 12"/><path class="x" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button><button class="ic" id="pbtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg></button></div>
+  <div class="card" id="start"><h2></h2><p></p><div class="keys"></div><div class="tgt"></div><button class="btn big"></button></div>
+  <div class="card" id="pause"><h2>Paused</h2><button class="btn big res">Keep going</button><div class="row"><button class="ghost rst">Restart</button><button class="ghost" data-mus>Music is on</button><button class="ghost" data-exit>Leave</button></div></div>
+  <div class="card" id="over"><h2></h2><div class="big">0</div><div class="tags"></div><div class="prog"></div><div class="stats"></div><button class="btn big again">Go again</button><div class="row"><button class="ghost next"></button><button class="ghost share">Share on X</button><button class="ghost" data-exit>All games</button></div></div>
+</div>
+<script type="module" src="__JS__"></script>
+</body>
+</html>

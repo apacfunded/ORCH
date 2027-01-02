@@ -99,9 +99,9 @@ function bloatTpl() {
   for (let k = 0; k < 7; k++) T.spike(head, [-.16 + k * .12, 10.45 + (k % 2 ? .13 : -.13), 4.32], [0, k % 2 ? -1 : 1, .15], .2, .05);
   T.head = T.bone(head, [0, 12.2, 3]); T.headR = 3.4;
   for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * TAU, s = sin(a), c = cos(a);
-    T.chain(hip, [s * 2.3, 8.5, c * 2.1], 8, 12 + T.r() * 2.5, t => .95 * (1 - t) ** 1.3 + .13 + .35 * sin(t * 30) * t * (1 - t), { mode: 'leg', bend: 'curve', rest: [s * (5 + T.r()), 0, c * (5 + T.r() * 1.3)], pole: [s, .8, c], stride: 4, lift: 2.4, stepT: .7, group: i % 2, wob: .07, sides: 8 }); }
+    T.chain(hip, [s * 2.3, 8.5, c * 2.1], 8, 12 + T.r() * 2.5, t => .95 * (1 - t) ** 1.3 + .13 + .35 * sin(t * 30) * t * (1 - t), { mode: 'leg', muscle: 0.12, bend: 'curve', rest: [s * (5 + T.r()), 0, c * (5 + T.r() * 1.3)], pole: [s, .8, c], stride: 4, lift: 2.4, stepT: .7, group: i % 2, wob: .07, sides: 10 }); }
   for (let i = 0; i < 5; i++) { const a = i * 1.26 + .4; T.chain(hip, [sin(a) * 1.3, 8, cos(a) * 1.3], 5, 3.5 + T.r() * 3, t => .4 * (1 - t) + .06, { amp: .2, freq: .18, drag: .12 }); }
-  return T.finish(skin({ a: 0xb9ad98, b: 0x4a3f38, freq: .55, wrinkle: 1.6, vein: .6, rough: .42, iris: 0x7a6a1e, pupil: .13, fogCap: FOG }));
+  return T.finish(skin({ fold: .55, crease: .8, sss: 1.5, livor: 1.1, wet: 1.3, a: 0xb9ad98, b: 0x4a3f38, freq: .55, wrinkle: 1.6, vein: .6, rough: .42, iris: 0x7a6a1e, pupil: .13, fogCap: FOG }));
 }
 const bloat = giant({ id: 'bloat', name: 'The Bloat', blurb: 'One eye is always on you. The other is looking for someone else.', voice: 'gurgle', tpl: bloatTpl,
   // surges: the legs pour ahead, the body follows, the head arrives last
@@ -228,10 +228,10 @@ function palmTpl() {
   for (const s of [-1, 1]) T.tube(palm, [[s * .55, 10.7, -7.5], [s * .6, 11.3, -8.9]], .42, .34, { tint: 0xcfc4a8, gl: 3 });
   // root x,z · fingertip rest x,z · length (little finger to index, then thumb)
   [[-2.4, 2.7, -5.3, -1.2, 11.5], [-.8, 3.2, -2.7, 5.8, 12.5], [.8, 3.3, .3, 6.8, 13.2], [2.4, 2.7, 3, 5.6, 12.3], [3.9, -1.6, 5.4, -3, 11]].forEach(([x, z, rx, rz, l], i) => {
-    const f = T.chain(palm, [x, 8.9, z], 7, l, t => (i === 4 ? .8 : .64) * (1 - .3 * t) * (1 + .13 * Math.exp(-((t - .5) ** 2) * 260) + .1 * Math.exp(-((t - .78) ** 2) * 300)) * (t > .93 ? 1 - (t - .93) * 5 : 1), { mode: 'leg', rest: [rx, 0, rz], pole: [(rx - x) * .08, 1, (rz - z) * .08], stride: 3, lift: 2.4, stepT: .15, group: i, sides: 9, sub: 3 });
+    const f = T.chain(palm, [x, 8.9, z], 7, l, t => (i === 4 ? .8 : .64) * (1 - .3 * t) * (1 + .13 * Math.exp(-((t - .5) ** 2) * 260) + .1 * Math.exp(-((t - .78) ** 2) * 300)) * (t > .93 ? 1 - (t - .93) * 5 : 1), { mode: 'leg', muscle: 0.3, rest: [rx, 0, rz], pole: [(rx - x) * .08, 1, (rz - z) * .08], stride: 3, lift: 2.4, stepT: .15, group: i, sides: 10, sub: 3 });
     const [bx, by] = T.binds[f.ids[6]]; T.tube(f.ids[6], [[bx, by - .7, 0], [bx, by + .6, 0], [bx, by + 2.3, 0]], .46, .05, { sides: 6, tint: 0xcabd9c, gl: 3 }); });
   for (let i = 0; i < 5; i++) T.chain(palm, [(i - 2) * .5, 10.9 + (i % 2) * .5, -8.3], 4, 2 + T.r() * 2.5, t => .16 * (1 - t) + .03, { dir: [0, -1, -.3], amp: .2, freq: .3, drag: .2, sides: 4, tint: 0x7a2a22 });
-  return T.finish(skin({ a: 0xb8a693, b: 0x4a3a33, freq: 2.6, wrinkle: 1.1, vein: .7, iris: 0x5d6b2a, pupil: .16, fogCap: FOG }));
+  return T.finish(skin({ fold: .5, crease: 1, sss: 1.3, livor: 1, wet: 1, a: 0xb8a693, b: 0x4a3a33, freq: 2.6, wrinkle: 1.1, vein: .7, iris: 0x5d6b2a, pupil: .16, fogCap: FOG }));
 }
 const palm = giant({ id: 'palm', name: 'The Palm', blurb: 'You will hear the nails on the road long before you see what they carry.', wake: 2, voice: 'click', tpl: palmTpl,
   // drums its fingers one by one in bursts; wanders wrist-first and spins to face you in a blink

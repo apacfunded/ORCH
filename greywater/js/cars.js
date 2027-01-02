@@ -26,6 +26,9 @@ function leavesLane(c) { for (const [a, b] of [['x', 'z'], ['z', 'x']]) { const 
 function fallbackSpots(n) { const o = []; for (let i = 0; i < n * 5 && o.length < n; i++) { const k = Math.floor(R() * 9) - 4, side = R() < .5 ? -1 : 1, t = R.range(-L + 6, L - 6); if (Math.abs(roadOff(t)) < 11) continue; const askew = R() < .22, off = askew ? side * R.range(3, 5.5) : side * 6.5, yaw = (side > 0 ? 0 : Math.PI) + (askew ? R.range(-.8, .8) : R.range(-.05, .05)); o.push(R() < .5 ? { x: k * P + off, z: t, yaw } : { x: t, z: k * P + off, yaw: yaw + Math.PI / 2 }); } return o; }
 // Driveable cars: wanted places; the first two are close to the start.
 const DRIVE = [['sedan', 4.4, 181, .12], ['hatch', 25, 177.5, -Math.PI / 2], ['pickup', -61.5, 118, 0], ['van', 62, 92, Math.PI], ['sedan', -119, 20, .1], ['hatch', 120, 8, Math.PI], ['pickup', 3.6, 40, 0], ['sedan', 26, -119, Math.PI / 2], ['hatch', -40, -177, -Math.PI / 2]];
+// Story cars: kept out of sight until G.placeCar asks for one. They never appear in free roam.
+for (const n of ['sedan', 'hatch', 'sedan']) DRIVE.push([n, 0, 0, 0, true]);
+const KEEP = [[26, 179, 1.57], [-121, 104, 0]]; // no wrecks where a chapter parks its car
 const DPAINT = { sedan: [0x8d3a26, 0x4d6a72, 0x8f8b78], hatch: [0xa08a3c, 0x7f8c86, 0x6b3a34], pickup: [0x3f6068, 0x8a5a30], van: [0xa5a292] };
 
 let wrecks = []; // merged dead cars, one mesh per part of town
@@ -35,6 +38,7 @@ export function buildCars() {
   // wreck designs: three states of decay for each type
   const protos = []; for (const n of ['sedan', 'hatch', 'pickup', 'van']) { const seed = rng(n.length * 977 + 5);
     protos.push({ n, hide: true, g: carGeo(n, { smash: .45, dents: 2, flat: true, steer: .3, rand: seed }) }, { n, hide: true, g: carGeo(n, { door: -1, smash: .7, dents: 4, flat: true, steer: -.45, hood: n !== 'van', rand: seed }) }, { n, hide: false, g: carGeo(n, { door: n === 'van' ? 0 : 1, smash: .95, crush: n === 'van' ? .5 : .72, dents: 7, flat: true, steer: .2, rand: seed }) }); }
+  for (const [x, z, yaw] of KEEP) { const [ex, ez] = extent(yaw, 4.4, 2.2); taken.push({ x, z, x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez }); }
   const body = new Batch(mBody, 174), glass = new Batch(mGlass, 174); let list = G.carSpots.map(XZ); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } if (list.length < 90) list = list.concat(fallbackSpots(200)); let n = 0;
   for (const q of list) {
     if (n >= 90) break; const yaw = q.yaw ?? 0, x = q.x, z = q.z; if (!(Math.hypot(x, z - 203) > 7)) continue; let pr = protos[Math.floor(R() * protos.length)]; if (R() < .3) pr = protos[R() < .5 ? 0 : 4]; if (q.s && q.s.type) pr = protos.find(p => p.n === q.s.type && R() < .6) || pr;
@@ -53,12 +57,12 @@ let wheels, spot, cones, coneMat, cock; const wm = new THREE.Matrix4(), wq = new
 function buildDriveable() {
   const geo = {}, wb = new Build(); wheel(wb, 1, .6, 20, false); const wo = new One(mBody), wg = wb.finish(); for (const r in wg) wo.add(wg[r], M(0, 0, 0), ROLE[r]); const tmp = new THREE.Group(), wmesh = wo.build(tmp)[0]; wheels = new THREE.InstancedMesh(wmesh.geometry, mBody, DRIVE.length * 4); wheels.frustumCulled = false; wheels.castShadow = true; G.scene.add(wheels);
   const count = {};
-  DRIVE.forEach(([n, x, z, yaw], i) => {
-    const t = TYPES[n]; let bx = x, bz = z; if (!clearAt(x, z, yaw, t.L + .6, t.hw + .15)) { search: for (let d = 2; d < 40; d += 2) for (const s of [1, -1]) for (const o of [0, 2, -2, -7.5]) { const k = Math.abs(Math.sin(yaw)) > .7, px = k ? x + s * d : x + o, pz = k ? z + o : z + s * d; if (clearAt(px, pz, yaw, t.L + .6, t.hw + .15)) { bx = px; bz = pz; break search; } } }
+  DRIVE.forEach(([n, x, z, yaw, story], i) => {
+    const t = TYPES[n]; let bx = x, bz = z; if (!story && !clearAt(x, z, yaw, t.L + .6, t.hw + .15)) { search: for (let d = 2; d < 40; d += 2) for (const s of [1, -1]) for (const o of [0, 2, -2, -7.5]) { const k = Math.abs(Math.sin(yaw)) > .7, px = k ? x + s * d : x + o, pz = k ? z + o : z + s * d; if (clearAt(px, pz, yaw, t.L + .6, t.hw + .15)) { bx = px; bz = pz; break search; } } }
     const g = geo[n] || (geo[n] = carGeo(n, { drive: true })), c = count[n] = (count[n] ?? -1) + 1, grp = new THREE.Group(); const bt = new One(mBody), gl = new One(mGlass); addCar(bt, gl, g, M(0, 0, 0), DPAINT[n][c % DPAINT[n].length]); bt.build(grp); gl.build(grp, { cast: false })[0].renderOrder = 2; for (const m of grp.children) m.matrixAutoUpdate = false; grp.rotation.order = 'YXZ'; G.scene.add(grp);
-    const [ex, ez] = extent(yaw, t.L / 2 + 1, t.hw + .3); taken.push({ x: bx, z: bz, x0: bx - ex, x1: bx + ex, z0: bz - ez, z1: bz + ez });
+    const [ex, ez] = extent(yaw, t.L / 2 + 1, t.hw + .3); if (!story) taken.push({ x: bx, z: bz, x0: bx - ex, x1: bx + ex, z0: bz - ez, z1: bz + ez });
     const solid = { x0: 0, x1: 0, z0: 0, z1: 0, h: 1.45, moving: true, car: true }; G.solids.push(solid); const light = { pos: V(bx, 1.6, bz), color: 0xff7a1c, power: 0, dist: 13, on: true }; G.lights.push(light);
-    G.cars.push({ id: i, type: n, t, home: { x: bx, z: bz, yaw }, pos: V(bx, 0, bz), yaw, vel: V(), speed: 0, yr: 0, steer: 0, spin: 0, fuel: .5, cond: 1, state: 'ok', engine: false, rpm: 0, throttle: 0, temp: .3, mesh: grp, solid, light, pitch: 0, roll: 0, pv: 0, rv: 0, driveT: 0, dying: 0, fails: 0, tryT: 0, hitT: 0, kickT: 0, brake: false, lamp: 1, cell: null });
+    G.cars.push({ id: i, story: !!story, gone: !!story, type: n, t, home: { x: bx, z: bz, yaw }, pos: V(bx, 0, bz), yaw, vel: V(), speed: 0, yr: 0, steer: 0, spin: 0, fuel: .5, cond: 1, state: 'ok', engine: false, rpm: 0, throttle: 0, temp: .3, mesh: grp, solid, light, pitch: 0, roll: 0, pv: 0, rv: 0, driveT: 0, dying: 0, fails: 0, tryT: 0, hitT: 0, kickT: 0, brake: false, lamp: 1, cell: null });
   });
   // headlights: one real light and two hazy cones, moved to whichever car is driven
   spot = new THREE.SpotLight(0xffe2b0, 0, 75, .5, .75, 1.35); spot.castShadow = false; spot.position.set(0, -50, 0); G.scene.add(spot, spot.target);
@@ -117,13 +121,37 @@ function takeCan(c, i) { if (G.player.gas >= 2) return; G.player.gas++; c.on = f
 // ---------------------------------------------------------------- new run
 export function resetCars() {
   const p = G.player; p.car = null; p.gas = 0; hurled.length = 0; puffs.length = 0; cones.visible = false; spot.intensity = 0; cock.g.removeFromParent(); cock.car = null; chase = false;
-  G.cars.forEach((c, i) => { c.pos.set(c.home.x, G.ground(c.home.x, c.home.z), c.home.z); c.yaw = c.home.yaw; c.vel.set(0, 0, 0); c.speed = c.yr = c.steer = c.pitch = c.roll = c.pv = c.rv = c.dying = c.driveT = c.hitT = c.kickT = c.tryT = c.rpm = c.throttle = 0; c.engine = c.brake = false; c.state = 'ok'; c.temp = .3; c.lamp = 1; c.fuel = i ? .25 + Math.random() * .4 : .42 + Math.random() * .18; c.cond = i ? .4 + Math.random() * .5 : .88; c.fails = 0; moveSolid(c, true); poseCar(c, 0); });
+  hideCity = false; G.cars.forEach((c, i) => { c.gone = c.story; c.noBreak = c.noFix = false; c.lights = true; c.drain = 1; c.crush = 0; c.tries = null; c.wait = false; c.pos.set(c.home.x, G.ground(c.home.x, c.home.z), c.home.z); c.yaw = c.home.yaw; c.vel.set(0, 0, 0); c.speed = c.yr = c.steer = c.pitch = c.roll = c.pv = c.rv = c.dying = c.driveT = c.hitT = c.kickT = c.tryT = c.rpm = c.throttle = 0; c.engine = c.brake = false; c.state = 'ok'; c.temp = .3; c.lamp = 1; c.fuel = i ? .25 + Math.random() * .4 : .42 + Math.random() * .18; c.cond = i ? .4 + Math.random() * .5 : .88; c.fails = 0; moveSolid(c, true); poseCar(c, 0); showCar(c); });
   canList.forEach(c => c.on = false); canList.forEach((c, i) => putCan(c, i)); for (const s of pumps()) s.wait = 0;
 }
 G.resetCars = resetCars;
 // Keep the collider on the car. core.js only re-sorts colliders when their number changes, so add or drop a dummy when crossing cells.
 const dummy = { x0: 9e3, x1: 9e3, z0: 9e3, z1: 9e3, h: -1, moving: true }; let dummyIn = false;
-function moveSolid(c, force) { const s = c.solid, [ex, ez] = extent(c.yaw, c.t.L / 2 - .1, c.t.hw - .04), k = v => Math.floor(v / 29); s.x0 = c.pos.x - ex; s.x1 = c.pos.x + ex; s.z0 = c.pos.z - ez; s.z1 = c.pos.z + ez; s.h = G.player.car === c ? .55 : 1.45; const q = c.cell, m = 1; if (!force && q && k(s.x0 - m) >= q[0] && k(s.x1 + m) <= q[1] && k(s.z0 - m) >= q[2] && k(s.z1 + m) <= q[3]) return; c.cell = [k(s.x0 - 2.9), k(s.x1 + 2.9), k(s.z0 - 2.9), k(s.z1 + 2.9)]; solidsNear(0, 0); if (dummyIn) G.solids.splice(G.solids.indexOf(dummy), 1); else G.solids.push(dummy); dummyIn = !dummyIn; solidsNear(0, 0); }
+function moveSolid(c, force) { const s = c.solid, [ex, ez] = extent(c.yaw, c.t.L / 2 - .1, c.t.hw - .04), k = v => Math.floor(v / 29); s.x0 = c.pos.x - ex; s.x1 = c.pos.x + ex; s.z0 = c.pos.z - ez; s.z1 = c.pos.z + ez; s.h = c.gone ? -1 : G.player.car === c ? .55 : 1.45; const q = c.cell, m = 1; if (!force && q && k(s.x0 - m) >= q[0] && k(s.x1 + m) <= q[1] && k(s.z0 - m) >= q[2] && k(s.z1 + m) <= q[3]) return; c.cell = [k(s.x0 - 2.9), k(s.x1 + 2.9), k(s.z0 - 2.9), k(s.z1 + 2.9)]; solidsNear(0, 0); if (dummyIn) G.solids.splice(G.solids.indexOf(dummy), 1); else G.solids.push(dummy); dummyIn = !dummyIn; solidsNear(0, 0); }
+
+// ---------------------------------------------------------------- story hooks (all undone by resetCars, which runs at every start and restart)
+let hideCity = false;
+function showCar(c) { if (c.gone) { c.mesh.visible = false; c.light.on = false; c.light.power = 0; c.engine = false; for (let i = 0; i < 4; i++) wheels.setMatrixAt(c.id * 4 + i, wm.makeScale(0, 0, 0)); wheels.instanceMatrix.needsUpdate = true; } else c.light.on = true; moveSolid(c); }
+// Park a driveable car at x,z (yaw 0 = nose to -z). opts: type 'sedan'|'hatch', fuel 0..1, cond 0..1, start: catches on the n-th try (true = first),
+// lights:false, noBreak, noFix, drain: fuel use multiplier, into: put the player behind the wheel. Returns the car ({pos,yaw,speed,fuel,state,engine,...}).
+G.placeCar = (x, z, yaw = 0, { type = 'sedan', fuel = .5, cond = .9, start = true, lights = true, noBreak = false, noFix = false, drain = 1, into = false } = {}) => {
+  const free = G.cars.filter(c => c.story && c !== G.player.car), c = free.find(c => c.gone && c.type === type) || free.find(c => c.gone) || free.sort((a, b) => (a.age || 0) - (b.age || 0))[0]; c.age = G.t; c.gone = false; let bx = x, bz = z; c.solid.h = -1;
+  if (!clearAt(x, z, yaw, c.t.L, c.t.hw, c.solid)) search: for (let d = 1; d < 8; d++) for (let a = 0; a < TAU; a += .785) { const px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; if (clearAt(px, pz, yaw, c.t.L, c.t.hw, c.solid)) { bx = px; bz = pz; break search; } } // something is in the way: nearest free spot
+  c.pos.set(bx, G.ground(bx, bz), bz); c.vel.set(0, 0, 0); c.speed = c.yr = c.steer = c.pitch = c.roll = c.pv = c.rv = c.dying = c.driveT = c.hitT = c.kickT = c.tryT = c.rpm = c.throttle = c.crush = c.sl = c.cl = 0; c.engine = c.brake = c.retry = false; c.lamp = 1; c.temp = .3; c.yaw = yaw; c.fuel = fuel; c.cond = cond; c.state = fuel > 0 ? 'ok' : 'dry'; c.tries = start === true ? 1 : start || null; c.lights = lights; c.noBreak = noBreak; c.noFix = noFix; c.drain = drain; moveSolid(c, true); poseCar(c); showCar(c); if (into) enter(c); return c;
+};
+G.storyCars = (on = true, { cans } = {}) => { hideCity = !on; for (const c of G.cars) if (!c.story) { if (!on && G.player.car === c) G.exitCar(); c.gone = !on; showCar(c); if (on) poseCar(c); } if (cans !== undefined) canList.forEach((c, i) => { if (cans && !c.on) putCan(c, i); else if (!cans) { c.on = c.light.on = false; c.wait = 1e9; cans_hide(i); } }); };
+const cans_hide = i => { cans.setMatrixAt(i, wm.makeScale(0, 0, 0)); cans.instanceMatrix.needsUpdate = true; };
+// A gas can exactly here (no regrowing).
+G.placeCan = (x, z) => { const c = canList.find(c => !c.on) || canList[canList.length - 1], i = canList.indexOf(c), s = { x, z }; c.spot = s; c.on = true; c.yaw = .4; c.pos.set(x, G.ground(x, z), z); c.light.pos.set(x, c.pos.y + .8, z); c.light.on = true; cans.setMatrixAt(i, wm.compose(c.pos, wq.setFromAxisAngle(ws.set(0, 1, 0), c.yaw), one)); cans.instanceMatrix.needsUpdate = true; return c; };
+G.enterCar = c => { if (!G.player.car && !c.gone) enter(c); };
+// Out of the car now, even when the doors are blocked.
+G.exitCar = () => { const c = G.player.car; if (!c) return false; c.vel.multiplyScalar(.3); if (!leave(c, true)) return false; return true; };
+// The engine dies this instant. lights:false = headlights and blinkers go too. dry:true = out of gas instead of broken.
+G.killCar = (c = G.player.car, { lights = true, dry = false, fix = false, quiet = false } = {}) => { if (!c) return; c.dying = 0; c.engine = false; c.noFix = !fix; c.lights = lights; if (dry) { c.fuel = 0; c.state = 'dry'; } else c.state = 'broken'; c.throttle = 0; if (!quiet) G.sfx('engine_die', c.pos); };
+// Where a passenger sits: {x,y,z,yaw} for a creature (yaw 0 = facing +z). Works for any car here and for G.hideCars entries. side 1 = passenger, -1 = driver; back:true = rear seat
+G.carSeat = (c, side = 1, back = false) => { const p = c.pos, y = c.yaw || 0, lx = .38 * side, lz = (c.t ? c.t.ws[0] : -.95) + (back ? 1.95 : 1.12); return { x: p.x + Math.cos(y) * lx + Math.sin(y) * lz, y: p.y + .3, z: p.z - Math.sin(y) * lx + Math.cos(y) * lz, yaw: y + Math.PI }; };
+// Roof pressed in, 0..1 (the Palm).
+G.crushCar = (c, k) => { c.crush = clamp(k); poseCar(c); };
 
 // ---------------------------------------------------------------- driving
 const IN0 = { f: 0, b: 0, l: 0, r: 0, jump: false, use: false }, hurled = []; let chase = false, viewWas = false; const chasePos = V();
@@ -131,21 +159,21 @@ const local = (c, x, y, z, o) => o.set(x, y, z).applyEuler(c.mesh.rotation).add(
 const say = t => G.say(t);
 const hunted = () => { for (const b of G.beasts) if (b.hunting && (b.dist ?? 99) < 45) return true; return false; };
 function damage(c, v) { c.cond = clamp(c.cond - v); }
-function enter(c) { const p = G.player; p.car = c; c.driveT = 0; c.tryT = .35; p.yaw = 0; p.pitch = -.04; p.crouch = false; chase = false; fitCockpit(c); c.fails = c.cond < .5 ? 1 + (Math.random() < .5 ? 1 : 0) : c.cond < .75 && Math.random() < .4 ? 1 : 0; G.sfx('door', c.pos); moveSolid(c); if (!c.toldKeys && !G.touch) { c.toldKeys = true; say('W to drive. Space for the handbrake. C changes the view.'); } }
-function leave(c) {
+function enter(c) { const p = G.player; p.car = c; c.driveT = 0; c.tryT = .35; p.yaw = 0; p.pitch = -.04; p.crouch = false; chase = false; fitCockpit(c); c.fails = c.cond < .5 ? 1 + (Math.random() < .5 ? 1 : 0) : c.cond < .75 && Math.random() < .4 ? 1 : 0; if (c.tries) { c.fails = c.tries - 1; c.tries = null; } G.sfx('door', c.pos); moveSolid(c); if (!c.toldKeys && !G.touch) { c.toldKeys = true; say('W to drive. Space for the handbrake. C changes the view.'); } }
+function leave(c, force) {
   const p = G.player, t = c.t, hw = t.hw + .55, hl = t.L / 2 + .6; let best = null;
   for (const [x, z] of [[-hw, -.1], [hw, -.1], [-hw, 1.3], [hw, 1.3], [-hw, -1.5], [hw, -1.5], [0, hl], [0, -hl]]) { const q = a1.set(x, 0, z).applyAxisAngle(ws.set(0, 1, 0), c.yaw).add(c.pos); let bad = q.z < BRIDGE_Z + 1 && Math.abs(q.x) > 6.8 || Math.abs(q.x) > 243 || q.z > 243; for (let k = .4; k <= 1.001 && !bad; k += .1) { const sx = lerp(c.pos.x, q.x, k), sz = lerp(c.pos.z, q.z, k), m = k > .95 ? .36 : .02; for (const s of solidsNear(sx, sz)) if (s !== c.solid && s.h > .3 && !(s.y0 > 1.8) && sx > s.x0 - m && sx < s.x1 + m && sz > s.z0 - m && sz < s.z1 + m) { bad = true; break; } } if (!bad) { best = q; break; } }
-  if (!best) { say('The doors are blocked.'); return false; }
+  if (!best) { if (!force) { say('The doors are blocked.'); return false; } best = a1.set(-hw, 0, 0).applyAxisAngle(ws.set(0, 1, 0), c.yaw).add(c.pos); collide(best, .36); }
   p.pos.set(best.x, G.ground(best.x, best.z), best.z); p.vel.set(0, 0, 0); p.yaw = c.yaw + p.yaw; p.car = null; c.engine = false; c.throttle = 0; c.brake = false; cock.g.removeFromParent(); cock.car = null; cones.visible = false; spot.intensity = 0; moveSolid(c); G.sfx('door', c.pos); G.camera.position.set(p.pos.x, p.pos.y + p.eye, p.pos.z); G.camera.rotation.set(p.pitch, p.yaw, 0); return true;
 }
-function breakDown(c) { if (c.dying > 0 || c.state !== 'ok') return; c.dying = 3.4; c.cough = 0; say('Something is wrong with the engine.'); }
+function breakDown(c) { if (c.noBreak || c.dying > 0 || c.state !== 'ok') return; c.dying = 3.4; c.cough = 0; say('Something is wrong with the engine.'); }
 function engine(c, dt, I) {
   const drv = G.player.car === c && G.state === 'play'; let power = 0; c.throttle = drv && c.engine ? I.f : 0;
   if (!drv) c.engine = false;
   if (drv && !c.engine && c.state === 'ok') { // turn the key: at once after getting in, then whenever the gas is pressed
     if (c.tryT > 0) { c.tryT -= dt; if (c.tryT <= 0) { if (c.fuel <= 0) { c.state = 'dry'; say('The tank is empty. Find a gas can.'); } else if (c.fails > 0) { c.fails--; G.sfx('engine_fail', c.pos); c.retry = true; if (!c.toldTry) say('It will not catch. Keep trying.'); c.toldTry = true; G.shake = Math.max(G.shake, .15); } else { c.engine = true; c.driveT = 0; c.toldTry = false; G.sfx('engine_start', c.pos); G.shake = Math.max(G.shake, .25); } } } else if (c.retry || I.f > .1 || I.b > .1) { c.tryT = 1.25; c.retry = false; } }
   if (c.engine) {
-    c.driveT += dt; c.fuel = Math.max(0, c.fuel - dt * (.35 + .65 * I.f) / 100); c.cond = clamp(c.cond - dt * .0011 * (.3 + I.f)); c.temp = damp(c.temp, .42 + .5 * (1 - c.cond) + (c.dying > 0 ? .3 : 0), .3, dt); power = 1;
+    c.driveT += dt; c.fuel = Math.max(0, c.fuel - dt * (c.drain ?? 1) * (.35 + .65 * I.f) / 100); c.cond = clamp(c.cond - dt * .0011 * (.3 + I.f)); c.temp = damp(c.temp, .42 + .5 * (1 - c.cond) + (c.dying > 0 ? .3 : 0), .3, dt); power = 1;
     if (c.fuel < .035) power = Math.sin(G.t * 9) + Math.sin(G.t * 23) > -.3 ? .8 : 0; if (c.fuel < .12 && !c.lowTold) { c.lowTold = true; say('Almost out of gas.'); } if (c.fuel > .2) c.lowTold = false;
     if (c.fuel <= 0) { c.engine = false; c.state = 'dry'; c.dying = 0; G.sfx('engine_die', c.pos); say('Out of gas.'); }
     else if (c.dying > 0) { c.dying -= dt; c.cough -= dt; if (c.cough < 0) { c.cough = .3 + Math.random() * .5; c.cut = .12 + Math.random() * .22; G.sfx('engine_fail', c.pos, { pitch: .8 + Math.random() * .3, loud: .6 }); c.pv -= .5; for (let i = 0; i < 5; i++) hoodSmoke(c, .07, .5); } c.cut -= dt; power = c.cut > 0 ? 0 : .45 * clamp(c.dying / 2.5); if (c.dying <= 0) { c.engine = false; c.state = 'broken'; c.cond = Math.min(c.cond, .3); G.sfx('engine_die', c.pos); say('The engine is dead. Fix it at the bonnet.'); } }
@@ -198,18 +226,18 @@ function hurledUpdate(dt) { for (let i = hurled.length - 1; i >= 0; i--) { const
 function poseCar(c) {
   const g = c.mesh, sx = -Math.sin(c.yaw), sz = -Math.cos(c.yaw), q = 1.35, gf = G.ground(c.pos.x + sx * q, c.pos.z + sz * q), gb = G.ground(c.pos.x - sx * q, c.pos.z - sz * q), gl = G.ground(c.pos.x + sz * .75, c.pos.z - sx * .75), gr = G.ground(c.pos.x - sz * .75, c.pos.z + sx * .75), dt = Math.min(G.dt || .016, .05);
   c.pos.y = damp(c.pos.y, (gf + gb) / 2, 14, dt); c.sl = damp(c.sl || 0, Math.atan2(gf - gb, q * 2), 12, dt); c.cl = damp(c.cl || 0, Math.atan2(gr - gl, 1.5), 12, dt); const idle = c.engine ? .0016 * Math.sin(G.t * 71) * (c.dying > 0 ? 4 : 1) : 0, rough = clamp(Math.abs(c.speed) / 17) * .006 * (Math.sin(G.t * 31 + c.pos.x) + Math.sin(G.t * 19.3));
-  g.position.set(c.pos.x, c.pos.y + idle * 2 + rough, c.pos.z); g.rotation.set(c.pitch + c.sl, c.yaw, c.roll + c.cl + idle); g.updateMatrixWorld(true);
+  g.position.set(c.pos.x, c.pos.y + idle * 2 + rough, c.pos.z); g.rotation.set(c.pitch + c.sl, c.yaw, c.roll + c.cl + idle); g.scale.y = 1 - .42 * (c.crush || 0); g.updateMatrixWorld(true);
   const t = c.t; for (let i = 0; i < 4; i++) { const s = i & 1 ? 1 : -1, f = i < 2; we.set(-c.spin, f ? -c.steer * 1.1 : 0, 0); wq.setFromEuler(we); wm.compose(a1.set(s * (t.hw - .13), t.r - idle * 2 - rough, f ? t.ax[0] : t.ax[1]), wq, ws.setScalar(t.r)); wm.premultiply(g.matrixWorld); wheels.setMatrixAt(c.id * 4 + i, wm); } wheels.instanceMatrix.needsUpdate = true;
 }
 function carGlow(c, drv) {
   const t = c.t, hz = -t.L / 2 - .06, tz = t.L / 2 + .05, big = t.roof > 1.7, fy = along(t.top, -t.L / 2 + .03) - (big ? .1 : .055), ty = along(t.top, t.L / 2 - .05) - (big ? .22 : .12), g = (x, y, z, s, r, gg, b) => { local(c, x, y, z, a1); sprite(a1.x, a1.y, a1.z, s, r, gg, b); };
-  const blink = (G.t * 1.15 + c.id * .37) % 1, bl = drv && c.state === 'ok' ? 0 : blink < .48 ? smooth(0, .06, blink) * (1 - smooth(.42, .48, blink)) : 0; // hazards
+  const blink = (G.t * 1.15 + c.id * .37) % 1, bl = c.lights === false || drv && c.state === 'ok' ? 0 : blink < .48 ? smooth(0, .06, blink) * (1 - smooth(.42, .48, blink)) : 0; // hazards
   if (bl > 0) for (const s of [1, -1]) { g(s * t.hw * .84, fy, hz - .02, 1.5, 2.6 * bl, .95 * bl, .1 * bl); g(s * t.hw * .86, ty, tz, 1.5, 2.6 * bl, .95 * bl, .1 * bl); }
-  if (!drv) { const k = c.state === 'ok' ? .85 : .4 + .4 * (Math.sin(G.t * 17 + c.id) > .2 ? 1 : 0); g(0, t.roof - .16, lerp(t.ws[1], t.rw[1], .35), 1.5, .8 * k, .58 * k, .3 * k); c.light.power = 5 + 20 * bl; } else c.light.power = bl * 16;
+  if (!drv) { const k = c.lights === false ? 0 : c.state === 'ok' ? .85 : .4 + .4 * (Math.sin(G.t * 17 + c.id) > .2 ? 1 : 0); g(0, t.roof - .16, lerp(t.ws[1], t.rw[1], .35), 1.5, .8 * k, .58 * k, .3 * k); c.light.power = c.lights === false ? 0 : 5 + 20 * bl; } else c.light.power = bl * 16;
   local(c, 0, t.roof + .5, 0, c.light.pos);
   if (drv) { const k = lampLevel(c); for (const s of [1, -1]) g(s * t.hw * .67, fy, hz - .03, 2.2, 1.9 * k, 1.6 * k, 1.1 * k); const b = c.brake ? 2.2 : .5; for (const s of [1, -1]) g(s * t.hw * .7, ty, tz, c.brake ? 1.2 : .7, b, .05 * b, .03 * b); }
 }
-const lampLevel = c => { const base = c.engine ? 1 : c.state === 'ok' ? .55 : .3; return base * (c.flick > 0 && Math.sin(G.t * 60) + Math.sin(G.t * 37) > 0 ? .15 : 1) * (c.dying > 0 && Math.sin(G.t * 41) > .5 ? .35 : 1); };
+const lampLevel = c => { if (c.lights === false || G.story && !G.player.light) return 0; const base = c.engine ? 1 : c.state === 'ok' ? .55 : .3; return base * (c.flick > 0 && Math.sin(G.t * 60) + Math.sin(G.t * 37) > 0 ? .15 : 1) * (c.dying > 0 && Math.sin(G.t * 41) > .5 ? .35 : 1); };
 
 // ---------------------------------------------------------------- camera and cockpit
 function view(c, dt, I) {
@@ -231,12 +259,12 @@ let fixT = 0;
 function interactions(dt, I) {
   nAct = 0; const p = G.player, car = p.car; if (G.state !== 'play' || p.hidden) return;
   if (car) { a2.copy(p.pos); if (Math.abs(car.speed) < 4.5) offer(a2, 9, 'Get out', .25, 1, () => leave(car)); if (Math.abs(car.speed) < 1 && car.fuel < .97) for (const s of pumps()) if (near(car.pos, s.x, s.z, 7)) { offer(a2, 9, 'Fill the tank', 3, 5, () => fill(car, true)); break; } return; }
-  let busy = false; for (const c of G.cars) { if (!near(p.pos, c.pos.x, c.pos.z, 7)) continue; const t = c.t;
-    if (c.state === 'broken') { local(c, 0, .8, -t.L / 2 - .35, a2); offer(a2, 1.9, 'Fix engine', 3.5, 4, () => fix(c)); if (I.use && near(p.pos, a2.x, a2.z, 1.9)) { busy = true; p.noise = Math.max(p.noise || 0, 20); if ((fixT -= dt) <= 0) { fixT = .85; G.sfx('repair', c.pos, { loud: .7, pitch: .9 + Math.random() * .2 }); } } }
+  let busy = false; for (const c of G.cars) { if (c.gone || c.locked || !near(p.pos, c.pos.x, c.pos.z, 7)) continue; const t = c.t;
+    if (c.state === 'broken' && c.noFix) continue; if (c.state === 'broken') { local(c, 0, .8, -t.L / 2 - .35, a2); offer(a2, 1.9, 'Fix engine', 3.5, 4, () => fix(c)); if (I.use && near(p.pos, a2.x, a2.z, 1.9)) { busy = true; p.noise = Math.max(p.noise || 0, 20); if ((fixT -= dt) <= 0) { fixT = .85; G.sfx('repair', c.pos, { loud: .7, pitch: .9 + Math.random() * .2 }); } } }
     else { const dry = c.state === 'dry' || c.fuel < .02; if (!dry) { local(c, 0, .9, 0, a2); offer(a2, t.L / 2 + .9, 'Drive', .25, 1, () => enter(c)); } if (p.gas > 0 && c.fuel < .8) { local(c, 0, .9, dry ? 0 : t.L / 2 + .2, a2); offer(a2, dry ? t.L / 2 + 1 : 1.7, 'Pour gas', 2, 3, () => fill(c)); } else if (dry) { local(c, 0, .9, 0, a2); offer(a2, t.L / 2 + .9, 'Empty tank. Bring a gas can', .2, 0, () => say('Gas cans blink red. Look along the sidewalks.')); } } }
   if (!busy) fixT = 0;
   for (let i = 0; i < canList.length; i++) { const c = canList[i]; if (c.on && p.gas < 2 && near(p.pos, c.pos.x, c.pos.z, 2.4)) offer(c.pos, 2.1, 'Take gas can', .2, 3, c.take || (c.take = () => takeCan(c, i))); }
-  for (const s of pumps()) { if (!near(p.pos, s.x, s.z, 3.9)) continue; a2.set(s.x, .9, s.z); const c = G.cars.find(c => c.fuel < .9 && near(c.pos, s.x, s.z, 7.5)); if (c) offer(a2, 3.8, 'Fill the car', 3, 4, () => fill(c, true)); else if (p.gas < 2 && !(s.wait > G.t)) offer(a2, 3.8, 'Take gas can', .8, 3, () => { p.gas++; s.wait = G.t + 40; G.sfx('gas', p.pos); say('Gas can. Pour it into a car.'); }); }
+  for (const s of pumps()) { if (!near(p.pos, s.x, s.z, 3.9)) continue; a2.set(s.x, .9, s.z); const c = G.cars.find(c => !c.gone && c.fuel < .9 && near(c.pos, s.x, s.z, 7.5)); if (c) offer(a2, 3.8, 'Fill the car', 3, 4, () => fill(c, true)); else if (p.gas < 2 && !(s.wait > G.t)) offer(a2, 3.8, 'Take gas can', .8, 3, () => { p.gas++; s.wait = G.t + 40; G.sfx('gas', p.pos); say('Gas can. Pour it into a car.'); }); }
 }
 let pumpList = null, pumpN = -1; const pumps = () => { const g = G.gasStations; if (pumpN !== g.length) { pumpN = g.length; pumpList = g.flatMap(s => (Array.isArray(s.pumps) && s.pumps.length ? s.pumps : [s]).map(q => Array.isArray(q) ? { x: q[0], z: q[q.length - 1] } : XZ(q))); } return pumpList; };
 
@@ -245,7 +273,7 @@ export function updateCars(dt) {
   if (!cans) return; const p = G.player, I = G.input || IN0, car = p.car, cam = G.camera; sp.n = 0; if (car) car.chased = hunted();
   for (const m of wrecks) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - cam.position.x, b.center.z - cam.position.z) - b.radius < 105; }
   for (const c of G.cars) {
-    const drv = c === car; c.hazards = !drv || c.state !== 'ok'; if (!drv) c.engine = false; if (drv || c.vel.x || c.vel.z || c.yr) { drive(c, dt, I); poseCar(c); } const d = Math.hypot(c.pos.x - cam.position.x, c.pos.z - cam.position.z); c.mesh.visible = drv || d < 190; if (d < 260) carGlow(c, drv);
+    if (c.gone) { c.hazards = false; continue; } const drv = c === car; c.hazards = c.lights !== false && (!drv || c.state !== 'ok'); if (!drv) c.engine = false; if (drv || c.vel.x || c.vel.z || c.yr) { drive(c, dt, I); poseCar(c); } const d = Math.hypot(c.pos.x - cam.position.x, c.pos.z - cam.position.z); c.mesh.visible = drv || d < 190; if (d < 260) carGlow(c, drv);
     if (d < 140 && (c.state === 'broken' || c.dying > 0 || c.engine && c.cond < .35)) { c.smk = (c.smk || 0) - dt; if (c.smk <= 0) { c.smk = c.dying > 0 ? .04 : c.state === 'broken' ? .09 : .25; hoodSmoke(c, c.dying > 0 ? .07 : .2, c.dying > 0 ? .8 : .6); } }
   }
   if (car) {

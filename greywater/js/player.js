@@ -109,7 +109,7 @@ const lag = new THREE.Vector3(0, 0, -1); let wallK = 1, flick = 1, flickT = 0, b
 function updateTorch(dt) {
   const p = G.player, cam = G.camera, on = p.light && !p.hidden && !p.car && active(); cam.getWorldDirection(v); lag.lerp(v, 1 - Math.exp(-13 * dt)).normalize();
   let near = 99; for (const b of G.beasts) if (b.visible && b.dist < near) near = b.dist;
-  if ((flickT -= dt) < 0) { const scare = clamp(1 - near / 13); flickT = .03 + Math.random() * lerp(1.6, .12, scare); flick = Math.random() < .12 + scare * .5 ? lerp(.93, .25, scare * Math.random()) : 1; }
+  if ((flickT -= dt) < 0) { const scare = clamp(1 - near / 13); flickT = .03 + Math.random() * lerp(1.6, .12, scare); flick = !G.calm && Math.random() < .12 + scare * .5 ? lerp(.93, .25, scare * Math.random()) : 1; }
   handUp = damp(handUp, on ? 1 : active() && !p.car && !p.hidden ? .72 : 0, 7, dt); hand.visible = handUp > .03 && G.state === 'play'; hand.lens.visible = on;
   v.copy(lag).applyQuaternion(q.copy(cam.quaternion).invert()); const sx = Math.sin(bobT) * bobA, sy = Math.abs(Math.cos(bobT)) * bobA; hand.scale.setScalar(.8); hand.position.set(.155 * Math.min(1, cam.aspect / 1.15) + sx * .3 + v.x * .12, -.14 - (1 - handUp) * .34 - sy * .26 + v.y * .08, -.34 + bobA * .1); hand.rotation.set(.07 + v.y * .5 - sy * .8 - (p.sprint ? .25 : 0), .1 - v.x * .6, .06 + sx * .7, 'YXZ');
   if (G.state === 'dying') return; // the death camera borrows this light
@@ -166,9 +166,13 @@ function placeFuses() {
 function updateBoxes(dt) {
   const p = G.player; for (const b of boxes) { if (!b.g.visible) continue; const d = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z); b.fade = damp(b.fade, b.taken ? 0 : 1, .5, dt); b.smoke.material.uniforms.uA.value = b.fade * smooth(3, 16, d) * lerp(.4, 1, smooth(18, 90, d)) * (G.state === 'menu' ? .8 * smooth(70, 150, d) : 1); b.smoke.visible = b.fade > .02; b.glow.scale.setScalar((2 + Math.random() * .7) * (.15 + .85 * b.fade)); b.light.power = lerp(.1, 1, b.fade) * lerp(7, 64, smooth(2, 32, d)); if (b.fade < .03) b.light.on = b.glow.visible = false; if (d < 60 && Math.random() < dt * 24 * b.fade) spark(b.fire, 2);
     if (b.taken) continue; if (d < 30 && (b.snd = (b.snd || 0) - dt) < 0) { b.snd = 1.2; G.sfx('flareburn', b.fire, { loud: .6 }); }
-    if (d < 4) G.interact.push({ pos: b.pos, r: 2.7, label: 'Take the fuse', hold: 1.2, priority: 3, run: () => takeFuse(b) }); }
+    if (d < 4 && !G.story) G.interact.push({ pos: b.pos, r: 2.7, label: 'Take the fuse', hold: 1.2, priority: 3, run: () => takeFuse(b) }); }
   if (pickups) for (let i = 0; i < pickups.list.length; i++) { const s = pickups.list[i]; if (s.taken) continue; const d = Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z); if (d < 3) G.interact.push({ pos: s.pos, r: 2.3, label: 'Take the flare', hold: 0, priority: 1, run: () => { s.taken = true; drawPickups(); p.flares++; G.sfx('pickup', null, {}); G.say('Flare picked up.'); } }); }
 }
+// Story mode places the boxes itself: closed until the chapter asks for one.
+G.boxAt = (i, x, z, yaw) => { const b = boxes[i], y = G.ground(x, z); b.pos.set(x, y, z); b.g.position.copy(b.pos); b.g.rotation.y = yaw; b.fire.set(.35, .14, .97).applyAxisAngle(UP, yaw).add(b.pos); b.light.pos.copy(b.fire); b.light.pos.y += .95; b.light.on = true; b.light.power = 70; b.light.dist = 42; b.smoke.position.copy(b.fire); b.taken = false; b.fade = 1; b.g.visible = b.smoke.visible = b.glow.visible = true; b.fuse.visible = false; return b; };
+G.boxLit = i => { const b = boxes[i]; b.fuse.visible = true; spark(b.fire, 20, 4, 2.4); };
+function hideBoxes() { for (const b of boxes) { b.g.visible = b.smoke.visible = b.glow.visible = b.light.on = false; } }
 function takeFuse(b) {
   const p = G.player; b.taken = true; b.fuse.visible = false; p.fuses++; spark(b.fire, 20, 4, 2.4); G.sfx('fuse', b.pos, { loud: 1 }); G.shake = Math.max(G.shake, .25); nightGoal = p.fuses * .22 + .1; G.director?.populate(); setTimeout(() => G.state === 'play' && G.sfx('siren', w.set(p.pos.x, 30, p.pos.z - 160), { loud: .9, dist: 600 }), 900); G.say(p.fuses < 4 ? `Fuse ${p.fuses} of 4. It gets darker.` : 'All 4 fuses. Go north to the bridge gate.', 5); G.did?.('fuse');
 }
@@ -180,6 +184,7 @@ let nightGoal = .1, alarmT = 0, huntT = 0; const gateP = new THREE.Vector3(5.5, 
 export function gatePos() { const g = G.gateBox; if (g) { const a = at(g); gateP.set(a.x, 0, a.z); } return gateP; }
 G.gatePos = gatePos;
 function updateGate(dt) {
+  if (G.story) return; // chapter 6 runs the gate itself
   const p = G.player, g = gatePos(), d = Math.hypot(g.x - p.pos.x, g.z - p.pos.z);
   if (!G.gateOpen && d < 5) {
     const filled = G.gateFilled || 0;
@@ -215,7 +220,7 @@ function updateHide(dt) {
 // ---------------------------------------------------------------- damage and death
 let safe = 0, hurtAgo = 99, dieT = 0, killer = null; const from = new THREE.Vector3(), fromQ = new THREE.Quaternion(), toQ = new THREE.Quaternion(), hp = new THREE.Vector3(), hd = new THREE.Vector3(), mtx = new THREE.Matrix4();
 function hurt(n = 1, b = null) {
-  const p = G.player; if (!active() || safe > 0 || p.hidden || G.runTime < 30) return; safe = p.fuses < 2 ? 7 : p.fuses < 4 ? 5 : 3.5; // time to get away after a hit, shorter as the night goes on
+  const p = G.player; if (!active() || safe > 0 && !G.forceHurt || p.hidden || !G.story && G.runTime < 30) return; safe = p.fuses < 2 ? 7 : p.fuses < 4 ? 5 : 3.5; // time to get away after a hit, shorter as the night goes on
    G.shake = 1;
   if (p.car && p.car.cond > 0) { const c = p.car; c.cond = Math.max(0, c.cond - .2 * n); G.sfx('crash', c.pos || p.pos, { loud: .8 }); G.hurtFx = Math.max(G.hurtFx, .3); return; }
   p.hp -= n; hurtAgo = 0; regen = 0; G.hurtFx = 1; G.sfx('hit', null, { loud: 1 }); if (b) { v.set(p.pos.x - b.pos.x, 0, p.pos.z - b.pos.z); if (v.lengthSq() < .01) v.set(0, 0, 1); p.vel.addScaledVector(v.normalize(), 7); } G.did?.('hurt'); if (p.hp <= 0) die(b);
@@ -230,7 +235,7 @@ function dying(dt) {
   if (b && b.ready) {
     b.headPos(hp); b.headDir(hd).normalize(); const R = Math.max(b.tpl.headR * b.scale, .09); if (!isFinite(hd.x) || hd.lengthSq() < .5) hd.set(0, 0, 1); b.target.copy(cam.position); b.reach = 1; b.mem.pose ??= null;
     const d = R * lerp(4.4, 2.5, smooth(.4, 2.4, t)) + .1; v.copy(hp).addScaledVector(hd, d); v.y = Math.max(v.y, .25); const sh = (.012 + .05 * smooth(.3, 2.2, t)) * Math.min(R * 4, 3); w.set(Math.sin(t * 61) + Math.sin(t * 97), Math.sin(t * 71 + 1) + Math.sin(t * 113), 0).multiplyScalar(sh * .5); cam.position.lerpVectors(from, v, u).add(w); mtx.lookAt(cam.position, hp, UP); toQ.setFromRotationMatrix(mtx); cam.quaternion.slerpQuaternions(fromQ, toQ, clamp(u * 1.6)); cam.rotateZ(Math.sin(t * 43) * .05 * u + .12 * u);
-    w.set(.35, -.5, .25).multiplyScalar(R * 2).applyQuaternion(cam.quaternion); torch.position.copy(cam.position).add(w); torch.target.position.copy(hp); torch.target.updateMatrixWorld(); torch.shadow.autoUpdate = true; const D = torch.position.distanceTo(hp); torch.intensity = u * 2.6 * Math.pow(Math.max(D, .2), 1.55) * (.7 + .5 * Math.random());
+    w.set(.35, -.5, .25).multiplyScalar(R * 2).applyQuaternion(cam.quaternion); torch.position.copy(cam.position).add(w); torch.target.position.copy(hp); torch.target.updateMatrixWorld(); torch.shadow.autoUpdate = true; const D = torch.position.distanceTo(hp); torch.intensity = u * 2.6 * Math.pow(Math.max(D, .2), 1.55) * (G.calm ? .95 : .7 + .5 * Math.random());
   } else { const p = G.player; cam.position.lerpVectors(from, v.set(from.x, p.pos.y + .25, from.z), smooth(0, .8, t)); e.set(-.1, p.yaw, smooth(0, .8, t) * 1.3); cam.quaternion.setFromEuler(e); }
   G.shake = .6; G.staticFx = Math.max(G.staticFx, smooth(1.3, 2.5, t)); G.hurtFx = Math.max(G.hurtFx, .45); G.blackout = smooth(2.25, 2.6, t); if (t >= 2.6) { G.state = 'dead'; G.sfx('static', null, { loud: .5 }); torch.intensity = 0; G.onEnd?.(false); }
 }
@@ -257,7 +262,7 @@ export function buildPlayer() {
 export function resetRun() {
   const p = G.player; Object.assign(p, { yaw: 0, pitch: 0, hp: 3, stamina: 1, noise: 0, crouch: false, sprint: false, light: true, hidden: null, car: null, flares: 3, gas: 0, fuses: 0, grounded: true, eye: 1.68 }); p.pos.set(START.x, G.ground(START.x, START.z), START.z); p.vel.set(0, 0, 0);
   G.gateOpen = false; G.finale = false; G.gateFilled = 0; G.gateT = 0; G.night = nightGoal = .1; G.fear = 0; G.runTime = 0; G.staticFx = G.hurtFx = G.shake = G.blackout = 0; G.killer = killer = null; hunter = null; safe = 0; hurtAgo = 99; tired = false; lag.set(0, 0, -1); G.seen.clear(); G.interact.length = 0; G.prompt = null; keys.clear(); stick.x = stick.y = 0; stick.run = stick.use = stick.brake = false;
-  for (const s of sticks) hideStick(s); G.flares.length = 0; if (pickups) { for (const s of pickups.list) s.taken = false; drawPickups(); } placeFuses(); G.mods?.cars?.resetCars?.(); G.director?.clearBeasts(); G.director?.populate(); placeCamera(0, 0);
+  for (const s of sticks) hideStick(s); G.flares.length = 0; if (pickups) { for (const s of pickups.list) s.taken = false; drawPickups(); } if (G.story) hideBoxes(); else placeFuses(); G.mods?.cars?.resetCars?.(); G.director?.clearBeasts(); if (!G.story) G.director?.populate(); placeCamera(0, 0);
 }
 G.resetRun = resetRun;
 
@@ -270,13 +275,14 @@ function placeCamera(dt, moving) {
   e.set(p.pitch + br * .35 + s * .05 * (Math.sin(t * 47) + Math.sin(t * 71)), p.yaw + s * .045 * Math.sin(t * 53 + 1), -(p.lean || 0) + Math.sin(bobT) * bobA * .12 + s * .05 * Math.sin(t * 61)); cam.quaternion.setFromEuler(e);
 }
 export function updatePlayer(dt) {
-  const p = G.player; readInput(); safe -= dt; updateSparks(dt);
+  const p = G.player; readInput(); if (G.frozen) { const i = G.input; i.f = i.b = i.l = i.r = 0; i.run = false; i.use = i.usePressed = false; } safe -= dt; updateSparks(dt);
   if (G.state === 'dying') { G.interact.length = 0; dying(dt); updateFlares(dt); return; }
   if (!active()) { G.interact.length = 0; hand.visible = false; torch.intensity = 0; torch.shadow.autoUpdate = false; if (G.state === 'menu') updateBoxes(dt); G.interact.length = 0; updateFlares(dt); return; }
-  G.runTime = (G.runTime || 0) + dt; hurtAgo += dt; G.night = G.night < nightGoal ? Math.min(nightGoal, G.night + dt * .022) : G.night; useThings(dt); const i = G.input;
+  G.runTime = (G.runTime || 0) + dt; hurtAgo += dt; if (!G.story) G.night = G.night < nightGoal ? Math.min(nightGoal, G.night + dt * .022) : G.night; useThings(dt); const i = G.input;
   if (p.hp < 3 && hurtAgo > 14 && (regen += dt) > 9) { regen = 0; p.hp++; }
   if (p.hp === 1) G.hurtFx = Math.max(G.hurtFx, .24 + .06 * Math.sin(G.t * 5));
   if (p.hidden) { bobA = damp(bobA, 0, 8, dt); p.noise = 1; p.sprint = false; p.stamina = Math.min(1, p.stamina + dt / 5); placeCamera(dt, 0); }
+  else if (G.climb) { const c = G.climb, go = (i.f - i.b) * c.speed * dt; c.y = clamp(c.y + go, c.y0, c.y1); c.k = (c.y - c.y0) / (c.y1 - c.y0); p.pos.set(c.x, c.y, c.z); p.vel.set(0, 0, 0); p.eye = 1.5; p.yaw = c.yaw + clamp(angDiff(c.yaw, p.yaw), -1.1, 1.1); bobA = .02; bobT += Math.abs(go) * 4; stepD += Math.abs(go); if (stepD > .45) { stepD = 0; G.sfx('ladder', null, { loud: .5, pitch: .92 + Math.random() * .16 }); } p.noise = 3; placeCamera(dt, 0); }
   else if (p.car) { p.yaw = angDiff(0, p.yaw); if ((lookAge += dt) > 1.6 && Math.abs(p.car.speed || 0) > 2) { p.yaw = damp(p.yaw, 0, 2.5, dt); p.pitch = damp(p.pitch, -.03, 2, dt); } p.sprint = false; p.crouch = false; p.eye = 1.25; bobA = 0; p.stamina = Math.min(1, p.stamina + dt / 5); }
   else {
     let x = i.r - i.l, y = i.f - i.b; const m = Math.hypot(x, y), mag = Math.min(m, 1); if (m > 0) { x *= mag / m; y *= mag / m; }
@@ -289,4 +295,4 @@ export function updatePlayer(dt) {
   updateHide(dt); updateBoxes(dt); updateGate(dt); updateFlares(dt); updateTorch(dt);
 }
 // Last line of defence at the edges of the world, in case a wall is missing.
-function fence(p) { if (p.z < BRIDGE_Z + .5) { if (!G.gateOpen && p.z > BRIDGE_Z - 20 && !G.gateBox) p.z = BRIDGE_Z + .5; else p.x = clamp(p.x, -7, 7); } p.x = clamp(p.x, -L - 11, L + 11); p.z = Math.min(p.z, L + 11); if (p.z < BRIDGE_Z - 4 && Math.abs(p.x) > 7) p.x = Math.sign(p.x) * 7; }
+function fence(p) { if (G.inside) return; if (p.z < BRIDGE_Z + .5) { if (!G.gateOpen && p.z > BRIDGE_Z - 20 && !G.gateBox) p.z = BRIDGE_Z + .5; else p.x = clamp(p.x, -7, 7); } p.x = clamp(p.x, -L - 11, L + 11); p.z = Math.min(p.z, L + 11); if (p.z < BRIDGE_Z - 4 && Math.abs(p.x) > 7) p.x = Math.sign(p.x) * 7; }

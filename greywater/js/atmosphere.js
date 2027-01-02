@@ -18,6 +18,8 @@ float fgNoise(vec3 p){
   vec2 b=mix(a.xy,a.zw,f.y);return mix(b.x,b.y,f.x);
 }
 vec3 skyBase(vec3 d,float night){
+  // indoors scene.fog carries night = -1 house, -2 shelter, -3 tent, -4 pitch black air
+  if(night<-.5)return night>-1.5?vec3(.0075,.0062,.0046):night>-2.5?vec3(.0042,.0066,.0058):night>-3.5?vec3(.0066,.0084,.0064):vec3(.0012);
   float h=max(d.y,0.),k=abs(d.y);
   float az=dot(d.xz,vec2(-.5524,-.8336))/max(length(d.xz),.001)*.5+.5;
   vec3 day=mix(vec3(.118,.13,.124),vec3(.036,.044,.046),smoothstep(0.,.7,h));
@@ -62,8 +64,14 @@ export function installFog() {
     gl_FragColor.rgb=mix(gl_FragColor.rgb,skyBase(fgDir,fogColor.r)+skyFlash(fgDir,fogColor.b),fogFactor);
   #endif
 #endif`;
+  // Lamps and torches up close: a real beam is a wide cone, not a point, so near things must not burn to white.
+  C.lights_pars_begin = C.lights_pars_begin.replace('light.color *= getDistanceAttenuation( lightDistance, spotLight.distance, spotLight.decay );',
+    'float nf=pow(lightDistance,spotLight.decay);light.color*=getDistanceAttenuation(lightDistance,spotLight.distance,spotLight.decay)*nf/(nf+(spotLight.decay<1.6?16.:0.));')
+    .replace('light.color *= getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay );', 'light.color*=getDistanceAttenuation(lightDistance,pointLight.distance,pointLight.decay);light.color*=lightDistance*lightDistance/(lightDistance*lightDistance+.5);');
   G.scene.fog = new THREE.FogExp2(0x000000, .02);
 }
+// Indoor air, set by sets.js through G.indoor = {air:1..4, dens, amb:0xRRGGBB, ambI, exp, haze}; null outdoors.
+const indoor = { value: 0 }, haze = { value: 1 }, expo = { value: 0 };
 
 // ---------------------------------------------------------------- shared uniforms of the weather and air shaders
 const LP = Array.from({ length: NL }, () => new THREE.Vector4(0, -99, 0, 1)), LC = Array.from({ length: NL }, () => new THREE.Vector3());
@@ -125,23 +133,23 @@ function refreshEnv() {
 function seeds(geo, n) { const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; g.setAttribute('position', geo.attributes.position); g.setAttribute('uv', geo.attributes.uv); const a = new Float32Array(n * 4); for (let i = 0; i < a.length; i++) a[i] = Math.random(); g.setAttribute('seed', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n; return g; }
 function makeFall(n, isAsh) {
   const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, defines: isAsh ? { ASH: 1 } : {}, uniforms: { uT: A.uT, uN: A.uN, uFlash: A.uFlash, uLP: A.uLP, uLC: A.uLC, uFwd: A.uFwd, uBeam: A.uBeam, uOff: { value: new THREE.Vector3() } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, defines: isAsh ? { ASH: 1 } : {}, uniforms: { uT: A.uT, uN: A.uN, uFlash: A.uFlash, uLP: A.uLP, uLC: A.uLC, uFwd: A.uFwd, uBeam: A.uBeam, uOff: { value: new THREE.Vector3() }, uIn: indoor },
     vertexShader: fogGLSL + litGLSL + /* glsl */`
-attribute vec4 seed;uniform vec3 uOff;varying vec2 vQ;varying vec4 vC;
+attribute vec4 seed;uniform vec3 uOff;uniform float uIn;varying vec2 vQ;varying vec4 vC;
 void main(){vQ=uv*2.-1.;
 #ifdef ASH
   vec3 B=vec3(26.,13.,26.);vec3 c=mod(seed.xyz*B+uOff-cameraPosition,B)-B*.5;float a=uT*(.3+seed.w)+seed.x*40.;
   c+=vec3(sin(a),.4*sin(a*1.7),cos(a*.8))*.45;
   vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),T=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
-  float s=(.009+.026*seed.w*seed.w)*(1.+.05*length(c)),r=a*2.;vec2 k=mat2(cos(r),sin(r),-sin(r),cos(r))*(position.xy*2.*vec2(1.,.35+.6*abs(sin(a*2.3))));
-  vec3 p=cameraPosition+c+(R*k.x+T*k.y)*s;float al=.75;vec3 col=skyBase(vec3(0.,0.,-1.),uN)*.3;
+  float s=(.009+.026*seed.w*seed.w)*(1.+.05*length(c))*mix(1.,.2,uIn),r=a*2.;vec2 k=mat2(cos(r),sin(r),-sin(r),cos(r))*(position.xy*2.*vec2(1.,.35+.6*abs(sin(a*2.3))));
+  vec3 p=cameraPosition+c+(R*k.x+T*k.y)*s;float al=mix(.75,.5,uIn);vec3 col=mix(skyBase(vec3(0.,0.,-1.),uN)*.3,vec3(.002),uIn);
 #else
   vec3 B=vec3(17.,11.,17.);vec3 c=mod(seed.xyz*B+uOff*(1.)-cameraPosition,B)-B*.5;
   vec3 fall=normalize(vec3(.13,-1.,.07)),sd=normalize(cross(fall,c)+1e-4);float L=length(c);
   vec3 p=cameraPosition+c+fall*position.y*(.28+.3*seed.w)+sd*position.x*(.003+.0011*L)*2.;float al=.2+.13*seed.w;vec3 col=skyBase(vec3(0.,.1,-1.),uN)*1.9+.006;
 #endif
   float d=length(c);al*=smoothstep(.9,2.4,d)*(1.-smoothstep(B.x*.36,B.x*.5,d))*step(.02,p.y);
-  col+=lit(p)*.05+uFlash*.12;vC=vec4(col,al);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+  col+=lit(p)*mix(.05,.16,uIn)+uFlash*.12*(1.-uIn);vC=vec4(col,al);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: 'varying vec2 vQ;varying vec4 vC;void main(){\n#ifdef ASH\nfloat a=smoothstep(1.,.5,length(vQ));\n#else\nfloat a=(1.-vQ.x*vQ.x)*(1.-vQ.y*vQ.y);\n#endif\ngl_FragColor=vec4(vC.rgb,vC.a*a);}' });
   const m = new THREE.Mesh(seeds(new THREE.PlaneGeometry(1, 1), n), mat); m.frustumCulled = false; m.renderOrder = 60; G.scene.add(m); return m;
 }
@@ -187,16 +195,16 @@ void main(){
   smoke = new THREE.Mesh(seeds(new THREE.PlaneGeometry(1, 1), SMOKE[2]), mat); smoke.frustumCulled = false; airScene.add(smoke);
   // light scattered by the haze between the eye and each lamp, solved analytically
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: A,
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { ...A, uHz: haze },
     vertexShader: 'uniform mat4 uInv;varying vec3 vR;void main(){vec4 f=uInv*vec4(position.xy,1.,1.);vR=f.xyz/f.w-cameraPosition;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: fogGLSL + litGLSL.replace(/vec3 lit[\s\S]*/, '') + depthGLSL + /* glsl */`
-varying vec3 vR;
+varying vec3 vR;uniform float uHz;
 void main(){
   vec3 d=normalize(vR);float fz=dot(d,uFwd),t=min(sceneZ(gl_FragCoord.xy/uRes)/fz,260.);vec3 s=vec3(0.);
   float n=.7+.6*fgNoise(cameraPosition*.1+d*7.+vec3(uT*.11,-uT*.16,uT*.07))*(.6+.6*fgNoise(d*15.+uT*.13));
   for(int i=0;i<${NL};i++){vec3 q=cameraPosition-uLP[i].xyz;float b=dot(d,q),c=dot(q,q),k=1./sqrt(max(c-b*b,0.)+.22);
     s+=uLC[i]*k*(atan((t+b)*k)-atan(b*k))*exp(-sqrt(c)*.011);}
-  s*=.0052*n;
+  s*=.0052*n*uHz;
   s+=uBeam*vec3(1.,.95,.85)*.0042*smoothstep(.84,1.,fz)*(1.-exp(-t*.07))*(.6+.8*n);
   gl_FragColor=vec4(s,0.);}` })); glow.frustumCulled = false; glow.renderOrder = 2; airScene.add(glow);
 }
@@ -205,7 +213,7 @@ void main(){
 function makePost() {
   post = new THREE.ShaderMaterial({
     depthWrite: false, depthTest: false, defines: { Q: G.quality },
-    uniforms: { tS: { value: null }, tAir: { value: null }, tDepth: A.tDepth, uNF: A.uNF, uAir: A.uRes, uLow: A.uRes, uRes: { value: new THREE.Vector2() }, uT: U.uT, uN: U.uN, uStatic: { value: 0 }, uHurt: { value: 0 }, uFear: { value: 0 }, uBeat: { value: 0 }, uFlash: A.uFlash },
+    uniforms: { tS: { value: null }, tAir: { value: null }, tDepth: A.tDepth, uNF: A.uNF, uAir: A.uRes, uLow: A.uRes, uRes: { value: new THREE.Vector2() }, uT: U.uT, uN: expo, uStatic: { value: 0 }, uHurt: { value: 0 }, uFear: { value: 0 }, uBeat: { value: 0 }, uFlash: A.uFlash },
     vertexShader: 'varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: fogGLSL + /* glsl */`
 varying vec2 vUv;uniform sampler2D tS,tAir;uniform vec2 uAir;
@@ -243,6 +251,8 @@ void main(){
   c=mix(c,b,.07)+max(b-mix(.3,.06,uN)-uFlash*.3,0.)*.24;
   // exposure + filmic curve
   c*=mix(1.42,3.,uN);c+=vec3(.0042,.0062,.0068);
+  // shoulder: bright things bend towards a soft ceiling and keep their colour instead of clipping
+  float hi=max(c.r,max(c.g,c.b));if(hi>.7)c*=(.7+(hi-.7)/(1.+(hi-.7)*.62))/hi;
   c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);
   c=mix(c,c*c*(3.-2.*c),.35);
   // cold, drained grade that leaves reds and lamp light alive
@@ -289,6 +299,7 @@ export function buildAtmosphere() {
 function counts() { const q = G.quality; smoke.geometry.instanceCount = SMOKE[q]; rain.geometry.instanceCount = RAIN[q]; ash.geometry.instanceCount = ASH[q]; }
 
 // ---------------------------------------------------------------- light pool
+export const SK = new Float32Array(NL).fill(1); // 0 where a slot holds an interior lamp: interior surfaces light those themselves (sets.js)
 const best = new Array(NL).fill(null), bestD = new Float32Array(NL); let pick = 0;
 const held = s => { for (const k of slots) if (k.src === s) return true; return false; }; // a blinking lamp keeps its slot while dark
 function pickLights() {
@@ -303,14 +314,14 @@ function updateLights(dt) {
   for (let i = 0; i < NL; i++) { const s = slots[i];
     if (s.src !== s.next) { s.k -= dt * 5; if (s.k <= 0 || !s.src) { s.k = 0; s.src = s.next; } } else if (s.src) s.k = Math.min(1, s.k + dt * 4);
     const q = s.src; if (!q || q.on === false) { s.l.intensity = 0; LC[i].set(0, 0, 0); if (q) s.k = 0; continue; }
-    let f = 1; if (q.flicker) { const a = typeof q.flicker === 'number' ? q.flicker : .5, t = G.t * 9 + i * 37; f = 1 - a * .45 * (.5 + .5 * Math.sin(t) * Math.sin(t * 2.3 + 1)) - a * .3 * Math.random(); if (a > .6 && Math.sin(G.t * 1.7 + i * 5) * Math.sin(G.t * .61 + i) > .62) f *= .12; }
+    let f = 1; if (q.flicker && G.calm) f = .86 + .1 * Math.sin(G.t * .9 + i * 2.1); else if (q.flicker) { const a = typeof q.flicker === 'number' ? q.flicker : .5, t = G.t * 9 + i * 37; f = 1 - a * .45 * (.5 + .5 * Math.sin(t) * Math.sin(t * 2.3 + 1)) - a * .3 * Math.random(); if (a > .6 && Math.sin(G.t * 1.7 + i * 5) * Math.sin(G.t * .61 + i) > .62) f *= .12; }
     const I = q.power * s.k * f; s.l.position.copy(q.pos); s.l.color.set(q.color); s.l.intensity = I; s.l.distance = q.dist || 30;
-    LP[i].set(q.pos.x, q.pos.y, q.pos.z, q.dist || 30); const g = Math.min(I, 90); LC[i].set(s.l.color.r * g, s.l.color.g * g, s.l.color.b * g);
+    SK[i] = q.set ? 0 : 1; LP[i].set(q.pos.x, q.pos.y, q.pos.z, q.dist || 30); const g = Math.min(I, 90); LC[i].set(s.l.color.r * g, s.l.color.g * g, s.l.color.b * g);
   }
 }
 
 // ---------------------------------------------------------------- every frame
-let nextBolt = 24, bolt = -1, pulses = [], thunder = -1, beat = 0;
+let torch, nextBolt = 24, bolt = -1, pulses = [], thunder = -1, beat = 0;
 const dSky = new THREE.Color(.78, .8, .76), nSky = new THREE.Color(.34, .62, .68), dGr = new THREE.Color(.24, .21, .17), nGr = new THREE.Color(.05, .085, .09), dSun = new THREE.Color(1, .72, .42), nSun = new THREE.Color(.45, .78, .85);
 // Silent lightning far away. Call G.lightning() to force one.
 function strike() { bolt = 0; pulses = [[0, .55 + Math.random() * .3], [.13 + Math.random() * .08, .3], [.34 + Math.random() * .2, .75 + Math.random() * .25]]; thunder = 2.5 + Math.random() * 3.5; }
@@ -319,28 +330,32 @@ export function updateAtmosphere(dt) {
   if (!built) return;
   const n = smooth(0, 1, G.night), t = G.t; G.camera.getWorldDirection(fwd);
   if (G.state !== 'paused') {
-    if ((nextBolt -= dt) < 0) { strike(); nextBolt = lerp(50, 28, G.night) + Math.random() * 45; }
+    if (!G.indoor && (nextBolt -= dt) < 0) { strike(); nextBolt = lerp(50, 28, G.night) + Math.random() * 45; }
     if (bolt >= 0) { bolt += dt; while (pulses.length && bolt >= pulses[0][0]) G.flash = Math.max(G.flash, pulses.shift()[1]); if (!pulses.length) bolt = -1; }
     if (thunder > 0 && (thunder -= dt) <= 0) { try { G.sfx('thunder', null, { loud: .6 }); } catch { } }
   }
-  const fl = clamp(G.flash, 0, 1.5); A.uFlash.value = fl;
+  const I = G.indoor, fl = clamp(G.flash, 0, 1.5) * (I ? .25 : 1); A.uFlash.value = fl;
   // the smoke breathes; a flash thins it for a moment so shapes far away show
   const dens = (.0158 + .0036 * Math.sin(t * .043) + .0022 * Math.sin(t * .117 + 2)) * lerp(1, .92, n) * (1 - .62 * Math.min(fl, 1)); A.uDens.value = dens;
   const f = G.scene.fog; f.color.setRGB(G.night, t % 5000, fl); f.density = dens;
   hemi.color.lerpColors(dSky, nSky, n); hemi.groundColor.lerpColors(dGr, nGr, n); hemi.intensity = lerp(1.7, .7, n) + fl * .35;
   fill.color.lerpColors(dSun, nSun, n); fill.intensity = lerp(.4, .2, n) + fl * .3; v.set(lerp(-.55, .42, n), lerp(1.1, 1.2, n), -.79); fill.position.copy(G.camera.position).addScaledVector(v, 50); fill.target.position.copy(G.camera.position);
   G.scene.environmentIntensity = 1;
+  indoor.value = I ? 1 : 0; haze.value = I ? I.haze ?? .5 : 1; expo.value = I ? I.exp ?? .8 : G.night; sky.visible = rain.visible = smoke.visible = !I;
+  if (I) { f.color.setRGB(-(I.air || 1), t % 5000, 0); f.density = A.uDens.value = I.dens ?? .02; hemi.color.set(I.amb ?? 0x8a9088); hemi.groundColor.copy(hemi.color).multiplyScalar(.45); hemi.intensity = (I.ambI ?? .12) + fl * .2; fill.intensity = 0; G.scene.environmentIntensity = I.env ?? .03; }
   if (Math.abs(G.night - envNight) > .14 || (G.night === 1 && envNight < .97)) refreshEnv();
   updateLights(dt);
+  // the death camera sets its own brightness at arm's length, so it skips the close-range falloff
+  torch ??= G.scene.children.find(o => o.isSpotLight && o.castShadow); if (torch) torch.decay = G.state === 'dying' ? 1.61 : 1.55;
   const p = G.player; A.uBeam.value = damp(A.uBeam.value, p.light && !p.hidden && !p.car && G.state === 'play' ? lerp(1.2, 3, n) : 0, 14, dt);
-  rain.material.uniforms.uOff.value.set((t * 1.5) % 17, -((t * 11.5) % 11), (t * .8) % 17); ash.material.uniforms.uOff.value.set((t * .9) % 26, -((t * .42) % 13), (t * .55) % 26);
+  rain.material.uniforms.uOff.value.set((t * 1.5) % 17, -((t * 11.5) % 11), (t * .8) % 17); if (I) ash.material.uniforms.uOff.value.set((t * .05) % 26, -((t * .035) % 13), (t * .03) % 26); else ash.material.uniforms.uOff.value.set((t * .9) % 26, -((t * .42) % 13), (t * .55) % 26);
   const u = post.uniforms; beat = (beat + dt * (1 + G.fear * 1.1)) % 1; u.uBeat.value = Math.exp(-beat * 7) + .7 * Math.exp(-Math.abs(beat - .28) * 14);
   u.uStatic.value = G.staticFx; u.uHurt.value = G.hurtFx; u.uFear.value = damp(u.uFear.value, clamp(G.fear), 4, dt);
 }
 
 export function render() {
   const r = G.renderer, cam = G.camera; if (!built) { r.render(G.scene, cam); return; }
-  r.info.reset(); rain.visible = ash.visible = false; G.renderReflection?.(); rain.visible = ash.visible = true;
+  r.info.reset(); if (!G.indoor) { rain.visible = ash.visible = false; G.renderReflection?.(); rain.visible = true; } ash.visible = true;
   r.setRenderTarget(rt); r.render(G.scene, cam);
   A.uNF.value.set(cam.near, cam.far); A.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
   r.setRenderTarget(air); const ca = r.getClearAlpha(); r.setClearAlpha(0); r.render(airScene, cam); r.setClearAlpha(ca);

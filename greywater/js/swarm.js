@@ -2,6 +2,7 @@
 // Bodies are star-shaped "orbs" (displaced spheres) instead of SDF blobs: about 1-2k triangles and no build time.
 import { THREE, G, P, clamp, lerp, damp, smooth, angDiff, roadOff, collide, solidsNear, los, BRIDGE_Z } from './core.js';
 import { Tpl, skin, Beast } from './beast.js';
+import { strand, ahead } from './rig.js';
 import { spot, inView, navDir, distP, flareNear } from './ai.js';
 
 const R = Math.random, rr = (a, b) => a + (b - a) * R(), TAU = 6.2832, v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -45,6 +46,8 @@ const knee = (r0, r1, k) => t => lerp(r0, r1, t) + k * Math.exp(-((t - .5) ** 2)
 const leg = (T, b, at, len, r, o) => T.chain(b, at, o.n || 3, len, r, { mode: 'leg', sub: 2, sides: 5, ...o });
 // Fingers on the end of a planted limb. Tip frame: +y down the limb, -z toward the creature's front.
 function paw(T, c, n, len, r, dir = -1, spread = .6) { const id = c.ids[c.n - 1], [x, y] = T.binds[id]; for (let i = 0; i < n; i++) { const a = (i / (n - 1) - .5) * 2 * spread, l = len * (1 - .3 * Math.abs(a)), sx = Math.sin(a) * l, cz = Math.cos(a) * l * dir; digit(T, id, [[x + sx * .1, y - r, 0], [x + sx * .55, y - r * 1.6, cz * .55], [x + sx, y + r * .8, cz]], r, 0xffffff, 4, 2); } }
+
+const R1 = i => { const x = Math.sin(i * 127.1 + 3.7) * 43758.5; return x - Math.floor(x); };
 
 // ================= shared state: player motion, nearby hiding places, bite timer =================
 const S = { t: -1, px: 0, pz: 0, vx: 0, vz: 0, speed: 0, jolt: 0, still: 0, play: 0, fx: 0, fz: -1, near: -9, walls: [], cars: [], lamps: [], hit: -99, leap: -99, snd: -9 };
@@ -185,7 +188,7 @@ const scuttle = {
     orb(T, head, [0, .29, .36], [.085, .115, .1], faceF({ flip: -1, gape: .4, deep: .45 }), { u: 16, v: 13, front: 1.5 });
     for (const s of [-1, 1]) eyeball(T, head, [s * .037, .274, .419], .016);
     for (let i = 0; i < 4; i++) tooth(T, head, (i - 1.5) * .014, .335, .435, 0, 1, 0, .018, .006);
-    for (let i = 0; i < 8; i++) { const a = i / 7 * Math.PI - Math.PI, x = Math.cos(a) * .065, z = .34 + Math.sin(a) * .055; digit(T, head, [[x, .22, z], [x * 1.25, .12, z - .02], [x * 1.1 + .015 * Math.sin(i * 5), .01, z - .09 - .02 * (i % 3)]], .013, 0x0d0b0a, 3, 2); } // wet hair sweeping the road
+    for (let i = 0; i < 24; i++) { const a = -Math.PI * (i + R1(i)) / 24, x = Math.cos(a) * .066, z = .34 + Math.sin(a) * .058, q = R1(i + 9) - .5, d = .02 + .1 * R1(i + 3); strand(T, [[x, .225, z], [x * 1.3, .13, z - .015], [x * 1.2 + .03 * q, d + .02, z - .06], [x * 1.1 + .05 * q, d * .6, z - .09 - .05 * R1(i + 5)]], .0065, i % 3 ? 0x0d0b0a : 0x2a241f, () => head, { r1: .0012 }); } // wet hair sweeping the road
     for (const s of [-1, 1]) {
       const a = leg(T, chest, [s * .12, .43, .13], .72, knee(.034, .019, .012), { rest: [s * .3, .02, .24], pole: [s * .7, 1, .1], stride: .2, lift: .09, stepT: .085, group: s > 0 ? 0 : 1 }); paw(T, a, 4, .11, .0095, 1);
       const l = leg(T, hip, [s * .085, .4, -.2], .86, knee(.05, .024, .014), { rest: [s * .25, .02, -.4], pole: [s * .5, 1, -.2], stride: .22, lift: .1, stepT: .09, group: s > 0 ? 1 : 0 }); paw(T, l, 4, .1, .011, 1, .35);
@@ -202,7 +205,8 @@ const scuttle = {
     const on = bursts(b, dt, .3, 1.1, .12, .6) || g.mode === 'cross' || g.mode === 'scatter'; if (m.fresh) { m.off = R() < .35 ? (R() < .5 ? -1.4 : 1.4) : R() < .15 ? Math.PI : 0; if (R() < .3) sound(b, 'chitter', { pitch: 1.5, loud: .25, dist: 14 }); }
     const d = on && !m.wait ? go(b, m.gx, m.gz, g.mode === 'circle' ? 4.8 : 6.4, dt, { off: m.off || 0, weave: .25, turn: 11 }) : (rest(b, dt), 9); if (d < .6) facePlayer(b, 5, dt);
   },
-  anim(b) { setup(b); b.stut = 1 / 13; },
+  // Puppet: runs in stop-motion from b.vel alone; freezes dead still between moves, head lolling round to look
+  anim(b, dt) { setup(b); ahead(b); b.stut = 1 / 13; const v = b.vel.length(); b.pitch = v > .3 ? .05 * Math.sin(b.t * 23) : 0; b.roll = v > .3 ? .07 * Math.sin(b.t * 17 + (b.index || 0)) : 0; b.hOff = v > .3 ? -.03 : -.09 * smooth(-.2, .6, Math.sin(b.t * .8 + (b.index || 0) * 2)); },
 };
 
 // ================= 2 KNUCKLES =================
@@ -230,7 +234,8 @@ const knuckles = {
     const d = Math.hypot(m.gx - b.pos.x, m.gz - b.pos.z); if (m.wait || d < .35) { rest(b, dt); facePlayer(b, 4, dt); drum(b); } else if (bursts(b, dt, .6, 2.2, .1, .4) || d > 8) go(b, m.gx, m.gz, d > 6 ? 5.8 : 2.8, dt, { weave: .45, turn: 6 }); else { rest(b, dt); drum(b); }
     if (g.mode === 'creep' && b.dist < 3 && R() < dt * .25) sound(b, 'click', { pitch: 2, loud: .4, dist: 12 });
   },
-  anim(b) { setup(b); drum(b); },
+  // Puppet: b.mem.still = true (or in the light): not a finger moves; otherwise they drum while they wait
+  anim(b) { setup(b); ahead(b); b.timeScale = b.mem.still ? .001 : 1; if (!b.mem.still) drum(b); },
 };
 span.creep = [6, 10];
 function nail(T, c) { const id = c.ids[3], [x, y] = T.binds[id]; T.tube(id, [[x, y - .03, -.006], [x, y + .012, -.011]], .0085, .006, { sides: 4, tint: 0x241a14, gl: 3 }); }
@@ -294,7 +299,8 @@ const thread = {
     if (m.to) { const w = m.to, x = w.x + w.nz * m.u + w.nx * .32, z = w.z - w.nx * m.u + w.nz * .32, d = go(b, x, z, Math.max(m.sp, .8), dt, { turn: 7, weave: .5, r: .2 }); m.tt = (m.tt || 0) + dt; if (d < .35) { m.wall = w; m.y = .1; m.dir = 0; m.top = rr(2.5, Math.min(w.h - .6, 7)); m.wt = rr(6, 12); m.to = null; m.tt = 0; } else if (m.tt > 9) { m.to = null; m.tt = 0; } return; }
     goal(b, g, { ring: 5, edge: 10, lag: .8 }); if (!m.wait) { const d = go(b, m.gx, m.gz, m.sp, dt, { turn: 4, weave: .7 }); if (d < .5) m.seq = -1; } else rest(b, dt);
   },
-  anim(b) { setup(b); b.mem.show = true; },
+  // Puppet: trails along the exact path it was walked; on a wall set b.up to the wall's normal
+  anim(b) { setup(b); ahead(b); b.mem.show = !b.story; },
   post(b, dt) { ribbon(b, dt); },
 };
 span.climb = [8, 14];

@@ -2,8 +2,9 @@
 import { THREE, G, P, L, clamp, lerp, damp, smooth, angDiff, los, roadOff } from './core.js';
 import { Tpl, skin } from './beast.js';
 import { patrol, senses, distP, playerEye, flareNear, mayHunt, face } from './ai.js';
+import { own, ease, toLocal, ahead, lock, strand, zone, finishZones } from './rig.js';
 const TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos, R = Math.random, V3 = () => new THREE.Vector3();
-const v = V3(), w = V3(), e = V3(), c1 = V3(), c2 = V3();
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ma = new THREE.Matrix4(), ea = new THREE.Euler(), zero = V3(), v = V3(), w = V3(), e = V3(), c1 = V3(), c2 = V3();
 
 // ---------- shared helpers ----------
 // Per-instance extra bone rotation [rx,ry,rz] (see Beast.pose).
@@ -86,7 +87,8 @@ function brain(b, dt, o) {
   } else if (m.s === 'rest') { b.hunting = false; b.vel.set(0, 0, 0); b.reach = damp(b.reach, 0, 2, dt); if (m.t > 4) { if (can) { go('chase'); m.lost = 0; } else { go('roam'); m.node = null; } } }
   else { b.hunting = false; b.vel.set(0, 0, 0); b.reach = damp(b.reach, 0, 3, dt); b.target.copy(m.fx.pos); faceTo(b, m.fx.pos, 1.2, dt); if (!G.flares.includes(m.fx) || m.t > 14) { go('roam'); m.cool = 2.5; } }
 }
-const giant = (d, loud, shake, pitch, gap, extra) => ({ kind: 'giant', count: 1, wake: 0, spawn(b) { roadSpawn(b); b.onStep = stepFx(loud, shake, pitch, gap, 70, extra); }, think(b, dt) { brain(b, dt, this.o); this.anim(b, dt); }, ...d });
+// init(b) makes any of them ready as a puppet (S.actor): footfalls by size, and step height that fits a scaled body.
+const giant = (d, loud, shake, pitch, gap, extra) => ({ kind: 'giant', count: 1, wake: 0, init(b) { const k = Math.min(1, b.scale * 1.3); b.onStep = stepFx(loud * k, shake * k * k, pitch / Math.max(k, .5), gap, 70 * k, extra); if (b.scale !== 1) own(b); }, spawn(b) { roadSpawn(b); b.onStep = stepFx(loud, shake, pitch, gap, 70, extra); }, think(b, dt) { brain(b, dt, this.o); this.anim(b, dt); }, ...d });
 const FOG = .86;
 
 // ---------- 1 bloat ----------
@@ -111,18 +113,22 @@ const bloat = giant({ id: 'bloat', name: 'The Bloat', blurb: 'One eye is always 
     m.h = damp(m.h || 0, -1.3 + clamp(sp * .3, 0, 2), 3, dt); b.hOff = m.h + b.reach * 2 - slam(b) * 5; b.vel.multiplyScalar(1.7); rollEyes(b, T.EY, dt, isHot(b)); } }, .8, .4, .75, .22);
 
 // ---------- 2 mourner ----------
+// A woman's crying posture under a landslide of hair: face in her hands, back heaving.
 function mournerTpl() {
-  const T = new Tpl(23); T.H = 25; const K = 0x2b2a28, core = T.bone(-1, [0, 18, 0]); T.PV = [];
-  T.blob(core, [['e', 0, 18.3, 0, 4.1, 5.3, 4.1, 1.5], ['e', 0, 21.5, -.5, 3.2, 3, 3.3, 1.5], ['e', 0, 14.2, .3, 2.6, 2.4, 2.6, 1.2]], { res: 30, tint: K, noise: (x, y, z) => .3 * sin(x * 2.3 + y) * sin(y * 1.7) * sin(z * 2.1 + x) });
-  const strand = (bone, l, r0, lean) => { const v0 = T.P.length / 3; T.tube(bone, [[0, 0, 0], [0, -l * .3, lean * .5], [0, -l * .65, lean * .3], [0, -l, lean * (T.r() - .3)]], r0, .02, { sides: 4, seg: 5, tint: K }); return v0; };
-  for (let i = 0; i < 18; i++) { const up = i < 8, a = (up ? i / 8 : (i - 8) / 10) * TAU + (up ? .2 : 0), y = up ? 21.3 : 17, rad = up ? 2.9 : 4, x = sin(a) * rad, z = cos(a) * rad, pv = T.bone(core, [x, y, z], { ry: a }); T.PV.push(pv);
-    for (let k = 0; k < 5; k++) { const da = (T.r() - .5) * .7, v0 = strand(pv, 6 + T.r() * 7, .2 + T.r() * .25, .8 + T.r()); put(T, v0, a + da, x + sin(a + da) * .3, y + (T.r() - .5) * 2.4, z + cos(a + da) * .3); }
-    T.chain(pv, [x, y, z], 4, 8 + T.r() * 6, t => .3 * (1 - t) + .03, { dir: [0, -1, 0], local: true, amp: .1, freq: .13, drag: .08, sides: 4, tint: K }); }
-  for (let i = 0; i < 26; i++) { const a = T.r() * TAU, v0 = T.P.length / 3, l = 4 + T.r() * 5; T.tube(core, [[0, 0, 0], [0, .6, 1.3], [0, -l * .4, 2.7], [0, -l, 3 + T.r()]], .24, .02, { sides: 4, seg: 5, tint: K }); put(T, v0, a, sin(a) * T.r() * 1.5, 23.4 + T.r(), cos(a) * T.r() * 1.5); }
+  const T = new Tpl(23); T.H = 25; const K = 0x121110, core = T.bone(-1, [0, 18, 0]); T.PV = []; T.ARM = [];
+  zone(T, 1); T.blob(core, [['e', 0, 18.3, 0, 3.5, 5, 3.6, 1.5], ['e', 0, 21.3, -.4, 2.7, 2.7, 2.8, 1.5], ['e', 0, 14.2, .1, 2.2, 2.3, 2.2, 1.2]], { res: 20, tint: 0x0a0909, noise: (x, y, z) => .3 * sin(x * 2.3 + y) * sin(y * 1.7) * sin(z * 2.1 + x) });
+  const col = () => [K, 0x1c1916, 0x0c0b0b, 0x2c2722][Math.floor(T.r() * 4)];
+  // three layers of clumps on pivots (they all lift when it has you), a long living lock through each
+  for (let i = 0; i < 18; i++) { const up = i < 8, a = (up ? i / 8 : (i - 8) / 10) * TAU + (up ? .2 : 0), y = up ? 21.3 : 17, rad = up ? 2.7 : 3.5, x = sin(a) * rad, z = cos(a) * rad, pv = T.bone(core, [x, y, z], { ry: a }); T.PV.push(pv);
+    for (let k = 0; k < 5; k++) { const da = (k / 4 - .5) * .75 + (T.r() - .5) * .12, l = 5.5 + T.r() * 7, ln = .7 + T.r() * .6, cs = cos(a + da), sn = sin(a + da), X = x + sn * .3, Y = y + (T.r() - .5) * 2.2, Z = z + cs * .3, tw = (T.r() - .5) * 1.4;
+      for (let j = 0; j < 4; j++) { const o = (T.r() - .5) * .75, q = (T.r() - .5) * .5, e = .75 + .25 * T.r(), at = (u, out) => [X + sn * (out + q * (1 - u)) + cs * (o * (1 - .8 * u) + tw * u), Y - l * e * u, Z + cs * (out + q * (1 - u)) - sn * (o * (1 - .8 * u) + tw * u)]; strand(T, [at(0, -.2), at(.12, ln * .7), at(.35, ln), at(.65, ln * .55), at(1, ln * (T.r() - .35))], .085 + .1 * T.r(), col(), () => pv, { r1: .012, belly: .5 }); } }
+    lock(T, pv, [x, y, z], 4, 9 + T.r() * 6, { k: 5, r: .07, spread: .55, tint: K, dir: [0, -1, 0], local: true, amp: .1, freq: .13, drag: .08 }); }
+  for (let i = 0; i < 74; i++) { const a = i * 2.39996, sn = sin(a), cs = cos(a), l = 4 + T.r() * 5, j = T.r(), at = (o, h) => [sn * o * (.9 + .2 * j), 23.6 + h, cs * o - .3]; strand(T, [at(.1 + j * .5, .1), at(1.3, .35 - j * .2), at(2.5, -1.1), at(3.25, -l * .55), at(3.4 + j, -l)], .1 + .09 * T.r(), col(), () => core, { r1: .015, belly: .3 }); }
   for (let i = 0; i < 7; i++) { const a = (i + .3) / 7 * TAU, s = sin(a), c = cos(a); T.chain(core, [s * 1.6, 13.4, c * 1.6], 6, 18, t => .3 - .2 * t + .08 * Math.exp(-((t - .5) ** 2) * 200), { mode: 'leg', bend: 'curve', rest: [s * 5.6, 0, c * 5.8], pole: [s, .5, c], stride: 3.6, lift: 1.1, stepT: .85, group: i % 2, wob: .015, sides: 5, tint: K }); }
-  T.tube(core, [[0, 14.5, 1.2], [0, 13.5, 2.3], [0, 12.9, 2.6]], .5, .3, { tint: 0x8a8378 });
-  T.face('weep', core, [0, 12.3, 2.8], 1.15, { res: 32, bone: { look: 1, lookK: 1.2, maxYaw: 1.3 }, sx: .85 });
-  return T.finish(skin({ a: 0xc4bcae, b: 0x2a2623, freq: 1.2, rough: .85, fogCap: FOG }));
+  zone(T, 0); for (const s of [-1, 1]) { const c = T.chain(core, [s * 2.3, 17.2, 2], 8, 13, t => .36 - .17 * t + .1 * Math.exp(-((t - .5) ** 2) * 150), { mode: 'arm', hand: [s * 1.9, 11.2, 4.6], pole: [s, -.5, -.2], swing: .2, swingF: .5, follow: 2.5, muscle: .8 }); T.hand(c, { n: 5, len: 2.7, r: .1, spread: .42, curl: .8 }); const id = c.ids[7], [x, y] = T.binds[id]; T.blob(id, [['e', x, y + .35, 0, .34, .6, .2, .2]], { res: 9 }); T.ARM.push(c); }
+  T.tube(core, [[0, 14.8, 1], [0, 13.6, 2.2], [0, 12.9, 2.6]], .55, .34, { tint: 0xb0a89c });
+  T.face('weep', core, [0, 12.3, 2.9], 1.25, { res: 32, bone: { look: 1, lookK: 1.2, maxYaw: 1.3 }, sx: .85 }); for (const s of [-1, 1]) T.eye(T.head, [s * .39, 12.42, 3.72], .17, { jitter: 1 });
+  return finishZones(T, [skin({ a: 0xcac2b4, b: 0x4a423c, freq: 2.6, wrinkle: .8, fold: .3, pore: .6, fogCap: FOG }), skin({ kind: 'hair', a: 0x6b6259, b: 0x1a1614, freq: 1.6, rough: .36, env: 1.2, wet: 1, fogCap: FOG })]);
 }
 const mourner = giant({ id: 'mourner', name: 'The Mourner', blurb: 'It stands over the ones it finds until they stop moving. Then it stands a while longer.', voice: 'weep', tpl: mournerTpl,
   // glides dead level, stops dead (even its hair stops), and every strand lifts at once when it has you
@@ -130,7 +136,10 @@ const mourner = giant({ id: 'mourner', name: 'The Mourner', blurb: 'It stands ov
   anim(b, dt) { const m = b.mem, T = b.tpl, hot = isHot(b); if (m.s === 'notice') m.frozen = m.t < .45; else if (m.s && m.s !== 'roam') m.frozen = m.s === 'stare';
     const up = Math.max(hot && !m.frozen ? 1 : 0, b.reach); if (up > .5 && !m.up) G.sfx('rattle', b.pos, { loud: 1, pitch: .6 }); m.up = up > .5; m.lift = damp(m.lift || 0, up, up ? 16 : 1.2, dt);
     for (let i = 0; i < T.PV.length; i++) pose(b, T.PV[i])[0] = -m.lift * (1.75 + .25 * sin(i * 7) + .05 * sin(G.t * 27 + i * 2));
-    b.timeScale = m.frozen ? .03 : hot ? 1.5 : 1; b.hOff = b.reach * 1.5 - slam(b) * 6; } }, .3, .12, 1.5, .3);
+    b.timeScale = m.frozen ? .03 : hot ? 1.5 : 1; b.hOff = b.reach * 1.5 - slam(b) * 6;
+    // crying. Puppet: b.mem.cry 1 = face in her hands, sobbing; 0 = silent, hands down, head up and looking; b.mem.cot = world point where her right hand rests
+    const r = own(b), c = m.ck = damp(m.ck ?? 1, clamp(m.cry ?? (hot || b.reach > .2 ? 0 : 1)), m.cry === 0 ? 6 : 1.6, dt), t = G.t, heave = Math.max(0, sin(t * .9)), sob = c * (.035 * sin(t * 1.8) + .03 * heave * sin(t * 11)), H = r.bone[T.head]; H.o.look = 1 - c; pose(b, T.head)[0] = .5 * c + sob * 3; pose(b, T.head)[2] = .14 * sin(t * .6) * c;
+    b.pitch = .2 * c + sob * .6; b.hOff += sob * 7 - c * .6; if (m.cot) toLocal(b, m.cot, w); for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, o = r.ch[T.ARM[i].idx].o; if (i === 0 && m.cot) { o.hand[0] = w.x; o.hand[1] = w.y - .6 * b.hOff; o.hand[2] = w.z; } else { o.hand[0] = s * lerp(2.1, .75, c); o.hand[1] = lerp(8.5, 11.9, c) - .6 * b.hOff; o.hand[2] = lerp(4, 6.2, c); } } } }, .3, .12, 1.5, .3);
 
 // ---------- 3 warden ----------
 function wardenTpl() {
@@ -166,14 +175,15 @@ function beamUpdate(b) {
 // Is the player standing in this warden's light?
 function lit(b) { const B = b.beam; if (!B || !b.ready || G.player.hidden || G.state !== 'play' || (G.runTime || 0) < 16) return false; const E = b.bp[b.tpl.EY]; playerEye(e).sub(E); const al = e.dot(B.dir); if (al < 2 || al > BL || Math.sqrt(Math.max(e.lengthSq() - al * al, 0)) > al * BR / BL + .6) return false; return los(E, playerEye(e)); }
 const warden = giant({ id: 'warden', name: 'The Wardens', blurb: 'Do not let the light touch you. They are not looking for anything else.', count: 3, voice: 'horn', tpl: wardenTpl,
+  // Puppet: b.mem.aim = world point to shine at (null = sweeps by itself), b.mem.walk = true holds the beam low ahead; b.mem.lit is true while the player stands in the beam.
   // walks a few stiff steps, stops, and the head clicks round from one position to the next
   o: { eyeH: 22, sight: 48, lit, onNotice: () => G.sfx('spotted', null, { loud: .8 }), speed(b, run) { const m = b.mem; if (run) { m.walk = true; return 5; } if (G.t > (m.wn ?? 0)) { m.walk = !m.walk; m.wn = G.t + 2.5 + R() * 2.2; } return m.walk ? 2.7 : 0; } },
   remove(b) { if (!b.beam) return; b.beam.mesh.removeFromParent(); const i = G.lights.indexOf(b.beam.light); if (i >= 0) G.lights.splice(i, 1); b.beam = null; },
   anim(b, dt) { const m = b.mem, T = b.tpl, h = pose(b, T.HD), hot = isHot(b);
     if (G.t > (m.hn ?? 0)) { m.hn = G.t + (hot ? .3 : .6 + R() * .9);
-      if (hot || m.s === 'stare') { const E = b.bp[T.HD], t = b.target, dx = t.x - E.x, dz = t.z - E.z; m.hy = clamp(angDiff(b.yaw, Math.atan2(dx, dz)), -2.4, 2.4); m.hx = clamp(Math.atan2(E.y - t.y, Math.hypot(dx, dz)), -.2, 1.45); }
+      if (hot || m.s === 'stare' || m.aim) { if (m.aim) m.hn = G.t + .05; const E = b.bp[T.HD], t = m.aim || b.target, dx = t.x - E.x, dz = t.z - E.z; m.hy = clamp(angDiff(b.yaw, Math.atan2(dx, dz)), -2.4, 2.4); m.hx = clamp(Math.atan2(E.y - t.y, Math.hypot(dx, dz)), -.2, 1.45); }
       else if (m.walk) { m.hy = 0; m.hx = .75; } else { m.k = ((m.k ?? 0) + 1) % 8; m.hy = [-1.3, -.65, 0, .65, 1.3, .65, 0, -.65][m.k] + (R() - .5) * .2; m.hx = .55 + R() * .4; } }
-    const f = 1 - Math.exp(-22 * dt); h[1] += ((m.hy ?? 0) - h[1]) * f; h[0] += ((m.hx ?? .7) - h[0]) * f; beamUpdate(b); b.hOff = -slam(b) * 3; } }, .7, .3, .9, .2);
+    const f = 1 - Math.exp(-22 * dt); h[1] += ((m.hy ?? 0) - h[1]) * f; h[0] += ((m.hx ?? .7) - h[0]) * f; beamUpdate(b); m.lit = !!b.story && lit(b); b.hOff = -slam(b) * 3; } }, .7, .3, .9, .2);
 
 // ---------- 4 stilt ----------
 function stiltTpl() {
@@ -198,26 +208,43 @@ const stilt = giant({ id: 'stilt', name: 'The Hanged Stilt', blurb: 'What hangs 
 // ---------- 5 choir ----------
 const FACE = [['e', 0, .15, -.35, .85, .95, .75, .2], ['e', 0, -.55, -.1, .6, .55, .6, .3], ['e', 0, .36, .32, .62, .14, .2, .15], ['c', 0, .26, .42, 0, -.08, .6, .08, .13, .1], ['e', .42, -.08, .22, .2, .16, .2, .15], ['e', -.42, -.08, .22, .2, .16, .2, .15],
   ['e', 0, -.95, .18, .28, .22, .26, .2], ['-e', .3, .14, .52, .19, .13, .2, .06], ['-e', -.3, .14, .52, .19, .13, .2, .06], ['-e', 0, -.5, .46, .3, .15, .42, .05]];
+// The one that still talks: at the very top, turning to keep you in front of her, with an operator's headset, and the switchboard's cords hanging out of her mouth.
+function coil(T, bone, at, len, dir, tint) { const turns = Math.round(len * 2.7), N = turns * 5, c = T.chain(bone, at, 7, len, () => .02, { dir, amp: .07, freq: .13, drag: .2, floor: .07, sides: 3, muscle: 0, tint }), [bx] = T.binds[c.ids[0]], pts = [];
+  for (let i = 0; i <= N; i++) { const g = i / 5 * TAU, q = i / N, k = .115 * (1 + .25 * sin(q * 17)); pts.push([bx + cos(g) * k, q * len, sin(g) * k]); } strand(T, pts, .045, tint, (i, t) => { const q = t * 6, k = Math.min(Math.floor(q), 5); return [c.ids[k], c.ids[k + 1], q - k]; }, { r1: .045, e: c.eo }); }
+function ruth(T, col, S, a, x, y, z, tilt, W) {
+  const hinge = T.bone(col, W([0, -.05, -.45])), jaw = T.bone(hinge, W([0, -.8, .3]));
+  const two = f => [f(1), f(-1)], F = [['e', 0, .17, -.35, .85, .95, .75, .2], ['e', 0, -.5, -.1, .58, .55, .58, .3], ['c', -.32, .34, .36, .32, .34, .36, .1, .1, .15], ['e', 0, .04, .48, .085, .24, .13, .12], ['e', 0, -.1, .56, .12, .09, .13, .08], ...two(s => ['e', s * .42, -.06, .2, .2, .15, .2, .15]), ...two(s => ['_e', s * .31, .16, .5, .2, .15, .16, .1]), ...two(s => ['c', s * .17, .13, .46, s * .45, .14, .32, .05, .045, .06]), ...two(s => ['_c', s * .2, .11, .52, s * .44, .11, .38, .014, .014, .03]),
+    ['e', 0, -.98, .2, .24, .18, .2, .2], ...two(s => ['c', 0, -.3, .5, s * .3, -.42, .34, .07, .05, .06]), ...two(s => ['c', 0, -.66, .46, s * .28, -.56, .33, .085, .055, .06]), ['-e', 0, -.48, .5, .25, .11, .5, .03]], save = [T.binds[col], T.binds[jaw]], v0 = T.P.length / 3;
+  T.binds[col] = [0, .3 * S, -.2 * S]; T.binds[jaw] = [0, -1.05 * S, .3 * S]; T.blob([col, jaw], scale(F, S), { res: 27 }); T.binds[col] = save[0]; T.binds[jaw] = save[1];
+  for (let i = -4; i <= 4; i++) { const u = i / 4; T.spike(col, [u * .2 * S, -.36 * S, (.47 - u * u * .07) * S], [0, -1, 0], .085 * S, .03 * S, 0xb9ad90); T.spike(jaw, [u * .18 * S, -.6 * S, (.44 - u * u * .07) * S], [0, 1, 0], .07 * S, .028 * S, 0xa99c7c); }
+  T.tube(col, [[-.86, .1, -.3], [-.84, .75, -.36], [-.4, 1.13, -.4], [.4, 1.13, -.4], [.84, .75, -.36], [.86, .1, -.3]].map(p => p.map(q => q * S)), .045 * S, .045 * S, { tint: 0x18181a, gl: 3, seg: 14 }); const M = new THREE.Matrix4(); for (const s of [-1, 1]) T.geo(col, new THREE.CylinderGeometry(.19, .21, .12, 14), M.makeRotationZ(Math.PI / 2).setPosition(s * .87, .03, -.28).scale(v.setScalar(1)).premultiply(new THREE.Matrix4().makeScale(S, S, S)), 0x141416);
+  T.tube(col, [[.86, -.02, -.22], [.8, -.42, .22], [.42, -.62, .62], [.2, -.62, .76]].map(p => p.map(q => q * S)), .025 * S, .025 * S, { tint: 0x2a2a2c, gl: 3, seg: 8 }); T.tube(col, [[.22, -.62, .74], [.02, -.6, .74]].map(p => p.map(q => q * S)), .05 * S, .1 * S, { tint: 0x141416, gl: 3, sides: 8 });
+  put(T, v0, a, x, y, z, tilt); T.RJ = T.JW.length; T.JW.push(hinge); const at = p => W(p); T.head = col; T.headR = S;
+  [[-.1, 8.4, .2], [.06, 9.6, .3], [.15, 7.2, .12]].forEach(([q, l, f], i) => coil(T, jaw, at([q, -.52, .34]), l, [q * .8, -1, f], [0x1a1a1b, 0x4a2a22, 0x232622][i])); for (let i = 0; i < 4; i++) T.chain(jaw, at([(i - 1.5) * .07, -.53, .36]), 6, 6 + i * 1.3, t => .05 + (t > .93 ? .05 : 0), { dir: [(i - 1.5) * .16, -1, .16 + .1 * (i % 2)], amp: .09, freq: .17, drag: .2, floor: .06, sides: 5, muscle: 0, tint: [0x3a1513, 0x161617, 0x2a2a20, 0x161617][i], gl: 3 });
+}
 function choirTpl() {
   const T = new Tpl(53); T.H = 19.5; const col = T.bone(-1, [0, 6, 0]); T.JW = [];
-  T.blob(col, [['c', 0, 6, 0, 0, 17.2, 0, 2.2, 1.5, 1], ['e', .5, 9, -.4, 2.4, 2, 2.3, 1], ['e', -.4, 13.5, .3, 2.1, 2.2, 2, 1], ['e', 0, 5.6, 0, 2, 1.2, 2, .8]], { res: 30, noise: (x, y, z) => .15 * sin(x * 2.1 + y * 1.3) * sin(z * 2.3 - y) });
+  T.blob(col, [['c', 0, 6, 0, 0, 17.2, 0, 2.2, 1.5, 1], ['e', .5, 9, -.6, 2.3, 2, 2.1, 1], ['e', -.4, 13.5, .3, 2.1, 2.2, 2, 1], ['e', 0, 5.6, 0, 2, 1.2, 2, .8]], { res: 20, noise: (x, y, z) => .15 * sin(x * 2.1 + y * 1.3) * sin(z * 2.3 - y) });
   const FB = [0, .3, -.2], JB = [0, -.8, .3], HB = [0, -.05, -.45];
-  for (let i = 0; i < 12; i++) { const a = i * 2.39996, y = 7.2 + i * .93, S = 1.75 - i * .03 + T.r() * .3, rad = i < 6 ? 1.9 : 1.45, tilt = (T.r() - .5) * .5 - .08, x = sin(a) * rad, z = cos(a) * rad, ct = cos(tilt), st = sin(tilt);
+  for (let i = 0; i < 12; i++) { const a = i < 11 ? i * 2.39996 : 0, y = 7.2 + i * .93 + (i > 10 ? .5 : 0), S = i < 11 ? 1.75 - i * .03 + T.r() * .3 : 2, rad = i < 6 ? 1.9 : i < 11 ? 1.45 : .9, tilt = (T.r() - .5) * .5 - .08, x = sin(a) * rad, z = cos(a) * rad, ct = cos(tilt), st = sin(tilt);
     const loc = p => [p[0] * S, (p[1] * ct - p[2] * st) * S, (p[1] * st + p[2] * ct) * S], W = p => { const q = loc(p); return [x + q[0] * cos(a) + q[2] * sin(a), y + q[1], z - q[0] * sin(a) + q[2] * cos(a)]; }, last = () => T.items[T.items.length - 1];
+    if (i === 11) { ruth(T, T.bone(col, W([0, -.3, -.3]), { look: 1, maxYaw: 1.4, maxPitch: 1.6, lookK: 2.2 }), S, a, x, y, z, tilt, W); continue; }
     // jaw = hinge (turned to face outward) + counter-turned child, so one pose angle opens it
     const hinge = T.bone(col, W(HB), { ry: a }), jaw = T.bone(hinge, W(JB), { ry: -a }); last().off = loc([0, JB[1] - HB[1], JB[2] - HB[2]]);
     const save = [T.binds[col], T.binds[jaw]], v0 = T.P.length / 3; T.binds[col] = FB.map(q => q * S); T.binds[jaw] = JB.map(q => q * S);
-    T.blob([col, jaw], scale(FACE, S), { res: 16, tint: i % 3 ? 0xffffff : 0xd8cdbd }); T.binds[col] = save[0]; T.binds[jaw] = save[1]; put(T, v0, a, x, y, z, tilt); T.JW.push(hinge);
-    if (i % 3 === 2) { const fb = T.bone(col, W([0, 0, 0]), { ry: a }), p = [i % 2 ? .3 : -.3, .14, .37]; if (i === 8) { T.head = fb; T.headR = S; } T.eye(fb, W(p), .1 * S, { jitter: 1 }); last().off = loc(p); } }
+    T.blob([col, jaw], scale(FACE, S), { res: 15, tint: i % 3 ? 0xffffff : 0xd8cdbd }); T.binds[col] = save[0]; T.binds[jaw] = save[1]; put(T, v0, a, x, y, z, tilt); T.JW.push(hinge);
+    if (i % 3 === 2) { const fb = T.bone(col, W([0, 0, 0]), { ry: a }), p = [i % 2 ? .3 : -.3, .14, .37];  T.eye(fb, W(p), .1 * S, { jitter: 1 }); last().off = loc(p); } }
   for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * TAU, s = sin(a), c = cos(a); T.chain(col, [s * 1.4, 6, c * 1.4], 5, 8.4, t => .42 - .2 * t + .14 * Math.exp(-((t - .5) ** 2) * 120) + (t > .9 ? (t - .9) * 2.5 : 0), { mode: 'leg', rest: [s * 2.9, 0, c * 2.9], pole: [s * .5, 0, -1], stride: 1.3, lift: .7, stepT: .2, group: i % 2 }); }
-  return T.finish(skin({ a: 0xb3a797, b: 0x40352f, freq: 1.6, wrinkle: 1.3, vein: .5, iris: 0x2a2620, pupil: .3, fogCap: FOG }));
+  return T.finish(skin({ a: 0xb3a797, b: 0x40352f, freq: 2.6, fold: .6, wrinkle: 1, vein: .5, iris: 0x2a2620, pupil: .3, fogCap: FOG }));
 }
 const choir = giant({ id: 'choir', name: 'The Choir', blurb: 'Every mouth it has taken sings. There is room on it for one more.', wake: 2, voice: 'hum', tpl: choirTpl,
+  // Puppet: b.mem.talk 0..1 = only Ruth's mouth speaks (0 closed), the others hum with closed lips; b.mem.lean 0..1 bends over a rail. headPos() is Ruth's face.
   // procession step on too many backward knees; the column wobbles like a carried icon and the mouths open in a wave
   o: { eyeH: 14, speed: (b, run) => (run ? 5 : 1.8) * (.3 + 1.4 * sin(G.t * 1.9 + b.index) ** 2) },
   anim(b, dt) { const m = b.mem, T = b.tpl, hot = isHot(b) || b.reach > .5, s = m.sc = damp(m.sc || 0, hot ? 1 : 0, hot ? 9 : 1.5, dt), w = G.t * 1.1 + (m.ph = (m.ph || 0) + s * 1.6 * dt), am = .07 + .05 * s;
     for (let i = 0; i < 12; i++) pose(b, T.JW[i])[0] = lerp(.04 + .5 * Math.max(0, sin(G.t * 1.9 - i * .55)) ** 3, .5 + .2 * sin(G.t * 11 + i * 2.1), s);
-    b.pitch = am * sin(w) + .14 * s - .3 * b.reach + .85 * slam(b); b.roll = am * cos(w); b.hOff = -.5 * slam(b); } }, .4, .15, 1.4, .12);
+    if (m.talk !== undefined) { pose(b, T.JW[T.RJ])[0] = m.tk = damp(m.tk || 0, m.talk * (.12 + .34 * Math.abs(sin(G.t * 8.3) * sin(G.t * 3.1 + 1))), 18, dt); for (let i = 0; i < 12; i++) if (i !== T.RJ) pose(b, T.JW[i])[0] = .05 + .05 * sin(G.t * 1.3 + i); }
+    b.pitch = am * sin(w) + .14 * s - .3 * b.reach + .85 * slam(b) + .95 * (m.lean || 0); b.roll = am * cos(w); b.hOff = -.5 * slam(b) - 2 * (m.lean || 0); } }, .4, .15, 1.4, .12);
 
 // ---------- 6 palm ----------
 function palmTpl() {
@@ -237,7 +264,8 @@ const palm = giant({ id: 'palm', name: 'The Palm', blurb: 'You will hear the nai
   // drums its fingers one by one in bursts; wanders wrist-first and spins to face you in a blink
   o: { eyeH: 10, speed: (b, run) => (run ? 5 : 2.4) * ((G.t * .7 + b.index * .3) % 1 < .64 ? 1.56 : 0) },
   think(b, dt) { b.yaw = b.mem.hd ?? b.yaw; brain(b, dt, this.o); const m = b.mem, hot = isHot(b) || m.s === 'rest'; m.hd = b.yaw; m.flip = damp(m.flip ?? Math.PI, hot ? 0 : Math.PI, hot ? 9 : 1.5, dt); b.yaw += m.flip; this.anim(b, dt); },
-  anim(b, dt) { const m = b.mem, k = clamp(b.vel.length() / 3); m.dip = damp(m.dip || 0, 0, 9, dt); b.roll = .1 * sin(G.t * 5) * k; b.pitch = -.35 * b.reach + .2 * slam(b); b.hOff = -m.dip * .6 + b.reach * 2.5 - slam(b) * 7.5; } }, .5, .2, 1.3, .07, 'click');
+  // Puppet: b.mem.tap = {x,y,z} (a car roof): one finger comes down there and taps, calling b.mem.onTap() each time; null lifts it away
+  anim(b, dt) { const m = b.mem, k = clamp(b.vel.length() / 3); m.dip = damp(m.dip || 0, 0, 9, dt); if (m.tap || m.tk > .01) { const r = own(b), c = r.ch[1]; if (m.tap) { toLocal(b, m.tap, m.tl || (m.tl = V3())); m.tl.y += .1; } m.tk = damp(m.tk || 0, m.tap ? 1 : 0, 2.5, dt); m.tp = ((m.tp ?? .2) + dt / 1.5) % 1; const u = m.tp, lf = u < .5 ? smooth(0, .4, u) : u < .58 ? 1 - smooth(.5, .58, u) : 0; if (u > .57 && !m.td && m.tk > .9) { m.td = 1; m.onTap?.(); } if (u < .5) m.td = 0; ease(b, c, m.tk, [m.tl.x, m.tl.y + lf * 1.1, m.tl.z]); } b.roll = .1 * sin(G.t * 5) * k; b.pitch = -.35 * b.reach + .2 * slam(b); b.hOff = -m.dip * .6 + b.reach * 2.5 - slam(b) * 7.5; } }, .5, .2, 1.3, .07, 'click');
 
 // ---------- 7 cathedral ----------
 function cathTpl() {
@@ -253,9 +281,10 @@ function cathTpl() {
   return T.finish(skin({ a: 0xcfcabb, b: 0x5a5249, freq: 1.3, rough: .7, fogCap: FOG }));
 }
 const cathedral = giant({ id: 'cathedral', name: 'The Cathedral', blurb: 'It walks on its own ribs and keeps what it catches inside, where it is dry.', wake: 3, voice: 'groan', tpl: cathTpl,
+  // Puppet: b.mem.open 0..1 lifts the front ribs apart like a double door; b.mem.kneel = true lowers the cage.
   // ribs ripple like a centipede; every so often the whole cage kneels and rises again
   o: { eyeH: 20, speed(b, run) { const m = b.mem; if (run) { m.kneel = false; return 5; } if (G.t > (m.kt ??= G.t + 4 + R() * 5)) { m.kneel = !m.kneel; m.kt = G.t + (m.kneel ? 3 : 6 + R() * 6); } return m.kneel ? 0 : 2.2; } },
-  anim(b, dt) { const m = b.mem, hot = isHot(b), k = m.kh = damp(m.kh || 0, m.kneel && !hot ? 1 : 0, 1.6, dt); b.hOff = -6 * k - (hot ? 1.5 : 0) + b.reach * 3.5 - slam(b) * 11; b.roll = hot ? .07 * sin(G.t * 3) : 0; b.pitch = .12 * k; } }, .55, .22, 1.2, .12);
+  anim(b, dt) { const m = b.mem, hot = isHot(b), k = m.kh = damp(m.kh || 0, m.kneel && !hot ? 1 : 0, 1.6, dt); b.hOff = -6 * k - (hot ? 1.5 : 0) + b.reach * 3.5 - slam(b) * 11; b.roll = hot ? .07 * sin(G.t * 3) : 0; b.pitch = .12 * k; const q = m.open; if (q !== undefined) { const r = own(b), e = q * q * (3 - 2 * q); for (let i = 0; i < 14; i++) { const c = r.ch[i], B = r.base[i].rest, z = Math.floor(i / 2) / 6, n = e * smooth(.15, 1, z), sd = i & 1 ? 1 : -1; ease(b, c, n, [B[0] + sd * (7 + 2 * z), 8.5 + 3 * z + .25 * sin(G.t * 1.3 + i), B[2] + 5 * z], [sd, .6, .2]); } b.pitch -= .1 * e; } } }, .55, .22, 1.2, .12);
 
 // ---------- 8 periscope ----------
 function periTpl() {
@@ -270,7 +299,13 @@ function periTpl() {
 const periscope = giant({ id: 'periscope', name: 'The Periscope', blurb: 'The body stays a street away. The face does not.', wake: 1, voice: 'breath', tpl: periTpl,
   // the body keeps its distance; the neck brings the face down to your eye level
   o: { eyeH: 17, hold: 15, hitAt: 2.8, hitR: 5, speed: (b, run) => run ? 5 : 1.6, near: b => b.mem.ext > .8 && b.mem.tip ? b.mem.tip.distanceTo(playerEye(e)) : 99 },
-  anim(b, dt) { const m = b.mem, T = b.tpl, p = b.chain(T.NK).pts, hot = isHot(b), A = b.toWorld(0, 5.3, 1, m.A || (m.A = V3())), tip = m.tip || (m.tip = A.clone().setY(A.y + 16)), d = m.dir || (m.dir = new THREE.Vector3(0, 0, 1));
+  // Puppet: b.mem.shaft = {x,z,y0,y1,head, hx,hz}: only the neck shows, a column up the shaft at x,z. It comes back down beside itself to height `head`, passes under hx,hz
+  // (default: under the camera) and the face looks straight up at the camera. Keep head at y1 or more until it should be found.
+  shaft(b, dt, q) { const m = b.mem, T = b.tpl, p = b.chain(T.NK).pts, t = G.t; if (!m.hid) { m.hid = 1; const keep = new Set([...T.NK.ids, ...T.items.filter(i => i.k === 'b' && i.parent >= 0 && (T.NK.ids.includes(i.parent) || i.parent === T.FC)).map(i => i.i)]), base = b.pose; b.pose = function (d) { base.call(this, d); this.bones.forEach((o, i) => { if (!keep.has(i)) { o.matrixWorld.makeScale(0, 0, 0); o.matrixWorld.setPosition(q.x, q.y0, q.z); } }); this.mesh.boundingSphere.radius = 90; }; }
+    const hx = (q.hx ?? b.target.x) - q.x, hz = (q.hz ?? b.target.z) - q.z, l = Math.hypot(hx, hz) || 1, sx = -hz / l * (q.side ?? 1), sz = hx / l * (q.side ?? 1); m.hy = damp(m.hy ?? q.head, q.head, 3, dt); const hy = m.hy + .05 * sin(t * 1.7), gulp = k => .1 * sin(t * .8 + k * 1.3), set = (i, s, f, y) => p[i].set(q.x + sx * s + hx * f + gulp(i) * .6, y, q.z + sz * s + hz * f + gulp(i + 2) * .6);
+    for (let i = 0; i < 6; i++) set(i, 0, 0, lerp(q.y0, q.y1, i / 5)); const y7 = Math.max(q.y1 - .5, hy + 3); set(6, .4, 0, y7 + 2); for (let i = 7; i < 11; i++) set(i, .9, 0, lerp(y7, hy - .5, (i - 7) / 3)); set(11, .65, .5, hy - 1.25); set(12, .12, .95, hy - 1.15); set(13, 0, 1, hy - .5);   // hooks under you and curls up
+    if (b.ready) { const P = T.NK.ids[13], Q = qa.copy(b.bq[P]).invert(); v.copy(b.target).sub(b.bp[T.FC]); if (v.lengthSq() < .01) v.set(0, 1, 0); v.normalize(); w.set(0, 1, 0); if (v.y > .6) w.set(-sin(G.player.yaw), 0, -cos(G.player.yaw)); ma.lookAt(v, zero, w); qb.setFromRotationMatrix(ma); Q.multiply(qb); const it = own(b).bone[T.FC]; it.o.rx = 0; ea.setFromQuaternion(Q, 'YXZ'); const a = pose(b, T.FC); a[0] = ea.x; a[1] = ea.y; a[2] = ea.z; } },
+  anim(b, dt) { if (b.mem.shaft) return this.shaft(b, dt, b.mem.shaft); const m = b.mem, T = b.tpl, p = b.chain(T.NK).pts, hot = isHot(b), A = b.toWorld(0, 5.3, 1, m.A || (m.A = V3())), tip = m.tip || (m.tip = A.clone().setY(A.y + 16)), d = m.dir || (m.dir = new THREE.Vector3(0, 0, 1));
     const ext = m.ext = damp(m.ext || 0, hot || b.reach > .3 ? 1 : 0, 1.3, dt);
     if (G.t > (m.sn ?? 0)) { m.sn = G.t + 1.1 + R() * 1.6; m.sa = (m.sa ?? 0) + (R() < .8 ? 1 : -2) * 1.571; }       // periscope turns in quarter clicks
     const sa = b.yaw + (m.sa || 0); w.set(sin(sa), -.25, cos(sa)); e.set(A.x + w.x * 2.5, A.y + 16.5, A.z + w.z * 2.5);
@@ -283,7 +318,7 @@ const periscope = giant({ id: 'periscope', name: 'The Periscope', blurb: 'The bo
     if (b.ready) { const Q = b.bq[T.NK.ids[13]]; v.set(1, 0, 0).applyQuaternion(Q); w.set(0, 0, 1).applyQuaternion(Q); pose(b, T.FC)[2] = Math.atan2(-v.y, -w.y) + sin(G.t * .7) * .55 * ext + (m.s === 'wind' ? sin(G.t * 40) * .08 : 0); } } }, .35, .12, 1.5, .12);
 
 // ---------- colossi ----------
-const colossus = d => ({ kind: 'colossus', count: 1, wake: 0, free: true, stay: true, ...d });
+const colossus = d => ({ init(b) { b.mem.a = 0; b.onStep = stepFx(1.3 * Math.min(1, b.scale), .1 * b.scale, .5, 1, 900 * b.scale); }, kind: 'colossus', count: 1, wake: 0, free: true, stay: true, ...d });
 function horizonTpl() {
   const T = new Tpl(91); T.H = 182; const K = 0x2a2927, hip = T.bone(-1, [0, 96, 0]), chest = T.bone(hip, [0, 112, 12], { sway: .02, swayF: .03 });
   T.blob([hip, chest], [['c', 0, 96, 0, 0, 150, 34, 13, 17, 8], ['e', 0, 158, 30, 24, 16, 20, 10], ['e', 0, 94, -2, 15, 11, 12, 6], ['c', 0, 150, 44, 0, 128, 66, 7, 5.5, 5]], { res: 34, tint: K, noise: (x, y, z) => 1.6 * sin(y * .22 + x * .1) * sin(z * .19) });
@@ -292,6 +327,8 @@ function horizonTpl() {
   for (const s of [-1, 1]) {
     T.chain(hip, [s * 10, 94, 0], 5, 104, t => 8.5 - 4.5 * t + 2.4 * Math.exp(-((t - .5) ** 2) * 90) + (t > .9 ? (t - .9) * 30 : 0), { mode: 'leg', rest: [s * 13, 0, -4], pole: [0, 0, -1], stride: 50, lift: 20, stepT: 2.6, group: s > 0 ? 1 : 0, sides: 8, tint: K });
     const arm = T.chain(chest, [s * 21, 152, 30], 6, 160, t => 5 - 2.6 * t + 1.5 * Math.exp(-((t - .5) ** 2) * 90), { mode: 'arm', bend: 'curve', hand: [s * 27, 4, 6], pole: [s * .4, 0, -1], swing: 14, swingF: .5, follow: .8, wob: .01, sides: 7, tint: K }); T.hand(arm, { n: 4, len: 22, r: .9, spread: .5, tint: K, nails: false }); }
+  // a shroud in long rags from its shoulders, and the lines it has walked through, still hanging off its arms
+  for (let i = 0; i < 16; i++) { const a = -2.6 + i / 15 * 5.2, s = sin(a), c = cos(a); T.chain(chest, [s * 19, 156 - Math.abs(s) * 5, 26 - c * 15], 3, 46 + T.r() * 62, t => 3.4 * (1 - t) ** .8 + .25, { dir: [s * .12, -1, -.1 * c], amp: .07, freq: .03, drag: .04, sides: 4, tint: 0x1d1c1b }); }
   return T.finish(skin({ a: 0x8b867c, b: 0x1c1b1a, freq: .06, rough: .95, fogCap: .74 }));
 }
 const horizon = colossus({ id: 'horizon', name: 'The Horizon Walker', blurb: 'It has been walking around the city since the first night. It has never once looked in.', voice: 'groan', tpl: horizonTpl,
@@ -300,21 +337,25 @@ const horizon = colossus({ id: 'horizon', name: 'The Horizon Walker', blurb: 'It
   think(b, dt) { const m = b.mem, hold = sin(G.t * .37 + 1) > .55, sp = hold ? 0 : 10, px = b.pos.x, pz = b.pos.z; b.timeScale = hold ? .04 : 1; m.a = (m.a ?? 0) + sp * dt / 420; const c = cos(m.a);
     b.pos.set(sin(m.a) * 420, -3, c * (c < 0 ? 500 : 420)); if (dt > 0 && sp) { b.vel.set((b.pos.x - px) / dt, 0, (b.pos.z - pz) / dt); b.yaw = Math.atan2(b.vel.x, b.vel.z); } else b.vel.set(0, 0, 0); b.target.copy(G.camera.position); } });
 
-const ball = new THREE.SphereGeometry(1, 8, 6);
+const ball = new THREE.SphereGeometry(1, 8, 6), TIP = 42; // height of the lowest hands under the Bell, in its own metres
 function bellTpl() {
   const T = new Tpl(97); T.H = 190; const K = 0x34383a, top = T.bone(-1, [0, 150, 0], { sway: .03, swayF: .025 }); T.head = top; T.headR = 30;
   T.blob(top, [['e', 0, 158, 0, 46, 29, 46, 10], ['-e', 0, 140, 0, 41, 24, 41, 6], ['c', 0, 158, 0, 0, 122, 0, 10, 5, 8]], { res: 40, tint: K, noise: (x, y, z) => 1.8 * sin(Math.atan2(x, z) * 11) * smooth(170, 145, y) + 1.2 * sin(y * .3 + x * .12) * sin(z * .14) });
   for (let i = 0; i < 6; i++) T.geo(top, ball, new THREE.Matrix4().makeTranslation(sin(i * 1.047) * 15, 137, cos(i * 1.047) * 15).scale(v.setScalar(2.4)), 0xffffff, 2);
-  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + T.r() * .2, rad = i % 2 ? 40 : 22 + T.r() * 10; T.chain(top, [sin(a) * rad, i % 2 ? 143 : 138, cos(a) * rad], 6, 70 + T.r() * 55, t => 2.4 * (1 - t) + .35, { amp: .09, freq: .035, drag: .5, sides: 5, tint: K }); }
-  for (let i = 0; i < 4; i++) T.chain(top, [sin(i * 1.6) * 4, 124, cos(i * 1.6) * 4], 7, 95 + T.r() * 30, t => 3.4 * (1 - t) ** 2 + .5, { amp: .12, freq: .03, drag: .5, sides: 6, tint: K });
-  // tiny figures hanging by one ankle
-  for (let i = 0; i < 9; i++) { const a = i * 2.4 + 1, rad = 12 + T.r() * 24, c = T.chain(top, [sin(a) * rad, 136, cos(a) * rad], 3, 55 + T.r() * 50, () => .28, { amp: .05, freq: .05, drag: .8, sides: 3, tint: K }), id = c.ids[2], [x, y] = T.binds[id], S = 3.2;
-    const tb = (p, r) => T.tube(id, p.map(q => [x + q[0] * S, y + q[1] * S, q[2] * S]), r * S, r * S * .8, { sides: 4, tint: 0x18181a });
-    tb([[0, 0, 0], [.05, .45, 0], [.1, .9, 0]], .07); tb([[.3, .5, .15], [.28, .7, .1], [.12, .9, 0]], .07); tb([[.1, .88, 0], [.1, 1.5, 0]], .15); tb([[.1, 1.62, 0], [.1, 1.8, 0]], .11); tb([[-.1, 1.45, 0], [-.18, 2.1, .05]], .05); tb([[.3, 1.45, 0], [.36, 2.1, -.05]], .05); }
-  return T.finish(skin({ a: 0x7d8583, b: 0x1d2022, freq: .07, rough: .6, glow: 0x9fd6c8, glowI: 1.6, fogCap: .74 }));
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + T.r() * .3; T.chain(top, [sin(a) * 40, 143, cos(a) * 40], 5, 45 + T.r() * 34, t => 2.2 * (1 - t) + .3, { amp: .09, freq: .035, drag: .2, sides: 5, tint: K }); }
+  for (let i = 0; i < 3; i++) T.chain(top, [sin(i * 2.1) * 4, 124, cos(i * 2.1) * 4], 6, 50 + T.r() * 18, t => 3.4 * (1 - t) ** 2 + .5, { amp: .12, freq: .03, drag: .2, sides: 6, tint: K });
+  // strings of people, each holding the ankle of the one above. The last one hangs head down and its hands trail
+  const S = 3.3, SK = 0x6a6764; for (let i = 0; i < 9; i++) { const a = i * 2.4 + .5, rad = 5 + 32 * Math.sqrt((i + .5) / 9), y0 = 139, len = y0 - TIP - 2.55 * S - T.r() * 5, c = T.chain(top, [sin(a) * rad, y0, cos(a) * rad], 6, len, () => .12, { amp: .045, freq: .05, drag: .1, sides: 3, muscle: 0, tint: K }), n = Math.round(len / (2.05 * S)), [x] = T.binds[c.ids[0]], st = len / n;
+    const man = (id, y, yw, cl, far) => { const cs = cos(yw), sn = sin(yw), tb = (p, q, r, t = cl, r2 = r * .75) => T.tube(id, p.map(e => [x + (e[0] * cs + e[2] * sn) * S, y + e[1] * S, (e[2] * cs - e[0] * sn) * S]), r * S, r2 * S, { sides: far ? 5 : 3, tint: t, seg: far ? q : 1 });   // +y runs down the string: he hangs feet up, arms down
+      tb([[0, -.1, 0], [.03, .4, .02], [.05, .85, 0]], 2, .05, cl, .08); tb([[.34, .25, .2], [.26, .5, .17], [.12, .87, .02]], 2, .05, cl, .08); tb([[.08, .8, 0], [.08, 1.1, .02], [.08, 1.42, 0]], 2, .13, cl, .15); tb([[.08, 1.5, .01], [.08, 1.6, .03], [.08, 1.74, .03]], 2, .07, SK, .1);
+      for (const q of [-1, 1]) { const lo = far ? 2.35 + .12 * q : 2.02, e = [.08 + q * .2, lo, far ? .05 : 0]; tb([[.08 + q * .15, 1.44, 0], [.08 + q * .2, (1.44 + lo) / 2, .05 * q], e], 3, .05, cl, .035); if (far) for (let f = -2; f <= 2; f++) tb([[e[0], lo - .02, e[2]], [e[0] + f * .025, lo + .11, e[2] + .02], [e[0] + f * .035, lo + .2 - Math.abs(f) * .02, e[2] - .01]], 2, .014, SK, .008); } };
+    for (let k = 0; k < n; k++) { const y = (k + .1) * st; man(c.ids[Math.min(5, Math.round((y + S) / (len / 5)))], y, T.r() * 6, [0x2b2b2e, 0x3a322d, 0x2a3530, 0x3d3739][Math.floor(T.r() * 4)], false); } man(c.ids[5], len, T.r() * 6, 0x232122, true); }
+  return T.finish(skin({ a: 0x7d8583, b: 0x1d2022, freq: .07, rough: .9, glow: 0x9fd6c8, glowI: 1.6, fogCap: .74 }));
 }
 const bell = colossus({ id: 'bell', name: 'The Bell', blurb: 'It drifts above the rooftops and takes people up with it. They are still holding on.', voice: 'hum', tpl: bellTpl,
   spawn(b) { b.mem.a = R() * TAU; this.think(b, 0); b.place(b.pos.x, 0, b.pos.z); },
+  // Puppet (scale about .3): b.mem.low 1 = the hands trail 1.7 m above the ground, 0 = they pass `b.mem.high` (12) metres up. Move it with S.walk; keep pos.y on the ground.
+  anim(b, dt) { const m = b.mem; if (m.low === undefined) { b.hOff = 9 * sin(G.t * .13); } else { m.lw = damp(m.lw ?? m.low, m.low, 1.4, dt); b.hOff = lerp(m.high ?? 12, 1.7, m.lw) / b.scale - TIP + sin(G.t * .7) * .12 / b.scale; } b.pitch = .05 * sin(G.t * .11); b.roll = .05 * cos(G.t * .09); },
   // drifts round the skyline against the Walker, rising and sinking; everything under it trails behind
   think(b, dt) { const m = b.mem; m.a = (m.a ?? 0) - 2.5 * dt / 345; b.pos.set(sin(m.a) * 345, 0, cos(m.a) * 345); b.yaw = m.a - Math.PI / 2; b.vel.set(-cos(m.a) * 3, 0, sin(m.a) * 3); b.hOff = 9 * sin(G.t * .13); b.pitch = .05 * sin(G.t * .11); b.roll = .05 * cos(G.t * .09); b.target.copy(G.camera.position); } });
 
@@ -328,6 +369,7 @@ function crownTpl() {
   for (const s of [-1, 1]) { T.geo(hd, ball, new THREE.Matrix4().makeTranslation(s * 3.5, 123.5, 12.4).scale(v.setScalar(1.1)), 0xffffff, 2);
     const beam = [[s * 4, 128, 4], [s * 15, 139, 0], [s * 27, 150, -5], [s * 33, 163, -1], [s * 31, 171, 5]]; T.tube(hd, beam, 2.3, .4, { sides: 6, tint: K, seg: 10 });
     [[1, 14, 0, 3], [2, 17, .3, 2], [2, 12, -.4, 8], [3, 10, -.2, -3]].forEach(([i, l, lx, lz]) => { const p = beam[i]; T.tube(hd, [p, [p[0] + s * lx * l * .5, p[1] + l * .55, p[2] + lz * .5], [p[0] + s * lx * l, p[1] + l, p[2] + lz]], 1.3, .25, { sides: 5, tint: K, seg: 5 }); }); }
+  for (let i = 0; i < 16; i++) { const s = i & 1 ? 1 : -1, k = (i >> 1) / 7, hi = i < 8; T.chain(hi ? hd : body, hi ? [s * (12 + k * 46), 137 + k * 52, -k * 8] : [s * (6 + k * 26), 105, 4 - k * 6], 3, hi ? 14 + T.r() * 26 : 34 + T.r() * 50, t => (hi ? .5 : 2.8) * (1 - t) + .15, { dir: [0, -1, 0], amp: .07, freq: .03, drag: .04, sides: 4, tint: 0x1a1918 }); }   // rags on the antlers, a mantle on the shoulders
   return T.finish(skin({ a: 0x86827a, b: 0x191817, freq: .08, rough: .9, glow: 0xfff0d0, glowI: 9, fogCap: .74 }));
 }
 const crown = colossus({ id: 'crown', name: 'The Crown', blurb: 'It stands in the bay and watches you. It was farther out an hour ago.', voice: 'howl', tpl: crownTpl,

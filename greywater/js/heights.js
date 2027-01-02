@@ -171,7 +171,7 @@ const tenants = {
     T.head = eyes[eyes.length > 2 ? 2 : 0].e; T.headR = .9; T.u = { eyes, jaws }; return done(T, skin({ a: 0x94877b, b: 0x2e221f, freq: 2.2, fogCap: .8, vein: .6, rough: .35, pupil: .17, iris: 0x6f6a3c, glow: 0xffc65a, glowI: 2.2 }));
   },
   spawn(b) { const k = onWall(b, { min: 45, max: 115, minH: 14, minW: 10, fy: w => clamp(rr(9, 17), 7.5, Math.max(w.h - 6, 7.5)) }); Object.assign(b.mem, { see: 0, cool: 3, scr: 0, near: 0, hx: k.w.nx, hz: k.w.nz }); b.up.copy(UP); b.yaw = Math.atan2(k.w.nx, k.w.nz); wallPos(k.w, k.u, k.y, .05, a); b.place(a.x, a.y, a.z); },
-  anim(b, dt) { b.mem.near = 30 + 30 * Math.sin(b.t * .8 + 1.6); b.mem.scr = Math.max(0, Math.sin(b.t * .8 - .6) * 3 - 2); this.look(b, dt); if (b.pos.y < 1) b.pos.y = 6.5; },
+  anim(b, dt) { if (b.story) { b.mem.near = b.dist ?? 60; b.mem.scr = b.mem.scream || 0; return this.look(b, dt); } b.mem.near = 30 + 30 * Math.sin(b.t * .8 + 1.6); b.mem.scr = Math.max(0, Math.sin(b.t * .8 - .6) * 3 - 2); this.look(b, dt); if (b.pos.y < 1) b.pos.y = 6.5; },
   look(b, dt) { // lids and jaws
     const m = b.mem, { eyes, jaws } = b.tpl.u, o = m.pose || (m.pose = {}), L0 = m.lid || (m.lid = eyes.map(() => ({ v: 0, b: rr(1, 6) })));
     for (let i = 0; i < eyes.length; i++) { const E = eyes[i], l = L0[i]; l.b -= dt; if (l.b < -.14) l.b = rr(.8, 7); const want = m.scr > 0 ? 1.15 : l.b < 0 ? 0 : smooth(E.at + 10, E.at - 4, m.near) * .72; l.v = damp(l.v, want, m.scr > 0 || l.b < 0 ? 24 : E.sp, dt); (o[E.up] || (o[E.up] = [0, 0, 0]))[0] = -l.v; (o[E.lo] || (o[E.lo] = [0, 0, 0]))[0] = l.v * .8; }
@@ -279,7 +279,8 @@ const MN = 42, ML = 48, mile = {
     if (!list.length) { const r = city().roofs.slice().sort((i, j) => j.h - i.h)[0]; list.push({ r, lo: Math.max(5, r.h - 14), x: r.x0 - 3, y: r.h, z: r.z0 - 3 }); }
     const k = best(b, list, 40, 130); Object.assign(b.mem, { r: k.r, y0: k.lo, y1: Math.min(k.r.h - 2.5, k.lo + 30), s: rr(0, 80), ph: rr(0, 6), turn: 17, sp: 1 }); b.up.copy(UP); this.lay(b, 0, 1); b.ready = false;
   },
-  anim(b, dt) { const m = b.mem; if (!m.r) Object.assign(m, { r: { x0: -7, x1: 7, z0: -7, z1: 7 }, y0: 6, y1: 26, s: 60, ph: 0, turn: 17 }); this.lay(b, dt, 1.6); },
+  // Puppet: takes the tower nearest to where it was put
+  anim(b, dt) { const m = b.mem; if (!m.r && b.story && city().roofs.length) { let bd = 1e9; for (const r of city().roofs) { const w = r.x1 - r.x0, h = r.z1 - r.z0, d = Math.hypot(b.pos.x - clamp(b.pos.x, r.x0, r.x1), b.pos.z - clamp(b.pos.z, r.z0, r.z1)) + (r.h < 18 || w < 9 || h < 9 ? 200 : 0); if (d < bd) { bd = d; m.r = r; } } Object.assign(m, { y0: 5, y1: Math.min(m.r.h - 2.5, 32), s: rr(0, 80), ph: 0, turn: 17 }); } if (!m.r) Object.assign(m, { r: { x0: -7, x1: 7, z0: -7, z1: 7 }, y0: 6, y1: 26, s: 60, ph: 0, turn: 17 }); this.lay(b, dt, 1.6); },
   think(b, dt) { const m = b.mem; b.target.copy(G.camera.position); m.w = (m.w || 0) - dt; if (m.w < -6) { m.w = rr(1.2, 3); } if (m.w > 0 && !m.q) { m.q = 1; if (b.dist < 80) G.sfx('chitter', b.headPos(d), { pitch: .6, dist: 110 }); } if (m.w <= 0) m.q = 0; this.lay(b, dt, m.w > 0 ? 0 : 2.2); },
 };
 

@@ -1,11 +1,11 @@
 // STREET HUNTERS: eleven human-scale anomalies that catch you face to face. Every one moves in its own wrong way.
-import { THREE, G, P, L, M, boxGeo, clamp, damp, collide, roadOff } from './core.js';
+import { THREE, G, P, L, M, boxGeo, clamp, damp, lerp, smooth, collide, roadOff } from './core.js';
 import { Tpl, skin } from './beast.js';
+import { CLOTH, HAIR, line, lull } from './people.js';
+import { plain, zone, finishZones, strand, lock, scalp, humanHead, own, ease, toLocal, ahead, sitDown, pose } from './rig.js';
 import { hunt, spot, walk, stop, face, navDir, distP, inView, flareNear, mayHunt, patrol } from './ai.js';
 const V = () => new THREE.Vector3(), v = V(), w = V(), u = V(), A = V(), F = V(), PI = Math.PI, rnd = (a, b) => a + Math.random() * (b - a);
 const playing = () => G.state === 'play', hot = s => s === 'notice' || s === 'chase';
-// extra rotation on one bone of one instance (no allocation after the first call)
-const pose = (b, i, x = 0, y = 0, z = 0) => { const p = b.mem.pose || (b.mem.pose = {}), a = p[i] || (p[i] = [0, 0, 0]); a[0] = x; a[1] = y; a[2] = z; };
 const toP = (b, o = v) => o.set(G.player.pos.x - b.pos.x, 0, G.player.pos.z - b.pos.z).normalize();
 const taper = (r0, r1, k = .015) => t => r0 + (r1 - r0) * t + k * Math.exp(-((t - .5) ** 2) * 120);
 const sfxNear = (n, b, o, r = 45) => { if (b.dist === undefined || b.dist < r) G.sfx(n, b.pos, o); };
@@ -41,9 +41,19 @@ const smiler = {
     for (let i = -7; i <= 7; i++) { const a = i / 7; E.push(['~e', gx(a), gy(a), gz(a), .1, .16, .24, .03]); }
     const hd = T.face('blank', B.chest, at, R, { res: 36, bone: { look: 1, maxYaw: 1.5, lookK: 14 }, extra: E });
     for (let i = -9; i <= 9; i++) { const a = i / 9, x = at[0] + gx(a) * R, y = at[1] + gy(a) * R, z = at[2] + (gz(a) + .04) * R; tooth(T, hd, [x, y + .17 * R, z], [0, -1, .08], (.2 - .05 * (i & 1)) * R, .04 * R); tooth(T, hd, [x + .035 * R, y - .17 * R, z - .02 * R], [0, 1, .08], (.18 - .04 * (i & 1)) * R, .04 * R); }
-    for (const s of [-1, 1]) T.eye(hd, [s * .3 * R, at[1] + .2 * R, at[2] + .72 * R], R * .06, { style: 'glow' }); T.x = B;
-    return T.finish(skin({ a: 0x97928a, b: 0x1d1b1a, freq: 10, wrinkle: .45, glow: 0xe6ecff, glowI: 2.4 })); },
+    for (const s of [-1, 1]) T.eye(hd, [s * .3 * R, at[1] + .2 * R, at[2] + .72 * R], R * .06, { style: 'glow' });
+    // what is left of a shirt collar and a good tie
+    T.tube(B.chest, [[-.1, B.sy + .05, -.03], [-.05, B.sy + .07, .07], [0, B.sy + .03, .11], [.05, B.sy + .07, .07], [.1, B.sy + .05, -.03]], .022, .022, { tint: 0xb9b3a4, seg: 10, gl: 3 }); T.tube(B.chest, [[0, B.sy + .02, .12], [.005, B.sy - .03, .135]], .026, .018, { tint: 0x4a1f22, gl: 3 }); T.chain(B.chest, [.004, B.sy - .03, .14], 5, .62, t => .012 + .018 * t, { dir: [0, -1, .04], amp: .03, freq: .3, drag: .15, tint: 0x4a1f22, gl: 3, sides: 5 });
+    T.x = B; return T.finish(skin({ a: 0x97928a, b: 0x1d1b1a, freq: 10, wrinkle: .45, glow: 0xe6ecff, glowI: 2.4 })); },
   spawn(b) { const s = spot(70, 120); b.place(s.x, 0, s.z); b.yaw = Math.atan2(G.player.pos.x - s.x, G.player.pos.z - s.z); this.repose(b); },
+  // Puppet: a statue while b.vel is zero, a new pose every few steps while it moves. b.mem.sit 1: folded into a car seat (place it with G.carSeat) and shrunk to fit;
+  // b.mem.turn 0..1: how far the face has come round to b.target; b.mem.lean 0..1: bent over to the driver's shoulder; b.mem.rest 0..1: sits down in the road
+  init(b) { b.mem.s0 = b.scale; },
+  anim(b, dt) { const m = b.mem, X = b.tpl.x, t = b.t, go = b.vel.length() > .05, sit = m.sit || 0, k = m.rest || 0; ahead(b);
+    if (sit > 0) { const r = own(b), L = m.lean || 0, sh = .0035 * Math.sin(t * 43); b.scale = (m.s0 || 1) * .58; b.timeScale = 1; r.bone[b.tpl.head].o.look = m.turn ?? 1; b.hOff = -1.98; pose(b, X.hip, 0, 0, 0); pose(b, X.chest, -.12 + .12 * L, .25 * L, -.62 * L + sh); pose(b, b.tpl.head, .12, 0, -.16 - .25 * L + sh * 2);
+      X.legs.forEach((c, i) => ease(b, c, 1, [(i ? 1 : -1) * .24, -.42, 1.25 + i * .06], [(i ? 1 : -1) * .2, 1, .2])); X.arms.forEach((c, i) => ease(b, c, 1, i && L > .02 ? [.95 * L + .3, 1.3 + .4 * L, .55] : [(i ? 1 : -1) * .26, 1.72, .95], [(i ? 1 : -1), -.3, -.6])); return; }
+    if (k > 0) { b.timeScale = 1; sitDown(b, k, { hip: 2.05, seat: .16, chest: X.chest, pelvis: X.hip, legs: X.legs, arms: X.arms, x: .3, z: 1.25, ax: .28, ay: .75, az: 1.0, nod: .7 }); return; }
+    if (go) { if (typeof b.brain !== 'function') b.timeScale = 1; if ((m.rp = (m.rp ?? 0) - dt) < 0) { m.rp = rnd(.25, .7); this.repose(b); } m.was = 1; b.hOff = -.12; } else { if (typeof b.brain !== 'function' || b.path) b.timeScale = m.was ? 1 : .15; m.still = m.was ? (m.still || 0) + dt : 0; if (m.still > .3) m.was = 0; b.hOff = 0; } },
   repose(b) { const X = b.tpl.x; pose(b, X.chest, rnd(-.1, .45), rnd(-.5, .5), rnd(-.3, .3)); pose(b, b.tpl.head, 0, 0, rnd(-.75, .75)); },
   think(b, dt) {
     const m = b.mem, p = G.player, d = distP(b); b.target.copy(G.camera.position); m.cd = (m.cd || 0) - dt;
@@ -65,18 +75,23 @@ const widow = {
   id: 'widow', name: 'The Widow', blurb: 'She drifts toward you backwards. The face is on the wrong side, and her hair gets there first.', kind: 'hunter', count: 1, wake: 1, voice: 'weep',
   tpl() { const T = new Tpl(22); T.H = 2.6; const hip = T.bone(-1, [0, 1.3, 0], { sway: .05, swayF: .15 }), chest = T.bone(hip, [0, 1.85, 0], { rx: -.22, sway: .05 });
     // +z is the side that comes at you: spine, shoulder blades and elbows are on it, and so is the face
-    T.blob([hip, chest], [['c', 0, 1.3, 0, 0, .55, 0, .17, .4, .12], ['c', 0, 1.3, 0, 0, 1.75, 0, .15, .12, .1], ['e', 0, 1.85, 0, .19, .22, .13, .1], ['c', -.22, 2.02, 0, .22, 2.02, 0, .05, .05, .08], ['e', .1, 1.93, .1, .07, .11, .04, .05], ['e', -.1, 1.93, .1, .07, .11, .04, .05], ['c', 0, 2.02, 0, 0, 2.2, .02, .04, .035, .04], ['-e', 0, .22, 0, .4, .32, .4, .06]],
-      { res: 38, noise: (x, y, z) => y < 1.3 ? (.045 * Math.sin(Math.atan2(x, z) * 9 + y * 3) + (y < .75 ? .05 * Math.sin(Math.atan2(x, z) * 23 + y * 9) : 0)) * (1.3 - y) : z > .06 && Math.abs(x) < .05 ? .012 * Math.sin(y * 55) : 0 });
-    const R = .17, hd = T.face('weep', chest, [0, 2.31, .03], R, { res: 26, bone: { look: .9, maxYaw: .9, lookK: 2 } }); for (const s of [-1, 1]) T.eye(hd, [s * .31 * R, 2.31 + .1 * R, .03 + .66 * R], R * .1, { jitter: 1 });
-    for (const s of [-1, 1]) { const c = T.chain(chest, [s * .24, 2.0, 0], 7, 1.15, taper(.03, .018, .01), { mode: 'arm', hand: [s * .3, 1.02, -.04], pole: [s * .2, 0, 1], swing: .03 }); T.hand(c, { len: .24, n: 4, r: .009 }); }
-    for (let i = 0; i < 8; i++) { const a = (i / 7 - .5) * 3.6; T.chain(hd, [Math.sin(a) * .14, 2.4, -Math.cos(a) * .1], 9, 2.7, t => .011 * (1 - t) + .003, { mode: 'arm', hand: [Math.sin(a) * .75, .1, .55 + .2 * Math.cos(a * 3)], pole: [0, 1, .5], bend: 'curve', wob: .1, reach: true, follow: 2.2, swing: .3, swingF: .7, tint: 0x060606, sides: 5 }); }
-    for (let i = 0; i < 15; i++) { const a = .75 + i / 14 * 4.78; T.chain(hd, [Math.sin(a) * .15, 2.36, .03 + Math.cos(a) * .13], 6, 1.5 + T.r() * .8, t => .012 * (1 - t) + .004, { dir: [Math.sin(a) * .08, -1, .06], amp: .045, freq: .2, drag: .1, floor: .04, tint: 0x060606, sides: 5 }); }
-    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; T.chain(hip, [Math.sin(a) * .36, .5, Math.cos(a) * .36], 4, .5, t => .06 * (1 - t) + .008, { dir: [0, -1, 0], amp: .1, freq: .3, drag: .2, tint: 0x6a6a66, sides: 5 }); }
-    return T.finish(skin({ a: 0xa8a79e, b: 0x2a2b2a, freq: 7, wrinkle: .6, rough: .45, vein: .5 })); },
+    // she wears her mourning dress; seams and buttons run down the far side, because the far side is her front
+    zone(T, 0); T.blob([hip, chest], [['c', 0, 1.3, 0, 0, .55, 0, .15, .4, .12], ['c', 0, 1.3, 0, 0, 1.75, 0, .14, .115, .1], ['e', 0, 1.85, 0, .185, .22, .125, .1], ['c', -.2, 2.01, 0, .2, 2.01, 0, .055, .055, .08], ['e', .1, 1.93, .09, .07, .11, .045, .05], ['e', -.1, 1.93, .09, .07, .11, .045, .05], ['c', 0, 2.02, 0, 0, 2.16, .02, .06, .048, .04], ['c', 0, 2.17, .02, 0, 2.19, .02, .058, .058, .02], ['-e', 0, -.1, 0, .9, .32, .9, .02]],
+      { res: 31, tint: 0x25242a, noise: (x, y, z) => { const a = Math.atan2(x, z); return y < 1.3 ? (.04 * Math.sin(a * 9 + y * 3) + .018 * Math.sin(a * 21 + y * 5)) * (1.35 - y) : z > .05 && Math.abs(x) < .05 ? .01 * Math.sin(y * 55) : .004 * Math.sin(y * 40 + a * 3); } }); for (let i = 0; i < 9; i++) T.geo(i < 5 ? chest : hip, new THREE.SphereGeometry(.011, 6, 5), M(0, 2.05 - i * .1, -.115 - (i > 4 ? .01 : 0)), 0x0a0a0b);
+    for (const s of [-1, 1]) { const v0 = T.P.length / 3, c = T.chain(chest, [s * .2, 2.0, 0], 7, 1.1, t => .048 - .02 * t + .008 * Math.exp(-((t - .5) ** 2) * 120), { mode: 'arm', hand: [s * .3, 1.02, -.04], pole: [s * .2, 0, 1], swing: .03, muscle: .4, sides: 8, tint: 0x25242a }); plain(T, v0); zone(T, 1); const id = c.ids[6], [x, y] = T.binds[id]; T.blob(id, [['e', x, y + .03, 0, .032, .05, .018, .02]], { res: 9 }); T.hand(c, { len: .24, n: 5, r: .0085, spread: .4, tint: 0xffffff }); zone(T, 0); }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, v0 = T.P.length / 3; T.chain(hip, [Math.sin(a) * .36, .42, Math.cos(a) * .36], 4, .5, t => .05 * (1 - t) + .006, { dir: [0, -1, 0], amp: .1, freq: .3, drag: .2, tint: 0x1d1c20, sides: 5 }); plain(T, v0); }
+    zone(T, 1); const R = .15, Y = 2.32, two = f => [f(1), f(-1)], hd = humanHead(T, chest, [0, Y, .03], R, [...two(s => ['_e', s * .34, .1, .86, .27, .22, .22, .12]), ['e', 0, -.02, .84, .08, .22, .12, .1], ['e', 0, -.17, .9, .1, .08, .12, .07], ...two(s => ['-e', s * .32, .1, .84, .19, .13, .22, .06]), ...two(s => ['-c', s * .33, .02, .84, s * .3, -.62, .66, .035, .02, .04]),
+      ...two(s => ['c', 0, -.5, .82, s * .22, -.62, .7, .055, .035, .05]), ...two(s => ['c', 0, -.84, .76, s * .2, -.74, .68, .06, .04, .05]), ['-e', 0, -.67, .82, .17, .13, .3, .03]], { res: 30, sx: .86, bone: { look: .9, maxYaw: .9, lookK: 2 } }); for (const s of [-1, 1]) T.eye(hd, [s * .31 * R, Y + .1 * R, .03 + .64 * R], R * .12, { jitter: .8 });
+    // hair: combed from the parting, long locks hanging, and six that go ahead of her along the road
+    zone(T, 2); scalp(T, hd, [0, Y, .03], R, { k: 64, r: .034, drop: .7, sx: .9 });
+    for (let i = 0; i < 12; i++) { const a = .62 + i / 11 * 5.04; lock(T, hd, [Math.sin(a) * .135, Y + .02, .01 + Math.cos(a) * .125], 5, 1.35 + T.r() * .75, { k: 7, r: .0038, spread: .045, dir: [Math.sin(a) * .1, -1, .05], amp: .045, freq: .2, drag: .1, floor: .03 }); }
+    for (let i = 0; i < 6; i++) { const a = (i / 5 - .5) * 3.3; lock(T, hd, [Math.sin(a) * .13, Y + .03, -Math.cos(a) * .09], 8, 2.6, { k: 5, r: .0038, spread: .035, tip: .5, mode: 'arm', hand: [Math.sin(a) * .8, .07, .6 + .25 * Math.cos(a * 3)], pole: [0, 1, .5], bend: 'curve', wob: .1, reach: true, follow: 2.2, swing: .3, swingF: .7 }); }
+    return finishZones(T, [skin({ ...CLOTH, freq: 7, wet: .7 }), skin({ a: 0xc4c2b8, b: 0x4a4b4c, freq: 18, wrinkle: .6, fold: .25, pore: .6, rough: .42, vein: .5 }), HAIR()]); },
   spawn(b) { const s = spot(70, 130); b.place(s.x, 0, s.z); },
   glide(b, q, sp, dt) { const k = Math.max(0, Math.sin(b.t * 4.2)); walk(b, q, sp * (.3 + 2.8 * k * k), dt, .4); },   // yanked along by the hair
-  show(b, dt, a) { b.hOff = .13 + .08 * Math.sin(b.t * 1.1); b.pitch = damp(b.pitch, a * .24 + b.vel.length() * .03, 3, dt); },
-  anim(b, dt) { this.show(b, dt, b.reach); },
+  show(b, dt, a) { b.hOff = .1 + .08 * Math.sin(b.t * 1.1); b.pitch = damp(b.pitch, a * .24 + b.vel.length() * .03, 3, dt); },
+  // Puppet: b.reach 0..1 sends the hair ahead; b.mem.rest 0..1 she sinks down into her skirts
+  anim(b, dt) { const k = b.mem.rest || 0; ahead(b); this.show(b, dt, b.reach * (1 - k)); if (k) { const r = own(b), e = smooth(0, 1, k); b.hOff = lerp(b.hOff, -.74, e); b.pitch *= 1 - e; pose(b, 1, .55 * e, 0, .05 * Math.sin(b.t * .8) * e); pose(b, b.tpl.head, .6 * e, 0, .15 * e); r.bone[b.tpl.head].o.look = .9 * (1 - e); } },
   think(b, dt) { const m = b.mem; b.target.copy(G.camera.position); const s = hunt(b, dt, { walk: .9, run: 4.8, sight: 36, notice: 1.3, hitAt: 1.5, reachAt: 9, turn: 3, style: this.glide }); this.show(b, dt, hot(s) ? 1 : 0);
     if ((m.wp = (m.wp || 4) - dt) < 0) { m.wp = rnd(5, 9); sfxNear('weep', b, { loud: .5 }); } },
 };
@@ -106,7 +121,7 @@ const bloom = {
   id: 'bloom', name: 'The Bloom', blurb: 'From behind it is just a man. Then it notices you, and its head opens.', kind: 'hunter', count: 1, wake: 1, voice: 'screech',
   tpl() { const T = new Tpl(44); T.H = 2;
     const B = man(T, { hy: 1.0, cy: 1.5, w: .23, neck: .14, rx: .1, twitch: .04, res: 36, leg: { len: 1.02, stride: .55, stepT: .2, lift: .2 } }), pet = [];
-    for (const s of [-1, 1]) { const c = T.chain(B.chest, [s * .215, 1.63, 0], 7, .8, taper(.045, .028), { dir: [s * .04, -1, 0], amp: .03, freq: .5, drag: .2 }); T.hand(c, { len: .17, n: 4, curl: .8 }); }
+    for (const s of [-1, 1]) { const c = T.chain(B.chest, [s * .215, 1.63, 0], 7, .8, taper(.045, .028), { dir: [s * .04, -1, 0], amp: .03, freq: .5, drag: .2, floor: .05 }); T.hand(c, { len: .17, n: 4, curl: .8 }); }
     const hb = T.bone(B.chest, [0, 1.82, .05], { look: .8, maxYaw: 1.2, maxPitch: .7, twitch: .07 }); T.head = hb; T.headR = .21;
     T.blob(hb, [['e', 0, 1.8, .05, .08, .07, .08, .04], ['~e', 0, 1.87, .05, .055, .05, .055, .02]], { res: 18 });
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; tooth(T, hb, [Math.sin(a) * .045, 1.84, .05 + Math.cos(a) * .045], [-Math.sin(a) * .5, 1, -Math.cos(a) * .5], .05, .01); }
@@ -119,7 +134,8 @@ const bloom = {
   spawn(b) { const s = spot(70, 130); b.place(s.x, 0, s.z); },
   split(b) { G.sfx('crack', b.pos, { loud: 1 }); },
   show(b, dt, a) { const m = b.mem, X = b.tpl.x; m.open = damp(m.open || 0, a, a ? 9 : 2, dt); for (let i = 0; i < 6; i++) pose(b, X.pet[i], m.open * (.92 + .16 * Math.sin(b.t * 11 + i * 2.1)), 0, 0); pose(b, X.chest, m.open * .5 * clamp(b.vel.length() / 3), 0, 0); pose(b, b.tpl.head, m.open * 1.05, 0, 0); },
-  anim(b, dt) { this.show(b, dt, b.reach); },
+  // Puppet: b.reach 0..1 opens the head; b.mem.rest 0..1 closes it again and sits down
+  anim(b, dt) { const k = b.mem.rest || 0, X = b.tpl.x; ahead(b); this.show(b, dt, b.reach * (1 - k)); if (k) sitDown(b, k, { hip: 1, seat: .14, chest: X.chest, pelvis: X.hip, legs: X.legs, x: .17, z: .6 }); else if (b.reach < .1) pose(b, b.tpl.head, .05 * Math.sin(b.t * .7), 0, .9 * smooth(.93, .97, Math.sin(b.t * .9)) * Math.sin(b.t * 30)); },
   think(b, dt) { b.target.copy(G.camera.position); const s = hunt(b, dt, { walk: 1, run: 5.6, sight: 34, notice: 1.2, hitAt: 1.5, onNotice: this.split }); this.show(b, dt, hot(s) ? 1 : 0); },
 };
 
@@ -132,9 +148,21 @@ const listener = {
     T.face('sucker', B.chest, [0, B.ny + .15, .1], .2, { res: 30, bone: { look: .25, maxYaw: 1.2, lookK: 2.5 }, extra: E }); T.x = B;
     return T.finish(skin({ a: 0x9a8f86, b: 0x2c2422, freq: 8, wrinkle: 1.4, vein: .7 })); },
   spawn(b) { const s = spot(60, 120); b.place(s.x, 0, s.z); },
+  // Puppet: b.mem.fold 0..1 folds it small enough for a doorway; b.mem.lie 0..1 lies down with one ear on the floor; b.mem.knock = 3 makes it knock that many times with one hand
+  // (b.mem.onKnock() is called on each), b.mem.rest 0..1 sits down. b.reach 1 = arms out ahead (running at somebody).
+  init() {},
+  puppet(b, dt) { const m = b.mem, X = b.tpl.x, fo = m.fold || 0, li = m.lie || 0, k = m.rest || 0, t = b.t; b.pitch = b.roll = b.hOff = 0; if (!(fo || li || k || b.rig)) return false;
+    const r = own(b), A = X.arms, L = X.legs, go = clamp(b.vel.length()), crack = fo > .02 && fo < .98 ? (Math.random() - .5) * .07 : 0, H = r.bone[b.tpl.head]; H.o.look = .25 * (1 - li) * (1 - k);
+    if (k > 0) { sitDown(b, k, { hip: 1.25, seat: .15, chest: X.chest, pelvis: X.hip, legs: L, arms: A, x: .22, z: .76, ax: .2, ay: .5, az: .6 }); return true; }
+    if (li > 0) { const e = li * li * (3 - 2 * li), up = Math.sin(e * PI); b.pitch = 1.5 * e; b.hOff = -1.07 * e; pose(b, X.hip, .25 * up, 0, 0); pose(b, X.chest, .3 * up - .2 * e, 0, .06 * Math.sin(t * .7)); pose(b, b.tpl.head, -.1 * e + .03 * Math.sin(t * 1.1), 1.35 * e, .25 * e);
+      if (m.knock > 0) { m.kp = (m.kp || 0) + dt / .62; if (m.kp >= 1) { m.kp = 0; m.knock--; } if (m.kp > .5 && !m.kd) { m.kd = 1; m.onKnock?.(); } if (m.kp < .5) m.kd = 0; } else m.kp = 0;
+      const lift = m.knock > 0 ? .3 * Math.max(0, Math.sin(m.kp * 2 * PI)) : 0; L.forEach((c, i) => ease(b, c, e, [(i ? 1 : -1) * .2, .07, -1.18 - i * .12], [(i ? 1 : -1) * .8, .5, -.1])); A.forEach((c, i) => ease(b, c, e, [(i ? 1 : -1) * (i ? .5 : .62), .2 + (i ? lift : 0) + .6 * 1.07 * e, 1.25 - i * .25], [(i ? 1 : -1), .8, -.3])); return true; }
+    const e = fo; b.hOff = -.46 * e; b.pitch = .2 * e; b.roll = .1 * e * Math.sin(t * 3) * go + crack; pose(b, X.hip, .1 * e, .5 * e, 0); pose(b, X.chest, 1.28 * e + crack, -.25 * e, .1 * e); pose(b, b.tpl.head, -.9 * e, 0, .5 * e + crack);
+    L.forEach((c, i) => { const s = i ? 1 : -1; c = r.ch[c.idx]; c.o.rest[0] = lerp(s * .14, s * .07, e); c.o.pole[0] = -s * .2 * e; c.o.pole[2] = 1 - 1.8 * e * (i ? 1 : 0); }); A.forEach((c, i) => ease(b, c, e, [(i ? 1 : -1) * .16, .95 + .12 * Math.sin(t * 2.3 + i * 2) + .28, 1.25 + i * .15], [(i ? 1 : -1) * .1, .8, -.6])); return e > .001; },
   feel(b, dt) { const m = b.mem, near = distP(b) < 8 && playing(); m.lt = (m.lt ?? 4) - dt; if (m.lt < -2.6) m.lt = rnd(3, 6); if (near || m.lt < 0) { stop(b); if (near) face(b, toP(b), .8, dt); } else patrol(b, .9, dt); m.ear = near || m.lt < 0 ? 1 : 0; },
   show(b, dt, ear, re) { const m = b.mem; m.e = damp(m.e || 0, ear, 2.5, dt); pose(b, b.tpl.head, 0, 1.3 * m.e * (b.index % 2 ? -1 : 1), .3 * m.e); b.reach = damp(b.reach, re, 2, dt); },
-  anim(b, dt) { const r = b.reach; this.show(b, dt, r, r); b.reach = r; },
+  // idle: stops, turns one ear, then the other; the hands never stop feeling the air
+  anim(b, dt) { const m = b.mem, r = b.reach, go = clamp(b.vel.length() / 4); ahead(b); if (this.puppet(b, dt)) return; const q = Math.sin(b.t * .31), e = (1 - go) * (1 - r) * smooth(.2, .7, Math.abs(q)) * Math.sign(q); m.e = damp(m.e || 0, e, 2.2, dt); pose(b, b.tpl.x.hip, 0, 0, 0); pose(b, b.tpl.x.chest, .25 * go, .1 * m.e, .12 * m.e); pose(b, b.tpl.head, -.2 * go, 1.25 * m.e, .35 * m.e); },
   think(b, dt) { const m = b.mem; b.target.copy(G.camera.position); const s = hunt(b, dt, { blind: true, hear: 2, run: 5.4, lose: 2.5, notice: 1.2, hitAt: 1.5, reachAt: 5, roam: this.feel }); if (s === 'roam') this.show(b, dt, m.ear || 0, distP(b) < 8 ? .75 : .3); else this.show(b, dt, 0, b.reach); },
 };
 
@@ -236,35 +264,6 @@ const idling = {
     m.a = damp(m.a || 0, s === 'roam' ? 0 : 1, s === 'roam' ? 1.3 : 3.2, dt); this.show(b, dt, m.a); b.toWorld(0, .6, 4, m.li.pos); },
 };
 
-// ---------- 9 line ----------
-const Q = { go: 0, lit: 0, stamp: 0, home: 0, hit: -9 };   // the queue thinks as one
-const line = {
-  id: 'line', name: 'The Line', blurb: 'Six people wait for a bus that is never coming. Walk past. Do not shine your light on them.', kind: 'hunter', count: 6, wake: 0, voice: 'screech', stay: true, seeAt: 26,
-  tpl() { const T = new Tpl(99); T.H = 1.85; const R = .125;
-    const B = man(T, { hy: .95, cy: 1.42, w: .21, neck: .13, rx: .04, sway: 0, res: 30, arm: { len: .8, n: 5, hand: [.26, .78, .02], fl: .13, fn: 3, o: { swing: 0 } }, leg: { len: .97, n: 7, stride: .5, stepT: .2, lift: .16 }, extra: [['c', 0, .98, 0, 0, .5, .01, .2, .25, .1], ['c', 0, 1.6, .0, 0, 1.68, .02, .1, .085, .04]] });
-    const hd = T.face('blank', B.chest, [0, B.ny + .1, .04], R, { res: 20, bone: { look: 1, maxYaw: 3.1, maxPitch: .5, lookK: 1.8 }, extra: [['-e', 0, -.05, 1.0, .62, .8, .6, .1], ['e', 0, .75, -.1, .85, .3, .95, .1]] });
-    for (const s of [-1, 1]) T.eye(hd, [s * .22 * R, B.ny + .1 + .06 * R, .04 + .4 * R], R * .055, { style: 'glow', fixed: true }); T.x = B;
-    return T.finish(skin({ a: 0x6d6a64, b: 0x1b1a19, freq: 9, wrinkle: .5, rough: .8, glow: 0xfff4e0, glowI: 3 })); },
-  spawn(b) { const m = b.mem, p = G.player.pos, i = b.index;
-    if (!i || !Q.site) { let best = null, bs = 1e9; for (const s of G.busStops) { const q = xz(s), d = Math.hypot(q.x - p.x, q.z - p.z), sc = Math.abs(d - 70) + Math.abs(q.x) * .3; if (d > 35 && sc < bs) { bs = sc; best = q; } }
-      if (!best) best = { x: 9.9, z: clamp((Math.round(p.z / P) - 1) * P - 22, -L + 20, L - 20) };   // no stops: a kerb up the road
-      const ax = Math.abs(roadOff(best.x)) < Math.abs(roadOff(best.z)), sg = (ax ? p.z - best.z : p.x - best.x) > 0 ? -1 : 1; best.dx = ax ? 0 : sg; best.dz = ax ? sg : 0; Q.site = best; Q.go = Q.lit = Q.home = 0; }
-    const S = Q.site, r = Math.sin(i * 91.7) * .5 + .5, r2 = Math.sin(i * 33.1) * .5 + .5; m.hx = S.x - S.dx * (2.7 + i * .82) + (r - .5) * .16; m.hz = S.z - S.dz * (2.7 + i * .82) + (r - .5) * .16; m.hy = Math.atan2(S.dx, S.dz) + (r2 - .5) * .2;
-    b.scale = .9 + r * .2; b.place(m.hx, G.ground(m.hx, m.hz), m.hz); b.yaw = m.hy; pose(b, b.tpl.x.chest, r2 * .3, 0, (r - .5) * .16); pose(b, b.tpl.x.hip, 0, 0, (r2 - .5) * .1); },
-  home(b, dt) { const m = b.mem; v.set(m.hx - b.pos.x, 0, m.hz - b.pos.z); const d = v.length(); if (G.t - Q.go < 9 || d < .25) { stop(b); if (d < .25 && !m.in) { m.in = 1; Q.home++; } if (m.in) b.yaw = damp(b.yaw, m.hy, 3, dt); } else { v.divideScalar(d); face(b, v, 6, dt); walk(b, v, 1.5, dt, .3); } },
-  anim() {},
-  think(b, dt) { const m = b.mem, p = G.player, d = distP(b), ok = playing() && !p.hidden;
-    if (!Q.go) { m.fired = m.calm = m.in = 0; m.s = 'roam'; stop(b); b.hunting = false; b.reach = 0; b.yaw = m.hy;
-      if (d < 30 && ok) b.target.copy(G.camera.position); else b.toWorld(0, 1.6, 6, b.target);                       // every head follows you, together
-      if (ok && b.ready) { let fire = d < 5; if (p.light && d < 26 && inView(b.headPos(v))) { G.camera.getWorldDirection(w); if (v.sub(G.camera.position).normalize().dot(w) > .93 && Q.stamp !== G.t) { Q.stamp = G.t; Q.lit += dt; } } if (!b.index && G.t - Q.stamp > .5) Q.lit = Math.max(0, Q.lit - dt * .5);
-        if ((fire || Q.lit > 3) && mayHunt(b)) { Q.go = G.t; Q.home = 0; G.sfx('screech', b.pos, { loud: 1 }); G.sfx('spotted', null); } }
-      return; }
-    b.target.copy(G.camera.position); if (!m.fired) { m.fired = 1; m.s = 'notice'; m.nt = 1 + b.index * .13; m.cool = 0; }                   // they peel off one after another
-    const was = m.s, s = hunt(b, dt, { sight: m.calm ? 0 : 60, hear: m.calm ? 0 : 3, run: 4.6 + b.index * .2, lose: 5, hitAt: G.t - Q.hit < 3 ? -9 : 1.4, roam: this.home }); if (s === 'roam') m.calm = 1; if (s === 'back' && was === 'chase') Q.hit = G.t;   // one of them hits, the rest crowd in
-    if (b.index) b.hunting = false;   // only the first holds a chase slot
-    if (Q.home >= 6 || G.t - Q.go > 90) { Q.go = 0; Q.lit = 0; } },
-};
-
 // ---------- 10 wheel ----------
 const wheel = {
   id: 'wheel', name: 'The Wheel', blurb: 'Arms and torsos grown into one ring. It rolls down the street, falls, and drags itself back up.', kind: 'hunter', count: 1, wake: 2, voice: 'groan',
@@ -282,31 +281,6 @@ const wheel = {
   show(b, dt) { const f = b.mem.fall || 0; b.pitch += b.vel.length() / 1.15 * dt; b.roll = f * 1.42; b.hOff = -f * .95 + (1 - f) * Math.abs(Math.sin(b.pitch * 3.5)) * .06; },
   anim(b, dt) { b.mem.fall = damp(b.mem.fall || 0, b.reach, 3, dt); this.show(b, dt); },
   think(b, dt) { b.target.copy(G.camera.position); hunt(b, dt, { run: 6.1, sight: 42, notice: 1.3, turn: 1.3, r: .9, hitAt: 1.9, lose: 6, roam: this.roam, style: this.roll }); this.show(b, dt); },
-};
-
-// ---------- 11 lull ----------
-const lull = {
-  id: 'lull', name: 'Lull', blurb: 'You hear it humming long before you see it. It is slow. It has never once lost anybody.', kind: 'hunter', count: 1, wake: 2, voice: 'hum', free: true,
-  tpl() { const T = new Tpl(111); T.H = 1.9; const ch = T.bone(-1, [0, .5, 0], { sway: .02 }), pe = T.bone(ch, [0, .36, -.8], { sway: .05, swayF: .4 }), nk = T.bone(ch, [0, .55, .32], {}), hb = T.bone(nk, [0, .74, 1.05], { look: .45, maxYaw: .6, maxPitch: .5, lookK: 1.5, sway: .03, swayF: .12 }); T.head = hb; T.headR = .6;
-    T.blob([ch, pe], [['e', 0, .48, -.05, .36, .3, .5, .15], ['e', 0, .3, -.38, .31, .23, .34, .15], ['e', 0, .36, -.85, .27, .2, .26, .12], ['c', -.32, .58, .22, .32, .58, .22, .09, .09, .1]], { res: 32, noise: (x, y, z) => .012 * Math.sin(z * 26 + Math.sin(x * 9) * 2) });
-    T.blob(nk, [['c', 0, .56, .3, 0, .7, .6, .1, .08, .05]], { res: 14 });
-    T.blob(hb, [['e', 0, .72, 1.05, .6, .6, .66, .1], ['e', .08, .98, .9, .55, .45, .55, .2], ['s', .36, 1.14, .8, .26, .2], ['s', -.3, 1.06, .6, .3, .2], ['e', 0, .3, 1.25, .42, .3, .4, .2], ['e', .3, .4, 1.38, .2, .22, .22, .1], ['e', -.3, .4, 1.38, .2, .22, .22, .1]], { res: 22, noise: (x, y, z) => y > .8 ? .02 * Math.sin(y * 24 + Math.sin(x * 7) * 2.5) : 0 });
-    // an ordinary-sized face marooned in the middle of it
-    T.blob(hb, [['e', 0, .56, 1.6, .25, .3, .13, .06], ['e', 0, .71, 1.69, .2, .04, .05, .06], ['e', 0, .59, 1.73, .035, .09, .05, .04], ['e', 0, .5, 1.74, .05, .03, .03, .03], ['e', 0, .36, 1.68, .12, .07, .06, .05],
-      ['-e', .115, .64, 1.72, .06, .038, .07, .025], ['-e', -.115, .64, 1.72, .06, .038, .07, .025], ['~e', 0, .385, 1.74, .07, .05, .12, .025]], { res: 28 });
-    for (const s of [-1, 1]) T.eye(hb, [s * .115, .64, 1.675], .037, { jitter: .6 });
-    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; tooth(T, hb, [Math.cos(a) * .065, .385 + Math.sin(a) * .045, 1.725], [-Math.cos(a), -Math.sin(a), -.4], .035, .01); }
-    for (let i = 0; i < 6; i++) T.chain(hb, [(i - 2.5) * .15, 1.38 - Math.abs(i - 2.5) * .05, .75 + (i % 2) * .2], 6, .9 + T.r() * .5, t => .012 * (1 - t) + .003, { dir: [(i - 2.5) * .25, -1, .1 - (i % 2) * .5], amp: .04, drag: .1, floor: .03, tint: 0x0d0c0b, sides: 4 });
-    for (const s of [-1, 1]) { const c = T.chain(ch, [s * .38, .56, .22], 8, 1.3, taper(.06, .033), { mode: 'leg', rest: [s * .85, .03, .8], pole: [s * .7, 1, -.3], stride: .5, stepT: .55, lift: .12, group: s > 0 ? 1 : 0 }); paw(T, c, 4, .22, .014); T.chain(pe, [s * .17, .34, -1.0], 7, 1.25, taper(.1, .04, .02), { dir: [s * .12, -.1, -1], amp: .015, freq: .15, drag: .02, floor: .06 }); }
-    T.x = { nk }; return T.finish(skin({ a: 0xa39a90, b: 0x3a2e2b, freq: 5, wrinkle: 1.3, vein: 1, iris: 0x6a7a80, pupil: .16, rough: .4 })); },
-  spawn(b) { const s = spot(80, 130); b.place(s.x, 0, s.z); },
-  creep(b, dt) { patrol(b, .3 + 1.2 * Math.max(0, Math.sin(b.t * 2.6)) ** 2, dt, { r: .7, turn: .8 }); },
-  drag(b, q, sp, dt) { const k = Math.max(0, Math.sin(b.t * 2.6)); walk(b, q, sp * (.25 + 3 * k * k), dt, .7); },   // one heave at a time
-  show(b, dt, a) { const m = b.mem; m.lift = damp(m.lift || 0, a, 1.4, dt); const d = 1 - m.lift; pose(b, b.tpl.x.nk, -m.lift * .8, Math.sin(b.t * 1.3) * .14 * d, Math.sin(b.t * .9) * .12 * d); },
-  anim(b, dt) { this.show(b, dt, b.reach); },
-  think(b, dt) { const m = b.mem, d = distP(b); b.target.copy(G.camera.position);
-    const s = hunt(b, dt, { run: 2.5, sight: 50, hear: 2, notice: 2, lose: G.player.hidden ? 7 : 1e9, hitAt: 2.5, reachAt: 0, r: .7, turn: 1.6, style: this.drag, roam: this.creep });
-    this.show(b, dt, hot(s) && d < 18 ? 1 : 0); if ((m.hum = (m.hum || 0) - dt) < 0) { m.hum = hot(s) ? 1.8 : 3.2; sfxNear('hum', b, { loud: hot(s) ? 1 : .6, dist: 60 }, 70); } },
 };
 
 export const DEFS = [smiler, widow, hound, bloom, listener, flicker, lamplighter, idling, line, wheel, lull];

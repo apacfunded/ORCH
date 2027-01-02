@@ -463,10 +463,11 @@ function fires() {
 // ---------- effects ----------
 const NOISE = `float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
 float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}`;
-const FLICK = `float flk(float t,float p){return p<0.?1.:.35+.65*step(.18,fract(sin(floor(t*11.+p)*91.7)*437.5));}`;
+const calmU = { get value() { return G.calm ? 1 : 0; } };
+const FLICK = `uniform float uCalm;float flk(float t,float p){return p<0.?1.:uCalm>.5?.9+.08*sin(t*.9+p):.35+.65*step(.18,fract(sin(floor(t*11.+p)*91.7)*437.5));}`;
 const attr = (g, name, arr, n) => g.setAttribute(name, new THREE.Float32BufferAttribute(arr, n));
 function fxMesh(Type, geo, opts) {
-  const m = new Type(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, ...opts, uniforms: { uT: U.uT, uH: ashU.uH, uCam: ashU.uCam, ...opts.uniforms } }));
+  const m = new Type(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, ...opts, uniforms: { uT: U.uT, uH: ashU.uH, uCam: ashU.uCam, uCalm: calmU, ...opts.uniforms } }));
   m.frustumCulled = false; G.scene.add(m); return m;
 }
 function buildGlows() {
@@ -476,7 +477,7 @@ function buildGlows() {
   fxMesh(THREE.Points, g, { vertexColors: true,
     vertexShader: `uniform float uT,uH;attribute vec3 a;varying vec3 vC;${FLICK}
 void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float d=-mv.z;float k=1.;
-if(a.y>.5&&a.y<1.5)k=flk(uT,a.z);else if(a.y>1.5&&a.y<3.)k=step(.5,fract(uT*.8+a.y*2.));else if(a.y>3.)k=step(.93,fract(sin(floor(uT*14.)+a.z)*517.3));
+if(a.y>.5&&a.y<1.5)k=flk(uT,a.z);else if(a.y>1.5&&a.y<3.)k=step(.5,fract(uT*.8+a.y*2.));else if(a.y>3.)k=uCalm>.5?.5:step(.93,fract(sin(floor(uT*14.)+a.z)*517.3));
 vC=color*k*exp(-d*.011)*smoothstep(.3,3.,d);gl_PointSize=min(a.x*uH/max(d,.1),uH*.6);gl_Position=projectionMatrix*mv;}`,
     fragmentShader: `varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float k=max(0.,1.-r);gl_FragColor=vec4(vC*(k*k*.8+pow(k,6.)),1.);}` });
 }
@@ -714,4 +715,4 @@ export function updateProps(dt) {
 }
 const size = new THREE.Vector2();
 // matches the shader flicker
-const flk = (t, p) => .35 + .65 * (((Math.sin(Math.floor(t * 11 + p) * 91.7) * 437.5) % 1 + 1) % 1 >= .18 ? 1 : 0);
+const flk = (t, p) => G.calm ? .9 + .08 * Math.sin(t * .9 + p) : .35 + .65 * (((Math.sin(Math.floor(t * 11 + p) * 91.7) * 437.5) % 1 + 1) % 1 >= .18 ? 1 : 0);

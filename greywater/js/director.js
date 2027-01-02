@@ -10,7 +10,7 @@ export const template = d => d._tpl || (d._tpl = d.tpl());
 export function sculptSome(ms) { const t = performance.now(); while (queue.length && performance.now() - t < ms) { const d = queue.shift(); try { template(d); } catch (e) { console.error('design failed: ' + d.id, e); DEFS.splice(DEFS.indexOf(d), 1); } } return 1 - queue.length / Math.max(DEFS.length, 1); }
 export function spawn(d, i = 0) { const b = new Beast(template(d), d); b.index = i; b.hunting = false; d.spawn(b);
   // opening: the first thing you see is a giant crossing the street in front of you
-  if (d.id === 'bloat' && i === 0 && G.state !== 'menu' && (G.runTime || 0) < 3) { b.mem = {}; b.place(-21, 0, 174); b.yaw = Math.PI / 2; b.mem.node = { x: 1, z: 3 }; b.mem.from = { x: 0, z: 3 }; b.mem.lane = 0; }
+  if (d.id === 'bloat' && i === 0 && !G.story && G.state !== 'menu' && (G.runTime || 0) < 3) { b.mem = {}; b.place(-21, 0, 174); b.yaw = Math.PI / 2; b.mem.node = { x: 1, z: 3 }; b.mem.from = { x: 0, z: 3 }; b.mem.lane = 0; }
   G.beasts.push(b); return b; }
 // Menu cast, then the full cast for the number of fuses found.
 export function populate() { for (const d of DEFS) if ((d.wake || 0) <= G.player.fuses && !d._out) { d._out = true; for (let i = 0; i < (d.count || 1); i++) pending.push([d, i]); } }
@@ -24,7 +24,7 @@ export function updateBeasts(dt) {
     b.headPos(b2).sub(a); const hd = b2.length(), facing = b2.dot(look) / (hd || 1); b.onScreen = facing > .5;
     // animation runs at a lower rate when far away or off screen
     b.acc = (b.acc || 0) + dt; const every = !b.ready || d < 60 ? 0 : facing < .3 ? .12 : d < 130 ? .03 : .06; if (b.visible && b.acc >= every) { b.pose(b.acc); b.acc = 0; }
-    b.mesh.visible = b.visible && (d < 115 || !/hunter|swarm/.test(b.def.kind)); const span = b.tpl.H * b.scale; if (G.state !== 'files' && !b.def.keepDetail) { b.mesh.geometry = d > 16 + span * .7 ? b.tpl.low : b.tpl.geom; b.mesh.castShadow = d < 26 + span && b.def.kind !== 'colossus' && (b.def.kind !== 'swarm' || d < 13); }
+    b.mesh.visible = b.visible && (b.story || d < 115 || !/hunter|swarm/.test(b.def.kind)); const span = b.tpl.H * b.scale; if (G.state !== 'files' && !b.def.keepDetail) { b.mesh.geometry = d > 16 + span * .7 ? b.tpl.low : b.tpl.geom; b.mesh.castShadow = d < 26 + span && b.def.kind !== 'colossus' && (b.def.kind !== 'swarm' || d < 13); }
     if (b.hunting) fear = Math.max(fear, clamp(1 - d / 45)); else if (b.def.kind !== 'colossus') fear = Math.max(fear, .45 * clamp(1 - d / 22));
     if (G.state === 'play' && b.visible && !G.seen.has(b.def.id) && facing > .86 && hd < (b.def.seeAt || ({ colossus: 900, giant: 95, heights: 70, swarm: 22 }[b.def.kind] || 38))) { const s = (seenT.get(b.def.id) || 0) + dt; seenT.set(b.def.id, s); if (s > .5 && (b.def.kind === 'colossus' || los(a, b.headPos(b2)))) { G.seen.add(b.def.id); G.onSeen && G.onSeen(b.def); } }
     // things left far behind come back into the fog ahead

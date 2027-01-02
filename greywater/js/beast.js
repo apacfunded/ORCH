@@ -86,9 +86,9 @@ if(vGl<.5){
  if(uVein>0.&&dL>.01){vec4 Vn=sn4(sp*.85+Mf.x*.9+17.);float v1=1.-abs(2.*Vn.x-1.),v2=1.-abs(2.*Vn.y-1.),vb=pow(max(v1,v2*.94),18.)*(.35+.65*Vn.z)*dL,cp=pow(1.-abs(2.*Mf.z-1.),12.)*smoothstep(.45,.7,Lf.y+.3*thin)*dM;
   c=mix(c,c*vec3(.5,.58,.74)+vec3(0.,.004,.014),clamp(vb*uVein*1.6,0.,.85));c=mix(c,vec3(.19,.03,.035),clamp(cp*uVein*.7,0.,.8));}
  float crk=clamp(line*.8+conc*.6,0.,1.);c*=mix(vec3(1.),vec3(.5,.36,.33),crk);
- float gr=smoothstep(.45,.95,ao*.85+Lf.w*.45+conc*.35+.35*tl*tl*isC+.2*down)*(.4+.6*uP2.w);c=mix(c,vec3(.034,.029,.023),gr*.78);
+ float gr=smoothstep(.45,.95,ao*.85+Lf.w*.45+conc*.35+.35*tl*tl*isC+.2*down)*(.4+.6*uP2.w)*(1.-.6*uWv);c=mix(c,vec3(.034,.029,.023),gr*.78);
  c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.82);c*=1.-.4*ao;c=mix(c,c*vec3(1.3,.5,.45),raw*.5);
- vec3 dk=vec3(.45+.9*Mf.x);if(isC>.5&&fl<.9){float sd=sn(sp*vec3(31.,.7,31.));dk*=.5+3.5*sd*sd;}   // dark limbs are hair: strands catch the light
+ vec3 dk=vec3(.45+.9*Mf.x);if(isC>.5&&fl<.9){float sd=sn(sp*vec3(31.,.7,31.));dk*=.5+3.5*sd*sd;} if(uWv>0.)dk=vec3(.84+.16*Mf.x);   // dark limbs are hair: strands catch the light; cloth is dyed evenly
  diffuseColor.rgb*=mix(dk,c,max(fl,raw));
  float wet=clamp(uP2.w*(.3+.55*Mf.w+.45*ao+.5*line)+.6*raw+.35*(1.-fl),0.,1.);rgh=clamp(roughness+.3-.55*wet,.13,1.);
  gBead=bead*wet*1.5;gSss=uP2.x*fl*(1.-gr);gBack=gSss*(.25+.75*thin)*c*vec3(1.5,.2,.1);gRim=.5+.5*gSss+uWv;gAo=1.-.7*ao;gSpec=mix(.1+.9*isC,1.,max(fl,raw));gBead*=gSpec;rgh=mix(1.,rgh,gSpec);

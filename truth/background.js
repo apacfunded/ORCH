@@ -3,6 +3,7 @@ import * as b58 from './lib/base58.js';
 import * as K from './lib/keys.js?v=2';
 import * as S from './lib/solana.js';
 import { buildBuyTx } from './lib/buy.js';
+import './lib/meter.js?v=1';
 import { fitTx, capBuys, checkLaunchTx, mergeTxs, checkSellTx, swapKeys, sameTx, TX_MAX } from './lib/pack.js?v=5';
 import { pingKol, askKolToSign, tellKol, verifySigned, withBlockhash } from '../kol/room.js?v=3';
 
@@ -83,7 +84,7 @@ async function settings() {
   // made everything crawl, so 8 is treated as "not set" there and 40 is used. Set your own number in Settings.
   const ownRpc = !/api\.mainnet-beta\.solana\.com/.test(out.rpc || '');
   out.rpcRpsUsed = ownRpc && Number(out.rpcRps) === 8 ? 40 : Number(out.rpcRps) || 8;
-  S.setRpcRate(out.rpcRpsUsed); setHelRate(out.rpcRpsUsed);
+  S.setRpcRate(out.rpcRpsUsed);
   return out;
 }
 
@@ -2086,7 +2087,9 @@ function cdRun() {
         const cd = await cdGet();
         if (!cd || cd.state !== 'live') return;
         try { await cdTick(cd); } catch (e) { cd.msg = e.message; cd.lastAt = Date.now(); await cdSave(cd, true); }
-        await new Promise(res => { const t = setTimeout(res, CD_EVERY_MS); cdWake = () => { clearTimeout(t); cdTickN = 0; res(); }; });
+        // Nobody is looking and no auto-sell is waiting: check every 30s instead of every 3s.
+        const idle = typeof document !== 'undefined' && (document.hidden || globalThis.__helAway?.()) && !(cd.rules || []).some(r => !r.fired);
+        await new Promise(res => { const t = setTimeout(res, idle ? 30000 : CD_EVERY_MS); cdWake = () => { clearTimeout(t); cdTickN = 0; res(); }; });
         cdWake = null;
       }
     } finally { cdLoop = null; cdWake = null; }
@@ -2224,7 +2227,9 @@ async function cdTick(cd) {
   if (add.abs) add.was = was;
   const raw = Object.values(cd.holdings).reduce((t, x) => t + BigInt(x || 0), 0n);
   cd.rawTotal = raw.toString();
-  if (!tradeRunning) cd.fillSol = raw > 0n ? ((await exitFills(s.rpc, [{ mint: cd.mint, raw: raw.toString() }], { fresh: true }))[cd.mint] ?? cd.fillSol) : 0;
+  const fillKey = cd.migrated === false && cd.mcapSol ? raw + ':' + cd.mcapSol : null;   // same bag at the same curve price is worth the same: nothing to read
+  if (!tradeRunning && !(fillKey && fillKey === cd.fillKey && cd.fillSol != null)) cd.fillSol = raw > 0n ? ((await exitFills(s.rpc, [{ mint: cd.mint, raw: raw.toString() }], { fresh: true }))[cd.mint] ?? cd.fillSol) : 0;
+  if (!tradeRunning) cd.fillKey = fillKey;
   const cost = Number(BigInt(cd.costLamports) + (add.abs ? 0n : add.cost)) / 1e9, realized = Number(cd.realizedLamports) / 1e9;
   if (cd.fillSol != null && !hold) {
     cd.pnlSol = realized + cd.fillSol - cost;
@@ -2515,54 +2520,67 @@ async function fetchJson(url, init) {
 // pump.fun's portfolio only lists coins a wallet still holds, so sold bags drop out of it. With a Helius
 // RPC key we read every wallet's own trade history instead: each swap's SOL in/out per coin, wherever it
 // was traded. Results are cached per wallet and only new transactions are fetched after the first load.
-const HISTORY_DAYS = 30, FIRST_PAGES = 6, MORE_PAGES = 20;
+const HISTORY_DAYS = 30, FIRST_TXS = 600, MORE_TXS = 2000;
 function heliusKey(rpcUrl) { const m = /helius-rpc\.com.*[?&]api-key=([\w-]+)/i.exec(rpcUrl || ''); return m ? m[1] : null; }
-let helLast = 0;
-let helGap = 130, helFloor = 110;   // paid plans (RPC requests per second set to 40 or more) start and stay faster
-function setHelRate(rps) { const f = Number(rps) >= 40 ? 25 : 110; if (f !== helFloor) { helFloor = f; helGap = f; } }
-async function heliusGet(url) {
-  for (let attempt = 1; ; attempt++) {
-    // One request every helGap ms across all wallets. Starts quick and slows itself down when Helius says
-    // too fast (429), then speeds back up, so a paid plan isn't held to the free plan's pace.
-    const at = Math.max(Date.now(), helLast + helGap); helLast = at;
-    if (at > Date.now()) await sleep(at - Date.now());
-    const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
-    if (r.status === 429) helGap = Math.min(700, Math.round(helGap * 1.8)); else if (r.ok) helGap = Math.max(helFloor, Math.round(helGap * 0.95));
-    if ((r.status === 429 || r.status >= 500) && attempt < 9) { await sleep(Math.min(8000, 800 * attempt)); continue; }
-    if (!r.ok) throw new Error(`Helius history HTTP ${r.status}`);
-    return r.json();
+// Everything new in an address's history since `newest`, oldest first. Helius's ready-parsed history costs 100 credits
+// a request, even when nothing is new, and with many wallets it ate a $500 plan in under a month. This asks for
+// the list of signatures first (1 credit), then reads only the new ones: 1 credit each, or 10 per 100 when there are many.
+const txSeen = new Map();   // signature -> transaction. One bundle holds several of your wallets, so it is read once for all
+const keepTx = (sig, tx) => { txSeen.set(sig, tx); if (txSeen.size > 1500) for (const k of [...txSeen.keys()].slice(0, 500)) txSeen.delete(k); return tx; };
+async function newTxs(s, address, { newest = null, max = 3000, since = 0 } = {}) {
+  let sigs = [], before = null, partial = false;
+  while (sigs.length < max) {
+    const limit = Math.min(1000, max - sigs.length), r = await S.rpc(s.rpc, 'getSignaturesForAddress', [address, { limit, commitment: 'confirmed', ...(before ? { before } : {}), ...(newest ? { until: newest } : {}) }], 3) || [];
+    sigs.push(...r); if (r.length < limit || (since && r[r.length - 1].blockTime < since)) break;
+    before = r[r.length - 1].signature; partial = sigs.length >= max;
   }
+  const top = sigs[0]?.signature || null; if (since) sigs = sigs.filter(x => !(x.blockTime < since));
+  const want = sigs.filter(x => !x.err).map(x => x.signature), got = new Map(), missing = () => want.filter(x => !got.has(x));
+  const fromCache = () => { for (const x of want) if (!got.has(x) && txSeen.has(x)) got.set(x, txSeen.get(x)); };
+  fromCache();
+  if (missing().length > 10 && /helius/i.test(s.rpc)) {
+    let token = null;
+    try {
+      for (let n = 0; n < Math.ceil(sigs.length / 100) + 2 && missing().length > 10; n++) {
+        const r = await S.rpc(s.rpc, 'getTransactionsForAddress', [address, { transactionDetails: 'full', encoding: 'json', maxSupportedTransactionVersion: 1, sortOrder: 'desc', limit: 100, commitment: 'confirmed', filters: { status: 'succeeded' }, ...(token ? { paginationToken: token } : {}) }], 3);
+        for (const tx of r?.data || []) { const sig = tx?.transaction?.signatures?.[0]; if (sig && tx.meta) got.set(sig, keepTx(sig, tx)); }
+        token = r?.paginationToken; if (!token || !r.data?.length) break;
+      }
+    } catch (e) { console.warn('history page not used', e); }
+  }
+  await pool(missing(), 6, async (sig) => {
+    const tx = txSeen.get(sig) || await S.rpc(s.rpc, 'getTransaction', [sig, { encoding: 'json', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }], 4);
+    if (!tx) throw new Error('A transaction is not readable yet');   // nothing is saved for this wallet: it is read again next time
+    got.set(sig, keepTx(sig, tx));
+  });
+  return { txs: want.reverse().map(x => got.get(x)), newest: top, partial };
 }
+const txKeys = (tx) => { const msg = tx.transaction?.message || {}, l = tx.meta?.loadedAddresses; return [...(msg.accountKeys || []).map(k => typeof k === 'string' ? k : k.pubkey), ...(l?.writable || []), ...(l?.readonly || [])]; };
 // pump.fun bonding curve, PumpSwap AMM and the Pump fee-sharing program: SOL that lands in the wallet from
 // one of these with no coin moving is a creator-fee claim.
 const PUMP_PROGRAMS = new Set(['6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P', 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA', 'pfeeUxB6jkeY1Hxd7CsFCAjcbHA9rWtchMGdZ6VojVZ']);
-const touchesPump = (tx) => (tx.instructions || []).some(i => PUMP_PROGRAMS.has(i.programId) || (i.innerInstructions || []).some(x => PUMP_PROGRAMS.has(x.programId)));
+const touchesPump = (tx, keys) => [...(tx.transaction?.message?.instructions || []), ...(tx.meta?.innerInstructions || []).flatMap(x => x.instructions || [])].some(i => PUMP_PROGRAMS.has(i.programId || keys[i.programIdIndex]));
 // What is kept per wallet: every coin movement as a row [unix seconds, coin index, tokens, SOL, signature start],
 // and creator-fee claims as [unix seconds, SOL]. PnL and the chart are worked out from these rows for all the
 // wallets together (see replayTrades), so a bag bought in one wallet and sold from another is counted right.
 const HIST_KEY = 'chainPnl_v4', HIST_ROWS = 4000;
 function applyTrade(tx, addr, c) {
-  if (tx.transactionError) return;
-  let sol = 0; const tok = {};
-  for (const ad of tx.accountData || []) {
-    if (ad.account === addr) sol += Number(ad.nativeBalanceChange) || 0;
-    for (const tb of ad.tokenBalanceChanges || []) {
-      if (tb.userAccount !== addr) continue;
-      const raw = Number(tb.rawTokenAmount?.tokenAmount) || 0, dec = Number(tb.rawTokenAmount?.decimals) || 0;
-      if (tb.mint === WSOL_MINT) { sol += raw; continue; } // wrapped SOL counts as SOL
-      tok[tb.mint] = (tok[tb.mint] || 0) + raw / 10 ** dec;
-    }
-  }
+  const meta = tx?.meta; if (!meta || meta.err) return;
+  const keys = txKeys(tx), me = keys.indexOf(addr), tok = {}, raw = {}, decs = {}; let sol = me >= 0 ? Number(meta.postBalances[me]) - Number(meta.preBalances[me]) : 0;
+  const addBal = (list, sign) => { for (const b of list || []) { if (b.owner !== addr) continue; const x = sign * Number(b.uiTokenAmount?.amount || 0); if (b.mint === WSOL_MINT) sol += x; else { raw[b.mint] = (raw[b.mint] || 0) + x; decs[b.mint] = b.uiTokenAmount?.decimals || 0; } } };   // wrapped SOL counts as SOL
+  addBal(meta.postTokenBalances, 1); addBal(meta.preTokenBalances, -1);
+  for (const m in raw) tok[m] = raw[m] / 10 ** decs[m];
+  const ts = tx.blockTime || 0;
   const changed = Object.keys(tok).filter(m => Math.abs(tok[m]) > 0);
   if (!changed.length) {
-    if (sol > 0 && touchesPump(tx)) { c.fees = (c.fees || 0) + sol / 1e9; c.feeClaims = (c.feeClaims || 0) + 1; (c.fev ||= []).push([tx.timestamp, +(sol / 1e9).toFixed(6)]); if (c.fev.length > 2000) c.fev.splice(0, c.fev.length - 2000); }
+    if (sol > 0 && touchesPump(tx, keys)) { c.fees = (c.fees || 0) + sol / 1e9; c.feeClaims = (c.feeClaims || 0) + 1; (c.fev ||= []).push([ts, +(sol / 1e9).toFixed(6)]); if (c.fev.length > 2000) c.fev.splice(0, c.fev.length - 2000); }
     return;
   }
   c.rows ||= []; c.mintIx ||= [];
   for (const m of changed) {
     let i = c.mintIx.indexOf(m); if (i < 0) i = c.mintIx.push(m) - 1;
     // SOL only counts when one coin moved: with several coins in one transaction there is no telling which it paid for.
-    c.rows.push([tx.timestamp, i, tok[m], changed.length === 1 ? +(sol / 1e9).toFixed(9) : 0, String(tx.signature || '').slice(0, 10)]);
+    c.rows.push([ts, i, tok[m], changed.length === 1 ? +(sol / 1e9).toFixed(9) : 0, String(tx.transaction?.signatures?.[0] || '').slice(0, 10)]);
   }
   if (c.rows.length > HIST_ROWS) { c.rows.splice(0, c.rows.length - HIST_ROWS); c.cut = true; }
 }
@@ -2614,28 +2632,10 @@ function replayTrades(addresses, hist, since = 0) {
   }
   return { pos, events };
 }
-async function syncHistory(key, addr, c) {
-  const since = Date.now() / 1000 - HISTORY_DAYS * 86400;
-  const base = `https://mainnet.helius-rpc.com/v0/addresses/${addr}/transactions?api-key=${key}&limit=100`;
-  let before = null, newest = null, stop = false, pages = 0;
-  const fresh = [];
-  while (!stop && pages < (c.newest ? MORE_PAGES : FIRST_PAGES)) {
-    const page = await heliusGet(base + (before ? `&before-signature=${before}` : ''));
-    pages++;
-    if (!Array.isArray(page) || !page.length) break;
-    newest ||= page[0].signature;
-    for (const tx of page) {
-      if (c.newest && tx.signature === c.newest) { stop = true; break; }
-      if (!c.newest && tx.timestamp < since) { stop = true; break; }
-      fresh.push(tx);
-      c.oldest = c.oldest ? Math.min(c.oldest, tx.timestamp) : tx.timestamp;
-    }
-    before = page[page.length - 1].signature;
-    if (page.length < 100) stop = true;
-  }
-  fresh.sort((x, y) => (x.timestamp || 0) - (y.timestamp || 0));
-  for (const tx of fresh) applyTrade(tx, addr, c);
-  if (newest) c.newest = newest;
+async function syncHistory(s, addr, c) {
+  const r = await newTxs(s, addr, { newest: c.newest || null, max: c.newest ? MORE_TXS : FIRST_TXS, since: c.newest ? 0 : Date.now() / 1000 - HISTORY_DAYS * 86400 });
+  for (const tx of r.txs) { applyTrade(tx, addr, c); if (tx.blockTime) c.oldest = c.oldest ? Math.min(c.oldest, tx.blockTime) : tx.blockTime; }
+  if (r.newest) c.newest = r.newest;
   c.syncedAt = Date.now();
   return c;
 }
@@ -2656,6 +2656,7 @@ async function histSave() {
 }
 let chainSyncing = null, histTidied = false, histProg = { done: 0, total: 0 };
 async function chainPnl(key, addresses, force) {
+  const s = await settings();
   const all = await histLoad();
   if (!histTidied) { histTidied = true; for (const k of ['chainPnl_v3', 'chainPnl_v4']) { try { await local.remove(k); } catch {} } }   // earlier copies kept in ordinary storage
   // Every trade and every fee claim changes a wallet's SOL balance, so one balance read for all wallets says
@@ -2666,7 +2667,9 @@ async function chainPnl(key, addresses, force) {
   const now = Date.now();
   const stale = addresses.filter(a => {
     const c = all[a];
-    if (force || !c || !c.syncedAt || c.error) return true;
+    if (force || !c) return true;
+    if (c.error) return now - (c.errAt || 0) > 60000;   // a wallet that failed is tried once a minute, not on every check
+    if (!c.syncedAt) return true;
     if (!lam) return now - c.syncedAt > 180000;
     return String(lam[a] ?? '') !== String(c.lam ?? '') ? now - c.syncedAt > 15000 : now - c.syncedAt > 1800000;
   });
@@ -2676,9 +2679,9 @@ async function chainPnl(key, addresses, force) {
     chainSyncing ||= (async () => {
       try {
         let n = 0; histProg = { done: 0, total: stale.length };
-        await pool(stale, 4, async (a) => {
-          try { const c = await syncHistory(key, a, { ...(all[a] || {}), rows: [...(all[a]?.rows || [])], mintIx: [...(all[a]?.mintIx || [])], fev: [...(all[a]?.fev || [])] }); c.error = null; c.lam = lam2 ? String(lam2[a] ?? '') : null; all[a] = c; histProg.done++; }
-          catch (e) { all[a] = { ...(all[a] || {}), error: e.message }; histProg.done++; }
+        await pool(stale, 8, async (a) => {
+          try { const c = await syncHistory(s, a, { ...(all[a] || {}), rows: [...(all[a]?.rows || [])], mintIx: [...(all[a]?.mintIx || [])], fev: [...(all[a]?.fev || [])] }); c.error = null; c.lam = lam2 ? String(lam2[a] ?? '') : null; all[a] = c; histProg.done++; }
+          catch (e) { all[a] = { ...(all[a] || {}), error: e.message, errAt: Date.now() }; histProg.done++; }
           if (++n % 8 === 0) await histSave();   // keep what's read so far if the page is closed part-way
         });
         await histSave();
@@ -3377,60 +3380,13 @@ function cpParse(tx, wallet, mint, ata, curve) {
   return [tx.slot || 0, tx.blockTime || 0, tok, sol, wi === 0 ? Number(meta.fee) || 0 : 0, a && a[0] === 0 && a[1] > 0 ? a[1] : 0, c ? c[1] - c[0] : 0, cpSentTo(tok, sol, c ? c[1] - c[0] : 0, wallet, gains), (tx.transaction?.signatures?.[0] || '').slice(0, 12), cpPart(tok, gains, wallet)];
   // [slot, time, token change (raw), SOL change (lamports), network fee, token-account rent, bonding-curve SOL change, wallets the tokens were sent to (0 = none), signature start, this wallet's part of the curve change]
 }
-// With a Helius RPC, a wallet's trades of the coin come back parsed, 100 to a request, from the history of
-// its token account. Reading them one transaction at a time from the RPC took a request per trade, which is
-// what made a coin's PnL take so long to appear. Same rows as cpParse; cpLedger checks that they add up to
-// the bag and falls back to the RPC for any wallet where they don't.
-function cpParseFast(tx, wallet, mint, ata, curve) {
-  if (!tx || tx.transactionError) return null;
-  let sol = 0, tok = 0, rent = 0, cv = 0; const gains = new Map();
-  for (const ad of tx.accountData || []) {
-    const ch = Number(ad.nativeBalanceChange) || 0;
-    if (ad.account === wallet) sol += ch; else if (ad.account === ata) { if (ch > 0) rent = ch; } else if (ad.account === curve) cv = ch;
-    for (const tb of ad.tokenBalanceChanges || []) {
-      const raw = Number(tb.rawTokenAmount?.tokenAmount) || 0;
-      if (tb.mint === mint && tb.userAccount !== wallet) gains.set(tb.userAccount, (gains.get(tb.userAccount) || 0) + raw);
-      if (tb.userAccount !== wallet) continue;
-      if (tb.mint === mint) tok += raw; else if (tb.mint === WSOL_MINT) sol += raw;
-    }
-  }
-  if (!tok) return null;
-  return [tx.slot || 0, tx.timestamp || 0, tok, sol, tx.feePayer === wallet ? Number(tx.fee) || 0 : 0, rent, cv, cpSentTo(tok, sol, cv, wallet, gains), String(tx.signature || '').slice(0, 12), cpPart(tok, gains, wallet)];
-}
-async function cpSyncFast(key, mint, prog, wallet, c, curve) {
-  const k = mint + ':' + wallet; let ata = cdAtaCache.get(k);
-  if (!ata) { ata = await S.getAta(wallet, mint, prog); cdAtaCache.set(k, ata); }
-  const base = `https://mainnet.helius-rpc.com/v0/addresses/${ata}/transactions?api-key=${key}&limit=100`;
-  let before = null, newest = null, stop = false; const fresh = [];
-  for (let page = 0; page < 30 && !stop; page++) {
-    const list = await heliusGet(base + (before ? `&before-signature=${before}` : ''));
-    if (!Array.isArray(list) || !list.length) break;
-    newest ||= list[0].signature;
-    for (const tx of list) { if (c.newest && tx.signature === c.newest) { stop = true; break; } fresh.push(tx); }
-    before = list[list.length - 1].signature;
-    if (list.length < 100) stop = true;
-    if (page === 29 && !stop) c.partial = true;
-  }
-  c.tr.push(...fresh.reverse().map(tx => cpParseFast(tx, wallet, mint, ata, curve)).filter(Boolean));
-  if (newest) c.newest = newest;
-  c.at = Date.now();
-}
 async function cpSync(s, mint, prog, wallet, c, curve) {
   const k = mint + ':' + wallet; let ata = cdAtaCache.get(k);
   if (!ata) { ata = await S.getAta(wallet, mint, prog); cdAtaCache.set(k, ata); }
-  const sigs = []; let before = null;
-  for (let page = 0; page < 3; page++) {
-    const r = await S.rpc(s.rpc, 'getSignaturesForAddress', [ata, { limit: 1000, commitment: 'confirmed', ...(before ? { before } : {}), ...(c.newest ? { until: c.newest } : {}) }], 3);
-    sigs.push(...(r || [])); if (!r || r.length < 1000) break;
-    before = r[r.length - 1].signature; if (page === 2) c.partial = true;
-  }
-  const rows = await pool(sigs.filter(x => !x.err).reverse(), 6, async (x) => {
-    const tx = await S.rpc(s.rpc, 'getTransaction', [x.signature, { encoding: 'json', maxSupportedTransactionVersion: 1, commitment: 'confirmed' }], 4);
-    if (!tx) throw new Error('A transaction is not readable yet');   // nothing is saved for this wallet: it is read again next time
-    return cpParse(tx, wallet, mint, ata, curve);
-  });
-  c.tr.push(...rows.filter(Boolean));
-  if (sigs.length) c.newest = sigs[0].signature;
+  const r = await newTxs(s, ata, { newest: c.newest || null });
+  if (r.partial) c.partial = true;
+  c.tr.push(...r.txs.map(tx => cpParse(tx, wallet, mint, ata, curve)).filter(Boolean));
+  if (r.newest) c.newest = r.newest;
   c.at = Date.now();
 }
 // Syncs and replays the group's trades of one coin. `force` is true (re-read every wallet), false (only wallets
@@ -3457,14 +3413,11 @@ function cpLedger(s, mint, addresses, force, h, rpcOnly = false, peek = false) {
       if (!h) return now - (c.at || 0) > 45000;
       return c.bal !== bal(a) || (now - (c.at || 0) > 600000 && (h.exists?.[a] || c.tr.length > 0));
     });
-    const hk = rpcOnly ? null : heliusKey(s.rpc);
-    await pool(stale, hk ? 8 : 6, async (a) => {
+    await pool(stale, 8, async (a) => {
       const start = () => rpcOnly === 'full' ? { tr: [], newest: null, full: true } : m.w[a] ? { ...m.w[a], tr: [...m.w[a].tr] } : { tr: [], newest: null };
-      let c = start();
+      const c = start();
       try {
-        let done = false;
-        if (hk) { try { await cpSyncFast(hk, mint, prog, a, c, curve); done = true; } catch { c = start(); } }
-        if (!done) await cpSync(s, mint, prog, a, c, curve);
+        await cpSync(s, mint, prog, a, c, curve);
         c.error = null; delete c.skip; if (h) c.bal = bal(a); else delete c.bal; m.w[a] = c;
       }
       catch (e) { m.w[a] = { ...(m.w[a] || { tr: [], newest: null }), error: e.message }; }
@@ -3799,3 +3752,5 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   })().then(r => sendResponse({ ok: true, result: r }), e => sendResponse({ ok: false, error: e.message }));
   return true;
 });
+
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) cdWake?.(); });

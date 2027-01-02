@@ -3,7 +3,7 @@
 // encrypted vault, so the wallets you already have in Truth are here after one unlock.
 import { isAddress, encode as b58enc } from '../truth/lib/base58.js';
 import { rpc as rpcCall, isOnCurve, TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from '../truth/lib/solana.js';
-import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=7';
+import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=8';
 
 const send = (m) => new Promise((res, rej) => chrome.runtime.sendMessage(m, r => r?.ok ? res(r.result) : rej(new Error(r?.error || 'No response from the engine'))));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -716,7 +716,7 @@ async function nuke() {
     toast(`Nuked ${label(m)}: sold from ${ok} of ${job?.rows.length || 0}`);
   } catch (e) { fail(e); }
   busy = false; paintAll(); renderCoins(); loadBal(); loadBags();
-  loadPnl(m, true); setTimeout(() => loadPnl(m, true), 4000);
+  loadPnl(m); setTimeout(() => loadPnl(m), 4000);   // wallets whose bag changed are read again, the rest aren't
 }
 function paintTicket() {
   paintNuke();
@@ -835,7 +835,7 @@ async function trade() {
     try { const job = await runGather(sel); if (job) toast(job.rows.some(r => r.state === 'sold') ? `Sold ${label(sel)} from ${nameOf(gatherTarget())}` : 'The sell did not land'); }
     catch (e) { fail(e); const box = $('#prog'); if (box && !shownJob) box.innerHTML = ''; }
     busy = false; await loadBags(); paintAll(); renderCoins(); loadBal();
-    loadPnl(sel, true); setTimeout(() => loadPnl(sel, true), 4000);
+    loadPnl(sel); setTimeout(() => loadPnl(sel), 4000);
     return;
   }
   if (!(sell ? sellers() : buyers()).length) return;
@@ -845,7 +845,7 @@ async function trade() {
     toast(`${sell ? 'Sold' : 'Bought'} ${label(sel)} from ${ok} of ${job?.rows.length || 0}`);
   } catch (e) { fail(e); }
   busy = false; paintAll(); renderCoins(); loadBal(); loadBags();
-  loadPnl(sel, true); setTimeout(() => loadPnl(sel, true), 4000);   // again once the chain has settled
+  loadPnl(sel); setTimeout(() => loadPnl(sel), 4000);   // again once the chain has settled
 }
 // Buys run one coin after another, each with the same amounts that are on screen.
 async function buyAll() {
@@ -1017,7 +1017,7 @@ async function loadOwn(force) {
 // A transfer out of one of your wallets, seen live: the receiver is hidden straight away, then confirmed by a read.
 function sawMove(m, mv) {
   if (!hd.mint || m !== hdMint()) return;
-  if (hd.by && mv.slot > hd.slot) loadHolders(true);
+  if (hd.by && mv.slot > hd.slot) { hd.want = true; loadHolders(); }
   const mine = mineSet(), sent = sentSet(m); if (!mv.from.some(a => mine.has(a) || sent.has(a))) return;
   const o = (owned[m] ||= { sent: [], netLam: null, at: 0 }); o.sent = [...new Set([...o.sent, ...mv.to])]; o.moved = [...(o.moved || []), ...mv.to.map(a => [a, Date.now()])];
   mv.from.forEach(a => ownTouch.add(a)); paintHolders(); paintTrades(); clearTimeout(o.t); o.t = setTimeout(() => loadOwn(true), 1200);
@@ -1137,8 +1137,9 @@ function hdApply(by, t) {
 async function loadHolders(force) {
   const m = hdMint(), rpcUrl = st?.settings?.rpc; if (!m || !rpcUrl) return;
   if (hd.mint !== m) { Object.assign(hd, { mint: m, by: null, slot: 0, at: 0, err: '', late: [], busy: false }); hdL?.reset(); }
-  if (hd.busy || (!force && Date.now() - hd.at < (hd.err ? 8000 : 20000))) return;
-  hd.busy = true; hd.late = []; paintHolders();
+  // Live trades keep the list right between full reads, so with the live feed on a full read is only needed now and then.
+  if (hd.busy || (!force && Date.now() - hd.at < (hd.err ? 8000 : hd.want ? 15000 : tw.status === 'live' ? 90000 : 20000))) return;
+  hd.busy = true; hd.want = false; hd.late = []; paintHolders();
   try {
     const get = (prog) => rpcCall(rpcUrl, 'getProgramAccounts', [prog, { encoding: 'base64', commitment: 'confirmed', withContext: true, dataSlice: { offset: 32, length: 40 }, filters: [...(prog === TOKEN_PROGRAM ? [{ dataSize: 165 }] : []), { memcmp: { offset: 0, bytes: m } }] }], 3, true);
     // The first read asks both token programs; after that only the one the coin lives on.
@@ -1204,7 +1205,7 @@ function paintHolders() {
   hdL.set(rows || [], false);
   box.dataset.empty = rows?.length ? '' : !m ? 'Pick a coin to see its holders.' : !sp ? (hd.err ? 'Check the RPC in Truth Settings.' : hd.by && !owned[m]?.live ? 'Sorting out which wallets are yours…' : hd.by ? 'Waiting for the price…' : 'Reading every holder of this coin…') : hdMine ? 'None of your wallets hold this coin.' : 'No holders in this range right now.';
 }
-setInterval(() => { if (document.hidden || !hdMint()) return; loadHolders(); loadOwn(); }, 3000);
+setInterval(() => { if (away() || !hdMint()) return; loadHolders(); loadOwn(); }, 3000);
 
 // ---------------- wallet groups: the same groups as Truth, switchable here ----------------
 function groupPicker() {
@@ -1224,6 +1225,11 @@ function wireGroupPicker() {
   };
 }
 
+// The live trade feed is paid for by the megabyte, so it stops while you are away (see truth/lib/meter.js) and
+// catches up on what it missed the moment you come back.
+window.addEventListener('hel-away', () => stopTrades());
+window.addEventListener('hel-back', () => { if (st?.unlocked && $('#trList')) { startTrades(); loadHolders(); } });
+const away = () => document.hidden || !!globalThis.__helAway?.();
 let ticking = false;
 async function boot() {
   st = await send({ type: 'getState' });
@@ -1236,8 +1242,8 @@ async function boot() {
   if (sel) { loadInfo([sel]); loadPnl(sel); } loadInfo(); loadBal(); loadBags(); loadLocks().then(() => { renderWallets(); paintAll(); });
   if (ticking) return; ticking = true;
   let infoN = 0;
-  setInterval(() => { if (!document.hidden && st?.unlocked && $('#coins')) loadInfo(++infoN % 10 === 0 || !sel ? null : [sel]); }, 2500);
-  setInterval(() => { if (!document.hidden && st?.unlocked && $('#page') && !busy) loadBal(); }, 20000);
-  setInterval(() => { if (!document.hidden && st?.unlocked && $('#pB') && sel && !busy) loadPnl(sel); }, 30000);
+  setInterval(() => { if (!away() && st?.unlocked && $('#coins')) loadInfo(++infoN % 10 === 0 || !sel ? null : [sel]); }, 2500);
+  setInterval(() => { if (!away() && st?.unlocked && $('#page') && !busy) loadBal(); }, 20000);
+  setInterval(() => { if (!away() && st?.unlocked && $('#pB') && sel && !busy) loadPnl(sel); }, 30000);
 }
 boot().catch(e => { app.innerHTML = `<div class="gate">${MARK}<h1>Couldn't start</h1><p>${esc(e.message)}</p></div>`; });

@@ -2,8 +2,9 @@ import { toRaw, fromRaw, ATA_RENT_LAMPORTS, rpc as rpcCall, isOnCurve, TOKEN_PRO
 import { isAddress, encode as b58enc, decode as b58dec } from './lib/base58.js';
 import { qrSvg } from './lib/qr.js';
 import { mintKeypairFromSecret } from './lib/keys.js?v=2';
+import { creditsToday } from './lib/meter.js?v=1';
 import { newRoomKey, validRoomKey, pingKol } from '../kol/room.js?v=3';
-import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=7';
+import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=8';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
 const WEB_COIN_KEY = 'truthweb.coin';
@@ -2300,12 +2301,14 @@ const hd = { mint: null, raw: null, dec: 6, at: 0, busy: false, err: '', min: st
 async function loadHolders(cd, force) {
   const rpcUrl = st.settings?.rpc; if (!rpcUrl || !cd?.mint || hd.busy) return;
   if (hd.mint !== cd.mint) { hd.mint = cd.mint; hd.raw = null; hd.err = ''; }
-  if (!force && hd.raw && Date.now() - hd.at < 20000) return;
+  if (!force && hd.raw && Date.now() - hd.at < 60000) return;
   hd.busy = true; paintHolders();
   try {
     const get = (prog, extra) => rpcCall(rpcUrl, 'getProgramAccounts', [prog, { encoding: 'base64', commitment: 'confirmed', dataSlice: { offset: 32, length: 40 }, filters: [...extra, { memcmp: { offset: 0, bytes: cd.mint } }] }], 3).catch(e => ({ err: e }));
-    const [a, b] = await Promise.all([get(TOKEN_PROGRAM, [{ dataSize: 165 }]), get(TOKEN_2022_PROGRAM, [])]);
-    if (a?.err && b?.err) throw a.err;
+    // The first read asks both token programs, after that only the one the coin lives on (10 credits each).
+    const on = hd.prog?.[cd.mint], [a, b] = await Promise.all([on === 2 ? [] : get(TOKEN_PROGRAM, [{ dataSize: 165 }]), on === 1 ? [] : get(TOKEN_2022_PROGRAM, [])]);
+    if (!on && Array.isArray(a) && Array.isArray(b) && !a.length !== !b.length) (hd.prog ||= {})[cd.mint] = a.length ? 1 : 2;
+    if ((a?.err && (b?.err || on)) || (b?.err && on)) throw a.err || b.err;
     const by = new Map();
     for (const acc of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
       const d = Uint8Array.from(atob(acc.account.data[0]), c => c.charCodeAt(0)); if (d.length < 40) continue;
@@ -2351,7 +2354,11 @@ document.addEventListener('click', (e) => {
   if (e.target.closest?.('#hdRf')) { loadHolders(coin.data?.cd, true); return; }
   if (e.target.closest?.('#hdCopy')) { const r = hdRows() || []; if (!r.length) { toast('No holders to copy'); return; } navigator.clipboard.writeText(r.map(h => h.o).join('\n')).then(() => toast(`Copied ${plural(r.length, 'address', 'addresses')}`)); }
 });
-setInterval(() => { if (document.hidden || tab !== 'bcoin' || page) return; const cd = coin.data?.cd; if (cd && document.getElementById('hdList')) loadHolders(cd); }, 5000);
+setInterval(() => { if (away() || tab !== 'bcoin' || page) return; const cd = coin.data?.cd; if (cd && document.getElementById('hdList')) loadHolders(cd); }, 5000);
+// The live trade feed is paid for by the megabyte, so it stops while you are away (see lib/meter.js) and comes back with you.
+const away = () => document.hidden || !!globalThis.__helAway?.();
+window.addEventListener('hel-away', () => stopCoinTrades());
+window.addEventListener('hel-back', () => { if (tab === 'bcoin' && !page && coin.data?.cd) startCoinTrades(coin.data.cd); });
 // Redraw the chart at most 5 times a second, never mid-drag (the drag draws it).
 function chartSoon() { if (ct.chartRaf) return; ct.chartRaf = setTimeout(() => { ct.chartRaf = 0; if (!cdDrag && !document.hidden) drawCoinChart(); }, 200); }
 function paintCoinTrades(headOnly) {
@@ -3611,6 +3618,7 @@ function viewSettings() {
 
     <h3 class="sec">Network</h3>
     <label class="field" style="margin-top:0"><span class="lbl">RPC URL</span><input id="rpc" value="${esc(s.rpc)}" spellcheck="false" placeholder="https://…"></label>
+    ${/helius/i.test(s.rpc || '') ? (() => { const c = creditsToday(), top = Object.entries(c.by).sort((x, y) => y[1] - x[1])[0]; return `<p class="hint">Helius credits used from this browser today: <b>${Math.round(c.n).toLocaleString('en-US')}</b>${top ? `, mostly ${esc(top[0])}` : ''}. Estimated from Helius's price list.</p>`; })() : ''}
     <p class="hint">The public RPC is slow and rate-limited. A free Helius key (helius.dev) is faster, shows token names and turns on full PnL.</p>
     <div class="grid2">
       <label class="field"><span class="lbl">Auto-lock (minutes)</span><input id="lockm" inputmode="numeric" value="${esc(s.autoLockMinutes)}"></label>
@@ -4019,6 +4027,6 @@ refresh().catch(e => { root.innerHTML = `<main class="view"><div class="note bad
 
 // Keep PnL live while Truth is open: quietly re-check every 30s on Home and Activity (prices move even when you don't trade).
 setInterval(async () => {
-  if (document.hidden || page || sheet || !pnlReady() || !['home', 'activity'].includes(tab)) return;
+  if (away() || page || sheet || !pnlReady() || !['home', 'activity'].includes(tab)) return;
   try { const n = await send({ type: 'pnl' }); if (n && !n.error) { const same = JSON.stringify(n) === JSON.stringify(pnl); pnl = n; if (!same && !page && !sheet) renderWhenIdle(); } } catch {}
 }, 30000);

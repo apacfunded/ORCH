@@ -154,6 +154,11 @@ export function watchTrades({ rpcUrl, mint, onTrade, onTrades = (l) => l.forEach
   };
   // stage 0: Helius enhanced feed on your RPC's own host, 1: on Helius's atlas host, 2: plain logs feed.
   const wsUrl = (stage) => { try { const u = new URL(rpcUrl); u.protocol = u.protocol === 'http:' ? 'ws:' : 'wss:'; if (stage === 1) u.hostname = 'atlas-mainnet.helius-rpc.com'; return u.toString(); } catch { return null; } };
+  // 'accounts' sends only who was in the transaction and how balances changed, which is all parseTrades reads. The full
+  // transaction (every instruction and log line) is several times bigger, and the feed is billed by size. If this
+  // RPC doesn't know 'accounts', or sends it in a shape we can't read, the full feed is used as before.
+  let lite = true;
+  const shape = (x) => { const t = x?.transaction; if (!t) return null; const keys = t.message?.accountKeys || t.accountKeys; return Array.isArray(keys) && keys.length && x.meta && x.meta.preBalances?.length === x.meta.postBalances?.length && x.meta.postBalances?.length >= keys.length ? { ...x, transaction: { ...t, message: { ...(t.message || {}), accountKeys: keys } } } : null; };
   const connect = (stage) => {
     if (stopped) return;
     const enhanced = stage < 2;
@@ -162,20 +167,26 @@ export function watchTrades({ rpcUrl, mint, onTrade, onTrades = (l) => l.forEach
     let ping = 0, opened = false;
     ws.onopen = () => { opened = true;
       ws.send(JSON.stringify(enhanced
-        ? { jsonrpc: '2.0', id: 1, method: 'transactionSubscribe', params: [{ accountInclude: [mint], failed: false, vote: false }, { commitment: 'confirmed', encoding: 'jsonParsed', transactionDetails: 'full', maxSupportedTransactionVersion: 1 }] }
+        ? { jsonrpc: '2.0', id: 1, method: 'transactionSubscribe', params: [{ accountInclude: [mint], failed: false, vote: false }, { commitment: 'confirmed', encoding: 'jsonParsed', transactionDetails: lite ? 'accounts' : 'full', maxSupportedTransactionVersion: 1 }] }
         : { jsonrpc: '2.0', id: 1, method: 'logsSubscribe', params: [{ mentions: [mint] }, { commitment: 'confirmed' }] }));
       ping = setInterval(() => { try { ws.send(JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'getHealth' })); } catch {} }, 30000);
     };
     ws.onmessage = (e) => {
+      if (typeof e.data === 'string' && /helius/i.test(url)) globalThis.__helMeter?.('stream', e.data.length / 50000);   // 2 credits per 0.1 MB
       let j; try { j = JSON.parse(e.data); } catch { return; }
       if (j.id === 1) {
         if (j.result != null) { mode = enhanced ? 'enhanced' : 'logs'; retry = 0; onStatus('live'); }
-        else if (enhanced) { ws.onclose = null; try { ws.close(); } catch {} clearInterval(ping); connect(stage + 1); }   // not on this plan or host: next option
+        else if (enhanced) { ws.onclose = null; try { ws.close(); } catch {} clearInterval(ping); if (lite) { lite = false; connect(stage); } else connect(stage + 1); }   // not on this plan or host: next option
         return;
       }
       const r = j.params?.result; if (!r) return;
       if (mode === 'enhanced') {
         const sig = r.signature; if (!sig || seen.has(sig)) return;
+        if (lite && r.transaction) {
+          const t = shape(r.transaction);
+          if (!t) { lite = false; add([sig]); ws.onclose = null; try { ws.close(); } catch {} clearInterval(ping); connect(stage); return; }
+          r.transaction = t;
+        }
         seen.add(sig);
         const tx = r.transaction ? { ...r.transaction, slot: r.slot, blockTime: r.transaction.blockTime || Math.floor(Date.now() / 1000) } : null;
         if (tx) for (const t of parse(tx, sig)) onTrade(t); else { seen.delete(sig); add([sig]); }

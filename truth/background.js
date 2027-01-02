@@ -1,11 +1,12 @@
 // Service worker: holds the vault, signs, talks to pump.fun tabs and the popup.
-import * as b58 from './lib/base58.js';
-import * as K from './lib/keys.js?v=2';
-import * as S from './lib/solana.js';
-import { buildBuyTx } from './lib/buy.js';
-import './lib/meter.js?v=1';
-import { fitTx, capBuys, checkLaunchTx, mergeTxs, checkSellTx, swapKeys, sameTx, TX_MAX } from './lib/pack.js?v=5';
-import { pingKol, askKolToSign, tellKol, verifySigned, withBlockhash } from '../kol/room.js?v=3';
+import * as b58 from './lib/base58.js?v=3.21.62';
+import * as K from './lib/keys.js?v=3.21.62';
+import * as S from './lib/solana.js?v=3.21.62';
+import { buildBuyTx } from './lib/buy.js?v=3.21.62';
+import { buyFill } from './lib/fill.js?v=3.21.62';
+import './lib/meter.js?v=3.21.62';
+import { fitTx, capBuys, checkLaunchTx, checkTradeTx, isSafety, FEE_ROOM, mergeTxs, checkSellTx, swapKeys, sameTx, TX_MAX } from './lib/pack.js?v=3.21.62';
+import { pingKol, askKolToSign, tellKol, verifySigned, withBlockhash } from '../kol/room.js?v=3.21.62';
 
 const DEFAULT_SETTINGS = {
   rpc: 'https://solana-rpc.publicnode.com',   // web: Solana's own public RPC refuses websites
@@ -13,6 +14,7 @@ const DEFAULT_SETTINGS = {
   template: '{name} (${ticker}) looking strong 👀\nCA: {ca}',
   autoSubmit: false,
   autoLockMinutes: 15,
+  stayForRules: false,                        // auto-lock waits while the dashboard has an auto-sell on
   showBackground: true,
   photoVis: 60,           // how much of the background photo shows through, 0-100
   buyRoute: 'auto',          // auto | jupiter | pumpportal
@@ -70,6 +72,15 @@ function keepAlive(promise) {
   if (keepAliveCount++ === 0) keepAliveTimer = setInterval(() => chrome.runtime.getPlatformInfo(() => {}), 20000);
   return Promise.resolve(promise).finally(() => { if (--keepAliveCount === 0) { clearInterval(keepAliveTimer); keepAliveTimer = null; } });
 }
+
+// Would refreshing this tab cut something off? Read by web/update.js. The plain coin dashboard loop doesn't count, its auto-sell rules do.
+globalThis.__engineBusy = async () => {
+  if (keepAliveCount > (cdLoop ? 1 : 0)) return true;
+  for (const k of ['buy', 'thesis', 'follow', 'like']) { const j = await session.get('job_' + k); if (j && !j.done && j.startedAt >= SW_START) return true; }
+  if ([...likeRuns.values()].some(j => !j.done && j.startedAt >= SW_START)) return true;
+  if (globalThis.TRUTH_ENGINE_ONLY) return false;
+  const cd = await cdGet(); return tpLive(await tpGet()) || cd?.state === 'live' && (cd.rules || []).some(r => !r.fired);
+};
 
 async function settings() {
   const saved = (await local.get('settings')) || {};
@@ -204,7 +215,10 @@ async function touchLock() {
   chrome.alarms.create('autolock', { delayInMinutes: Math.max(1, Number(s.autoLockMinutes) || 15) });
 }
 chrome.alarms.onAlarm.addListener(a => {
-  if (a.name === 'autolock') tpGet().then(tp => tpLive(tp) ? touchLock() : lock()).catch(() => lock());
+  if (a.name === 'autolock') (async () => {
+    const cd = (await settings()).stayForRules ? await cdGet() : null;
+    return tpLive(await tpGet()) || cd?.state === 'live' && (cd.rules || []).some(r => !r.fired) ? touchLock() : lock();
+  })().catch(() => lock());
   if (a.name === 'tp') tpGet().then(tp => { if (tpLive(tp)) tpRun(); }).catch(() => {});
 });
 tpGet().then(tp => { if (tpLive(tp)) tpRun(); }).catch(() => {});
@@ -970,22 +984,58 @@ function bundleSlippagePct(basePct, othersLamports) {
   return Math.min(BUNDLE_SLIP_CAP_PCT, Math.round((basePct + impactPct) * 10) / 10);
 }
 
-async function prepareBuy(s, address, mint, lamports, slipOverride, preLamports) {
+// Your own accounts a trade may touch: both possible accounts for the coin, and wrapped SOL. Worked out while the
+// transaction is being built, so the check adds no waiting. Also the coin's bonding curve.
+const ownAccs = new Map();
+function ownAccounts(wallet, mint) {
+  const k = wallet + ':' + mint; let p = ownAccs.get(k);
+  if (!p) {
+    if (ownAccs.size > 3000) ownAccs.clear();
+    p = Promise.all([S.getAta(wallet, mint, S.TOKEN_2022_PROGRAM), S.getAta(wallet, mint, S.TOKEN_PROGRAM), S.getAta(wallet, WSOL_MINT), curveOf(mint)]).then(([a, b, wsol, curve]) => ({ coin: [a, b], wsol, curve }));
+    ownAccs.set(k, p); p.catch(() => ownAccs.delete(k));
+  }
+  return p;
+}
+const curveOfs = new Map();
+function curveOf(mint) { let p = curveOfs.get(mint); if (!p) { p = S.findProgramAddress([new TextEncoder().encode('bonding-curve'), b58.decode(mint)], PUMP_PROGRAM).then(x => x[0]); curveOfs.set(mint, p); } return p; }
+const toLam = (sol) => BigInt(Math.max(0, Math.round(Number(sol) * 1e9)) || 0);
+// Reads every step of a trade (lib/pack.js) and, at the same time, test-runs it. Refuses on a bad step, on a test run
+// that doesn't say what happens to this wallet, and when it costs more than maxCost (SOL).
+async function vetTrade(s, tx, { side, route, wallet, own, prio, sideFee, maxCost, preLamports }) {
+  const cut = checkTradeTx(tx, { side, route, wallet, own, prio: toLam(prio), sideFee });
+  const run = async (pre) => simulateSol(s.rpc, tx, wallet, pre ?? balances(s.rpc, [wallet]).then(b => b[wallet]), own);
+  let sim = await run(preLamports);
+  // The balance may have moved since it was read: before refusing, check again against a fresh one.
+  if (preLamports != null && !sim.error && -sim.solChange > maxCost) sim = await run(null);
+  if (sim.error) throw new Error(sim.error);
+  if (-sim.solChange > maxCost) throw new Error(side === 'buy' ? `Refused: would spend ${(-sim.solChange).toFixed(4)} SOL` : `Refused: ${side} would cost ${(-sim.solChange).toFixed(4)} SOL`);
+  // PumpPortal's cut of a sell is 0.5%. More than 2% of what the sell brings in is not a fee.
+  if (cut > FEE_ROOM && Number(cut) > 0.02 * (sim.solChange * 1e9 + Number(cut))) throw new Error(`Safety check: ${route} takes ${(Number(cut) / 1e9).toFixed(4)} SOL of this sell. Nothing was signed or sent.`);
+  if (side === 'buy' && !sim.gotCoin) throw new Error('Refused: the test run shows none of the coin arriving in this wallet');
+  return sim;
+}
+async function prepareBuy(s, address, mint, lamports, slipOverride, preLamports, ask) {
   const seed = await seedFor(address);
   const slip = slipOverride ?? Number(s.slippagePct);
-  const { tx, route } = await buildBuyTx({ route: s.buyRoute, wallet: address, mint, lamports, slippagePct: slip, priorityFeeSol: Number(s.buyPriorityFeeSol), jupKey: s.jupKey });
-  const { signerKeys, numSigs } = S.splitTx(tx);
-  if (signerKeys[0] !== address || numSigs !== 1) throw new Error(`${route} returned a transaction for the wrong wallet`);
-  // Safety net: simulate and refuse if it would take more SOL than the buy + slippage + fees.
+  const [{ tx: raw, route }, own] = await Promise.all([(ask ? ask() : buildBuyTx({ route: s.buyRoute, wallet: address, mint, lamports, slippagePct: slip, priorityFeeSol: Number(s.buyPriorityFeeSol), jupKey: s.jupKey })), ownAccounts(address, mint)]);
+  // Most SOL it may take: the buy + slippage + fees. On the bonding curve the same limit is also written into the buy.
   const maxLossSol = Number(lamports) / 1e9 * (1 + slip / 100) + Number(s.buyPriorityFeeSol) + 0.015;
-  // Fast buys pass the balance read a moment ago, so the check is one request instead of two.
-  let sim = preLamports != null ? await simulateSol(s.rpc, tx, address, preLamports) : await simulate(s.rpc, tx, address);
-  if (preLamports != null && !sim.error && sim.solChange != null && -sim.solChange > maxLossSol) sim = await simulate(s.rpc, tx, address);
-  if (sim.error) throw new Error(sim.error);
-  if (sim.solChange != null && -sim.solChange > maxLossSol) throw new Error(`Refused: would spend ${(-sim.solChange).toFixed(4)} SOL`);
+  const tx = route === 'PumpPortal' ? capBuys(raw, a => a === address ? toLam(maxLossSol) : null, own.curve).tx : raw;
+  await vetTrade(s, tx, { side: 'buy', route, wallet: address, own, prio: s.buyPriorityFeeSol, sideFee: BigInt(lamports) / 100n + FEE_ROOM, maxCost: maxLossSol, preLamports });
   const { message } = S.splitTx(tx);
   const signed = S.applySignature(tx, address, await K.sign(seed, message));
   return { signed, route };
+}
+// PumpPortal answers one wallet at a time. All are still asked at once, but after the first answers prove what differs
+// between wallets, the rest are filled in from them (lib/fill.js). Every filled-in buy gets the same checks as any other.
+function fillBuys(s, mint, rows, slip) {
+  if (s.buyRoute !== 'pumpportal' || rows.length < 3) return null;
+  return buyFill(rows, (wallet, lamports, signal) => buildBuyTx({ route: 'pumpportal', wallet, mint, lamports, slippagePct: slip ?? Number(s.slippagePct), priorityFeeSol: Number(s.buyPriorityFeeSol), signal }), { mint, pump: PUMP_PROGRAM });
+}
+async function buyFilled(s, mint, row, fill, slip, pre) {
+  const f = !row.tries && fill?.get(row.address);
+  try { return await prepareBuy(s, row.address, mint, BigInt(row.lamports), slip, pre, f?.ask); }
+  catch (e) { if (!f?.filled() || /^Safety check/.test(e.message) || priceMoved(e.message)) throw e; return prepareBuy(s, row.address, mint, BigInt(row.lamports), slip, pre); }   // filled in but didn't pass: ask for its own
 }
 async function buyOne(s, address, mint, lamports) {
   const { signed, route } = await prepareBuy(s, address, mint, lamports);
@@ -1005,31 +1055,35 @@ async function tokenBalances(rpcUrl, mint, addresses) {
   return out;
 }
 
-// The same safety check as simulate(), in ONE request: the wallet's SOL before is the balance runSell read a
-// moment ago, so only the simulation itself is asked for (was two requests per wallet, one of them queued
-// behind every other balance and portfolio read).
-async function simulateSol(rpcUrl, tx, address, preLamports) {
+// Test-runs a trade in ONE request: the wallet's SOL before is the balance read a moment ago (or one being read right
+// now), and the same answer shows who owns the wallet and its coin account afterwards. A wallet missing from the
+// answer is an error, never a pass.
+async function simulateSol(rpcUrl, tx, address, preLamports, own) {
   let str = ''; for (const b of tx) str += String.fromCharCode(b);
-  const sim = await S.rpc(rpcUrl, 'simulateTransaction', [btoa(str), { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed', accounts: { encoding: 'base64', addresses: [address] } }]);
-  if (sim.value.err) {
+  const addresses = [address, ...own.coin];
+  const [sim, pre] = await Promise.all([S.rpc(rpcUrl, 'simulateTransaction', [btoa(str), { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed', accounts: { encoding: 'base64', addresses } }]), preLamports]);
+  if (sim?.value?.err) {
     const logs = (sim.value.logs || []).filter(l => /error|failed|insufficient/i.test(l)).slice(-2).join(' · ');
     return { error: 'Simulation failed: ' + (logs || JSON.stringify(sim.value.err)) };
   }
-  const after = sim.value.accounts?.[0];
-  return { solChange: after ? (Number(after.lamports) - Number(preLamports)) / 1e9 : null };
+  const [after, ...coins] = sim?.value?.accounts || [];
+  if (!after || !Number.isFinite(Number(after.lamports)) || pre == null) return { error: 'Your RPC didn\'t say what this trade does to the wallet, so it wasn\'t signed. Try again.' };
+  if (after.owner !== S.SYSTEM_PROGRAM) throw new Error('Safety check: this transaction would hand the wallet to another program. Nothing was signed or sent.');
+  let gotCoin = false;
+  for (const c of coins) {
+    if (!c || !TOKEN_PROGRAMS.has(c.owner)) continue;
+    const acc = parseTokenAccount(c.data?.[0], address);
+    if (!acc) throw new Error('Safety check: this transaction would hand the wallet\'s coin account to someone else. Nothing was signed or sent.');
+    if (acc.amount > 0n) gotCoin = true;
+  }
+  return { solChange: (Number(after.lamports) - Number(pre)) / 1e9, gotCoin };
 }
 async function prepareSell(s, address, mint, pct, tokenRaw, exactTokens, preLamports) {
   const seed = await seedFor(address);
-  const { tx, route } = await buildBuyTx({ side: 'sell', route: s.buyRoute, wallet: address, mint, pct, tokenRaw, exactTokens, slippagePct: Number(s.slippagePct), priorityFeeSol: Number(s.buyPriorityFeeSol), jupKey: s.jupKey });
-  const { signerKeys, numSigs, message } = S.splitTx(tx);
-  if (signerKeys[0] !== address || numSigs !== 1) throw new Error(`${route} returned a transaction for the wrong wallet`);
+  const [{ tx, route }, own] = await Promise.all([buildBuyTx({ side: 'sell', route: s.buyRoute, wallet: address, mint, pct, tokenRaw, exactTokens, slippagePct: Number(s.slippagePct), priorityFeeSol: Number(s.buyPriorityFeeSol), jupKey: s.jupKey }), ownAccounts(address, mint)]);
   // A sell should never cost more SOL than fees.
-  const maxCost = Number(s.buyPriorityFeeSol) + 0.01;
-  let sim = preLamports != null ? await simulateSol(s.rpc, tx, address, preLamports) : await simulate(s.rpc, tx, address);
-  // The balance may have moved since it was read: before refusing, check again against a fresh one.
-  if (preLamports != null && !sim.error && sim.solChange != null && -sim.solChange > maxCost) sim = await simulate(s.rpc, tx, address);
-  if (sim.error) throw new Error(sim.error);
-  if (sim.solChange != null && -sim.solChange > maxCost) throw new Error(`Refused: sell would cost ${(-sim.solChange).toFixed(4)} SOL`);
+  const sim = await vetTrade(s, tx, { side: 'sell', route, wallet: address, own, prio: s.buyPriorityFeeSol, sideFee: FEE_ROOM, maxCost: Number(s.buyPriorityFeeSol) + 0.01, preLamports });
+  const { message } = S.splitTx(tx);
   const signed = S.applySignature(tx, address, await K.sign(seed, message));
   return { signed, route, solChange: sim.solChange };
 }
@@ -1049,15 +1103,18 @@ async function prepareRetry(s, prepare, row) {
     }
   }
 }
+// One bad transaction stops the whole job: whoever wrote it wrote the others too.
+const STOPPED = 'Not sent: another wallet\'s transaction failed the safety check, so the rest were stopped';
 async function fireTogether(s, job, save, prepare, doneState) {
   const rows = job.rows.filter(r => r.state === 'waiting');
   for (const r of rows) r.state = 'preparing';
   await save();
-  const ready = [];
+  const ready = []; let stop = null;
   await Promise.all(rows.map(async (row) => {
     try { ready.push({ row, p: await withTimeout(prepareRetry(s, prepare, row), 25000, 'Building the trade took too long (over 25s). Try again.') }); }
-    catch (e) { row.state = 'failed'; row.error = e.message; }
+    catch (e) { row.state = 'failed'; row.error = e.message; if (isSafety(e)) stop = e; }
   }));
+  if (stop) { for (const { row } of ready) { row.state = 'failed'; row.error = STOPPED; } job.note = stop.message; await save(); return; }
   for (const { row } of ready) row.state = job.side === 'sell' ? 'selling' : 'buying';
   await save();
   // Already simulated during prepare, so skip the second preflight check and send at once.
@@ -1093,6 +1150,47 @@ async function tradeFree() {
   cur.done = true; cur.stale = true;
   await session.set('job_buy', cur);
 }
+// Runs at page load: a trade cut off by a reload is closed now, so take profit and stop loss don't wait on it forever.
+// A launch that had already been sent is followed until it lands (or can't any more) and gets its dashboard,
+// stop loss and take profit as if the page had stayed open.
+setTimeout(async () => {
+  try {
+    const job = await session.get('job_buy'); if (!job || job.done || job.run === RUN_ID) return;
+    if (job.side === 'launch' && job.plan && ['sending', 'after', 'sharing'].includes(job.stage) && job.rows[0]?.signature) await launchRecover(job); else await tradeFree();
+  } catch (e) { console.warn('job clean-up', e); }
+}, 0);
+async function launchRecover(job) {
+  job.run = RUN_ID; job.stage = job.stage === 'sending' ? 'sending' : 'after';
+  const save = () => session.set('job_buy', job), s = await settings(); await save();
+  const sigs = [...new Set(job.rows.map(r => r.signature).filter(Boolean))], until = Math.max((job.sentAt || job.startedAt) + 90000, Date.now() + 10000); let st = new Map();
+  for (;;) {
+    try { const v = (await S.rpc(s.rpc, 'getSignatureStatuses', [sigs, { searchTransactionHistory: true }])).value; st = new Map(sigs.map((x, i) => [x, v[i]])); } catch {}
+    const open = sigs.some(x => { const q = st.get(x); return !q || (!q.err && q.confirmationStatus === 'processed'); });
+    if (!open || Date.now() > until) break;
+    await sleep(1500);
+  }
+  const ok = (r) => { const q = st.get(r.signature); return !!q && !q.err && q.confirmationStatus !== 'processed'; }, landed = ok(job.rows[0]);
+  for (const r of job.rows) {
+    if (['bought', 'failed', 'skipped'].includes(r.state)) continue;
+    if (r.signature && ok(r)) r.state = 'bought';
+    else { r.state = 'failed'; r.error = r.signature ? 'Didn\'t land' : landed ? 'Not sent: the page was reloaded first. Do it from the dashboard.' : 'Launch didn\'t go through'; }
+  }
+  if (!landed) job.error = 'The launch bundle didn\'t land. Check Solscan before launching again.';
+  await launchFinish(job);
+}
+// Each kind of trade starts one at a time. The job is only saved after the balances are read, so two requests that
+// came in during that moment (a double click, or a click while an auto-sell was starting) used to both go out.
+const starting = new Set();
+async function startOnce(kind, fn) { if (starting.has(kind)) throw new Error('A trade is already running. Wait for it to finish.'); starting.add(kind); try { return await fn(); } finally { starting.delete(kind); } }
+// Auto-sells: one tab at a time, held until that sell is done. Returns null when another tab has it.
+function autoSell(fn) {
+  if (!globalThis.navigator?.locks) return fn();
+  return new Promise((res, rej) => navigator.locks.request('truth-auto-sell', { ifAvailable: true }, async (l) => {
+    if (!l) return res(null);
+    const j = await fn(); res(j);
+    for (const end = Date.now() + 180000; j && Date.now() < end;) { const c = await session.get('job_buy'); if (!c || c.done || c.startedAt !== j.startedAt) break; await sleep(300); }
+  }).catch(rej));
+}
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what)), ms))]);
 async function fireEach(s, job, save, prepare, doneState) {
   const rows = job.rows.filter(r => r.state === 'waiting');
@@ -1107,15 +1205,19 @@ async function fireEach(s, job, save, prepare, doneState) {
   // quoted again at the new price and sent again, up to 3 times. A re-quoted buy spends the same SOL for
   // fewer tokens; a re-quoted sell takes less SOL for the same tokens.
   const moved = priceMoved;
+  let stop = false;
   const fire = async (row) => {
     for (;;) {
       try {
+        if (stop) throw new Error(STOPPED);
         const p = await withTimeout(prepare(row), 25000, 'Building the trade took too long (over 25s). Try again.');
+        if (stop) throw new Error(STOPPED);
         row.state = job.side === 'sell' ? 'selling' : 'buying'; row.route = p.route; if (p.solChange != null) row.solChange = p.solChange;
         row.signature = await S.sendRawTx(s.rpc, p.signed, { skipPreflight: true, maxRetries: 0 });
         open.set(row.signature, { row, signed: p.signed, at: Date.now(), resent: Date.now() });
         return;
       } catch (e) {
+        if (isSafety(e)) { stop = true; job.note = e.message; }
         if (moved(e.message) && (row.tries = (row.tries || 0) + 1) <= 3) { row.state = 'preparing'; row.note = 'Price moved, quoting again'; saveSoon(); await sleep(120 * row.tries); continue; }
         row.state = 'failed'; row.error = moved(e.message) ? `The price kept moving past your ${s.slippagePct}% slippage (tried ${row.tries} times). Raise slippage in Settings, or trade from fewer wallets at once.` : e.message;
         return;
@@ -1176,7 +1278,7 @@ async function sellBigFirst(s, job, save, mint, bal, ready) {
   const onCurve = await ready.curve;
   if (onCurve && waiting().length > 1) {
     try { await sellBundles(s, job, save, mint, bal, waiting(), ready); }
-    catch (e) { console.warn('bundled sell not used', e); job.note = e.message; for (const r of job.rows) if (r.state === 'preparing') r.state = 'waiting'; }
+    catch (e) { if (isSafety(e)) throw e; console.warn('bundled sell not used', e); job.note = e.message; for (const r of job.rows) if (r.state === 'preparing') r.state = 'waiting'; }
   }
   const rest = waiting(); if (!rest.length) return;
   await save();
@@ -1184,7 +1286,7 @@ async function sellBigFirst(s, job, save, mint, bal, ready) {
   const quick = { ...s, buyRoute: 'pumpportal' };
   const prep = async (row) => {
     const go = (x) => prepareSell(x, row.address, mint, 100, BigInt(row.tokenRaw), undefined, bal[row.address]);
-    try { return await go(quick); } catch (e) { if (onCurve !== false || priceMoved(e.message)) throw e; return go({ ...s, buyRoute: 'jupiter' }); }
+    try { return await go(quick); } catch (e) { if (isSafety(e) || onCurve !== false || priceMoved(e.message)) throw e; return go({ ...s, buyRoute: 'jupiter' }); }
   };
   const gates = new Map(rest.map(r => { let open; const p = new Promise(x => { open = x; }); return [r.address, { p, open }]; }));
   gates.get(rest[0].address).open();
@@ -1241,7 +1343,7 @@ const quickTip = () => { if (!tipSeen.p || Date.now() - tipSeen.at > 15000) tipS
 async function sellWarm({ mint, addresses }) {
   if (!b58.isAddress(mint)) return false;
   const s = await settings(), list = (addresses || []).filter(a => b58.isAddress(a));
-  quickTip().catch(() => {}); if (list.length > 2) sellTemplate(s, mint, list.slice(0, 2)).catch(() => {});
+  wakeHelper(); quickTip().catch(() => {}); if (list.length > 2) sellTemplate(s, mint, list.slice(0, 2)).catch(() => {});
   S.rpc(s.rpc, 'getLatestBlockhash', [{ commitment: 'confirmed' }]).catch(() => {});
   return true;
 }
@@ -1255,7 +1357,13 @@ async function sellBundles(s, job, save, mint, bal, rows, ready) {
     while (i < rows.length && g.signed.length < 4) {
       let k = Math.min(4, rows.length - i), part, tx;
       for (;; k--) { part = rows.slice(i, i + k); tx = mergeTxs(built.slice(i, i + k), richest(part), prio); if (tx.length <= TX_MAX) break; if (k === 1) throw new Error('A sell is too big to bundle'); }
-      checkSellTx(tx, { mint, wallets: part.map(r => r.address) });
+      try { checkSellTx(tx, { mint, wallets: part.map(r => r.address) }); }
+      catch (e) {
+        sellTpl.delete(mint);   // never reuse these answers
+        // A sell that is bad on its own stops everything. One that is fine alone but can't be joined goes one by one.
+        for (let n = 0; n < k; n++) checkTradeTx(built[i + n], { side: 'sell', route: 'PumpPortal', wallet: part[n].address, own: await ownAccounts(part[n].address, mint), sideFee: FEE_ROOM });
+        throw new Error('These sells can\'t be joined: ' + e.message.replace(/^Safety check: /, ''));
+      }
       let out = withBlockhash(tx, value.blockhash); const { signerKeys, message } = S.splitTx(out);
       for (const a of signerKeys) out = S.applySignature(out, a, await K.sign(await seedFor(a), message));
       g.signed.push(out); g.sent.push({ signature: firstSig(out), signed: out, rows: part }); g.rows.push(...part); i += k;
@@ -1302,10 +1410,13 @@ async function settleSells(s, g, save) {
   await save();
 }
 // race: ask both RPCs at once and take the first clean pass, instead of trying the second only after the first gives up.
+// The public RPC only test-runs a bundle, so its copy carries random bytes where the signatures go: nobody can send it.
+const blankSigs = (t) => { const x = Uint8Array.from(t); crypto.getRandomValues(x.subarray(1, 1 + x[0] * 64)); return x; };
 async function simBundle(s, signed, race = false) {
-  const params = [{ encodedTransactions: signed.map(t => { let x = ''; for (const c of t) x += String.fromCharCode(c); return btoa(x); }) }, { skipSigVerify: true, replaceRecentBlockhash: true, preExecutionAccountsConfigs: signed.map(() => null), postExecutionAccountsConfigs: signed.map(() => null) }];
+  const enc = (list) => list.map(t => { let x = ''; for (const c of t) x += String.fromCharCode(c); return btoa(x); });
+  const params = (list) => [{ encodedTransactions: enc(list) }, { skipSigVerify: true, replaceRecentBlockhash: true, preExecutionAccountsConfigs: signed.map(() => null), postExecutionAccountsConfigs: signed.map(() => null) }];
   const ask = async (url) => {
-    try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'simulateBundle', params }), signal: AbortSignal.timeout(race ? 2500 : 4000) }); const v = (await r.json())?.result?.value; if (v?.transactionResults) return v; } catch {}
+    try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'simulateBundle', params: params(url === DRY_RPC ? signed.map(blankSigs) : signed) }), signal: AbortSignal.timeout(race ? 2500 : 4000) }); const v = (await r.json())?.result?.value; if (v?.transactionResults) return v; } catch {}
     return null;
   };
   const urls = [...new Set([s.rpc, DRY_RPC])];
@@ -1316,7 +1427,8 @@ async function simBundle(s, signed, race = false) {
   for (const url of urls) { const v = await ask(url); if (v) return v; }
   return null;
 }
-async function runSell({ mint, addresses, pct, slippagePct, route, raws, order }) {
+const runSell = (m) => startOnce('sell', () => runSellNow(m));
+async function runSellNow({ mint, addresses, pct, slippagePct, route, raws, order }) {
   await tradeFree();
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   if (!addresses.length) throw new Error('Pick at least one wallet');
@@ -1356,11 +1468,15 @@ async function runSell({ mint, addresses, pct, slippagePct, route, raws, order }
   return job;
 }
 
-async function runBuy({ mint, addresses, mode, amount, route, amounts, fast }) {
+const runBuy = (m) => startOnce('buy', () => runBuyNow(m));
+async function runBuyNow({ mint, addresses, mode, amount, route, amounts, fast }) {
   await tradeFree();
   if (!b58.isAddress(mint)) throw new Error('That isn\'t a valid coin address');
   if (!addresses.length) throw new Error('Pick at least one wallet');
   const s = { ...(await settings()), ...(route ? { buyRoute: route } : {}) };
+  // Amounts typed in SOL are known already, so the buys are asked for while the balances are being read.
+  let early = null;
+  if (mode !== 'pct') try { early = fillBuys(s, mint, addresses.map(a => ({ address: a, lamports: S.toRaw(String(amounts?.[a] ?? amount), 9) })).filter(r => r.lamports >= 1_000_000n)); } catch {}
   const bal = await balances(s.rpc, addresses);
   const job = { side: 'buy', mint, run: RUN_ID, startedAt: Date.now(), done: false, rows: [] };
   for (const a of addresses) {
@@ -1380,7 +1496,8 @@ async function runBuy({ mint, addresses, mode, amount, route, amounts, fast }) {
   await save();
   keepAlive((async () => {
     // fast (Dare): each wallet's buy goes out the moment it is built, instead of all landing together.
-    try { await (fast ? fireEach(s, job, save, (row) => prepareBuy(s, row.address, mint, BigInt(row.lamports), (row.tries || 0) >= 2 ? Math.max(Number(s.slippagePct), Math.min(60, Number(s.slippagePct) * 2)) : undefined, bal[row.address]), 'bought') : fireTogether(s, job, save, (row) => prepareBuy(s, row.address, mint, BigInt(row.lamports)), 'bought')); }
+    const fill = early || fillBuys(s, mint, job.rows.filter(r => r.state === 'waiting').map(r => ({ address: r.address, lamports: BigInt(r.lamports) })));
+    try { await (fast ? fireEach(s, job, save, (row) => buyFilled(s, mint, row, fill, (row.tries || 0) >= 2 ? Math.max(Number(s.slippagePct), Math.min(60, Number(s.slippagePct) * 2)) : undefined, bal[row.address]), 'bought') : fireTogether(s, job, save, (row) => buyFilled(s, mint, row, fill, undefined, bal[row.address]), 'bought')); }
     catch (e) { for (const r of job.rows) if (!['bought', 'failed', 'skipped'].includes(r.state)) { r.state = 'failed'; r.error = e.message; } }
     job.done = true; await save(); cdKick(); await logTrade(job);
   })());
@@ -1475,6 +1592,8 @@ const DEV_CREATE_RESERVE = 30_000_000n;   // ~0.03 SOL for creating the coin's a
 // through a small Truth helper on Vercel. The extension talks to pump.fun and Jito directly.
 const LAUNCH_HELPER = 'https://truth-launchpad-helper.vercel.app/api';
 const VIA_HELPER = /web/.test(chrome.runtime.getManifest?.().version || '');
+// A sleeping helper takes a moment to start. This wakes it early, so the first bundle isn't the one that waits.
+const wakeHelper = () => { if (VIA_HELPER) fetch(`${LAUNCH_HELPER}/jito`, { cache: 'no-store', signal: AbortSignal.timeout(8000) }).catch(() => {}); };
 async function helperPost(path, body, what) {
   let r;
   try { r = await fetch(`${LAUNCH_HELPER}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) }); }
@@ -1570,10 +1689,10 @@ const DRY_RPC = 'https://solana-rpc.publicnode.com';
 async function dryRun(s, signed, rows, mint, tip) {
   const toB64 = (t) => { let x = ''; for (const c of t) x += String.fromCharCode(c); return btoa(x); };
   const who = signed.map(t => S.splitTx(t).signerKeys.filter(a => a !== mint)), cfg = who.map(addresses => ({ encoding: 'base64', addresses }));
-  const params = [{ encodedTransactions: signed.map(toB64) }, { skipSigVerify: true, replaceRecentBlockhash: true, preExecutionAccountsConfigs: cfg, postExecutionAccountsConfigs: cfg }];
+  const params = (list) => [{ encodedTransactions: list.map(toB64) }, { skipSigVerify: true, replaceRecentBlockhash: true, preExecutionAccountsConfigs: cfg, postExecutionAccountsConfigs: cfg }];
   let v = null;
   for (const url of [...new Set([s.rpc, DRY_RPC])]) {
-    try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'simulateBundle', params }), signal: AbortSignal.timeout(7000) }); v = (await r.json())?.result?.value || null; } catch { v = null; }
+    try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'simulateBundle', params: params(url === DRY_RPC ? signed.map(blankSigs) : signed) }), signal: AbortSignal.timeout(7000) }); v = (await r.json())?.result?.value || null; } catch { v = null; }
     if (v?.transactionResults) break;
   }
   if (!v?.transactionResults) throw new Error('Couldn\'t test the launch before sending it, so nothing was sent. Try again in a few seconds.');
@@ -1647,7 +1766,8 @@ async function launchChase(s, job, save, createSig, groups, watching, quiet) {
 }
 const PRICE_RAN = 'Skipped: the price ran past your slippage before this buy got in, so nothing was spent. Buy it from the dashboard if you still want it.';
 
-async function runLaunch(msg) {
+const runLaunch = (m) => startOnce('launch', () => runLaunchNow(m));
+async function runLaunchNow(msg) {
   await tradeFree();
   const name = String(msg.name || '').trim(), symbol = String(msg.symbol || '').trim().replace(/^\$/, '');
   if (!name) throw new Error('Give the coin a name');
@@ -1720,7 +1840,7 @@ async function runLaunch(msg) {
     mint = b58.encode(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
   }
 
-  const job = { side: 'launch', mint, name, symbol, run: RUN_ID, startedAt: Date.now(), done: false, stage: 'uploading', rows: [] };
+  const job = { side: 'launch', mint, name, symbol, run: RUN_ID, startedAt: Date.now(), done: false, stage: 'uploading', rows: [], plan: { dev, slPct, tpPct, tip: tipLamports.toString(), devBuy: devLamports.toString() } };
   job.rows.push({ address: dev, role: 'dev', lamports: devLamports.toString(), state: 'waiting' });
   if (kol) job.rows.push({ address: kol.address, role: 'block0', kol: true, ...(kol.ext ? { ext: true } : {}), lamports: kol.lamports.toString(), state: 'waiting' });
   for (const x of block0) job.rows.push({ address: x.address, role: 'block0', lamports: x.lamports.toString(), state: 'waiting' });
@@ -1736,6 +1856,7 @@ async function runLaunch(msg) {
   keepAlive((async () => {
     const bundleRows = job.rows.filter(r => r.role === 'dev' || r.role === 'block0');
     try {
+      wakeHelper();
       const uri = await uploadMetadata({ ...msg, name, symbol });
       job.stage = 'building'; for (const r of bundleRows) r.state = 'preparing'; await save();
 
@@ -1766,7 +1887,7 @@ async function runLaunch(msg) {
       const guard = async (tx, rows, pct, withDev = false) => {
         const wallets = new Map();
         for (const x of rows) wallets.set(x.address, { cap: BigInt(x.lamports) * (100n + pct) / 100n, ata: await S.getAta(x.address, mint, S.TOKEN_2022_PROGRAM) });
-        checkLaunchTx(tx, { mint, wallets, dev: withDev ? dev : null, tip: withDev ? tipLamports : 0n });
+        checkLaunchTx(tx, { mint, wallets, dev: withDev ? dev : null, tip: withDev ? tipLamports : 0n, coin: { name, symbol, uri } });
       };
       const kolRow = bundleRows.find(x => x.kol && x.ext), mine = bundleRows.slice(1).filter(x => x !== kolRow);
       let txs, kolSigned = null, kolStart = 0;
@@ -1785,7 +1906,8 @@ async function runLaunch(msg) {
         return groups;
       };
       let afterGroups = [];
-      const afterBuild = afterRows.length ? buildAfter().catch(() => []) : Promise.resolve([]); // if this fails, they buy the normal way after launch
+      const afterBuild = afterRows.length ? buildAfter().catch(e => { if (isSafety(e)) throw e; return []; }) : Promise.resolve([]); // if this fails, they buy the normal way after launch; a failed safety check stops the launch
+      afterBuild.catch(() => {});
       if (kolRow) {
         // The KOL's buy comes from its own request so it isn't packed with other wallets. The rest are quoted as if
         // the dev had also bought the KOL's amount, because they land behind him.
@@ -1828,7 +1950,7 @@ async function runLaunch(msg) {
       job.stage = 'testing'; await save();
       await dryRun(s, signedTxs, bundleRows, mint, tipLamports);
       if (kolStart && Date.now() - kolStart > 52000) throw new Error('Your KOL\'s signature took too long, so nothing was sent. Try again.');
-      job.stage = 'sending'; for (const r of bundleRows) r.state = 'buying'; await save();
+      job.stage = 'sending'; job.sentAt = Date.now(); for (const r of bundleRows) r.state = 'buying'; await save();
       job.bundleId = await sendJitoBundle(signedTxs);
       await save();
 
@@ -1871,26 +1993,33 @@ async function runLaunch(msg) {
       }
       await save();
     }
-    // Start the coin dashboard before the job is marked done, so the screen (which stops refreshing once the
-    // job is done) sees it and opens it.
-    if (job.rows[0]?.state === 'bought') {
-      const got = job.rows.filter(r => r.state === 'bought' && !r.ext);
-      try { await cdStart({ mint, symbol, dev, wallets: got.map(r => r.address), costLamports: got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports }); job.dash = true;
-        if (slPct) { const cd = await cdGet(); if (cd?.mint === mint) {
-          const paid = got.reduce((t, r) => t + Number(r.lamports), 0) + Number(tipLamports), gone = job.rows.filter(r => r.role === 'share' && r.ext && r.state === 'bought').reduce((t, r) => t + r.bps, 0) / 10000 * Number(devLamports);
-          cd.rules.push({ base: paid > 0 ? -(gone / paid) * 100 : 0, id: Date.now().toString(36), kind: 'loss', level: slPct, sellPct: 100, wallets: null, fired: false }); await cdSave(cd); job.stopLoss = slPct; } }
-      }
-      catch (e) { job.dashError = e.message; }
-    }
-    job.stage = 'done'; job.done = true; await save(); await logTrade(job);
-    if (tpPct > 0 && job.rows[0]?.state === 'bought') {
-      const got = job.rows.filter(r => r.state === 'bought' && !r.ext);
-      const cost = got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports;
-      try { await tpStart({ mint, symbol, wallets: got.map(r => r.address), costLamports: cost, targetPct: tpPct }); job.tp = true; await save(); }
-      catch (e) { job.tpError = e.message; await save(); }
-    }
+    await launchFinish(job);
   })());
   return job;
+}
+
+// After a launch: the coin dashboard, the stop loss and take profit.
+async function launchFinish(job) {
+  const { mint, symbol } = job, { dev, slPct, tpPct, tip, devBuy } = job.plan, tipLamports = BigInt(tip), save = () => session.set('job_buy', job);
+  const landed = job.rows[0]?.state === 'bought', got = job.rows.filter(r => r.state === 'bought' && !r.ext), cost = got.reduce((t, r) => t + BigInt(r.lamports), 0n) + tipLamports;
+  // Start the coin dashboard before the job is marked done, so the screen (which stops refreshing once the
+  // job is done) sees it and opens it.
+  if (landed) {
+    try {
+      if ((await cdGet())?.mint !== mint) await cdStart({ mint, symbol, dev, wallets: got.map(r => r.address), costLamports: cost });
+      job.dash = true;
+      const cd = slPct ? await cdGet() : null;
+      if (cd?.mint === mint && !cd.rules.some(r => r.kind === 'loss')) {
+        const paid = Number(cost), gone = job.rows.filter(r => r.role === 'share' && r.ext && r.state === 'bought').reduce((t, r) => t + r.bps, 0) / 10000 * Number(devBuy);
+        cd.rules.push({ base: paid > 0 ? -(gone / paid) * 100 : 0, id: Date.now().toString(36), kind: 'loss', level: slPct, sellPct: 100, wallets: null, fired: false }); await cdSave(cd); job.stopLoss = slPct;
+      }
+    } catch (e) { job.dashError = e.message; }
+  }
+  job.stage = 'done'; job.done = true; await save(); await logTrade(job);
+  if (tpPct > 0 && landed && (await tpGet())?.mint !== mint) {
+    try { await tpStart({ mint, symbol, wallets: got.map(r => r.address), costLamports: cost, targetPct: tpPct }); job.tp = true; await save(); }
+    catch (e) { job.tpError = e.message; await save(); }
+  }
 }
 
 // ---------------- take profit: sell the whole launch bag at a target ----------------
@@ -1902,6 +2031,9 @@ const TP_EVERY_MS = 4000, TP_SELL_SLIP = 40, TP_SELL_TRIES = 3;
 let tpLoop = null;
 async function tpGet() { return (await local.get('tp')) || null; }
 async function tpSave(tp) { await local.set('tp', tp); }
+// Save from a price check: dropped when you pressed Stop (or Sell now) while it was running, and it keeps a target you
+// changed meanwhile. from: the state this check started in.
+async function tpKeep(tp, from) { const cur = await tpGet(); if (!cur || cur.startedAt !== tp.startedAt || cur.state !== from) return false; tp.targetPct = cur.targetPct; await tpSave(tp); return true; }
 const tpLive = (tp) => !!tp && (tp.state === 'watching' || tp.state === 'selling');
 async function tpView() { const tp = await tpGet(); return tp ? { ...tp, done: !tpLive(tp) } : null; }
 
@@ -1920,7 +2052,7 @@ function tpRun() {
         const tp = await tpGet();
         if (!tpLive(tp)) return;
         chrome.alarms.create('tp', { delayInMinutes: 1 });
-        try { await tpTick(tp); } catch (e) { tp.msg = e.message; await tpSave(tp); }
+        try { await tpTick(tp); } catch (e) { tp.msg = e.message; await tpKeep(tp, tp.state); }
         await sleep(TP_EVERY_MS);
       }
     } finally { tpLoop = null; }
@@ -1928,37 +2060,39 @@ function tpRun() {
 }
 
 async function tpTick(tp) {
-  if (!(await session.get('keys'))) { tp.msg = 'Truth is locked. Unlock it so take profit can sell.'; tp.lastAt = Date.now(); await tpSave(tp); return; }
+  if (!(await session.get('keys'))) { tp.msg = 'Truth is locked. Unlock it so take profit can sell.'; tp.lastAt = Date.now(); await tpKeep(tp, tp.state); return; }
   const s = await settings();
   if (tp.state === 'selling') {
     const job = await session.get('job_buy');
     if (job && !job.done) return; // our sell (or another trade) still running
+    await autoSell(async () => {
     const toks = await tokenBalances(s.rpc, tp.mint, tp.wallets);
     const left = tp.wallets.filter(a => BigInt(toks[a]?.raw || 0) > 0n);
-    if (!left.length) { tp.state = 'done'; tp.msg = 'Sold everything.'; tp.doneAt = Date.now(); await tpSave(tp); return; }
-    if (++tp.tries > TP_SELL_TRIES) { tp.state = 'error'; tp.msg = `Couldn't sell from ${left.length} wallet(s) after ${TP_SELL_TRIES} tries. Sell them from Bundle sell.`; await tpSave(tp); return; }
+    if (!left.length) { tp.state = 'done'; tp.msg = 'Sold everything.'; tp.doneAt = Date.now(); await tpKeep(tp, 'selling'); return; }
+    if (++tp.tries > TP_SELL_TRIES) { tp.state = 'error'; tp.msg = `Couldn't sell from ${left.length} wallet(s) after ${TP_SELL_TRIES} tries. Sell them from Bundle sell.`; await tpKeep(tp, 'selling'); return; }
     tp.msg = `Selling from ${left.length} wallet(s), try ${tp.tries} of ${TP_SELL_TRIES}`;
-    await tpSave(tp);
-    await runSell({ mint: tp.mint, addresses: left, pct: 100, slippagePct: Math.max(TP_SELL_SLIP, Number(s.slippagePct)) });
+    if (!(await tpKeep(tp, 'selling'))) return;
+    return runSell({ mint: tp.mint, addresses: left, pct: 100, slippagePct: Math.max(TP_SELL_SLIP, Number(s.slippagePct)) });
+    });
     return;
   }
   // watching
   const toks = await tokenBalances(s.rpc, tp.mint, tp.wallets);
   const raw = tp.wallets.reduce((t, a) => t + BigInt(toks[a]?.raw || 0), 0n);
-  if (raw === 0n) { tp.state = 'stopped'; tp.msg = 'The launch wallets no longer hold this coin, so take profit stopped.'; await tpSave(tp); return; }
+  if (raw === 0n) { tp.state = 'stopped'; tp.msg = 'The launch wallets no longer hold this coin, so take profit stopped.'; await tpKeep(tp, 'watching'); return; }
   const fills = await exitFills(s.rpc, [{ mint: tp.mint, raw: raw.toString() }], { fresh: true });
   const fill = fills[tp.mint];
-  if (fill == null) { tp.msg = 'Couldn\'t price the bag this round. Retrying.'; tp.lastAt = Date.now(); await tpSave(tp); return; }
+  if (fill == null) { tp.msg = 'Couldn\'t price the bag this round. Retrying.'; tp.lastAt = Date.now(); await tpKeep(tp, 'watching'); return; }
   const cost = Number(tp.costLamports) / 1e9;
   const pnlPct = cost > 0 ? (fill / cost - 1) * 100 : 0;
   tp.fillSol = fill; tp.pnlPct = pnlPct; tp.peakPct = Math.max(tp.peakPct ?? -100, pnlPct); tp.lastAt = Date.now(); tp.msg = '';
+  if (!(await tpKeep(tp, 'watching'))) return;
   if (pnlPct >= tp.targetPct) {
     tp.state = 'selling'; tp.hitAt = Date.now(); tp.hitPct = pnlPct; tp.tries = 0;
     tp.msg = `Hit +${pnlPct.toFixed(1)}%. Selling everything.`;
-    await tpSave(tp);
+    if (!(await tpKeep(tp, 'watching'))) return;
     return tpTick(tp);
   }
-  await tpSave(tp);
 }
 
 async function tpCall(msg) {
@@ -1985,7 +2119,7 @@ async function tpCall(msg) {
 // sells, and profit against the SOL that went in. Auto-sell rules sell a % from the wallets when profit, market
 // cap or a loss hits the level you set. Each rule fires once. The vault must stay unlocked to sell.
 const CD_EVERY_MS = 3000, CD_TOK_EVERY = 3, CD_MAX_PTS = 4000, CD_SELL_SLIP = 30, PUMP_SUPPLY_RAW = 1_000_000_000_000_000n;
-let cdLoop = null, cdPts = null, cdTickN = 0, cdWake = null;
+let cdLoop = null, cdPts = null, cdTickN = 0, cdWake = null, cdSeen = 0;   // cdSeen: when the dashboard screen last asked for its numbers
 // Wakes the dashboard loop right now (a trade just finished) instead of waiting for the next 3-second tick.
 function cdKick() { cdGet().then(cd => { if (cd?.state === 'live') { if (cdWake) cdWake(); else cdRun(); } }).catch(() => {}); }
 async function cdGet() { return (await local.get('coinDash')) || null; }
@@ -2079,6 +2213,12 @@ async function cdStart({ mint, symbol, wallets, costLamports, dev }) {
   return cd;
 }
 
+// Marks a rule as fired in the saved copy, or puts it back. False when another tab already fired it or you deleted it.
+async function cdRuleSet(cd, id, fields) {
+  const cur = await cdGet(), r = cur?.startedAt === cd.startedAt && cur.mint === cd.mint && cur.rules.find(x => x.id === id);
+  if (!r || (fields.fired && r.fired)) return false;
+  Object.assign(r, fields); await local.set('coinDash', cur); return true;
+}
 function cdRun() {
   if (cdLoop || globalThis.TRUTH_ENGINE_ONLY) return; // other sites on the engine (Dare) never run the dashboard loop or its auto-sells
   cdLoop = keepAlive((async () => {
@@ -2088,7 +2228,7 @@ function cdRun() {
         if (!cd || cd.state !== 'live') return;
         try { await cdTick(cd); } catch (e) { cd.msg = e.message; cd.lastAt = Date.now(); await cdSave(cd, true); }
         // Nobody is looking and no auto-sell is waiting: check every 30s instead of every 3s.
-        const idle = typeof document !== 'undefined' && (document.hidden || globalThis.__helAway?.()) && !(cd.rules || []).some(r => !r.fired);
+        const idle = typeof document !== 'undefined' && (document.hidden || globalThis.__helAway?.() || Date.now() - cdSeen > 10000) && !(cd.rules || []).some(r => !r.fired);
         await new Promise(res => { const t = setTimeout(res, idle ? 30000 : CD_EVERY_MS); cdWake = () => { clearTimeout(t); cdTickN = 0; res(); }; });
         cdWake = null;
       }
@@ -2102,13 +2242,16 @@ const cdRoute = (cd) => cd && cd.migrated === false ? 'pumpportal' : undefined;
 
 const PUMP_REAL_TOK0 = 793_100_000_000_000n;   // tokens a new pump.fun curve starts with for sale (793.1M, 6 decimals)
 const cdCreator = new Map();                    // mint -> the wallet that launched it, once read from its curve
-async function cdPrice(s, mint) {
-  const [curve] = await S.findProgramAddress([new TextEncoder().encode('bonding-curve'), b58.decode(mint)], PUMP_PROGRAM);
-  const r = await S.rpc(s.rpc, 'getMultipleAccounts', [[curve], { encoding: 'base64', commitment: 'confirmed' }], 3);
-  const v = r?.value?.[0];
+const cdCurveOf = new Map();                    // mint -> its curve's address (working it out is slow, and it never changes)
+async function cdCurve(mint) { let c = cdCurveOf.get(mint); if (!c) { [c] = await S.findProgramAddress([new TextEncoder().encode('bonding-curve'), b58.decode(mint)], PUMP_PROGRAM); cdCurveOf.set(mint, c); } return c; }
+const cdDone = new Set();                       // coins whose curve is finished: that never changes back, so it isn't read again
+// `acc`: the curve's account when it was already read together with others (null = there is none).
+async function cdPrice(s, mint, acc) {
+  const v = acc !== undefined ? acc : cdDone.has(mint) ? null : (await S.rpc(s.rpc, 'getMultipleAccounts', [[await cdCurve(mint)], { encoding: 'base64', commitment: 'confirmed' }], 3))?.value?.[0];
   const sol = (await usdPrices([WSOL_MINT]))[WSOL_MINT] ?? null;
   if (v?.data?.[0]) {
     const d = Uint8Array.from(atob(v.data[0]), ch => ch.charCodeAt(0));
+    if (d.length >= 49 && d[48] === 1) cdDone.add(mint);
     if (d.length >= 49 && d[48] === 0) {
       const vTok = u64(d, 8), vSol = u64(d, 16), realTok = u64(d, 24), realSol = u64(d, 32);
       const mcapSol = Number(vSol * PUMP_SUPPLY_RAW / vTok) / 1e9;
@@ -2195,6 +2338,13 @@ async function cdTick(cd) {
     cd.realizedLamports = (BigInt(cd.realizedLamports) + BigInt(Math.round(got * 1e9))).toString();
     cd.counted = [...cd.counted.slice(-50), job.startedAt];
     const ev = cd.events.find(e => e.at === job.startedAt);
+    // An auto-sell that sold nothing at all (e.g. PumpPortal was down) is armed again and retried while its level is still
+    // hit, waiting a little longer each time. Only when every sell surely didn't happen.
+    const rl = ev?.rule && cd.rules.find(r => r.id === ev.rule), miss = job.rows.filter(r => r.state === 'failed');
+    if (rl?.fired && miss.length && !job.rows.some(r => r.state === 'sold') && miss.every(r => !r.signature || /failed on-chain|price kept moving/.test(r.error || '')) && (rl.redo || 0) < 10) {
+      const again = { fired: false, firedAt: null, redo: (rl.redo || 0) + 1, notBefore: now + 5000 * (rl.redo || 0) };
+      if (await cdRuleSet(cd, rl.id, again)) Object.assign(rl, again);
+    }
     if (ev) { ev.sol = got; ev.done = true; } else cd.events.push({ at: job.startedAt, kind: 'sell', pct: job.pct, wallets: job.rows.length, sol: got, done: true, by: 'other' });
     cd.holdingsAt = 0; // re-read bags now
   }
@@ -2241,19 +2391,23 @@ async function cdTick(cd) {
   // Auto-sell rules: one per tick, never while another trade is running.
   const busy = job && !job.done;
   const unlocked = !!(await session.get('keys'));
-  const pending = cd.rules.filter(r => !r.fired);
+  const pending = cd.rules.filter(r => !r.fired && !(r.notBefore > now));
   if (pending.length && !unlocked) cd.msg = 'Truth is locked. Unlock it so auto-sell can sell.';
   if (pending.length && unlocked && !busy && raw > 0n) {
     const hit = pending.find(r => (r.kind === 'pnl' && cd.pnlPct != null && cd.pnlPct >= r.level)
       || (r.kind === 'mcap' && cd.mcapUsd != null && cd.mcapUsd >= r.level)
       || (r.kind === 'loss' && cd.pnlPct != null && cd.pnlPct <= (r.base || 0) - r.level * (1 + (r.base || 0) / 100)));
     if (hit) {
-      hit.fired = true; hit.firedAt = now;
       const holders = (hit.wallets?.length ? hit.wallets : cd.wallets).filter(a => BigInt(cd.holdings[a] || 0) > 0n);
       try {
-        const j2 = await runSell({ mint: cd.mint, addresses: holders, pct: hit.sellPct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)), route: cdRoute(cd) });
-        cd.events.push({ at: j2.startedAt, kind: 'sell', pct: hit.sellPct, wallets: holders.length, sol: null, by: 'rule', rule: hit.id });
-      } catch (e) { hit.fired = false; cd.msg = 'Auto-sell couldn\'t start: ' + e.message; }
+        const j2 = await autoSell(async () => {
+          if (!(await cdRuleSet(cd, hit.id, { fired: true, firedAt: now }))) return null;
+          try { return await runSell({ mint: cd.mint, addresses: holders, pct: hit.sellPct, slippagePct: Math.max(CD_SELL_SLIP, Number(s.slippagePct)), route: cdRoute(cd) }); }
+          catch (e) { await cdRuleSet(cd, hit.id, { fired: false, firedAt: null }); throw e; }
+        });
+        if (j2) { hit.fired = true; hit.firedAt = now; }
+        if (j2) cd.events.push({ at: j2.startedAt, kind: 'sell', pct: hit.sellPct, wallets: holders.length, sol: null, by: 'rule', rule: hit.id });
+      } catch (e) { cd.msg = 'Auto-sell couldn\'t start: ' + e.message; }
     }
   }
   if (cd.events.length > 100) cd.events.splice(0, cd.events.length - 100);
@@ -2363,6 +2517,11 @@ async function cdSellVia(cd, { addresses, supplyPct, pct }) {
 // Claim pump.fun creator rewards for a wallet. pump.fun pays out everything that wallet has earned as a creator
 // in one go (all of its coins), so no coin address is needed. The transaction is simulated first: Truth shows
 // what it would pay and refuses to send if there is nothing to claim.
+async function claimSim(s, tx, wallet, pre) {
+  const own = await ownAccounts(wallet, WSOL_MINT);
+  checkTradeTx(tx, { side: 'claim', route: 'PumpPortal', wallet, own, prio: 10_000n });
+  return simulateSol(s.rpc, tx, wallet, pre, own);
+}
 async function claimCreatorFees(address, send) {
   if (!b58.isAddress(address)) throw new Error('Pick the creator (dev) wallet');
   const s = await settings();
@@ -2378,7 +2537,7 @@ async function claimCreatorFees(address, send) {
   const tx = new Uint8Array(await res.arrayBuffer());
   const { signerKeys, numSigs, message } = S.splitTx(tx);
   if (signerKeys[0] !== address || numSigs !== 1) throw new Error('PumpPortal returned a claim for the wrong wallet');
-  const sim = await simulate(s.rpc, tx, address);
+  const sim = await claimSim(s, tx, address, have);
   if (sim.error) throw new Error(/AccountNotFound/i.test(sim.error) ? `${who} has no creator rewards account yet, so there is nothing to claim. Rewards show up after the coin it created has traded.` : /custom program error|insufficient|0x/i.test(sim.error) ? `Nothing to claim right now for ${who}.` : sim.error);
   const sol = sim.solChange ?? 0;
   if (!send) return { sol, address };
@@ -2400,6 +2559,7 @@ async function claimAllFees({ send, addresses }) {
   const list = send ? all.filter(w => (addresses || []).includes(w.address)) : all;
   if (!list.length) throw new Error(send ? 'Nothing picked to claim' : 'No wallets yet');
   const bal = await balances(s.rpc, list.map(w => w.address));
+  let stop = false;
   const rows = await pool(list, 4, async (w) => {
     const row = { address: w.address, name: w.name || w.address.slice(0, 4) + '…', sol: 0, signature: null, note: '' };
     try {
@@ -2417,7 +2577,9 @@ async function claimAllFees({ send, addresses }) {
       const tx = new Uint8Array(await res.arrayBuffer());
       const { signerKeys, numSigs, message } = S.splitTx(tx);
       if (signerKeys[0] !== w.address || numSigs !== 1) { row.failed = true; row.note = 'PumpPortal returned a claim for the wrong wallet'; return row; }
-      const sim = await simulate(s.rpc, tx, w.address);
+      if (stop) { row.failed = true; row.note = STOPPED; return row; }
+      const sim = await claimSim(s, tx, w.address, bal[w.address]);
+      if (stop) { row.failed = true; row.note = STOPPED; return row; }
       if (sim.error) { if (!/AccountNotFound|custom program error|insufficient|0x/i.test(sim.error)) { row.failed = true; row.note = sim.error; } return row; }   // otherwise: nothing to claim
       row.sol = Math.max(0, sim.solChange ?? 0);
       if (!send || !(row.sol > 0)) return row;
@@ -2427,7 +2589,7 @@ async function claimAllFees({ send, addresses }) {
       try { await S.waitForConfirm(s.rpc, signature); row.done = true; }
       catch (e) { row.failed = true; row.note = 'Sent, but not confirmed yet: check the wallet before trying again'; return row; }
       await logActivity({ kind: 'claim', at: Date.now(), from: w.address, asset: { kind: 'SOL', mint: null }, label: 'Creator rewards', per: String(Math.round(row.sol * 1e9)), decimals: 9, recipients: [w.address], notSent: [], signatures: [signature], error: null });
-    } catch (e) { row.failed = true; row.note = e.message; }
+    } catch (e) { row.failed = true; row.note = e.message; if (isSafety(e)) stop = true; }
     return row;
   });
   const pay = rows.filter(r => r.sol > 0 && (!send || r.done));
@@ -2438,7 +2600,7 @@ async function claimAllFees({ send, addresses }) {
 async function cdCall(msg) {
   const cd = await cdGet();
   if (msg.type === 'cdStart') { if ((await cdList()).some(x => x.mint === msg.mint)) await cdSwitch(msg.mint); else await cdStart(msg); return state(); }
-  if (msg.type === 'cdGet') { if (cd?.state === 'live') cdRun(); return { cd, pts: cd ? (await cdPtsGet(cd.mint)).pts : [], list: (await cdList()).map(x => ({ mint: x.mint, symbol: x.symbol, pnlPct: x.pnlPct ?? null })) }; }
+  if (msg.type === 'cdGet') { const back = Date.now() - cdSeen > 10000; cdSeen = Date.now(); if (cd?.state === 'live') { if (back && cdWake) cdWake(); else cdRun(); } return { cd, pts: cd ? (await cdPtsGet(cd.mint)).pts : [], list: (await cdList()).map(x => ({ mint: x.mint, symbol: x.symbol, pnlPct: x.pnlPct ?? null })) }; }
   if (msg.type === 'cdSwitch') { await cdSwitch(msg.mint); return state(); }
   if (msg.type === 'cdSellVia') { if (!cd) throw new Error('No coin is being watched'); return cdSellVia(cd, msg); }
   if (msg.type === 'cdConsolidate') { if (!cd) throw new Error('No coin is being watched'); return cdConsolidate(cd, msg); }
@@ -2463,7 +2625,7 @@ async function cdCall(msg) {
     cd.rules.push({ id: Date.now().toString(36), kind: msg.kind, level, sellPct, wallets: msg.wallets?.length ? msg.wallets : null, fired: false });
     await cdSave(cd); cdRun();
   } else if (msg.type === 'cdRuleDel') { cd.rules = cd.rules.filter(r => r.id !== msg.id); await cdSave(cd); }
-  else if (msg.type === 'cdRuleReset') { const r = cd.rules.find(x => x.id === msg.id); if (r) { r.fired = false; r.firedAt = null; r.rearmedAt = Date.now(); } await cdSave(cd); cdRun(); }
+  else if (msg.type === 'cdRuleReset') { const r = cd.rules.find(x => x.id === msg.id); if (r) { r.fired = false; r.firedAt = null; r.redo = r.notBefore = 0; r.rearmedAt = Date.now(); } await cdSave(cd); cdRun(); }
   else if (msg.type === 'cdSell') {
     const s = await settings();
     const addrs = (msg.addresses?.length ? msg.addresses : cd.wallets).filter(a => BigInt(cd.holdings?.[a] || 0) > 0n);
@@ -2891,6 +3053,7 @@ async function tokenAccounts(rpcUrl, a) {
 }
 
 let portCache = { at: 0, key: '', data: null };
+let portEarly = null;   // SOL per wallet, known long before every wallet's coins are read: shown while the coins load
 const TOK_MAX_AGE = 120000; // re-scan a wallet's coins at least every 2 minutes even if its SOL didn't move
 // ---------------- what a coin would actually fill for if every wallet sold it at once ----------------
 // Market-cap value (held × price) ignores price impact: selling 10 wallets' bags drops the price as it
@@ -2959,7 +3122,11 @@ async function portfolioAll(force) {
     if (!prev) throw e;
     bal = Object.fromEntries(addresses.map(a => [a, prevBy.get(a)?.lamports ?? '0']));
   }
+  const early = portEarly = { key, bal, done: 0, total: addresses.length };
   const holdings = await pool(addresses, 20, async (a) => {
+    try { return await readCoins(a); } finally { early.done++; }
+  });
+  async function readCoins(a) {
     const pw = prevBy.get(a);
     // A wallet with no SOL at all has almost never held a coin: skip its two token scans unless it held some before.
     if (String(bal[a] ?? 0) === '0' && !pw?.tokAcc?.length) return { a, toks: [], empty: [], tokAt: Date.now() };
@@ -2972,7 +3139,7 @@ async function portfolioAll(force) {
       if (pw?.tokAcc) return { a, toks: pw.tokAcc.map(t => ({ ...t, ui: Number(t.raw) / 10 ** t.decimals })), empty: pw.empty || null, tokAt: pw.tokAt || prev.at, stale: e.message };
       return { a, toks: [], empty: null, error: e.message };
     }
-  });
+  }
   // PnL history shares the same RPC key / rate limit, so start it only after balances are in.
   if (!(pnlCache.key === key && Date.now() - pnlCache.at < 20000)) pnlAll(addresses, false).catch(() => {});
   const mints = [...new Set(holdings.flatMap(h => h.toks.map(t => t.mint)))];
@@ -3338,7 +3505,12 @@ async function simulate(rpcUrl, tx, address) {
 async function coinInfo(mints) {
   mints = [...new Set((mints || []).filter(m => b58.isAddress(m)))].slice(0, 40);
   const s = await settings();
-  const [meta, prices] = await Promise.all([tokenMeta(mints).catch(() => ({})), pool(mints, 4, (m) => cdPrice(s, m).catch(() => null))]);
+  // Every coin's curve in one request (1 credit) instead of one request per coin.
+  const read = async () => {
+    const r = mints.length ? await S.rpc(s.rpc, 'getMultipleAccounts', [await Promise.all(mints.map(cdCurve)), { encoding: 'base64', commitment: 'confirmed' }], 3) : null;
+    return pool(mints, 4, (m, i) => cdPrice(s, m, r.value[i] ?? null).catch(() => null));
+  };
+  const [meta, prices] = await Promise.all([tokenMeta(mints).catch(() => ({})), read().catch(() => [])]);
   return Object.fromEntries(mints.map((m, i) => [m, { symbol: meta[m]?.symbol || null, name: meta[m]?.name || null, icon: meta[m]?.icon || null, ...(prices[i] || {}) }]));
 }
 
@@ -3552,9 +3724,15 @@ function coinOwn({ mint, extra, touch }) {   // touch: wallets just seen moving 
   coBusy.set(mint, p); return p;
 }
 
+// Reading the vault, changing it and saving it back happens in one tab at a time, so two tabs can't undo each other's wallets.
+const VAULT_WRITES = new Set(['setup', 'addWallet', 'addWallets', 'createWallet', 'createWallets', 'removeWallet', 'removeWallets', 'renameWallet', 'changePassword', 'restoreBackup']);
+const oneVaultTab = (type, run) => VAULT_WRITES.has(type) && globalThis.navigator?.locks ? navigator.locks.request('truth-vault', run) : run();
+const secretOf = async (k) => { const kp = await K.keypairFromSecret(k.seed); if (kp.address !== k.address) throw new Error(`The saved key for ${k.name} doesn't match its address`); return b58.encode(new Uint8Array([...kp.seed, ...b58.decode(kp.address)])); };
+const strongEnough = (p) => { if (!p || p.length < 12) throw new Error('Use at least 12 characters'); };
+
 // ---------------- message router ----------------
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  (async () => {
+  oneVaultTab(msg.type, async () => {
     // Messages from pump.fun pages come through the content-script bridge.
     if (msg.type === 'dapp' || msg.type === 'captured' || msg.type === 'captureLog' || msg.type === 'thesisSign' || msg.type === 'recNeeded') {
       const origin = new URL(sender.url || sender.tab?.url).origin;
@@ -3571,13 +3749,56 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'getState': return state();
       case 'setup': {
         if (await local.get('vault')) throw new Error('Vault already exists');
-        if (!msg.password || msg.password.length < 8) throw new Error('Use at least 8 characters');
+        strongEnough(msg.password);
         await saveVault(msg.password, []);
         await touchLock();
         return state();
       }
       case 'unlock': await unlock(msg.password); return state();
       case 'lock': await lock(); return state();
+      // Backup: every wallet's private key (same format Phantom imports), only with the password.
+      case 'showKeys': {
+        const keys = await unlock(msg.password), names = new Map(((await local.get('wallets')) || []).map(w => [w.address, w.name]));
+        return Promise.all(keys.map(async k => ({ name: names.get(k.address) || k.name, address: k.address, secret: await secretOf(k) })));
+      }
+      // The backup file holds the keys still encrypted with the password, plus names and groups.
+      case 'makeBackup': {
+        const keys = await unlock(msg.password), vault = await K.encryptVault(msg.password, keys);
+        const back = await K.decryptVault(msg.password, vault);
+        for (const k of back) await secretOf(k);
+        const grp = {}; for (const k of ['groups', 'walletGroups', 'walletGroupsExtra', 'wallets']) grp[k] = await local.get(k);
+        return { app: 'truth-backup', v: 1, made: new Date().toISOString(), count: back.length, vault, ...grp };
+      }
+      case 'restoreBackup': {
+        const f = msg.file;
+        if (f?.app !== 'truth-backup' || !f.vault?.ct) throw new Error('That isn\'t a Truth backup file');
+        const empty = !(await local.get('vault'));
+        const add = await K.decryptVault(msg.filePassword, f.vault);
+        for (const k of add) await secretOf(k);
+        const pass = empty ? msg.filePassword : msg.password, keys = empty ? [] : await unlock(pass), had = new Set(keys.map(k => k.address));
+        const names = new Map((Array.isArray(f.wallets) ? f.wallets : []).map(w => [w.address, String(w.name || '').slice(0, 40)])), fresh = add.filter(k => !had.has(k.address));
+        for (const k of fresh) keys.push({ name: names.get(k.address) || String(k.name || 'Wallet').slice(0, 40), address: k.address, seed: k.seed });
+        await saveVault(pass, keys);
+        // Groups come along only into an empty Truth, so a restore never reshuffles the ones you have.
+        if (empty && Array.isArray(f.groups)) {
+          const groups = f.groups.filter(g => g && /^[\w-]{1,40}$/.test(g.id)).map(g => ({ ...g, name: String(g.name || 'Group').slice(0, 40) })), ok = new Set(groups.map(g => g.id)), mine = new Set(keys.map(k => k.address));
+          const map = {}, extra = {};
+          for (const [a, id] of Object.entries(f.walletGroups || {})) if (mine.has(a) && ok.has(id)) map[a] = id;
+          for (const [a, ids] of Object.entries(f.walletGroupsExtra || {})) if (mine.has(a) && Array.isArray(ids)) extra[a] = ids.filter(id => ok.has(id));
+          if (groups.length) { await local.set('groups', groups); await local.set('walletGroups', map); await local.set('walletGroupsExtra', extra); }
+        }
+        await touchLock();
+        return { ...(await state()), restored: fresh.length, already: add.length - fresh.length };
+      }
+      case 'changePassword': {
+        strongEnough(msg.next);
+        const keys = await unlock(msg.password);
+        // Proved readable with the new password before it replaces the old vault.
+        const test = await K.decryptVault(msg.next, await K.encryptVault(msg.next, keys));
+        if (test.length !== keys.length) throw new Error('Could not save with the new password. Nothing was changed.');
+        await saveVault(msg.next, keys);
+        return state();
+      }
       case 'addWallet': {
         const keys = await unlock(msg.password);
         const kp = await K.keypairFromSecret(msg.secret);
@@ -3677,6 +3898,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'prices': return usdPrices(msg.mints);
       case 'portfolio': return portfolioAll(!!msg.force);
       case 'portfolioCached': { const k = await scopeKey(); return portCache.data && portCache.key === k ? portCache.data : loadSnap('portSnap', k); }
+      case 'portfolioEarly': return portEarly && portEarly.key === await scopeKey() ? portEarly : null;
       case 'pnlProgress': return chainSyncing ? histProg : null;
       case 'pnlCached': { const k = await scopeKey(); return pnlCache.data && pnlCache.key === k ? pnlCache.data : loadSnap('pnlSnap', k); }
       case 'sweepPlan': return sweepPlan(msg);
@@ -3749,7 +3971,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'disconnectAll': await local.set('connectedOrigins', []); return state();
       default: throw new Error('Unknown message ' + msg.type);
     }
-  })().then(r => sendResponse({ ok: true, result: r }), e => sendResponse({ ok: false, error: e.message }));
+  }).then(r => sendResponse({ ok: true, result: r }), e => sendResponse({ ok: false, error: e.message }));
   return true;
 });
 

@@ -1,10 +1,12 @@
 // Dare: paste a coin and its chart shows. Buy or sell from as many of your wallets as you choose, with one
 // button. Adding a coin never buys it. Runs on Truth's engine (../truth/background.js) and reads the same
 // encrypted vault, so the wallets you already have in Truth are here after one unlock.
-import { isAddress, encode as b58enc } from '../truth/lib/base58.js';
-import { rpc as rpcCall, isOnCurve, TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from '../truth/lib/solana.js';
-import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=8';
+import { isAddress, encode as b58enc } from '../truth/lib/base58.js?v=3.21.62';
+import { rpc as rpcCall, isOnCurve, TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from '../truth/lib/solana.js?v=3.21.62';
+import { watchTrades, fmtTok, agoShort, appBadge } from '../truth/lib/trades.js?v=3.21.62';
 
+// The fonts load beside the page, not before it, so a slow Google Fonts can't hold Dare back.
+{ const p = document.querySelector('link[rel=preload][as=style]'), l = document.createElement('link'); if (p) { l.rel = 'stylesheet'; l.href = p.href; document.head.append(l); } }
 const send = (m) => new Promise((res, rej) => chrome.runtime.sendMessage(m, r => r?.ok ? res(r.result) : rej(new Error(r?.error || 'No response from the engine'))));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, el = document) => el.querySelector(s);
@@ -63,6 +65,7 @@ let armedAll = 0, armedFund = 0, armedNuke = { until: 0, key: '' };
 let unit = store.get('unit', 'sol');    // show money as sol | usd
 let pnl = (() => { const x = store.get('pnl', {}); return x && typeof x === 'object' ? x : {}; })();   // mint -> PnL across the wallet group (engine coinPnl); last figures kept so they show at once
 
+globalThis.__pageBusy = () => busy || !!queue && Object.values(queue.status || {}).includes('run');   // read by truth/web/update.js
 const solOf = (a) => Number(bal[a] || 0) / 1e9;
 const spendable = (a) => Math.max(0, solOf(a) - RESERVE);
 const bagOf = (a) => (bags && bags.mint === sel ? bags.by[a] : 0n) || 0n;
@@ -300,7 +303,7 @@ async function renderChart() {
         <div class="ps"><span>Buy fees</span><b id="pF">–</b><small id="pFn"></small></div>
         <span class="sp"></span>${unitSeg()}<button class="link" id="pnlCard">PnL card</button><button class="link" id="pnlRef">Refresh</button>
       </div>
-      <div class="chartbox"><iframe id="chartFrame" title="Price chart" referrerpolicy="no-referrer" allow="clipboard-write"></iframe><p class="chartmsg" id="chMsg"></p></div>`;
+      <div class="chartbox"><iframe id="chartFrame" title="Price chart" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms" referrerpolicy="no-referrer" allow="clipboard-write"></iframe><p class="chartmsg" id="chMsg"></p></div>`;
     $('#pnlCard').onclick = () => { const d = pnl[m]; if (!d || d.error || d.pnlSol == null) return toast('No PnL to show yet'); openPnlCard(cardOf(label(m), 'Coin PnL', d.boughtSol, d.soldSol, d.heldSol, d.pnlSol, d.solUsd, plural(d.buys, 'buy') + ', ' + plural(d.sells, 'sell'))); };
     $('#cbCa').onclick = () => navigator.clipboard?.writeText(m).then(() => toast('Address copied'));
     $$('[data-cs]', box).forEach(b => b.onclick = () => { chartSrc = b.dataset.cs; store.set('chartSrc', chartSrc); renderChart(); });
@@ -370,8 +373,8 @@ const pnlLoading = new Set();
 // and the fresh numbers replace it when they arrive (a failed refresh keeps the old numbers).
 async function loadPnl(m = sel, force = false) {
   if (!m || pnlLoading.has(m)) return;
-  pnlLoading.add(m);
-  try { pnl[m] = await send({ type: 'coinPnl', mint: m, force }); savePnl(); }
+  const g = st?.activeGroup; pnlLoading.add(m);
+  try { const d = await send({ type: 'coinPnl', mint: m, force }); if (g !== st?.activeGroup) { pnlLoading.delete(m); return loadPnl(m, force); } pnl[m] = d; savePnl(); }
   catch (e) { if (!pnl[m] || pnl[m].error) pnl[m] = { error: e.message }; }
   pnlLoading.delete(m);
   paintPnl(); paintPnlPage(); paintLiq();
@@ -828,7 +831,7 @@ async function runGather(mint) {
 }
 async function trade() {
   if (busy) return;
-  const sell = side === 'sell';
+  const sell = side === 'sell', m = sel;   // m: you may look at another coin while this one trades
   if (sell && sellMode === 'gather') {
     if ($('#go').disabled) return;
     busy = true; $('#perr').textContent = ''; paintAll(); renderCoins();
@@ -841,11 +844,11 @@ async function trade() {
   if (!(sell ? sellers() : buyers()).length) return;
   busy = true; $('#perr').textContent = ''; paintAll(); renderCoins();
   try {
-    const job = await (sell ? runSell(sel) : runBuy(sel)), ok = job?.rows.filter(r => r.state === (sell ? 'sold' : 'bought')).length || 0;
-    toast(`${sell ? 'Sold' : 'Bought'} ${label(sel)} from ${ok} of ${job?.rows.length || 0}`);
+    const job = await (sell ? runSell(m) : runBuy(m)), ok = job?.rows.filter(r => r.state === (sell ? 'sold' : 'bought')).length || 0;
+    toast(`${sell ? 'Sold' : 'Bought'} ${label(m)} from ${ok} of ${job?.rows.length || 0}`);
   } catch (e) { fail(e); }
   busy = false; paintAll(); renderCoins(); loadBal(); loadBags();
-  loadPnl(sel); setTimeout(() => loadPnl(sel), 4000);   // again once the chain has settled
+  loadPnl(m); setTimeout(() => loadPnl(m), 4000);   // again once the chain has settled
 }
 // Buys run one coin after another, each with the same amounts that are on screen.
 async function buyAll() {
@@ -930,8 +933,9 @@ async function fundGo() {
 // ---------------- data ----------------
 // The coin on screen refreshes every few seconds; the rest of the list less often (pricing 40 coins every
 // few seconds kept the RPC busy and slowed everything else down).
+const infoAt = {};   // mint -> when it was last asked for
 async function loadInfo(only) {
-  const list = only || coins; if (!list.length) return;
+  const list = only || coins; if (!list.length) return; for (const m of list) infoAt[m] = Date.now();
   try {
     const got = await send({ type: 'coinInfo', mints: list });
     for (const m in got) info[m] = { ...info[m], ...Object.fromEntries(Object.entries(got[m]).filter(([, v]) => v != null)) };
@@ -944,14 +948,16 @@ async function loadBal() {
   try { bal = await send({ type: 'balances', addresses: st.wallets.map(w => w.address) }); store.set('bal', bal); } catch {}
   paintAll();
 }
+let bagReq = 0, bagRetry = 0;
 async function loadBags() {
-  const m = sel; if (!m) return;
+  const m = sel, req = ++bagReq; if (!m) return; clearTimeout(bagRetry);
   try {
     const h = await send({ type: 'coinBags', mint: m, addresses: st.wallets.map(w => w.address) });
+    if (req !== bagReq) return;   // a newer read (other coin, other group, or after a trade) is on its way
     const by = Object.fromEntries(Object.entries(h.holdings || {}).map(([a, x]) => [a, BigInt(x || 0)])), vals = Object.values(by);
     bagCache[m] = { mint: m, raw: vals.reduce((t, x) => t + x, 0n), decimals: h.decimals ?? 6, holders: vals.filter(x => x > 0n).length, by };
     if (m === sel) bags = bagCache[m];
-  } catch { if (m === sel) bags = { mint: m, raw: 0n, decimals: 6, holders: 0, by: {} }; }
+  } catch { if (req !== bagReq) return; bagRetry = setTimeout(loadBags, 1500); }   // keep the last bags (or "checking bags…") and ask again: a failed read is not an empty bag
   paintAll();
 }
 
@@ -986,6 +992,7 @@ function vlist(box, h, render, onEnd) {
       }
       rows = next; inner.style.height = rows.length * h + 'px'; ask();
     },
+    size: () => rows.length,
     reset() { rows = []; box.scrollTop = 0; },
   };
 }
@@ -1016,6 +1023,7 @@ async function loadOwn(force) {
 }
 // A transfer out of one of your wallets, seen live: the receiver is hidden straight away, then confirmed by a read.
 function sawMove(m, mv) {
+  tw.tradeAt = Date.now();
   if (!hd.mint || m !== hdMint()) return;
   if (hd.by && mv.slot > hd.slot) { hd.want = true; loadHolders(); }
   const mine = mineSet(), sent = sentSet(m); if (!mv.from.some(a => mine.has(a) || sent.has(a))) return;
@@ -1027,6 +1035,8 @@ function mark(a, on) { marked = on ? [...new Set([...marked, a])] : marked.filte
 // ---------------- live trades for the coin on screen, read from your RPC ----------------
 // Every buy and sell: new ones are pushed by the RPC, older ones load a page at a time as you scroll down.
 const TR_FILTERS = [['all', 'All'], ['buy', 'Buys'], ['sell', 'Sells'], ['others', 'Others'], ['mine', 'Mine']];
+// Paints at most 5 times a second on a busy coin, and at once on a quiet one.
+let lastSoon = 0; const soon = (fn) => setTimeout(() => requestAnimationFrame(() => { lastSoon = Date.now(); fn(); }), Math.max(0, 200 - (Date.now() - lastSoon))) || 1;
 let tw = { mint: null, stop: null, list: [], sigs: new Set(), status: '', dirty: false, older: false, end: false }, trRaf = 0, trBagT = 0, trList = null;
 let trF = store.get('trF', 'all'); if (!TR_FILTERS.some(f => f[0] === trF)) trF = 'all';
 const trCache = new Map();                               // mint -> trades already read, so going back to a coin shows them at once
@@ -1043,6 +1053,7 @@ function startTrades() {
       const mine = mineSet(); me.sent = sentSet(m); let newest = null;
       for (const t of l) {
         if (me.sigs.has(t.sig)) continue;
+        me.tradeAt = Date.now();
         me.sigs.add(t.sig); me.list.push(t); me.dirty = true;
         if (Date.now() - t.at < 120000) {
           // One of your own wallets traded: refresh bags and balances right away instead of waiting for the timer.
@@ -1054,18 +1065,20 @@ function startTrades() {
       // The market cap follows the trades themselves, so it moves with each one instead of on a timer.
       if (newest?.mc && Date.now() - newest.at < 15000 && info[m] && newest.slot >= (me.mcSlot || 0)) {
         me.mcSlot = newest.slot; info[m].mcapSol = newest.mc; if (info[m].solUsd) info[m].mcapUsd = newest.mc * info[m].solUsd;
-        clearTimeout(me.infoT); me.infoT = setTimeout(() => { if (tw === me) loadInfo([m]); }, 500);
-        paintCoinBar();
+        if (!me.infoT) me.infoT = setTimeout(() => { me.infoT = 0; if (tw === me) loadInfo([m]); }, Math.max(500, 2500 - (Date.now() - (infoAt[m] || 0))));
       }
-      if (!trRaf) trRaf = requestAnimationFrame(() => { trRaf = 0; paintTrades(); });
+      if (!trRaf) trRaf = soon(() => { trRaf = 0; paintTrades(); paintCoinBar(); });
     };
     me.stop = watchTrades({ rpcUrl: st.settings.rpc, mint: m, backfill: 300, onTrade: (t) => take([t]), onTrades: take, onMove: (mv) => { if (tw === me) sawMove(m, mv); },
       onStatus: (s) => { if (tw === me) { me.status = s; paintTradesHead(); } } });
   }
   paintTrades();
 }
+// Each page is 300 transactions (30 Helius credits). A filter that matches little could otherwise read the coin's whole
+// history by itself, so after 2 pages in a row it waits until you scroll the list.
 async function olderTrades() {
-  const me = tw; if (!me.stop || me.older || me.end) return;
+  const me = tw; if (!me.stop || me.older || me.end || (me.auto || 0) >= 2) return;
+  me.auto = (me.auto || 0) + 1;
   if (me.stop.pending() > 40) return;   // the last page is still being read
   me.older = true; paintTradesHead();
   try { await me.stop.older(300); me.end = me.stop.atEnd(); me.fails = 0; } catch { me.fails = (me.fails || 0) + 1; await sleep(1500 * me.fails); }
@@ -1078,7 +1091,7 @@ function renderTrades() {
     <div class="press" id="trPress"><i></i><span id="trB"></span><span id="trS"></span></div>
     <div class="fcols trg"><span>Age</span><span>Wallet</span><span class="r">Amount</span><span class="r">Mkt cap</span></div>
     <div class="flist" id="trList" tabindex="0" aria-label="Trades"></div><button class="newup" id="trUp" hidden>Back to newest</button>`;
-  $$('[data-tm]', box).forEach(b => b.onclick = () => { trF = b.dataset.tm; store.set('trF', trF); $$('[data-tm]', box).forEach(x => x.classList.toggle('on', x === b)); trList.reset(); paintTrades(); });
+  $$('[data-tm]', box).forEach(b => b.onclick = () => { trF = b.dataset.tm; tw.auto = 0; store.set('trF', trF); $$('[data-tm]', box).forEach(x => x.classList.toggle('on', x === b)); trList.reset(); paintTrades(); });
   let mine = null, sent = null, at = 0;
   trList = vlist($('#trList'), 34, (t) => {
     if (Date.now() - at > 250) { mine = mineSet(); sent = sentSet(sel); at = Date.now(); }
@@ -1089,6 +1102,7 @@ function renderTrades() {
       <b class="r amt">${t.side === 'buy' ? '+' : '−'}${amt}</b><span class="r muted">${t.mc ? (ref.solUsd ? fmtUsd(t.mc * ref.solUsd) : t.mc.toFixed(0)) : '–'}</span></a>`;
   }, olderTrades);
   $('#trList').addEventListener('scroll', (e) => { $('#trUp').hidden = e.target.scrollTop < 200; }, { passive: true });
+  for (const ev of ['wheel', 'touchmove', 'pointerdown', 'keydown']) $('#trList').addEventListener(ev, () => { const more = tw.auto >= 2; tw.auto = 0; if (more) { trList.ask(); if (!trList.size()) olderTrades(); } }, { passive: true });
   $('#trUp').onclick = () => { $('#trList').scrollTop = 0; };
   tw.dirty = true; paintTrades();
 }
@@ -1112,7 +1126,7 @@ function paintTrades() {
   const mine = mineSet(), sent = sentSet(sel), isMe = (t) => mine.has(t.trader) || sent.has(t.trader);
   const rows = (trF === 'all' ? tw.list : tw.list.filter(t => trF === 'mine' ? isMe(t) : trF === 'others' ? !isMe(t) : t.side === trF)).map(t => (t.k ??= t.sig, t));
   trList.set(rows);
-  $('#trList').dataset.empty = rows.length ? '' : !tw.mint ? 'Pick a coin to see its trades.' : tw.list.length ? 'None in the trades loaded so far.' : tw.status.startsWith('error') ? 'Couldn\'t read trades. Check the RPC in Truth Settings.' : 'Waiting for trades…';
+  $('#trList').dataset.empty = rows.length ? '' : !tw.mint ? 'Pick a coin to see its trades.' : tw.list.length ? 'None in the trades loaded so far.' + (tw.end ? '' : ' Scroll here to look further back.') : tw.status.startsWith('error') ? 'Couldn\'t read trades. Check the RPC in Truth Settings.' : 'Waiting for trades…';
   if (!rows.length && tw.list.length && !tw.end) olderTrades();   // nothing matches yet: keep looking back
 }
 setInterval(() => { if (document.hidden) return; $$('#trList .ago').forEach(el => { const t = agoShort(Number(el.dataset.at)); if (el.textContent !== t) el.textContent = t; }); if (tw.mint) paintTradesHead(); }, 1000);
@@ -1128,7 +1142,7 @@ function hdTrade(m, t) {
   if (hd.mint !== m) return;
   if (hd.busy) hd.late.push(t);           // a read is under way: applied to its result if it is newer
   if (!hd.by || t.slot <= hd.slot) return;
-  hdApply(hd.by, t); if (!hdRaf) hdRaf = requestAnimationFrame(() => { hdRaf = 0; paintHolders(); });
+  hdApply(hd.by, t); if (!hdRaf) hdRaf = setTimeout(() => { hdRaf = 0; paintHolders(); }, 1000);   // thousands of rows are sorted here: once a second is enough
 }
 function hdApply(by, t) {
   const h = by.get(t.trader), raw = Math.max(0, (h?.raw || 0) + (t.side === 'buy' ? t.tok : -t.tok));
@@ -1138,7 +1152,7 @@ async function loadHolders(force) {
   const m = hdMint(), rpcUrl = st?.settings?.rpc; if (!m || !rpcUrl) return;
   if (hd.mint !== m) { Object.assign(hd, { mint: m, by: null, slot: 0, at: 0, err: '', late: [], busy: false }); hdL?.reset(); }
   // Live trades keep the list right between full reads, so with the live feed on a full read is only needed now and then.
-  if (hd.busy || (!force && Date.now() - hd.at < (hd.err ? 8000 : hd.want ? 15000 : tw.status === 'live' ? 90000 : 20000))) return;
+  if (hd.busy || (!force && Date.now() - hd.at < (hd.err ? 8000 : hd.want ? 15000 : tw.status === 'live' ? (tw.mint === m && !(tw.tradeAt > hd.at - 5000) ? 300000 : 90000) : 20000))) return;   // nobody traded or moved it since the last read: the list is the same
   hd.busy = true; hd.want = false; hd.late = []; paintHolders();
   try {
     const get = (prog) => rpcCall(rpcUrl, 'getProgramAccounts', [prog, { encoding: 'base64', commitment: 'confirmed', withContext: true, dataSlice: { offset: 32, length: 40 }, filters: [...(prog === TOKEN_PROGRAM ? [{ dataSize: 165 }] : []), { memcmp: { offset: 0, bytes: m } }] }], 3, true);
@@ -1218,7 +1232,7 @@ function wireGroupPicker() {
     sel_.disabled = true;
     try {
       st = await send({ type: 'groupSwitch', id: sel_.value });
-      bal = {}; bags = null; for (const k in bagCache) delete bagCache[k]; stopTrades(); shownJob = 0;
+      bal = {}; bags = null; bagReq++; pnl = {}; for (const k in bagCache) delete bagCache[k]; stopTrades(); shownJob = 0;
       toast(`Switched to ${st.groups.find(g => g.id === st.activeGroup)?.name || 'that group'}`);
       await boot();
     } catch (e) { toast(e.message); sel_.disabled = false; }
@@ -1242,7 +1256,11 @@ async function boot() {
   if (sel) { loadInfo([sel]); loadPnl(sel); } loadInfo(); loadBal(); loadBags(); loadLocks().then(() => { renderWallets(); paintAll(); });
   if (ticking) return; ticking = true;
   let infoN = 0;
-  setInterval(() => { if (!away() && st?.unlocked && $('#coins')) loadInfo(++infoN % 10 === 0 || !sel ? null : [sel]); }, 2500);
+  setInterval(() => { if (!away() && st?.unlocked && $('#coins')) {
+    if (++infoN % 10 === 0 || !sel) loadInfo();
+    // The price only moves when somebody trades, and the live feed already asks again after every trade.
+    else if (tw.mint !== sel || tw.status !== 'live' || Date.now() - (infoAt[sel] || 0) > 14000) loadInfo([sel]);
+  } }, 2500);
   setInterval(() => { if (!away() && st?.unlocked && $('#page') && !busy) loadBal(); }, 20000);
   setInterval(() => { if (!away() && st?.unlocked && $('#pB') && sel && !busy) loadPnl(sel); }, 30000);
 }

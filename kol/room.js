@@ -1,7 +1,7 @@
 // Private room between the launch screen and a KOL's browser, used to get the KOL's signature on their own
 // block 0 buy. The secret sits in the link's #hash. Messages are AES-GCM encrypted with it before they go
 // through a small relay on Vercel, so the relay only ever sees scrambled text. No private keys are sent.
-import * as b58 from './base58.js';
+import * as b58 from './base58.js?v=3.21.62';
 
 const RELAY = 'https://truth-kol-room.vercel.app/api/room';
 export const PUMP_PROGRAM = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P';

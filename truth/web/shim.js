@@ -2,6 +2,9 @@
 // background engine (background.js) and screens (popup.js) run together in one page.
 // Vault and settings live in this browser's localStorage; unlocked keys stay in memory only.
 
+// Never run inside a frame: GitHub Pages can't send the header that would stop another site framing this page.
+if (self !== top) { document.documentElement.replaceChildren('Open this page in its own tab.'); throw new Error('Framed'); }
+
 const LP = 'truthweb.local.', SP = 'truthweb.session.';
 const clone = (v) => (v === undefined ? undefined : structuredClone(v));
 

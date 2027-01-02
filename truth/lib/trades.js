@@ -9,10 +9,10 @@
 //  3. A poll of getSignaturesForAddress that pages through every signature since the last one seen, so a
 //     busy minute or a dropped socket never leaves a gap.
 // A transaction that isn't readable yet is retried a few times instead of being dropped.
-import { rpc, isOnCurve } from './solana.js';
-import { decode as b58dec } from './base58.js';
-import { appOf } from './apps.js?v=3';
-export { appBadge, APPS } from './apps.js?v=3';
+import { rpc, isOnCurve } from './solana.js?v=3.21.62';
+import { decode as b58dec } from './base58.js?v=3.21.62';
+import { appOf } from './apps.js?v=3.21.62';
+export { appBadge, APPS } from './apps.js?v=3.21.62';
 
 const WSOL = 'So11111111111111111111111111111111111111112';
 // Two people's wallets can also swap directly (a market maker filling an order): SOL then moves the other way.

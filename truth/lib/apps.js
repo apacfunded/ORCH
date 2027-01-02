@@ -43,5 +43,5 @@ export function appOf(keys) {
 // A small logo (the app's site icon) with its name. If the icon can't load, the name alone shows.
 export function appBadge(id, esc = (s) => s) {
   const a = APPS[id]; if (!a) return '<span class="appb none">–</span>';
-  return `<span class="appb${a.venue ? ' venue' : ''}" title="${esc(a.venue ? 'Traded on ' + a.name + ' (no trading app found)' : 'Through ' + a.name)}"><img src="https://www.google.com/s2/favicons?domain=${esc(a.domain)}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">${esc(a.name)}</span>`;
+  return `<span class="appb${a.venue ? ' venue' : ''}" title="${esc(a.venue ? 'Traded on ' + a.name + ' (no trading app found)' : 'Through ' + a.name)}"><img src="https://www.google.com/s2/favicons?domain=${esc(a.domain)}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer">${esc(a.name)}</span>`;
 }

@@ -3,7 +3,7 @@
 // or Jupiter (no extra fee; may not see a coin in its first minutes). "auto" tries Jupiter first.
 const WSOL = 'So11111111111111111111111111111111111111112';
 
-async function viaPumpPortal({ side = 'buy', wallet, mint, lamports, pct, slippagePct, priorityFeeSol, exactTokens }) {
+async function viaPumpPortal({ side = 'buy', wallet, mint, lamports, pct, slippagePct, priorityFeeSol, exactTokens, signal }) {
   const body = JSON.stringify({
     publicKey: wallet, action: side, mint,
     ...(side === 'sell' ? { amount: exactTokens != null ? exactTokens : `${pct}%`, denominatedInSol: 'false' } : { amount: Number(lamports) / 1e9, denominatedInSol: 'true' }),
@@ -12,8 +12,8 @@ async function viaPumpPortal({ side = 'buy', wallet, mint, lamports, pct, slippa
   // Many wallets ask at the same moment: a rate limit (429) or a hiccup gets two quick retries instead of failing the wallet.
   let res;
   for (let attempt = 1; ; attempt++) {
-    try { res = await fetch('https://pumpportal.fun/api/trade-local', { method: 'POST', signal: AbortSignal.timeout(6000), headers: { 'Content-Type': 'application/json' }, body }); }
-    catch (e) { if (attempt >= 3) throw new Error('PumpPortal: ' + (e?.name === 'TimeoutError' ? 'timed out' : 'unreachable')); await new Promise(r => setTimeout(r, 200 * attempt)); continue; }
+    try { res = await fetch('https://pumpportal.fun/api/trade-local', { method: 'POST', signal: signal && AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(6000)]) : AbortSignal.timeout(6000), headers: { 'Content-Type': 'application/json' }, body }); }
+    catch (e) { if (signal?.aborted) throw new Error('PumpPortal: not needed any more'); if (attempt >= 3) throw new Error('PumpPortal: ' + (e?.name === 'TimeoutError' ? 'timed out' : 'unreachable')); await new Promise(r => setTimeout(r, 200 * attempt)); continue; }
     if ((res.status === 429 || res.status >= 500) && attempt < 3) { await new Promise(r => setTimeout(r, 250 * attempt + Math.random() * 150)); continue; }
     break;
   }

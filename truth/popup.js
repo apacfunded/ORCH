@@ -1,10 +1,10 @@
-import { toRaw, fromRaw, ATA_RENT_LAMPORTS, rpc as rpcCall, isOnCurve, TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from './lib/solana.js';
-import { isAddress, encode as b58enc, decode as b58dec } from './lib/base58.js';
-import { qrSvg } from './lib/qr.js';
-import { mintKeypairFromSecret } from './lib/keys.js?v=2';
-import { creditsToday } from './lib/meter.js?v=1';
-import { newRoomKey, validRoomKey, pingKol } from '../kol/room.js?v=3';
-import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=8';
+import { toRaw, fromRaw, ATA_RENT_LAMPORTS, rpc as rpcCall, isOnCurve, TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from './lib/solana.js?v=3.21.62';
+import { isAddress, encode as b58enc, decode as b58dec } from './lib/base58.js?v=3.21.62';
+import { qrSvg } from './lib/qr.js?v=3.21.62';
+import { mintKeypairFromSecret } from './lib/keys.js?v=3.21.62';
+import { creditsToday } from './lib/meter.js?v=3.21.62';
+import { newRoomKey, validRoomKey, pingKol } from '../kol/room.js?v=3.21.62';
+import { watchTrades, fmtTok, agoShort, appBadge } from './lib/trades.js?v=3.21.62';
 // The website (orch.lol/truth) has no pump.fun tab: callouts post through the Truth relay and the coin is pasted in.
 const IS_WEB = /web/.test(chrome.runtime.getManifest().version);
 const WEB_COIN_KEY = 'truthweb.coin';
@@ -18,6 +18,8 @@ function parseCoinInput(text) {
 const NO_WEB_COIN = 'Paste the coin address (CA) or its pump.fun link.';
 
 // ---------------- helpers ----------------
+// App icons that can't load are removed (an inline onerror would be blocked by the page's script policy).
+document.addEventListener('error', (e) => { if (e.target.matches?.('.appb img')) e.target.remove(); }, true);
 const root = document.getElementById('root');
 const sheetHost = document.getElementById('sheet');
 const send = (m) => new Promise((res, rej) => chrome.runtime.sendMessage(m, r => r?.ok ? res(r.result) : rej(new Error(r?.error || chrome.runtime.lastError?.message || 'No response from the extension'))));
@@ -201,6 +203,7 @@ async function refresh() {
 
 // ---------------- data ----------------
 // Shows the last saved balances right away, then swaps in fresh ones when they arrive.
+let portSol = null, portSolT = 0;   // SOL per wallet while the coins are still being read (first load of a set of wallets)
 async function loadPort(force) {
   if (portBusy) return;
   portBusy = true; const gen = dataGen;
@@ -210,6 +213,15 @@ async function loadPort(force) {
     port = 'loading';
     try { const c = await send({ type: 'portfolioCached' }); if (gen !== dataGen) return; if (c) { port = { ...c, refreshing: true }; noteMeta(); } } catch {}
     render();
+    if (port === 'loading') {
+      portSol = null; clearInterval(portSolT);
+      const t = portSolT = setInterval(async () => {
+        const e = await send({ type: 'portfolioEarly' }).catch(() => null);
+        if (t !== portSolT) return;
+        if (gen !== dataGen || port !== 'loading') { clearInterval(t); portSol = null; return; }
+        if (e) { portSol = e; paintEarly(); }
+      }, 150);
+    }
   }
   try {
     const [p, t, a] = await Promise.all([send({ type: 'portfolio', force: !!force }), send({ type: 'tradeLog' }).catch(() => []), send({ type: 'activityLog' }).catch(() => [])]);
@@ -283,6 +295,8 @@ function renderMain() {
   const key = viewKey();
   const old = document.getElementById('view');
   const sc = old && lastKey === key ? old.scrollTop : 0;
+  // The trade and holder lists on the coin desk scroll on their own: keep their place too.
+  const inner = old && lastKey === key ? ['ctList', 'hdList'].map(id => [id, document.getElementById(id)?.scrollTop || 0]) : [];
   withKeep(root, () => {
     root.innerHTML = tabShell();
     wireShell();
@@ -290,6 +304,7 @@ function renderMain() {
     (VIEWS[tab] || VIEWS.home)();
   });
   const v = document.getElementById('view'); if (v) v.scrollTop = sc;
+  for (const [id, y] of inner) { const el = y && document.getElementById(id); if (el) el.scrollTop = y; }
   lastKey = key;
 }
 
@@ -343,7 +358,7 @@ function wireShell() {
 function go({ tab: t, page: p }) {
   const n = p !== undefined ? (p || 'home') : t;
   if (n !== undefined) { if (n !== 'wallets') wal.mover = null; tab = n; page = null; navOpen = false; store.set('tab', n); if (n === 'activity' || n === 'pnl') act.loaded = false; if (n === 'bcoin') { coin.data = null; coin.err = ''; } if (DOCK_INIT[n]) dockInit[n] = false; }
-  closeSheet();
+  closeSheet(); bk.mode = bk.keys = null;
   renderMain();
 }
 
@@ -381,19 +396,85 @@ function renderSetup() {
     <div class="logo">${I.mark}</div>
     <h1>Create a password</h1>
     <p>It encrypts every key you add and never leaves this browser. There's no reset: if you forget it, you clear this site's data and import your keys again.</p>
-    <label class="field"><span class="lbl">Password</span><input id="p1" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
+    <label class="field"><span class="lbl">Password</span><input id="p1" type="password" autocomplete="new-password" placeholder="At least 12 characters"></label>
     <label class="field"><span class="lbl">Confirm password</span><input id="p2" type="password" autocomplete="new-password"></label>
     <p class="err" id="err"></p>
     <div class="grow-space"></div>
-    <div class="actions"><button class="btn primary" id="go">Continue</button></div></div>`;
+    <div class="actions"><button class="btn primary" id="go">Continue</button></div>
+    <button class="link muted" id="fromFile" style="margin-top:12px">I have a Truth backup file</button></div>`;
+  on('#fromFile', 'click', renderRestore);
   const go = async () => {
     const p1 = $('#p1').value, p2 = $('#p2').value;
-    if (p1.length < 8) return $('#err').textContent = 'Use at least 8 characters';
+    if (p1.length < 12) return $('#err').textContent = 'Use at least 12 characters. A few random words works well.';
     if (p1 !== p2) return $('#err').textContent = "Passwords don't match";
     try { await send({ type: 'setup', password: p1 }); await refresh(); } catch (e) { $('#err').textContent = e.message; }
   };
   on('#go', 'click', go); enterTo('#p2', go); enterTo('#p1', () => $('#p2').focus());
   $('#p1').focus();
+}
+
+function renderRestore() {
+  root.innerHTML = `<div class="onb">
+    <div class="logo">${I.mark}</div>
+    <h1>Restore your wallets</h1>
+    <p>Pick the backup file and enter the password Truth had when you made it. That becomes your password here too.</p>
+    <label class="field"><span class="lbl">Backup file</span><input id="rf" type="file" accept=".json,application/json"></label>
+    <label class="field"><span class="lbl">Password</span><input id="rp" type="password" autocomplete="current-password"></label>
+    <p class="err" id="err"></p>
+    <div class="grow-space"></div>
+    <div class="actions"><button class="btn primary" id="go">Restore wallets</button></div>
+    <button class="link muted" id="back" style="margin-top:12px">Back</button></div>`;
+  on('#back', 'click', renderSetup);
+  const go = async () => {
+    try { const r = await restoreFrom($('#rf').files[0], { filePassword: $('#rp').value }); toast(`Restored ${plural(r.restored, 'wallet')}`); onb = 'done'; await refresh(); }
+    catch (e) { $('#err').textContent = e.message; }
+  };
+  on('#go', 'click', go); enterTo('#rp', go);
+}
+async function restoreFrom(file, pw) {
+  if (!file) throw new Error('Pick your backup file');
+  if (file.size > 5e6) throw new Error("That isn't a Truth backup file");
+  let f; try { f = JSON.parse(await file.text()); } catch { throw new Error("That isn't a Truth backup file"); }
+  return send({ type: 'restoreBackup', file: f, ...pw });
+}
+
+// Settings: back up keys, restore them, change the password. Keys on screen are gone as soon as you leave the page.
+const bk = { mode: null, keys: null };
+function backupHtml() {
+  const pw = (id, l, ac = 'current-password') => `<label class="field"><span class="lbl">${l}</span><input id="${id}" type="password" autocomplete="${ac}"></label>`;
+  const end = (label) => `<p class="err" id="bkErr"></p><div class="actions"><button class="btn ghost" id="bkCancel">Cancel</button><button class="btn primary" id="bkGo">${label}</button></div>`;
+  const body = bk.keys ? `<p class="hint">Anyone with one of these keys can empty that wallet. Don't share your screen or paste them into chats or websites.</p>
+      <textarea class="mono" rows="8" readonly spellcheck="false" id="bkKeys">${esc(bk.keys.map(k => `${k.name.replace(/,/g, ' ')},${k.secret}`).join('\n'))}</textarea>
+      <div class="actions"><button class="btn ghost" id="bkCancel">Hide</button><button class="btn" id="bkCopy">Copy ${plural(bk.keys.length, 'key')}</button></div>`
+    : bk.mode === 'file' ? `<p class="hint">Saves one file with every wallet in every group, still encrypted with your password. You need the file and the password to restore it. Keep a copy off this computer.</p>${pw('bkPw', 'Truth password')}${end('Save backup file')}`
+    : bk.mode === 'show' ? `<p class="hint">Shows the private key of every wallet in every group, in the format Phantom imports.</p>${pw('bkPw', 'Truth password')}${end('Show private keys')}`
+    : bk.mode === 'restore' ? `<label class="field"><span class="lbl">Backup file</span><input id="bkFile" type="file" accept=".json,application/json"></label>${pw('bkFilePw', "The backup file's password")}${pw('bkPw', 'Truth password now')}<p class="hint">Adds the wallets you don't have yet. Nothing is removed.</p>${end('Restore wallets')}`
+    : bk.mode === 'pass' ? `<p class="hint">Use at least 12 characters that you use nowhere else. There's no reset if you forget it. Backup files made earlier still open with the old password.</p>${pw('bkPw', 'Password now')}${pw('bkNew', 'New password', 'new-password')}${pw('bkNew2', 'New password again', 'new-password')}${end('Change password')}`
+    : `<p class="hint" style="margin-top:0">Your keys exist only in this browser. If its data is cleared, a backup is the only way back.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn sm primary" data-bk="file">Save backup file</button><button class="btn sm" data-bk="show">Show private keys</button><button class="btn sm" data-bk="restore">Restore from file</button><button class="btn sm" data-bk="pass">Change password</button></div>`;
+  return `<h3 class="sec">Wallet backup</h3><div class="card tight" id="bkBox">${body}</div>`;
+}
+function wireBackup() {
+  const draw = () => { const b = $('#bkBox'); if (!b) return; const t = document.createElement('div'); t.innerHTML = backupHtml(); b.replaceWith(t.querySelector('#bkBox')); wireBackup(); $('#bkPw, #bkFile')?.focus(); };
+  const close = () => { bk.mode = bk.keys = null; draw(); };
+  $$('[data-bk]').forEach(b => b.onclick = () => { bk.mode = b.dataset.bk; draw(); });
+  on('#bkCancel', 'click', close);
+  on('#bkCopy', 'click', () => copy($('#bkKeys').value, 'Private keys copied'));
+  const run = async () => {
+    const b = $('#bkGo'), password = $('#bkPw').value; if (b.disabled) return; $('#bkErr').textContent = '';
+    if (bk.mode === 'pass' && $('#bkNew').value !== $('#bkNew2').value) return $('#bkErr').textContent = "New passwords don't match";
+    b.disabled = true;
+    try {
+      if (bk.mode === 'file') {
+        const f = await send({ type: 'makeBackup', password }), a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(f)], { type: 'application/json' })); a.download = `truth-backup-${f.made.slice(0, 10)}.json`; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast(`Backup of ${plural(f.count, 'wallet')} saved`); close();
+      } else if (bk.mode === 'show') { bk.keys = await send({ type: 'showKeys', password }); bk.mode = null; draw(); }
+      else if (bk.mode === 'restore') { const r = await restoreFrom($('#bkFile').files[0], { filePassword: $('#bkFilePw').value, password }); st = r; bk.mode = null; resetData(); toast(r.restored ? `Restored ${plural(r.restored, 'wallet')}` : 'You already have every wallet in that file'); render(); }
+      else { st = await send({ type: 'changePassword', password, next: $('#bkNew').value }); toast('Password changed'); close(); }
+    } catch (e) { b.disabled = false; $('#bkErr').textContent = e.message; }
+  };
+  on('#bkGo', 'click', run); enterTo('#bkNew2', run); if (bk.mode !== 'pass') enterTo('#bkPw', run);
 }
 
 function renderUnlock() {
@@ -510,7 +591,7 @@ function launchJobHtml(job, p) {
   const amtTxt = (r) => r.role === 'share' ? (r.tokenRaw ? `${fmtNum(fromRaw(BigInt(r.tokenRaw), r.decimals ?? 6), 0)} tokens · ${(r.bps / 100).toFixed(1)}% of bag` : `${(r.bps / 100).toFixed(1)}% of the dev bag`) : fromRaw(BigInt(r.lamports), 9) + ' SOL';
   return `
     <div class="row"><h2 style="margin:0">${!job.done ? 'Launching' : landed ? `Launched · ${okN} of ${job.rows.length} steps done` : 'Launch didn\'t go through'}</h2>${job.done ? '' : '<span class="badge on live"><span class="dot"></span>' + esc(LAUNCH_STAGE[job.stage] || 'running') + '</span>'}</div>
-    <div class="coinline"><b>${esc(job.name)}</b><span class="muted">$${esc(job.symbol)}</span><span class="mono muted trunc">${short(job.mint)}</span>${landed ? `<button class="btn icon ghost" id="copyCa" title="Copy CA" aria-label="Copy CA">${I.copy}</button><a class="btn icon ghost" title="Open on pump.fun" target="_blank" rel="noopener" href="https://pump.fun/coin/${job.mint}">${I.ext}</a>` : ''}</div>
+    <div class="coinline"><b>${esc(job.name)}</b><span class="muted">$${esc(job.symbol)}</span><span class="mono muted trunc">${esc(short(job.mint))}</span>${landed ? `<button class="btn icon ghost" id="copyCa" title="Copy CA" aria-label="Copy CA">${I.copy}</button><a class="btn icon ghost" title="Open on pump.fun" target="_blank" rel="noopener" href="https://pump.fun/coin/${esc(job.mint)}">${I.ext}</a>` : ''}</div>
     ${job.done && job.error && !landed ? `<div class="note bad">${esc(job.error)}</div>` : ''}
     ${job.tp && st.jobs?.tp?.mint === job.mint ? tpCardHtml(st.jobs.tp) : ''}${job.tpError ? `<div class="note warn">Take profit didn't start: ${esc(job.tpError)}</div>` : ''}
     ${landed && job.first ? (job.first.ok ? '<div class="note ok"><b>You filled first.</b> Your launch bundle holds the first buys of this coin, all in one block, checked on-chain.</div>' : '<div class="note warn">Your launch bundle isn\'t the first thing on this coin on-chain. Check it on Solscan.</div>') : ''}${job.stopLoss ? `<div class="note ok">Stop loss set: sells everything if you\'re down ${esc(job.stopLoss)}%. Keep Truth open and unlocked.</div>` : ''}
@@ -518,7 +599,7 @@ function launchJobHtml(job, p) {
       <div class="name">${esc(nameOf(r.address))}</div>
       <div class="sub num">${amtTxt(r)} · ${role(r)}</div>
       ${r.error && (landed || r.role !== 'after') && !(job.done && !landed && r.error === job.error) ? `<div class="sub" style="color:var(--loss)">${esc(r.error)}</div>` : ''}</div>
-      ${r.signature && r.state === 'bought' ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${r.signature}">${I.ext}</a>` : ''}</div>`).join('')}</div>
+      ${r.signature && r.state === 'bought' ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${esc(r.signature)}">${I.ext}</a>` : ''}</div>`).join('')}</div>
     ${job.done && landed ? `<div class="actions"><button class="btn primary" data-go="bcoin">Open coin dashboard</button></div>${job.dashError ? `<p class="hint">Dashboard didn't start by itself (${esc(job.dashError)}). Open it and paste the CA.</p>` : ''}` : ''}
     ${job.done && landed ? `<div class="actions"><button class="btn" data-disc="1">Copy disclosure for X</button></div><p class="hint">CA, dev wallet and every wallet that got part of the bag or bought.</p>` : ''}${job.shareError ? `<div class="note warn">Sending the dev bag out hit a problem: ${esc(job.shareError)}. Anything not sent is still in the dev wallet. Use Send to move it.</div>` : ''}
     ${job.done ? `<div class="actions"><button class="btn primary" id="${p}done">Done</button></div>` : `<p class="hint">${IS_WEB ? 'Keep this tab open until it finishes.' : 'You can close this popup. It keeps running.'}</p>`}`;
@@ -530,12 +611,12 @@ function jobHtml(job, p = '') {
   const failN = job.rows.filter(r => r.state === 'failed').length;
   return `
     <div class="row"><h2 style="margin:0">${job.done ? (sell ? 'Sold' : 'Bought') + ` from ${okN} of ${job.rows.length}` : sell ? `Selling ${job.pct}%` : 'Buying'}</h2>${job.done ? '' : '<span class="badge on live"><span class="dot"></span>running</span>'}</div>
-    <div class="coinline">${coinIco({ mint: job.mint, ...(meta[job.mint] || {}) })}<b>${esc(mintLabel(job.mint))}</b><span class="mono muted trunc">${short(job.mint)}</span></div>
+    <div class="coinline">${coinIco({ mint: job.mint, ...(meta[job.mint] || {}) })}<b>${esc(mintLabel(job.mint))}</b><span class="mono muted trunc">${esc(short(job.mint))}</span></div>
     <div class="list" style="margin-top:12px">${job.rows.map(r => `<div class="item">${statusDot(r.state)}<div class="grow">
       <div class="name">${esc(nameOf(r.address))}</div>
       <div class="sub num">${sell ? `${fmtNum(fromRaw(BigInt(r.tokenRaw), r.decimals))} tokens${r.solChange != null ? ` → +${r.solChange.toFixed(4)} SOL` : ''}` : fromRaw(BigInt(r.lamports), 9) + ' SOL'}${r.route ? ` · ${esc(r.route)}` : ''}</div>
       ${r.error ? `<div class="sub" style="color:var(--loss)">${esc(r.error)}</div>` : ''}</div>
-      ${r.signature ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${r.signature}">${I.ext}</a>` : ''}</div>`).join('')}</div>
+      ${r.signature ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${esc(r.signature)}">${I.ext}</a>` : ''}</div>`).join('')}</div>
     ${job.done && failN ? `<div class="note warn">${plural(failN, 'wallet')} failed. The others went through. Check Solscan before trying those again.</div>` : ''}
     ${job.done ? `<div class="actions"><button class="btn primary" id="${p}done">Done</button></div>` : `<p class="hint">${IS_WEB ? 'Keep this tab open until it finishes.' : 'You can close this popup. It keeps running.'}</p>`}`;
 }
@@ -553,6 +634,16 @@ function wireActs() {
   });
 }
 
+// First load: SOL is known after one request per 100 wallets, coins take two per wallet. Show the SOL meanwhile.
+const earlyHtml = () => {
+  const all = isAll(), w = selectedWallet(), list = all ? st.wallets.map(x => x.address) : [w?.address];
+  const sol = list.reduce((t, a) => t + Number(portSol.bal[a] || 0), 0) / 1e9;
+  return `<div class="hero-label">${all ? `All ${plural(st.wallets.length, 'wallet')}` : esc(w?.name || '')}</div>
+    <div class="hero-usd hero-early num">${fmtNum(sol, 4)} SOL</div>
+    <div class="hero-sub"><span>Coins not counted yet · read ${portSol.done} of ${plural(portSol.total, 'wallet')}</span></div>`;
+};
+function paintEarly() { const el = document.getElementById('earlyHero'); if (el) el.innerHTML = earlyHtml(); }
+
 function viewHome() {
   const v = $('#view');
   if (port === null) loadPort();
@@ -562,7 +653,7 @@ function viewHome() {
   if (!portReady()) {
     v.innerHTML = top + (port?.error
       ? `<div class="note bad"><b>Couldn't load balances.</b> ${esc(port.error)}<br><span class="dim">${/api\.mainnet-beta\.solana\.com|publicnode\.com/.test(st.settings?.rpc || '') ? 'The free public RPC rate-limits often. Add a Helius or other RPC URL in Settings.' : 'Your RPC is limiting requests right now. Wait a few seconds and try again.'}</span><div class="actions end"><button class="btn sm" id="rl">Try again</button></div></div>`
-      : '<div class="hero"><div class="sk" style="width:90px;margin:4px auto"></div><div class="sk big" style="margin:12px auto 6px"></div><div class="sk" style="width:120px;margin:0 auto"></div></div>'
+      : portSol ? `<section class="hero" id="earlyHero">${earlyHtml()}</section>` : '<div class="hero" id="earlyHero"><div class="sk" style="width:90px;margin:4px auto"></div><div class="sk big" style="margin:12px auto 6px"></div><div class="sk" style="width:120px;margin:0 auto"></div></div>'
         + (st.wallets.length > 5 ? `<p class="hint center" style="margin-top:8px">Loading balances for ${st.wallets.length} wallets. On a free RPC plan this can take up to ~20 seconds.</p>` : ''))
       + actsHtml() + '<div class="sec-row"></div><div class="sk row"></div><div class="sk row"></div><div class="sk row"></div>';
     wireActs(); wireBanner(); on('#rl', 'click', () => loadPort(true));
@@ -582,7 +673,7 @@ function viewHome() {
     : port.coins.filter(c => c.holders.some(h => h.address === w.address)).map(c => { const h = c.holders.find(x => x.address === w.address); return { ...c, amt: h.ui, usd: h.usd, p: h.pnlUsd }; }))
     .sort((a, b) => (b.usd || 0) - (a.usd || 0));
   const bad = all ? port.wallets.filter(x => x.error) : port.wallets.filter(x => x.error && x.address === w.address);
-  const coinRow = (c) => `<button class="trow" data-coin="${c.mint}">${coinIco(c)}<span class="grow"><span class="name">${esc(coinLabel(c))}</span><span class="sub num">${fmtNum(c.amt)}${all && c.holders.length > 1 ? ` · ${c.holders.length} wallets` : ''}</span></span>
+  const coinRow = (c) => `<button class="trow" data-coin="${esc(c.mint)}">${coinIco(c)}<span class="grow"><span class="name">${esc(coinLabel(c))}</span><span class="sub num">${fmtNum(c.amt)}${all && c.holders.length > 1 ? ` · ${c.holders.length} wallets` : ''}</span></span>
     <span class="right"><span class="v num">${c.usd ? fmtUsd(c.usd) : '—'}</span><span class="sub num ${c.p != null ? tone(c.p) : ''}">${c.p != null ? signed(c.p) : c.price != null ? fmtPrice(c.price) : ''}</span></span></button>`;
 
   v.innerHTML = `${top}
@@ -782,14 +873,15 @@ async function hushCreate() {
   } catch (e) { hush.err = e.message; }
   hush.busy = false; hushPaintBody(); hushPaintPreview(); hushPoll();
 }
-const hushMerge = (o, d) => ({ ...o, status: d.status || o.status, sendAddress: d.sendAddress || o.sendAddress, sendTag: d.sendTag || o.sendTag || '', track: d.trackPageUrl || d.trackPageLink || o.track || '', short: d.orderId || o.short,
-  recipients: (d.recipients || o.recipients || []).map(r => ({ id: r.id, address: r.recipientAddress || r.address, sol: r.receiveAmount, status: r.status, at: r.scheduledExecuteAt, delay: r.timeDelay, hash: r.hashOutUrl || '' })) });
+const webUrl = (u) => /^https:\/\//i.test(u || '') ? u : '';   // only real web links from Husher
+const hushMerge = (o, d) => ({ ...o, status: d.status || o.status, sendAddress: d.sendAddress || o.sendAddress, sendTag: d.sendTag || o.sendTag || '', track: webUrl(d.trackPageUrl || d.trackPageLink || o.track), short: d.orderId || o.short,
+  recipients: (d.recipients || o.recipients || []).map(r => ({ id: r.id, address: r.recipientAddress || r.address, sol: r.receiveAmount, status: r.status, at: r.scheduledExecuteAt, delay: r.timeDelay, hash: webUrl(r.hashOutUrl) })) });
 async function hushRefresh() {
   const live = hushOrders().filter(o => !HUSH_DONE.includes(hk(o.status)) && Date.now() - o.at < 30 * 3600e3);
   let changed = false;
   for (const o of live) {
     try {
-      const n = o.kind === 'multi' ? hushMerge(o, await hushCall('multistatus', { id: o.id })) : (d => ({ ...o, status: d.status || o.status, track: d.trackPageLink || o.track || '' }))(await hushCall('status', { id: o.id }));
+      const n = o.kind === 'multi' ? hushMerge(o, await hushCall('multistatus', { id: o.id })) : (d => ({ ...o, status: d.status || o.status, track: webUrl(d.trackPageLink || o.track) }))(await hushCall('status', { id: o.id }));
       if (JSON.stringify(n) !== JSON.stringify(o)) { changed = true; if (hk(n.status) !== hk(o.status) && HUSH_DONE.slice(0, 1).concat('complete').includes(hk(n.status))) toast('Husher: all SOL delivered'); }
       hushSave(n);
     } catch {}
@@ -1010,7 +1102,7 @@ function sheetSend(b) {
   if (split.step === 'what') {
     const rows = [{ key: 'SOL', label: 'Solana', ui: h.sol, usd: h.solUsd, icon: solIco }, ...h.tokens.map(t => ({ key: t.mint, label: tokenLabel(t), ui: t.ui, usd: t.usd, icon: coinIco({ ...t, symbol: t.symbol || meta[t.mint]?.symbol, name: t.name || meta[t.mint]?.name, icon: meta[t.mint]?.icon }) }))];
     b.innerHTML = sheetHead('Send') + fromChip(w) + `<h3 class="sec" style="margin-top:0">What do you want to send?</h3>
-      <div class="list">${rows.map(r => `<button class="row-btn" data-asset="${r.key}">${r.icon}<span class="grow"><span class="name">${esc(r.label)}</span><span class="sub num">${fmtNum(r.ui)} available</span></span><span class="right"><span class="v num">${r.usd ? fmtUsd(r.usd) : ''}</span></span><span class="chev">${I.right}</span></button>`).join('')}</div>`;
+      <div class="list">${rows.map(r => `<button class="row-btn" data-asset="${esc(r.key)}">${r.icon}<span class="grow"><span class="name">${esc(r.label)}</span><span class="sub num">${fmtNum(r.ui)} available</span></span><span class="right"><span class="v num">${r.usd ? fmtUsd(r.usd) : ''}</span></span><span class="chev">${I.right}</span></button>`).join('')}</div>`;
     wireHead();
     S$('[data-asset]').forEach(el => el.onclick = () => { split.asset = el.dataset.asset; split.amount = ''; split.step = 'to'; renderSheet(); });
     return;
@@ -1105,7 +1197,7 @@ function sheetSend(b) {
     <div class="list" style="margin-top:8px">${r.results.map((x, i) => `<div class="item">${statusDot(x.ok ? 'posted' : 'failed')}<div class="grow">
       <div class="name">Batch ${i + 1} · ${plural(x.recipients.length, 'wallet')}</div>
       ${x.ok ? `<div class="sub">${x.recipients.map(a => esc(nameOf(a))).join(', ')}</div>` : `<div class="sub" style="color:var(--loss)">${esc(x.error)}</div>`}</div>
-      ${x.ok ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${x.signature}">${I.ext}</a>` : ''}</div>`).join('')}</div>
+      ${x.ok ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${esc(x.signature)}">${I.ext}</a>` : ''}</div>`).join('')}</div>
     ${r.unsure ? `<div class="note warn">Truth couldn't confirm what happened. Some of it may have gone through. Check ${esc(nameOf(w.address))} on Solscan before sending again.</div>`
       : r.notSent?.length ? `<div class="note warn">Not sent to: ${r.notSent.map(a => esc(nameOf(a))).join(', ')}. Check Solscan first so nobody gets paid twice.</div>` : ''}
     <div class="actions">${r.unsure ? `<a class="btn" href="https://solscan.io/account/${w.address}" target="_blank" rel="noopener">Solscan ${I.ext}</a>` : ''}${!r.unsure && r.notSent?.length ? `<button class="btn" id="sRest">Send to the rest</button>` : ''}<button class="btn primary" id="sDone">Done</button></div>`;
@@ -1179,7 +1271,7 @@ function sheetSweep(b) {
       <div class="list" style="margin-top:8px">${r.results.map((x, i) => `<div class="item">${statusDot(x.ok ? 'posted' : 'failed')}<div class="grow">
         <div class="name">Batch ${i + 1} · ${plural(x.addresses.length, 'wallet')}${x.ok ? ` · ${r.mint === 'SOL' ? solOf(x.amount) + ' SOL' : amtOf(x.amount, r.decimals) + ' ' + esc(label)}` : ''}</div>
         <div class="sub">${x.ok ? x.addresses.map(a => esc(nameOf(a))).join(', ') : `<span style="color:var(--loss)">${esc(x.error || 'Failed')}</span>`}${x.note ? `<br><span class="muted">${esc(x.note)}</span>` : ''}</div></div>
-        ${x.signature ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${x.signature}">${I.ext}</a>` : ''}</div>`).join('')}</div>
+        ${x.signature ? `<a class="btn icon ghost" title="View on Solscan" target="_blank" rel="noopener" href="https://solscan.io/tx/${esc(x.signature)}">${I.ext}</a>` : ''}</div>`).join('')}</div>
       ${bad.length ? '<div class="note warn">Some batches didn\'t confirm. Check them on Solscan before sweeping again. A new sweep only moves what is still in each wallet, so nothing is sent twice.</div>' : ''}
       <div class="actions"><button class="btn primary" id="swDone">Done</button></div>`;
     wireHead();
@@ -1229,7 +1321,7 @@ function sheetSweep(b) {
     <p class="hint" style="margin-top:0">Move SOL or a coin from many wallets into one, a few wallets per transaction.</p>
     <label class="field" style="margin-top:0"><span class="lbl">What to sweep</span><select id="swAsset">
       <option value="SOL" ${sw.asset === 'SOL' ? 'selected' : ''}>SOL · ${solOf(totalSol)} across wallets</option>
-      ${assets.map(a => `<option value="${a.mint}" ${sw.asset === a.mint ? 'selected' : ''}>${esc(mintLabel(a.mint))} · ${amtOf(a.raw, a.decimals)} in ${plural(a.wallets.size, 'wallet')}</option>`).join('')}
+      ${assets.map(a => `<option value="${esc(a.mint)}" ${sw.asset === a.mint ? 'selected' : ''}>${esc(mintLabel(a.mint))} · ${amtOf(a.raw, a.decimals)} in ${plural(a.wallets.size, 'wallet')}</option>`).join('')}
     </select></label>
     <div class="field"><span class="lbl">How much of each wallet's ${esc(c.label)}</span>
       <div class="seg" style="margin-top:6px">${[25, 50, 75, 100].map(p => `<button data-pct="${p}" class="${sw.pct === p ? 'active' : ''}">${p}%</button>`).join('')}</div>
@@ -1420,7 +1512,7 @@ function sheetSwap(b) {
     <div class="tok-hero">${coinIco({ mint: swap.mint, ...(meta[swap.mint] || {}) }, 'lg')}<div class="big num">${esc(summary)}</div><div class="sub">${sell ? 'sell' : 'buy'} ${esc(mintLabel(swap.mint))}</div></div>
     <div class="summary">
       <div class="kv"><span class="k">Wallet</span><span class="v">${esc(w.name)}</span></div>
-      <div class="kv"><span class="k">Coin</span><span class="v mono">${short(swap.mint)}</span></div>
+      <div class="kv"><span class="k">Coin</span><span class="v mono">${esc(short(swap.mint))}</span></div>
       <div class="kv"><span class="k">Slippage</span><span class="v">${esc(st.settings.slippagePct)}%</span></div>
       <div class="kv"><span class="k">Route</span><span class="v">${esc(routeLabel())}</span></div>
     </div>
@@ -2085,7 +2177,7 @@ function viewBundleLaunch(v) {
       launch.qN = String(prior.length + fresh.length);
       splitOver([...prior, ...fresh]); launch.onlyPicked = true;
       trade.bal = null; trade.balErr = '';
-      toast(`Made ${plural(n, 'wallet')} and split the bag across ${prior.length + fresh.length}. Back up their keys in Wallets.`);
+      toast(`Made ${plural(n, 'wallet')} and split the bag across ${prior.length + fresh.length}. Back up their keys in Settings.`);
     } catch (err) { launch.err = err.message; }
     launch.busy = false; saveLaunch(); render();
   });
@@ -2280,14 +2372,19 @@ function coinSellPrev(btn) {
 function stopCoinTrades() { ct.stop?.(); ct.stop = null; ct.mint = null; }
 function startCoinTrades(cd) {
   if (ct.mint === cd.mint && ct.stop) return;
-  stopCoinTrades(); ct.list = []; ct.status = ''; ct.mint = cd.mint; ct.show = 150; ct.startAt = Date.now();
+  stopCoinTrades(); ct.list = []; ct.sigs = new Set(); ct.status = ''; ct.mint = cd.mint; ct.show = 150; ct.startAt = Date.now();
   const rpcUrl = st.settings?.rpc; if (!rpcUrl) return;
   const m = cd.mint;
   ct.stop = watchTrades({ rpcUrl, mint: m,
+    onMove: () => { if (ct.mint === m) ct.moveAt = Date.now(); },
     onTrade: (t) => {
-      if (ct.mint !== m || ct.list.some(x => x.sig === t.sig)) return;
+      if (ct.mint === m) ct.moveAt = Date.now();
+      if (ct.mint !== m || ct.sigs.has(t.sig)) return;
+      ct.sigs.add(t.sig);
       t.got = Date.now();
-      ct.list.push(t); ct.list.sort((a, b) => b.slot - a.slot || b.at - a.at); if (ct.list.length > 5000) ct.list.length = 5000;
+      // The list is always newest first, so find this trade's place instead of sorting everything again.
+      let lo = 0, hi = ct.list.length; while (lo < hi) { const k = (lo + hi) >> 1, x = ct.list[k]; if ((t.slot - x.slot || t.at - x.at) > 0) hi = k; else lo = k + 1; }
+      ct.list.splice(lo, 0, t); while (ct.list.length > 5000) ct.sigs.delete(ct.list.pop().sig);
       if (t.mc != null) chartSoon();
       // One of your wallets traded: pull fresh bags now rather than on the next tick.
       if (coin.data?.cd?.wallets?.includes(t.trader) && Date.now() - t.at < 120000) { clearTimeout(ct.bagT); ct.bagT = setTimeout(() => loadCoin(), 700); }
@@ -2301,7 +2398,9 @@ const hd = { mint: null, raw: null, dec: 6, at: 0, busy: false, err: '', min: st
 async function loadHolders(cd, force) {
   const rpcUrl = st.settings?.rpc; if (!rpcUrl || !cd?.mint || hd.busy) return;
   if (hd.mint !== cd.mint) { hd.mint = cd.mint; hd.raw = null; hd.err = ''; }
-  if (!force && hd.raw && Date.now() - hd.at < 60000) return;
+  // Nobody traded or moved the coin since the last read (the live feed is on and saw nothing): the list is the same, so it waits up to 5 minutes.
+  const still = ct.mint === cd.mint && ct.status === 'live' && !(ct.moveAt > hd.at - 5000);
+  if (!force && hd.raw && Date.now() - hd.at < (still ? 300000 : 60000)) return;
   hd.busy = true; paintHolders();
   try {
     const get = (prog, extra) => rpcCall(rpcUrl, 'getProgramAccounts', [prog, { encoding: 'base64', commitment: 'confirmed', dataSlice: { offset: 32, length: 40 }, filters: [...extra, { memcmp: { offset: 0, bytes: cd.mint } }] }], 3).catch(e => ({ err: e }));
@@ -2373,15 +2472,27 @@ function paintCoinTrades(headOnly) {
   }
   if (headOnly || !box) return;
   const all = ct.list.filter(t => !ct.mine || isMine(t.trader)), rows = all.slice(0, ct.show), usd = cd?.solUsd;
-  const keep = box.scrollTop, stick = keep > 4;
-  box.innerHTML = rows.length ? rows.map(t => `<a class="ct-r ${t.side}${isMine(t.trader) ? ' me' : ''}${t.got - ct.startAt > 5000 && Date.now() - t.got < 1500 ? ' new' : ''}" href="https://solscan.io/tx/${esc(t.tx || t.sig)}" target="_blank" rel="noopener">
-      <span class="sub ago" data-at="${t.at}">${agoShort(t.at)}</span><b class="ct-sd">${t.side === 'buy' ? 'Buy' : 'Sell'}</b>${appBadge(t.app, esc)}
-      <span class="trunc ct-who">${isMine(t.trader) ? `<b>${esc(nameOf(t.trader))}</b>` : `<span class="mono">${esc(short(t.trader))}</span>`}</span>
-      <span class="num">${t.sol.toFixed(3)} SOL</span><span class="num sub">${usd ? fmtUsd(t.sol * usd) : ''}</span><span class="num sub">${fmtTok(t.tok, t.dec)}</span></a>`).join('')
-      + (all.length > rows.length ? `<button class="btn sm ct-more" data-ctmore="show">Show ${Math.min(300, all.length - rows.length)} more · ${all.length - rows.length} loaded</button>`
+  // Only rows that are new or changed are built; the rest stay in the page, so your scroll position and clicks hold.
+  const old = ct.rows || new Map(), now = new Map(); let at = box.firstChild;
+  const put = (k, sig, build) => {   // sig: everything the row's text depends on
+    let r = old.get(k); if (!r || r.sig !== sig) { const b = document.createElement('template'); b.innerHTML = build(); r = { sig, el: b.content.firstElementChild }; }
+    now.set(k, r); if (r.el === at) at = at.nextSibling; else box.insertBefore(r.el, at); return r.el;
+  };
+  for (const t of rows) {
+    const me = isMine(t.trader), name = me ? nameOf(t.trader) : '', el = put(t.sig, name + '|' + usd, () => `<a class="ct-r" href="https://solscan.io/tx/${esc(t.tx || t.sig)}" target="_blank" rel="noopener">
+      <span class="sub ago" data-at="${esc(t.at)}"></span><b class="ct-sd">${t.side === 'buy' ? 'Buy' : 'Sell'}</b>${appBadge(t.app, esc)}
+      <span class="trunc ct-who">${me ? `<b>${esc(name)}</b>` : `<span class="mono">${esc(short(t.trader))}</span>`}</span>
+      <span class="num">${t.sol.toFixed(3)} SOL</span><span class="num sub">${usd ? fmtUsd(t.sol * usd) : ''}</span><span class="num sub">${fmtTok(t.tok, t.dec)}</span></a>`);
+    const cls = `ct-r ${t.side}${me ? ' me' : ''}${t.got - ct.startAt > 5000 && Date.now() - t.got < 1500 ? ' new' : ''}`, ago = agoShort(t.at), a = el.querySelector('.ago');
+    if (el.className !== cls) el.className = cls;
+    if (a.textContent !== ago) a.textContent = ago;
+  }
+  const tail = rows.length ? (all.length > rows.length ? `<button class="btn sm ct-more" data-ctmore="show">Show ${Math.min(300, all.length - rows.length)} more · ${all.length - rows.length} loaded</button>`
         : ct.stop && !ct.stop.atEnd() ? `<button class="btn sm ct-more" data-ctmore="older" ${ct.loadingOlder ? 'disabled' : ''}>${ct.loadingOlder ? 'Loading older trades…' : 'Load older trades'}</button>` : ct.list.length ? '<div class="ct-empty sub">Start of this coin\'s trades</div>' : '')
     : `<div class="ct-empty sub">${ct.list.length ? 'None of your wallets in the trades loaded so far.' : ct.status.startsWith('error') ? 'Couldn\'t read trades. Check the RPC in Settings.' : 'Loading trades…'}</div>`;
-  if (stick) box.scrollTop = keep;
+  if (tail) put('tail', tail, () => tail);
+  while (at) { const n = at.nextSibling; at.remove(); at = n; }
+  ct.rows = now;
 }
 // "Show more" pages through trades already loaded; "Load older" reads the next page of history from the RPC.
 document.addEventListener('click', async (e) => {
@@ -2397,13 +2508,13 @@ document.addEventListener('click', async (e) => {
 setInterval(() => { if (document.hidden || tab !== 'bcoin') return; document.querySelectorAll('#ctList .ago').forEach(el => { el.textContent = agoShort(Number(el.dataset.at)); }); paintCoinTrades(true); }, 3000);
 function viewCoin() {
   const v = $('#view');
-  if (!coin.data && !coin.err) { v.innerHTML = '<div class="sk big"></div><div class="sk row"></div>'; loadCoin(); coinPoll(); return; }
+  if (!coin.data && !coin.err) { v.innerHTML = '<div class="sk big"></div><div class="sk row"></div>'; loadCoin(); setTimeout(loadCoin, 900); coinPoll(); return; }
   coinPoll();
   v.classList.add('wide');
   const cd = coin.data?.cd, list = coin.data?.list || [];
   const coinsHtml = `<div class="cdx-coins"><div class="sgl">Your coins</div>
     ${cd ? `<button class="cdx-coin active"><b>$${esc(cd.symbol || short(cd.mint))}</b><span class="badge on">Live</span></button>` : ''}
-    ${list.map(c => `<button class="cdx-coin" data-sw="${c.mint}"><b>$${esc(c.symbol || short(c.mint))}</b><span class="sub ${tone(c.pnlPct)}">${c.pnlPct != null ? (c.pnlPct > 0 ? '+' : '') + c.pnlPct.toFixed(0) + '%' : ''}</span><span class="cdx-x" data-fg="${c.mint}" title="Remove from list">×</span></button>`).join('')}
+    ${list.map(c => `<button class="cdx-coin" data-sw="${esc(c.mint)}"><b>$${esc(c.symbol || short(c.mint))}</b><span class="sub ${tone(c.pnlPct)}">${c.pnlPct != null ? (c.pnlPct > 0 ? '+' : '') + c.pnlPct.toFixed(0) + '%' : ''}</span><span class="cdx-x" data-fg="${esc(c.mint)}" title="Remove from list">×</span></button>`).join('')}
     <div class="cdx-add"><input id="cdCa" value="${esc(coin.ca)}" placeholder="Paste a CA" autocomplete="off" aria-label="Coin address"><button class="btn sm" id="cdStart">Watch</button></div>
     <button class="btn sm" data-go="blaunch" id="cdLaunch">+ New launch</button></div>`;
   const wireCoins = () => {
@@ -3098,8 +3209,8 @@ function actEntry(e) {
     sub = `${ago(e.at)} · ${ok.length}/${plural(e.rows.length, 'wallet')}${e.kind === 'sell' && e.pct ? ` · ${e.pct}%` : ''}`;
     amt = ok.length ? `${e.kind === 'buy' ? '−' : '+'}${fmtNum(Math.abs(sol), 4)} SOL` : '';
     chip = chipFor(ok.length, e.rows.length);
-    if (open) details = e.rows.map(r => `<div class="drow">${statusDot(r.state)}<span class="grow">${esc(nameOf(r.address))}${r.error ? ` <span style="color:var(--loss)">· ${esc(r.error)}</span>` : ''}</span><span class="num">${e.kind === 'buy' ? (r.lamports ? fromRaw(BigInt(r.lamports), 9) + ' SOL' : '') : r.solChange != null ? '+' + Number(r.solChange).toFixed(4) + ' SOL' : ''}</span>${r.signature ? `<a href="https://solscan.io/tx/${r.signature}" target="_blank" rel="noopener" title="Solscan">${I.ext}</a>` : ''}</div>`).join('')
-      + `<div class="drow"><a href="https://pump.fun/coin/${e.mint}" target="_blank" rel="noopener">Open on pump.fun ${I.ext}</a></div>`;
+    if (open) details = e.rows.map(r => `<div class="drow">${statusDot(r.state)}<span class="grow">${esc(nameOf(r.address))}${r.error ? ` <span style="color:var(--loss)">· ${esc(r.error)}</span>` : ''}</span><span class="num">${e.kind === 'buy' ? (r.lamports ? fromRaw(BigInt(r.lamports), 9) + ' SOL' : '') : r.solChange != null ? '+' + Number(r.solChange).toFixed(4) + ' SOL' : ''}</span>${r.signature ? `<a href="https://solscan.io/tx/${esc(r.signature)}" target="_blank" rel="noopener" title="Solscan">${I.ext}</a>` : ''}</div>`).join('')
+      + `<div class="drow"><a href="https://pump.fun/coin/${esc(e.mint)}" target="_blank" rel="noopener">Open on pump.fun ${I.ext}</a></div>`;
   } else if (e.kind === 'callout') {
     const ok = e.rows.filter(r => r.state === 'posted').length;
     icon = I.callouts; cls = 'callout';
@@ -3107,7 +3218,7 @@ function actEntry(e) {
     sub = `${ago(e.at)} · ${ok}/${plural(e.rows.length, 'wallet')}`;
     chip = chipFor(ok, e.rows.length);
     if (open) details = e.rows.map(r => `<div class="drow">${statusDot(r.state)}<span class="grow">${esc(nameOf(r.address))}${r.error ? ` <span style="color:var(--loss)">· ${esc(r.error)}</span>` : ''}</span></div>`).join('')
-      + `<div class="drow"><a href="https://pump.fun/coin/${e.mint}" target="_blank" rel="noopener">Open on pump.fun ${I.ext}</a></div>`;
+      + `<div class="drow"><a href="https://pump.fun/coin/${esc(e.mint)}" target="_blank" rel="noopener">Open on pump.fun ${I.ext}</a></div>`;
   } else {
     const n = e.recipients.length, okN = n - (e.notSent || []).length;
     let each = '';
@@ -3119,7 +3230,7 @@ function actEntry(e) {
     chip = chipFor(okN, n);
     if (open) details = e.recipients.map(a => `<div class="drow">${statusDot((e.notSent || []).includes(a) ? 'failed' : 'posted')}<span class="grow">${esc(nameOf(a))}</span><span class="mono muted">${short(a)}</span></div>`).join('')
       + (e.error ? `<div class="drow" style="color:var(--loss)">${esc(e.error)}</div>` : '')
-      + (e.signatures || []).map((s, k) => `<div class="drow"><a href="https://solscan.io/tx/${s}" target="_blank" rel="noopener">Transaction ${k + 1} on Solscan ${I.ext}</a></div>`).join('');
+      + (e.signatures || []).map((s, k) => `<div class="drow"><a href="https://solscan.io/tx/${esc(s)}" target="_blank" rel="noopener">Transaction ${k + 1} on Solscan ${I.ext}</a></div>`).join('');
   }
   return `<button class="trow ${open ? 'open' : ''}" data-aopen="${e.id}" aria-expanded="${open}"><span class="aico ${cls}">${icon}</span><span class="grow"><span class="name">${esc(title)}</span><span class="sub">${sub}</span></span><span class="right"><span class="v num">${amt}</span>${chip}</span></button>${open ? `<div class="details">${details}</div>` : ''}`;
 }
@@ -3218,7 +3329,7 @@ function viewPnl(v, seg) {
     ${pnl.source === 'chain' ? `<h3 class="sec">${per === 'all' ? 'Trades by coin' : 'Coins traded in the last ' + perLabel} · ${pv.positions.length}</h3>` : `<h3 class="sec">Open positions · ${open.length}</h3>`}
     <div class="list">${(pnl.source === 'chain' ? pv.positions : open).length ? (pnl.source === 'chain' ? pv.positions : open).slice(0, 40).map(x => `
       <div class="item glass"><span class="ico">${esc((x.symbol || x.name || '?').slice(0, 2).toUpperCase())}</span>
-        <div class="grow"><div class="name">${esc(x.symbol ? '$' + x.symbol : x.name || short(x.mint))}${pnl.source === 'chain' ? (x.exited ? ' <span class="badge">sold</span>' : ' <span class="badge on">holding</span>') : ''}</div><div class="sub">${x.group ? plural(x.group, 'wallet') + ' together' : esc(nameOf(x.wallet))} · <a href="https://pump.fun/coin/${x.mint}" target="_blank" rel="noopener">pump.fun</a></div></div>
+        <div class="grow"><div class="name">${esc(x.symbol ? '$' + x.symbol : x.name || short(x.mint))}${pnl.source === 'chain' ? (x.exited ? ' <span class="badge">sold</span>' : ' <span class="badge on">holding</span>') : ''}</div><div class="sub">${x.group ? plural(x.group, 'wallet') + ' together' : esc(nameOf(x.wallet))} · <a href="https://pump.fun/coin/${esc(x.mint)}" target="_blank" rel="noopener">pump.fun</a></div></div>
         <div class="right"><div class="v num ${tone(x.pnlUsd)}">${signed(x.pnlUsd)}</div><div class="sub num ${tone(x.pct)}">${x.pct > 0 ? '+' : ''}${x.pct.toFixed(1)}%</div></div></div>`).join('') : `<div class="empty glass">${per === 'all' ? 'No open positions.' : 'No trades in the last ' + perLabel + '.'}</div>`}</div>
     <p class="hint" style="margin-top:10px">${per === 'all' ? '' : `Last ${perLabel}: Realized is profit on sells made in this period plus creator fees claimed in it. Bought is what you spent on buys in it. Unrealized covers the bags you still hold of coins you traded in it, at today's price. `}${pnl.source === 'chain' ? `From every buy and sell in these wallets' on-chain history${pnl.historyFrom ? ` since ${new Date(pnl.historyFrom).toLocaleDateString()}` : ''}, including sold bags, trades made outside Truth and claimed creator fees (counted as realized profit). Coins bought before that aren't counted. Updated ${ago(pnl.at)}.` : `From pump.fun's position tracking (coins still held only). Use a Helius RPC in Settings to count sold bags too. Updated ${ago(pnl.at)}.`}</p>`;
   on('#rf', 'click', () => loadPnl(true));
@@ -3616,14 +3727,18 @@ function viewSettings() {
 
     <button class="row-btn" id="toTpls" style="margin-top:8px"><span class="aico">${I.callouts}</span><span class="grow"><span class="name">Callout templates</span><span class="sub">Saved callouts for each wallet</span></span><span class="chev">${I.right}</span></button>
 
+    ${backupHtml()}
+
     <h3 class="sec">Network</h3>
-    <label class="field" style="margin-top:0"><span class="lbl">RPC URL</span><input id="rpc" value="${esc(s.rpc)}" spellcheck="false" placeholder="https://…"></label>
+    <label class="field" style="margin-top:0"><span class="lbl">RPC URL</span><input id="rpc" class="${/key|token/i.test(s.rpc || '') ? 'masked' : ''}" value="${esc(s.rpc)}" spellcheck="false" autocomplete="off" placeholder="https://…"></label>
     ${/helius/i.test(s.rpc || '') ? (() => { const c = creditsToday(), top = Object.entries(c.by).sort((x, y) => y[1] - x[1])[0]; return `<p class="hint">Helius credits used from this browser today: <b>${Math.round(c.n).toLocaleString('en-US')}</b>${top ? `, mostly ${esc(top[0])}` : ''}. Estimated from Helius's price list.</p>`; })() : ''}
     <p class="hint">The public RPC is slow and rate-limited. A free Helius key (helius.dev) is faster, shows token names and turns on full PnL.</p>
     <div class="grid2">
       <label class="field"><span class="lbl">Auto-lock (minutes)</span><input id="lockm" inputmode="numeric" value="${esc(s.autoLockMinutes)}"></label>
       <label class="field"><span class="lbl">Send fee (µlam/CU)</span><input id="prio" inputmode="numeric" value="${esc(s.priorityMicroLamports)}"></label>
     </div>
+    <label class="check"><input type="checkbox" id="stayR" ${s.stayForRules ? 'checked' : ''}> Stay unlocked while a stop loss or auto-sell is on</label>
+    <p class="hint">Off: once Truth auto-locks, a stop loss on the coin dashboard can't sell. On: it keeps working, but anyone at this computer can use your wallets until you lock Truth.</p>
     <label class="field"><span class="lbl">RPC requests per second${s.rpcRpsUsed && s.rpcRpsUsed !== Number(s.rpcRps) ? ` (using ${s.rpcRpsUsed})` : ''}</span><input id="rps" inputmode="numeric" value="${esc(s.rpcRps ?? 8)}"></label>
     <p class="hint">How fast Truth loads all your wallets. Free Helius: 8. Helius Developer or other paid plans: 40–50. Too high and the RPC starts refusing requests.</p>
     <label class="check"><input type="checkbox" id="photo" ${s.showBackground ? 'checked' : ''}> Show the background photo</label>
@@ -3669,6 +3784,8 @@ function viewSettings() {
     <div class="card tight"><div class="row"><span class="dim small">${st.connected.length ? st.connected.map(esc).join(', ') : 'None'}</span>${st.connected.length ? '<button class="btn sm" id="disc">Disconnect all</button>' : ''}</div></div>
     <p class="hint center" style="margin-top:16px">Truth v${esc(chrome.runtime.getManifest().version)}</p>`;
 
+  wireBackup();
+  on('#rpc', 'focus', (e) => e.target.classList.remove('masked'));
   on('#toWallets', 'click', () => go({ page: 'wallets' }));
   on('#toTpls', 'click', () => { tplOwner.who = 'shared'; tplEdit = null; go({ page: 'templates' }); });
   const fadd = async () => {
@@ -3694,6 +3811,7 @@ function viewSettings() {
     st = await send({ type: 'saveSettings', settings: {
       rpc, template: $('#tpl').value,
       priorityMicroLamports: Math.max(0, parseInt($('#prio').value, 10) || 0),
+      stayForRules: $('#stayR').checked,
       autoLockMinutes: Math.max(1, parseInt($('#lockm').value, 10) || 15),
       rpcRps: Math.min(200, Math.max(1, parseInt($('#rps').value, 10) || 8)),
       showBackground: $('#photo').checked,
@@ -3902,6 +4020,8 @@ function viewReceive() {
 // ---------------- pump.fun accounts ----------------
 // Each wallet's pump.fun profile: username, bio and picture. Saving signs in as that wallet through the relay.
 const prof = { data: {}, loaded: '', loading: false, err: '', edit: null, draft: null, saving: false, saveErr: '', bulk: null };
+// Read by web/update.js: a step of this page is running, or a new key is on screen and not saved yet.
+globalThis.__pageBusy = () => [trade, swap, split, sw, wal, hush, coin, launch].some(x => x.busy) || !!coin.conBusy || !!wal.created || prof.saving;
 async function loadProfiles(force) {
   const key = st.wallets.map(w => w.address).join(',');
   if (prof.loading || (!force && prof.loaded === key)) return;

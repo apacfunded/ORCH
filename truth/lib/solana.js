@@ -1,5 +1,5 @@
 // Solana transaction building, PDA/ATA derivation and RPC helpers. No dependencies.
-import * as b58 from './base58.js';
+import * as b58 from './base58.js?v=3.21.62';
 
 export const SYSTEM_PROGRAM = '11111111111111111111111111111111';
 export const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
@@ -24,9 +24,18 @@ export function isOnCurve(bytes) {
   const y2 = mod(y * y);
   const u = mod(y2 - 1n);
   const v = mod(D * y2 + 1n);
-  const x2 = mod(u * powMod(v, P - 2n));
-  if (x2 === 0n) return true;
-  return powMod(x2, (P - 1n) / 2n) === 1n;
+  // u/v is a square exactly when u*v is, so neither a division nor a big power is needed.
+  return jacobi(mod(u * v), P) >= 0;
+}
+// 1 = square, -1 = not, 0 = zero. Same answer as raising to (P-1)/2, many times faster.
+function jacobi(a, n) {
+  let t = 1;
+  while (a) {
+    while (!(a & 1n)) { a >>= 1n; const r = n & 7n; if (r === 3n || r === 5n) t = -t; }
+    [a, n] = [n, a]; if ((a & 3n) === 3n && (n & 3n) === 3n) t = -t;
+    a %= n;
+  }
+  return n === 1n ? t : 0;
 }
 
 async function sha256(bytes) { return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)); }
@@ -42,9 +51,16 @@ export async function findProgramAddress(seeds, programId) {
   throw new Error('No valid PDA found');
 }
 
-export async function getAta(owner, mint, tokenProgram = TOKEN_PROGRAM) {
-  const [addr] = await findProgramAddress([b58.decode(owner), b58.decode(tokenProgram), b58.decode(mint)], ATA_PROGRAM);
-  return addr;
+// Worked out once per wallet and coin (it never changes).
+const atas = new Map();
+export function getAta(owner, mint, tokenProgram = TOKEN_PROGRAM) {
+  const k = owner + mint + tokenProgram; let p = atas.get(k);
+  if (!p) {
+    if (atas.size > 20000) atas.clear();
+    p = (async () => (await findProgramAddress([b58.decode(owner), b58.decode(tokenProgram), b58.decode(mint)], ATA_PROGRAM))[0])();
+    atas.set(k, p); p.catch(() => atas.delete(k));
+  }
+  return p;
 }
 
 // ---------- encoding ----------
@@ -256,7 +272,13 @@ export async function getHoldings(url, owner) {
 
 export async function sendRawTx(url, tx, opts = {}) {
   let s = ''; for (const b of tx) s += String.fromCharCode(b);
-  return rpc(url, 'sendTransaction', [btoa(s), { encoding: 'base64', skipPreflight: !!opts.skipPreflight, preflightCommitment: 'confirmed', maxRetries: opts.maxRetries ?? 5 }]);
+  try { return await rpc(url, 'sendTransaction', [btoa(s), { encoding: 'base64', skipPreflight: !!opts.skipPreflight, preflightCommitment: 'confirmed', maxRetries: opts.maxRetries ?? 5 }]); }
+  catch (e) {
+    // "Already processed" means it landed, and no answer means it may have. Calling either one "failed" gets it paid twice
+    // on a retry, so hand back the signature and let the caller watch for it.
+    if (!/already been processed|RPC unreachable|RPC HTTP 5/.test(e.message)) throw e;
+    const { sigOffset } = splitTx(tx); return b58.encode(tx.slice(sigOffset, sigOffset + 64));
+  }
 }
 
 // Confirm many transactions at once: one getSignatureStatuses call per tick for all of them (instead of one
@@ -290,8 +312,7 @@ export async function confirmMany(url, entries, { timeoutMs = 60000, everyMs = 2
 export async function waitForConfirm(url, signature, timeoutMs = 60000, everyMs = 1500) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
-    const r = await rpc(url, 'getSignatureStatuses', [[signature]]);
-    const st = r.value[0];
+    let st = null; try { st = (await rpc(url, 'getSignatureStatuses', [[signature]])).value[0]; } catch {} // one failed status read doesn't mean the send failed
     if (st?.err) throw new Error('Transaction failed on-chain: ' + JSON.stringify(st.err));
     if (st && (st.confirmationStatus === 'confirmed' || st.confirmationStatus === 'finalized')) return true;
     await new Promise(r => setTimeout(r, everyMs));

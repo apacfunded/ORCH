@@ -1,4 +1,6 @@
-import { openRoom, validRoomKey, checkBuy, b64 } from './room.js?v=3';
+import { openRoom, validRoomKey, checkBuy, b64 } from './room.js?v=3.21.62';
+import { checkLaunchTx, readTx } from '../truth/lib/pack.js?v=3.21.62';
+import { getAta, TOKEN_2022_PROGRAM } from '../truth/lib/solana.js?v=3.21.62';
 const $ = (id) => document.getElementById(id);
 const short = (a) => a.slice(0, 4) + '…' + a.slice(-4);
 const sol = (l) => (Number(l) / 1e9).toLocaleString('en-US', { maximumFractionDigits: 4 }) + ' SOL';
@@ -39,11 +41,21 @@ async function connect(w) {
   } catch (e) { err(e.message || 'The wallet didn\'t connect'); }
 }
 
-function onOffer(m) {
+// The same allow-list the launch side uses before it signs anything: this coin's token account and one capped buy into
+// your own wallet, nothing else. Then the network fee, which that list doesn't look at.
+async function strict(tx, { wallet, mint, lamports }) {
+  const want = BigInt(lamports), u = (d, n) => { let x = 0n; for (let i = n; i > 0; i--) x = (x << 8n) | BigInt(d[i] ?? 0); return x; };
+  checkLaunchTx(tx, { mint, wallets: new Map([[wallet, { cap: want * 120n / 100n, ata: await getAta(wallet, mint, TOKEN_2022_PROGRAM) }]]) });
+  let price = 0n, units = 1_400_000n;
+  for (const x of readTx(tx).ixs) if (x.program === 'ComputeBudget111111111111111111111111111111') { if (x.data[0] === 3) price = u(x.data, 8); if (x.data[0] === 2) units = u(x.data, 4); }
+  if (price * units / 1_000_000n > want / 20n + 10_000_000n) throw new Error('The network fee on this buy is far too high');
+}
+async function onOffer(m) {
   if (!account || offer?.id === m.id || !(m.exp > Date.now() - 30000)) return;
   let tx, info;
-  try { tx = b64.dec(m.tx); info = checkBuy(tx, { wallet: account.address, mint: m.mint, lamports: m.lamports }); }
+  try { tx = b64.dec(m.tx); info = checkBuy(tx, { wallet: account.address, mint: m.mint, lamports: m.lamports }); await strict(tx, { wallet: account.address, mint: m.mint, lamports: m.lamports }); }
   catch (e) { room.send({ t: 'no', id: m.id, err: e.message }).catch(() => {}); show('Buy blocked', 'The buy that came through didn\'t pass this page\'s checks, so nothing was signed.', { acts: [['Back', home]] }); return err(e.message); }
+  if (!account || offer?.id === m.id) return;
   offer = m; const end = Date.now() + Math.min(60000, Number(m.ms) || 40000) - 3000;
   const rows = [['Coin', `${String(m.name).slice(0, 32)} ($${String(m.symbol).slice(0, 10)})`], ['Your buy', sol(m.lamports)]];
   if (info.maxLamports != null) rows.push(['Most it can spend', sol(info.maxLamports) + ' + fees']);

@@ -31,7 +31,8 @@ async function boot() {
   bar('', 1); document.body.classList.add('ready'); mods.ui.ready?.();
   if (TEST) { window.__tick = dt => tick(dt, false); window.__step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) tick(dt, i === n - 1); return r.info.render; }; window.__ready = true; return; }
   let prev = performance.now(), slow = 0, cnt = 0, acc = 0;
-  const loop = now => { requestAnimationFrame(loop); const real = (now - prev) / 1000; prev = now; if (document.hidden) return; tick(Math.min(real, .05)); cnt++; acc += real; if (acc > 2) { const fps = cnt / acc; cnt = acc = 0; slow = fps < 42 ? slow + 1 : 0; if (slow >= 2) { slow = 0; if (G.quality > 0) { G.quality--; mods.atmosphere.setQuality?.(G.quality); } else G.resScale = Math.max(.55, (G.resScale || 1) * .85); resize(); } } };
+  const loop = now => { requestAnimationFrame(loop); const real = (now - prev) / 1000; prev = now; if (document.hidden) return; tick(Math.min(real, .05)); if (real > .7) { cnt = acc = slow = 0; return; } // a paused or background tab is not a slow computer
+    cnt++; acc += real; if (acc > 2) { const fps = cnt / acc; cnt = acc = 0; slow = fps < 42 ? slow + 1 : 0; if (slow >= 2) { slow = 0; if (G.quality > 0) { G.quality--; mods.atmosphere.setQuality?.(G.quality); } else G.resScale = Math.max(.55, (G.resScale || 1) * .85); resize(); } } };
   requestAnimationFrame(loop);
 }
 boot().catch(e => { console.error(e); bar('This browser could not start the game: ' + e.message, 1); });

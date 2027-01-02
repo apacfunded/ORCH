@@ -30,6 +30,9 @@ async function boot() {
     mods.atmosphere.updateAtmosphere?.(dt); mods.audio.updateAudio?.(dt); mods.ui.updateUI?.(dt);
     G.camera.updateMatrixWorld(); if (draw) mods.atmosphere.render ? mods.atmosphere.render() : r.render(G.scene, G.camera);
   };
+  // indoor materials are compiled behind the menu, so going underground does not stall
+  G.warm = async () => { const rt = new THREE.WebGLRenderTarget(4, 4), old = r.getRenderTarget(); try { r.setRenderTarget(rt); const jobs = ['house', 'shelter', 'tent'].map(n => G.sets?.[n] && r.compileAsync(G.sets[n].group, G.camera, G.scene)); r.setRenderTarget(old); await Promise.all(jobs); } catch (e) { console.error('warm', e); } rt.dispose(); };
+  if (!TEST) setTimeout(G.warm, 1500);
   bar('', 1); document.body.classList.add('ready'); mods.ui.ready?.();
   if (TEST) { window.__tick = dt => tick(dt, false); window.__step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) tick(dt, i === n - 1); return r.info.render; }; window.__ready = true; return; }
   let prev = performance.now(), slow = 0, cnt = 0, acc = 0;
